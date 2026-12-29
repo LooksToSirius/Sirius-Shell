@@ -36,7 +36,6 @@ TextEdit {
     selectedTextColor: Theme.onPrimaryColor
     font.family: Config.fontFamily
     font.pixelSize: Design.textTitle
-    lineHeight: 1.5
     text: Markdown.toHtml(markdown, {
         code: hex(Theme.primary),
         codeBg: hexOver(Design.surface3, Theme.panelColor),
