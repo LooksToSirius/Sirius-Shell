@@ -84,6 +84,14 @@ PanelWindow {
                                          screenH - Design.surfaceTop
                                          - Design.space24)
     readonly property int expY: Design.surfaceTop
+    // Espectro IDENTICO ao da barra, so maior: mesma proporcao
+    // (analyzerWidth x barCapsuleHeight, ~11:1). Esticar pra
+    // painel alto deformava a montanha em pilares coloridos.
+    readonly property real stageX: Design.panelPad + 320 + Design.space24
+    readonly property real stageW: expW - stageX - Design.panelPad
+    readonly property real stageCanvasH: (stageW - Design.space10 * 2)
+        * Config.barCapsuleHeight() / Math.max(1, Config.analyzerWidth)
+    readonly property real stageH: stageCanvasH + Design.space10 + 44
 
     property real p: 0
     Behavior on p { NumberAnimation {
@@ -152,15 +160,12 @@ PanelWindow {
             source: root.analyzerSource; lufsM: root.lufsM; lufsI: root.lufsI
             tp: root.tp; corr: root.corr; awake: root.awake
             onTapped: if (root.p > 0.9) root.close()
-            // Destino: painel alto na coluna direita, em cima da
-            // letra (porte Moonboy), nao faixinha no topo.
-            readonly property real tx: Design.panelPad + 320 + Design.space24
-            readonly property real tw: root.expW - tx
-                - Design.panelPad
-            x: tx * root.gp
+            // Destino: coluna direita, em cima da letra, na MESMA
+            // proporcao da capsula da barra, so maior.
+            x: root.stageX * root.gp
             y: Design.panelPad * root.gp
-            width: root.morphW * (1 - root.gp) + tw * root.gp
-            height: root.morphH * (1 - root.gp) + 420 * root.gp
+            width: root.morphW * (1 - root.gp) + root.stageW * root.gp
+            height: root.morphH * (1 - root.gp) + root.stageH * root.gp
             // Crossfade curto com o analisador da barra: este espectro
             // so legivel quando o central ja migrou (p > 0.02).
             opacity: Math.min(1, Math.max(0, (root.p - 0.02) / 0.08))
@@ -325,7 +330,7 @@ PanelWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Layout.minimumWidth: 0
                 spacing: Design.space14
-                Item { Layout.preferredHeight: 420 }
+                Item { Layout.preferredHeight: root.stageH }
                 RowLayout { spacing: Design.space8
                     visible: Services.PlayerService.players.length > 1
                     Repeater { model: Services.PlayerService.players
