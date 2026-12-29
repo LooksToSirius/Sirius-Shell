@@ -174,6 +174,18 @@ PanelWindow {
         onTriggered: batProc.running = true }
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+    // Item de tray escondido (Spotify com a capsula de midia visivel) nao
+    // pode reservar largura: o Row conta o slot invisivel e sobra um vao
+    // vazio na ponta da ilha de status.
+    function trayItemHidden(item) {
+        return root.player !== null && Config.widgetVisible("media")
+            && ((item.id || "") + (item.title || "")).toLowerCase().includes("spotify")
+    }
+    readonly property bool trayHasVisible: {
+        const items = SystemTray.items.values
+        for (const item of items) if (!root.trayItemHidden(item)) return true
+        return false
+    }
     function applyWidgetOrder() {
         const order = Config.widgetOrder
         for (const row of [mediaRow, statusRow, clockRow]) {
@@ -330,14 +342,12 @@ PanelWindow {
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Row { id: statusRow; anchors.centerIn: parent
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && SystemTray.items.values.length > 0
+                    Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && root.trayHasVisible
                         Row { spacing: 6
                             Repeater { model: SystemTray.items
                                 Image { required property var modelData
-                                    visible: !(root.player !== null && Config.widgetVisible("media")
-                                        && ((modelData.id || "") + (modelData.title || ""))
-                                            .toLowerCase().includes("spotify"))
-                                    width: 16; height: 16
+                                    visible: !root.trayItemHidden(modelData)
+                                    width: visible ? 16 : 0; height: visible ? 16 : 0
                                     source: modelData.icon; fillMode: Image.PreserveAspectFit
                                     opacity: 0; scale: Motion.exitScale
                                     Component.onCompleted: { opacity = 1; scale = 1 }
