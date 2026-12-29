@@ -6,8 +6,9 @@ Rectangle {
     id: btn
     property string glyph: ""
     property string tip: ""
+    property int size: 36
     signal tapped()
-    implicitWidth: 36; implicitHeight: 36; radius: Design.radiusPill
+    implicitWidth: size; implicitHeight: size; radius: Design.radiusPill
     color: btnHover.hovered ? Design.surface3 : Design.surface1
     scale: btnMa.pressed ? Motion.pressScale : 1
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }

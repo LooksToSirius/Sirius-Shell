@@ -3,3 +3,4 @@ MoonPanel 1.0 MoonPanel.qml
 MoonConfig 1.0 MoonConfig.qml
 MoonIconButton 1.0 MoonIconButton.qml
 MoonSuggestion 1.0 MoonSuggestion.qml
+MoonMessageText 1.0 MoonMessageText.qml

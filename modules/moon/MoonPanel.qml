@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
+import "markdown.js" as Markdown
 
 // Painel da Moon — a Muse de verdade, dentro da Sirius.
 // Padrao: ponte por fila local + hook que acorda a Moon (scripts/moon.py).
@@ -96,6 +97,18 @@ PanelWindow {
         clearProc.running = true
         Qt.callLater(refresh)
     }
+    // Copiar: texto puro (markdown sai, codigo fica) via wl-copy por
+    // stdin — sem passar a mensagem como argumento de processo.
+    function copyMessage(text) {
+        copyProc.pendingText = Markdown.toPlainText(text)
+        copyProc.stdinEnabled = true
+        copyProc.running = true
+    }
+    // Colar: wl-paste explicito (botao e Ctrl+Shift+V). Ctrl+V nativo
+    // do TextEdit continua valendo.
+    function pasteIntoInput() {
+        if (!pasteProc.running) pasteProc.running = true
+    }
     function timeText(ts) {
         if (!ts) return ""
         return I18n.timeString(new Date(ts * 1000))
@@ -154,6 +167,29 @@ PanelWindow {
     }
     Process { id: clearProc
         command: ["python3", root.script, "clear"] }
+    Process { id: copyProc
+        property string pendingText: ""
+        command: ["wl-copy"]
+        stdinEnabled: true
+        onStarted: {
+            write(pendingText)
+            pendingText = ""
+            stdinEnabled = false
+        }
+        onExited: exitCode => {
+            if (exitCode !== 0)
+                root.errorMsg = I18n.tr("Não consegui copiar. Confere se o wl-clipboard está instalado.")
+        }
+    }
+    Process { id: pasteProc
+        command: ["wl-paste", "--no-newline"]
+        stdout: StdioCollector { onStreamFinished: {
+            if (text !== "") {
+                input.insert(input.cursorPosition, text)
+                input.forceActiveFocus()
+            }
+        } }
+    }
     Timer { interval: 2000; repeat: true; running: root.open
         onTriggered: root.refresh() }
     Timer { id: scrollTimer; interval: 90; repeat: false
@@ -295,7 +331,7 @@ PanelWindow {
                             id: list
                             anchors.fill: parent
                             anchors.margins: Design.space20
-                            spacing: Design.space16; clip: true
+                            spacing: Design.space20; clip: true
                             model: root.messages
                             boundsBehavior: Flickable.StopAtBounds
                             footer: Item { width: list.width; height: 6 }
@@ -303,8 +339,17 @@ PanelWindow {
                                 id: msgItem
                                 required property var modelData
                                 readonly property bool mine: modelData.role === "user"
+                                property bool copied: false
+                                Timer { id: copiedTimer; interval: 1600
+                                    onTriggered: msgItem.copied = false }
+                                function copyThis() {
+                                    root.copyMessage(msgItem.modelData.text)
+                                    msgItem.copied = true
+                                    copiedTimer.restart()
+                                }
                                 width: list.width
                                 height: msgCol.height
+                                HoverHandler { id: msgHover }
                                 ColumnLayout {
                                     id: msgCol
                                     anchors.left: msgItem.mine ? undefined : parent.left
@@ -329,43 +374,54 @@ PanelWindow {
                                             color: Design.muted }
                                         Label { text: root.timeText(msgItem.modelData.ts)
                                             font.pixelSize: Design.textMicro; color: Design.faint }
+                                        Item { Layout.fillWidth: true }
+                                        MoonIconButton { size: 28
+                                            glyph: msgItem.copied ? "\uf00c" : "\uf0c5"
+                                            tip: msgItem.copied ? I18n.tr("Copiado")
+                                                : I18n.tr("Copiar mensagem")
+                                            opacity: msgHover.hovered || msgItem.copied ? 1 : 0.45
+                                            Behavior on opacity { NumberAnimation {
+                                                duration: Motion.hover; easing.type: Motion.easeOut } }
+                                            onTapped: msgItem.copyThis() }
                                     }
-                                    Text {
+                                    MoonMessageText {
                                         visible: !msgItem.mine
                                         Layout.fillWidth: true
-                                        wrapMode: Text.WordWrap
-                                        text: msgItem.modelData.text
-                                        color: Design.ink
-                                        font.family: Config.fontFamily
-                                        font.pixelSize: Design.textTitle; lineHeight: 1.45
+                                        markdown: msgItem.modelData.text
                                     }
                                     Rectangle {
                                         visible: msgItem.mine
                                         Layout.alignment: Qt.AlignRight
                                         implicitWidth: Math.min(
-                                            bubbleText.implicitWidth + 28,
+                                            bubbleText.contentWidth + 28,
                                             list.width * 0.78)
                                         implicitHeight: bubbleText.contentHeight + 22
                                         radius: Design.radiusLg
                                         color: Design.activeBgStrong
-                                        Text { id: bubbleText
+                                        MoonMessageText { id: bubbleText
                                             x: 14; y: 11
                                             width: parent.implicitWidth - 28
-                                            wrapMode: Text.WordWrap
-                                            text: msgItem.modelData.text
-                                            color: Design.ink
-                                            font.family: Config.fontFamily
-                                            font.pixelSize: Design.textTitle; lineHeight: 1.45 }
+                                            markdown: msgItem.modelData.text }
                                     }
-                                    Label {
+                                    RowLayout {
                                         Layout.alignment: Qt.AlignRight
-                                        font.pixelSize: Design.textMicro; color: Design.faint
-                                        text: msgItem.mine
-                                            ? (msgItem.modelData.pending
+                                        spacing: Design.space6
+                                        visible: msgItem.mine
+                                        MoonIconButton { size: 28
+                                            glyph: msgItem.copied ? "\uf00c" : "\uf0c5"
+                                            tip: msgItem.copied ? I18n.tr("Copiado")
+                                                : I18n.tr("Copiar mensagem")
+                                            opacity: msgHover.hovered || msgItem.copied ? 1 : 0.45
+                                            Behavior on opacity { NumberAnimation {
+                                                duration: Motion.hover; easing.type: Motion.easeOut } }
+                                            onTapped: msgItem.copyThis() }
+                                        Label {
+                                            font.pixelSize: Design.textMicro; color: Design.faint
+                                            text: msgItem.modelData.pending
                                                 ? I18n.tr("na fila pra Moon")
-                                                : root.timeText(msgItem.modelData.ts))
-                                            : ""
-                                        visible: text !== ""
+                                                : root.timeText(msgItem.modelData.ts)
+                                            visible: text !== ""
+                                        }
                                     }
                                 }
                             }
@@ -463,7 +519,7 @@ PanelWindow {
                         border.width: 1; border.color: Design.hairline
                         Flickable { id: inputFlick
                             anchors.fill: parent
-                            anchors.leftMargin: Design.space20; anchors.rightMargin: 60
+                            anchors.leftMargin: 52; anchors.rightMargin: 60
                             anchors.topMargin: 15; anchors.bottomMargin: 15
                             clip: true
                             contentWidth: width
@@ -479,7 +535,12 @@ PanelWindow {
                                 Accessible.role: Accessible.EditableText
                                 Accessible.name: I18n.tr("Mensagem pra Moon")
                                 Keys.onPressed: event => {
-                                    if ((event.key === Qt.Key_Return
+                                    if (event.key === Qt.Key_V
+                                            && (event.modifiers & Qt.ControlModifier)
+                                            && (event.modifiers & Qt.ShiftModifier)) {
+                                        event.accepted = true
+                                        root.pasteIntoInput()
+                                    } else if ((event.key === Qt.Key_Return
                                             || event.key === Qt.Key_Enter)
                                             && !(event.modifiers & Qt.ShiftModifier)) {
                                         event.accepted = true
@@ -492,7 +553,12 @@ PanelWindow {
                                 }
                             }
                         }
-                        Label { anchors.left: parent.left; anchors.leftMargin: Design.space20
+                        MoonIconButton { size: 36; glyph: "\uf0ea"
+                            tip: I18n.tr("Colar")
+                            anchors.left: parent.left; anchors.leftMargin: 8
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: 9
+                            onTapped: root.pasteIntoInput() }
+                        Label { anchors.left: parent.left; anchors.leftMargin: 52
                             anchors.verticalCenter: parent.verticalCenter
                             visible: opacity > 0.01
                             opacity: input.text === "" ? 1 : 0
