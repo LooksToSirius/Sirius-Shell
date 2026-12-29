@@ -125,10 +125,11 @@ Singleton {
     // removidos) e nao entra nem pela migracao nem por setDockOpt.
     property var dockStyleSettings: ({})
     // Nomes proprios, descritivos do comportamento (nada de outro
-    // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
-    // base=barra inferior fundida com a barra de cima
-    // de largura total (a barra de cima some e vive nela),
-    // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
+    // sistema): base=barra inferior fundida (a de cima some e vive
+    // nela), pier=capsula baixa com lift no hover, prisma=vidro
+    // escuro com rim light e magnificacao, veu=vidro com name pill,
+    // sintonia=escala de tuner com agulha de nivel, vidro=vidro
+    // baixo translucido (referencia unixporn aprovada pelo autor).
     readonly property var dockStyles: [
         {id:"base",name:I18n.tr("Base")},
         {id:"pier",name:I18n.tr("Píer")},{id:"prisma",name:I18n.tr("Prisma")},

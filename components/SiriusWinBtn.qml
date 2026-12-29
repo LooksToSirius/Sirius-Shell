@@ -11,11 +11,11 @@ Item {
         property color glyphColor: Theme.textColor
         signal tapped()
         width: 38; height: itemH
-        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 8
+        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: Design.radiusXs
             color: Qt.rgba(1,1,1, btnMa.containsMouse ? 0.13 : 0)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
         Text { anchors.centerIn: parent; text: glyph; color: glyphColor
-            font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16
+            font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.iconLg
             scale: btnMa.pressed ? Motion.pressScale
                 : btnMa.containsMouse ? Motion.hoverScale : 1
             Behavior on scale { NumberAnimation {
@@ -31,11 +31,11 @@ Item {
             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.top
-            width: btnTip.implicitWidth + 16; height: 24; radius: 8
+            width: btnTip.implicitWidth + 16; height: 24; radius: Design.radiusXs
             color: Qt.rgba(0,0,0,0.85)
             Text { id: btnTip; anchors.centerIn: parent; text: tip
                 color: Theme.textColor; font.family: Config.fontFamily
-                font.pixelSize: 11 } }
+                font.pixelSize: Design.textCaption } }
         MouseArea { id: btnMa; anchors.fill: parent; hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: tapped() }

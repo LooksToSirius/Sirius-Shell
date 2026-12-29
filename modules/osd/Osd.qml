@@ -56,29 +56,23 @@ Item {
             }
         }
     }
-    // Brilho nao tem sinal: poll leve so pra detectar mudanca externa
+    // Brilho nao tem sinal: um watcher so lendo sysfs e emitindo
+    // na mudanca (antes: spawn de brightnessctl a cada segundo).
     property real lastBright: -1
-    property bool hasBacklight: true // desliga o poll se nao houver backlight
-    Timer {
-        interval: 1000; running: root.ready && root.hasBacklight; repeat: true
-        onTriggered: brightPoll.running = true
-    }
     Process {
-        id: brightPoll
-        command: ["brightnessctl", "-c", "backlight", "-m"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const parts = text.trim().split(",")
-                if (parts.length < 4 || parts[1] !== "backlight") {
-                    root.hasBacklight = false; return
-                }
-                if (parts.length >= 4) {
-                    const pct = parseFloat(parts[3]) / 100
-                    if (!isNaN(pct) && root.lastBright >= 0
-                            && Math.abs(pct - root.lastBright) > 0.001)
-                        root.show("brightness", pct, false)
-                    if (!isNaN(pct)) root.lastBright = pct
-                }
+        id: brightWatch
+        running: root.ready
+        command: ["python3", Quickshell.shellDir + "/scripts/brightness-watch.py"]
+        stdout: SplitParser {
+            onRead: line => {
+                let d = {}; try { d = JSON.parse(line) } catch (e) { return }
+                if (d.available === false) return
+                const pct = Number(d.pct)
+                if (isNaN(pct)) return
+                if (root.lastBright >= 0
+                        && Math.abs(pct - root.lastBright) > 0.001)
+                    root.show("brightness", pct, false)
+                root.lastBright = pct
             }
         }
     }

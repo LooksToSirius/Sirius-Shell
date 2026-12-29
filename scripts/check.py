@@ -10,6 +10,8 @@ Roda na maquina do autor, na VM e no CI, sem rede:
   - padroes de primeira execucao (ingles, sem widgets, sem cidade,
     welcomeDone false, tema preset)
   - settings.json fora da arvore versionada
+  - Config: knownKeys so com propriedade real (setting orfao e bug)
+  - IPC: todo alvo IpcHandler documentado no README
 
 Saida clara por item, exit 1 se qualquer item falhar.
 Uso: python3 scripts/check.py [--skip-tests]
@@ -130,6 +132,26 @@ def check_settings_out():
     report(not found, "settings.json fora do versionamento", ", ".join(found))
 
 
+def check_config_keys():
+    text = (ROOT / "config" / "Config.qml").read_text(encoding="utf-8")
+    m = re.search(r"knownKeys: \[(.*?)\]", text, re.S)
+    known = set(re.findall(r'"(\w+)"', m.group(1))) if m else set()
+    props = set(re.findall(r"property (?:string|bool|int|real|var|color) (\w+)", text))
+    orphans = sorted(known - props)
+    report(not orphans, "Config knownKeys com propriedade real", ", ".join(orphans))
+
+
+def check_ipc_documented():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    targets = set()
+    for rel, p in code_files():
+        if p.suffix == ".qml":
+            targets |= set(re.findall(r'target:\s*"(sirius[\w-]*)"',
+                                       p.read_text(encoding="utf-8", errors="replace")))
+    missing = sorted(t for t in targets if t not in readme)
+    report(not missing, "IPC documentado no README", ", ".join(missing))
+
+
 def check_tests():
     r = subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
@@ -148,6 +170,8 @@ def main():
     check_forbidden()
     check_defaults()
     check_settings_out()
+    check_config_keys()
+    check_ipc_documented()
     if not skip_tests:
         check_tests()
     if failures:

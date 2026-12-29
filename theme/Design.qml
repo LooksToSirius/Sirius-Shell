@@ -5,7 +5,7 @@ import "../config"
 // Sistema visual da Sirius — fonte unica de tokens de design.
 // Referencia: design das configuracoes completas (o mais bonito, segundo
 // o Rafael). Superficies translucidas com blur, sem bordas coloridas,
-// hierarquia Geist, densidade consistente em toda a shell.
+// hierarquia Lexend, densidade consistente em toda a shell.
 //
 // Regra da casa: nenhum numero visual solto fora daqui. Fonte, raio,
 // espacamento e veu saem destes tokens; assim Config.fontScale alcanca
@@ -71,7 +71,7 @@ QtObject {
     readonly property int radiusXl: 24
     readonly property int radiusPill: 999
 
-    // ---- tipografia Geist por papel (escala x fontScale) ----
+    // ---- tipografia Lexend por papel (escala x fontScale) ----
     readonly property int textMicro: Math.round(10 * Config.fontScale)
     readonly property int textCaption: Math.round(11 * Config.fontScale)
     readonly property int textSmall: Math.round(12 * Config.fontScale)
@@ -89,7 +89,7 @@ QtObject {
     // Excecoes nomeadas e unicas (display, nao papel de UI)
     readonly property int textLockClock: Math.round(96 * Config.fontScale)
     readonly property int textEyebrow: textCaption
-    readonly property real letterSpacingEyebrow: 1.2
+    readonly property real letterSpacingEyebrow: 0.8
     readonly property real lineHeightBody: 1.35
     readonly property real lineHeightTitle: 1.2
     // Pesos por papel; Bold so em badge de urgencia/gravacao.

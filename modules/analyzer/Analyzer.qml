@@ -776,7 +776,8 @@ PanelWindow {
                 Column { anchors.left: parent.left; anchors.leftMargin: 12
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 4; spacing: 0.8
                     Repeater { model: 15
-                        Rectangle { width: 13; height: 1.4
+                        Rectangle { required property int index
+                            width: 13; height: 1.4
                             readonly property real lvl: -3 - index * 1.9
                             color: root.shown >= lvl
                                 ? (lvl > -9 ? "#ff3b30" : lvl > -18 ? "#ffd60a" : "#30d158")
