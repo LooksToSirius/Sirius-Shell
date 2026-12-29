@@ -52,12 +52,12 @@ QtObject {
     // historico ja usavam; Moon (58) e toast (72) foram alinhados.
     readonly property int surfaceTop: Config.barMargin + Config.barThickness + surfaceGap
     // Larguras de superficie numa escala so
-    readonly property int widthPower: 320
-    readonly property int widthToast: 384
-    readonly property int widthHistory: 440
-    readonly property int widthMoon: 480
-    readonly property int widthLauncher: 620
-    readonly property int widthPanel: 980
+    readonly property int widthPower: 660
+    readonly property int widthToast: 400
+    readonly property int widthHistory: 480
+    readonly property int widthMoon: 520
+    readonly property int widthLauncher: 680
+    readonly property int widthPanel: 1060
     readonly property int widthWelcome: 940
 
     // ---- raios (escala unica) ----

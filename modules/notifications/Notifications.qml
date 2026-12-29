@@ -38,6 +38,17 @@ Item {
         }
         return groups
     }
+    // Historico achatado por grupo (pra cabecalho sticky do ListView
+    // via section): ordem dos grupos = mais recente primeiro.
+    readonly property var flatHistory: {
+        const out = []
+        for (const g of grouped) for (const item of g.items) out.push(item)
+        return out
+    }
+    function groupCount(app) {
+        for (const g of grouped) if (g.app === app) return g.items.length
+        return 0
+    }
     IpcHandler {
         target: "sirius-notifications"
         function toggle(): void { root.toggleCenter() }
@@ -93,20 +104,21 @@ Item {
                     required property int index
                     readonly property bool leaving: root.leavingToasts.includes(modelData.uid)
                     property bool entered: false
-                    // Altura NAO anima: colapsar animado relayouta a
-                    // coluna e redimensiona a superficie Wayland (com
-                    // blur) a cada frame da saida. O card sai em
-                    // fade/slide e os irmaos sobem de uma vez na
-                    // remocao, quando ele ja esta invisivel.
-                    width: Design.widthToast; height: toastCard.height + Design.space8
+                    // Tempo decorrido real do toast: barra de tempo
+                    // restante e dispensa leem o MESMO relogio, pausado
+                    // no hover (nada de barra dessincronizada do timer).
+                    property real elapsedMs: 0
+                    width: Design.widthToast; height: leaving ? 0 : toastCard.height + Design.space8
+                    Behavior on height { NumberAnimation { duration: Motion.exit
+                        easing.type: Motion.easeExit } }
                     Component.onCompleted: entered = true
                     Timer { interval: Math.max(1, Motion.exit); running: parent.leaving
                         onTriggered: root.removeToast(parent.modelData) }
                     SiriusSurface {
                         id: toastCard
                         width: Design.widthToast
-                        // Altura minima 88; corpo de ate 2 linhas nao some
-                        height: Math.max(88, toastRow.implicitHeight + Design.space32)
+                        // Altura minima 96; corpo de ate 2 linhas nao some
+                        height: Math.max(96, toastRow.implicitHeight + Design.space32)
                         radius: Design.radiusLg
                         opacity: parent.entered && !parent.leaving ? 1 : 0
                         scale: toastMa.pressed ? Motion.rowPressScale
@@ -136,7 +148,7 @@ Item {
                             anchors.top: parent.top; anchors.margins: Design.space16
                             spacing: Design.space12
                             Rectangle {
-                                width: 36; height: 36; radius: Design.radiusSm
+                                width: 44; height: 44; radius: Design.radiusMd
                                 color: Design.surface2
                                 Layout.alignment: Qt.AlignTop
                                 Icon { anchors.centerIn: parent; glyph: "\uf0f3"
@@ -144,7 +156,7 @@ Item {
                                     visible: toastIcon.status !== Image.Ready }
                                 Image {
                                     id: toastIcon
-                                    anchors.centerIn: parent; width: 24; height: 24
+                                    anchors.centerIn: parent; width: 28; height: 28
                                     fillMode: Image.PreserveAspectFit
                                     visible: status === Image.Ready
                                     source: modelData.icon
@@ -154,10 +166,13 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: Design.space4
-                                Label { text: modelData.app; color: Theme.primary
-                                    font.pixelSize: Design.textCaption
-                                    font.weight: Design.weightStrong
-                                    elide: Text.ElideRight; Layout.fillWidth: true }
+                                RowLayout { Layout.fillWidth: true; spacing: Design.space8
+                                    Label { text: modelData.app; color: Theme.primary
+                                        font.pixelSize: Design.textCaption
+                                        font.weight: Design.weightStrong
+                                        elide: Text.ElideRight; Layout.fillWidth: true }
+                                    Label { text: modelData.time; color: Design.faint
+                                        font.pixelSize: Design.textCaption; tabular: true } }
                                 Label { text: modelData.summary
                                     font.pixelSize: Design.textBodyLg
                                     font.weight: Design.weightLabel
@@ -167,13 +182,48 @@ Item {
                                     wrapMode: Text.WordWrap; maximumLineCount: 2
                                     elide: Text.ElideRight; Layout.fillWidth: true
                                     visible: text !== "" }
+                                // Acoes como chips 28 no proprio toast
+                                Row { spacing: Design.space8
+                                    visible: modelData.actions && modelData.actions.length > 0
+                                    Repeater { model: modelData.actions
+                                        Rectangle { required property var modelData
+                                            width: toastActLabel.implicitWidth + 24; height: 28
+                                            radius: Design.radiusPill
+                                            color: toastActMa.containsMouse ? Design.surface3 : Design.surface2
+                                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                            scale: toastActMa.pressed ? Motion.pressScale : 1
+                                            Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                            Label { id: toastActLabel; anchors.centerIn: parent
+                                                text: modelData.text || modelData.identifier || I18n.tr("ação")
+                                                font.pixelSize: Design.textSmall
+                                                font.weight: Design.weightLabel }
+                                            MouseArea { id: toastActMa; anchors.fill: parent
+                                                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                                onClicked: modelData.invoke() } } } }
                             }
                         }
-                        Timer { interval: Math.max(1, Config.notifTimeout) * 1000
-                            running: Config.notifTimeout > 0 && !toastMa.containsMouse && !toastItem.leaving
-                            onTriggered: root.dismissToast(modelData) }
-                        MouseArea { id: toastMa; anchors.fill: parent; hoverEnabled: true
-                            enabled: !toastItem.leaving
+                        HoverHandler { id: toastHover }
+                        Timer { interval: 50; repeat: true
+                            running: Config.notifTimeout > 0 && !toastHover.hovered && !toastItem.leaving
+                            onTriggered: {
+                                toastItem.elapsedMs += 50
+                                if (toastItem.elapsedMs >= Config.notifTimeout * 1000)
+                                    root.dismissToast(modelData)
+                            } }
+                        // Barra de tempo restante: duracao real de
+                        // notifTimeout, congela no hover. Sem timeout
+                        // (0), sem barra.
+                        Rectangle { visible: Config.notifTimeout > 0
+                            anchors.left: parent.left; anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: Design.space16; anchors.rightMargin: Design.space16
+                            anchors.bottomMargin: Design.space8
+                            height: 3; radius: 1.5; color: Design.hairline
+                            Rectangle { height: parent.height; radius: 1.5
+                                color: Theme.primary
+                                width: parent.width * Math.max(0, Math.min(1,
+                                    1 - toastItem.elapsedMs / Math.max(1, Config.notifTimeout * 1000))) } }
+                        MouseArea { id: toastMa; anchors.fill: parent; hoverEnabled: true; z: -1
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => { if (mouse.button === Qt.RightButton) root.centerOpen = true
@@ -189,12 +239,9 @@ Item {
         anchors.top: true; anchors.right: true
         margins.top: Design.surfaceTop; margins.right: Design.surfaceSide
         implicitWidth: Design.widthHistory
-        implicitHeight: root.history.length === 0 && Config.notificationsEnabled ? 360 : 560
-        // Morph de altura so com a central aberta: fechada, animar
-        // implicitHeight redimensiona a superficie escondida a cada
-        // frame quando o historico enche/esvazia.
-        Behavior on implicitHeight { enabled: root.centerOpen
-            NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+        implicitHeight: root.history.length === 0 ? 360
+            : Math.max(320, Math.min(640, 148 + historyList.contentHeight))
+        Behavior on implicitHeight { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
         visible: root.centerOpen || panel.opacity > 0.01
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
@@ -271,8 +318,32 @@ Item {
                     subtitle: I18n.tr("Novas notificações aparecem aqui.")
                 }
                 ListView {
+                    id: historyList
                     Layout.fillWidth: true; Layout.fillHeight: true
-                    clip: true; spacing: Design.space14; model: root.grouped
+                    clip: true; spacing: Design.space8; model: root.flatHistory
+                    // Cabecalho de grupo sticky (L7): app + contagem +
+                    // limpar grudam no topo ao rolar o grupo.
+                    section.property: "app"
+                    section.criteria: ViewSection.FullString
+                    section.labelPositioning: ViewSection.CurrentLabelAtStart
+                        | ViewSection.InlineLabels
+                    section.delegate: Rectangle {
+                        required property string section
+                        width: historyList.width; height: 30
+                        color: Theme.panelColor
+                        Row { anchors.verticalCenter: parent.verticalCenter
+                            spacing: Design.space8
+                            Label { text: parent.parent.section; color: Theme.primary
+                                font.pixelSize: Design.textSmall; font.weight: Design.weightStrong }
+                            Label { text: root.groupCount(parent.parent.section) + ""
+                                color: Design.faint; font.pixelSize: Design.textCaption; tabular: true }
+                            Label { text: I18n.tr("limpar"); color: Design.muted
+                                font.pixelSize: Design.textCaption
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.history = root.history.filter(
+                                        h => h.app !== parent.parent.parent.section) } }
+                        }
+                    }
                     add: Transition { ParallelAnimation {
                         NumberAnimation { property: "opacity"; from: 0; to: 1
                             duration: Motion.content; easing.type: Motion.easeOut }
@@ -285,10 +356,12 @@ Item {
                             duration: Motion.exit; easing.type: Motion.easeExit } } }
                     displaced: Transition { NumberAnimation { property: "y"
                         duration: Motion.content; easing.type: Motion.easeSettle } }
-                    delegate: Column {
+                    delegate: Rectangle {
                         required property var modelData
                         required property int index
-                        width: ListView.view.width; spacing: Design.space6
+                        width: historyList.width
+                        height: notifCol.implicitHeight + 32
+                        radius: Design.radiusLg; color: Design.surface1
                         opacity: root.centerOpen ? 1 : 0
                         transform: Translate { x: root.centerOpen ? 0 : Motion.itemShift
                             Behavior on x { SequentialAnimation {
@@ -301,38 +374,40 @@ Item {
                                 ? Math.min(index, 8) * Motion.stagger : 0 }
                             NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
                                 easing.type: Motion.easeOut } } }
-                        Row { spacing: Design.space8
-                            Label { text: modelData.app; color: Theme.primary; font.pixelSize: Design.textSmall; font.weight: Design.weightStrong }
-                            Label { text: modelData.items.length + ""; color: Design.faint; font.pixelSize: Design.textCaption }
-                            Label { text: I18n.tr("limpar"); color: Design.muted; font.pixelSize: Design.textCaption
-                                MouseArea { anchors.fill: parent; enabled: root.centerOpen
-                                    onClicked: root.history = root.history.filter(h => h.app !== modelData.app) } }
-                        }
-                        Repeater {
-                            model: modelData.items
-                            Rectangle {
-                                required property var modelData
-                                width: parent.width; height: notifCol.implicitHeight + 28; radius: Design.radiusMd; color: Design.surface1
-                                Column {
-                                    id: notifCol
-                                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: Design.space14; spacing: Design.space4
-                                    Row { spacing: Design.space8; width: parent.width
-                                        Label { text: modelData.summary; font.pixelSize: Design.textBodyLg; font.weight: Design.weightLabel; elide: Text.ElideRight; width: parent.width - 52 }
-                                        Label { text: modelData.time; color: Design.faint; font.pixelSize: Design.textCaption } }
-                                    Label { text: modelData.body; color: Design.muted; font.pixelSize: Design.textSmall; lineHeight: 1.3; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
-                                    Row { spacing: Design.space8
-                                        Repeater { model: modelData.actions
-                                            Rectangle { required property var modelData
-                                                width: actLabel.implicitWidth + 20; height: 26; radius: Design.radiusPill
-                                                color: actMa.containsMouse ? Design.surface3 : Design.surface2
-                                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                                                scale: actMa.pressed ? Motion.pressScale
-                                                    : actMa.containsMouse ? Motion.hoverScale : 1
-                                                Behavior on scale { NumberAnimation { duration: actMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
-                                                Label { id: actLabel; anchors.centerIn: parent; text: modelData.text || modelData.identifier || I18n.tr("ação"); font.pixelSize: Design.textCaption }
-                                                MouseArea { id: actMa; anchors.fill: parent; hoverEnabled: true; enabled: root.centerOpen; onClicked: modelData.invoke() } } } }
-                                }
-                            }
+                        Column {
+                            id: notifCol
+                            anchors.left: parent.left; anchors.right: parent.right
+                            anchors.top: parent.top; anchors.margins: Design.space16
+                            spacing: Design.space4
+                            Row { spacing: Design.space8; width: parent.width
+                                Label { text: modelData.summary; font.pixelSize: Design.textBodyLg
+                                    font.weight: Design.weightLabel; elide: Text.ElideRight
+                                    width: parent.width - 52 }
+                                Label { text: modelData.time; color: Design.faint
+                                    font.pixelSize: Design.textCaption; tabular: true } }
+                            Label { text: modelData.body; color: Design.muted
+                                font.pixelSize: Design.textSmall; lineHeight: 1.3
+                                wrapMode: Text.WordWrap; maximumLineCount: 3
+                                elide: Text.ElideRight; width: parent.width
+                                visible: text !== "" }
+                            Row { spacing: Design.space8
+                                visible: modelData.actions && modelData.actions.length > 0
+                                Repeater { model: modelData.actions
+                                    Rectangle { required property var modelData
+                                        width: actLabel.implicitWidth + 24; height: 28
+                                        radius: Design.radiusPill
+                                        color: actMa.containsMouse ? Design.surface3 : Design.surface2
+                                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                        scale: actMa.pressed ? Motion.pressScale
+                                            : actMa.containsMouse ? Motion.hoverScale : 1
+                                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                        Label { id: actLabel; anchors.centerIn: parent
+                                            text: modelData.text || modelData.identifier || I18n.tr("ação")
+                                            font.pixelSize: Design.textSmall
+                                            font.weight: Design.weightLabel }
+                                        MouseArea { id: actMa; anchors.fill: parent
+                                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: modelData.invoke() } } } }
                         }
                     }
                 }

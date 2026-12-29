@@ -93,7 +93,7 @@ assets/logos/             24 logos de distro (Config.logoDistros).
   style <id>, reset, remove <uid>, closemenu
 - `sirius-lock`: lock (destravar só com senha via PAM)
 - `sirius-notifications`: toggle, test <texto>
-- `sirius-osd`: volume, brightness, show <tipo> <pct>
+- `sirius-osd`: volume, brightness, showValue <tipo> <pct>
 - `sirius-caffeine`: toggle, on, off, status
 
 ### Moon

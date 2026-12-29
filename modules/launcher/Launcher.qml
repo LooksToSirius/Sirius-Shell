@@ -16,11 +16,11 @@ PanelWindow {
     margins.top: Design.surfaceTop
     implicitWidth: Math.min(Design.widthLauncher,
         (root.screen ? root.screen.width : 1920) - Design.space24)
-    // Altura fixa: filtrar/calc nao redimensiona a janela (sem salto);
-    // a lista rola dentro da area reservada.
-    implicitHeight: Math.min(Design.panelPad * 2 + Design.controlH + 12
-        + 52 + 12 + 8 * 56 + 28,
-        (root.screen ? root.screen.height : 1080) - Design.surfaceTop - Design.space48)
+    // Altura fixa 680x580 (L4): grade e lista ocupam a mesma janela,
+    // filtrar nao faz a altura pular; conteudo rola dentro.
+    implicitHeight: Math.min(580,
+        (root.screen ? root.screen.height : 1080) - Design.surfaceTop - Design.space24)
+    readonly property bool gridMode: query.text.trim() === ""
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property int selected: 0
     color: "transparent"
@@ -79,8 +79,12 @@ PanelWindow {
             + (a.comment || "") + " " + ((a.keywords || []).join(" ")))
             .toLowerCase().includes(q))
     }
-    onSelectedChanged: if (list.count > 0)
-        list.positionViewAtIndex(Math.min(selected, list.count - 1), ListView.Contain)
+    onSelectedChanged: {
+        if (gridMode && grid.count > 0)
+            grid.positionViewAtIndex(Math.min(selected, grid.count - 1), GridView.Contain)
+        else if (list.count > 0)
+            list.positionViewAtIndex(Math.min(selected, list.count - 1), ListView.Contain)
+    }
     SiriusSurface {
         anchors.fill: parent
         id: panel
@@ -100,12 +104,12 @@ PanelWindow {
         ColumnLayout {
             anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space12
             Rectangle {
-                Layout.fillWidth: true; Layout.rightMargin: 42; height: Design.controlH
+                Layout.fillWidth: true; Layout.rightMargin: 42; height: 52
                 radius: Design.radiusMd; color: Design.inset
                 Icon {
                     anchors.left: parent.left; anchors.leftMargin: Design.space16
                     anchors.verticalCenter: parent.verticalCenter
-                    glyph: "\uf002"; color: Design.muted; font.pixelSize: Design.textTitle
+                    glyph: "\uf002"; color: Design.muted; font.pixelSize: Design.textTitleLg
                 }
                 TextInput {
                     id: query
@@ -122,18 +126,29 @@ PanelWindow {
                         if (r) { Config.launchApp(r); root.open = false }
                     }
                     Keys.onEscapePressed: root.open = false
-                    Keys.onDownPressed: root.selected = Math.min(root.selected + 1, root.results.length - 1)
-                    Keys.onUpPressed: root.selected = Math.max(root.selected - 1, 0)
+                    // Grade: setas +-1/+-5, PgUp/PgDn +-20. Lista
+                    // (digitando): cima/baixo como sempre, esquerda/
+                    // direita movem o cursor do texto.
+                    Keys.onDownPressed: root.selected = Math.min(
+                        root.selected + (root.gridMode ? 5 : 1), root.results.length - 1)
+                    Keys.onUpPressed: root.selected = Math.max(
+                        root.selected - (root.gridMode ? 5 : 1), 0)
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_PageDown) {
-                            root.selected = Math.min(root.selected + 8, root.results.length - 1)
+                            root.selected = Math.min(root.selected + (root.gridMode ? 20 : 8), root.results.length - 1)
                             event.accepted = true
                         } else if (event.key === Qt.Key_PageUp) {
-                            root.selected = Math.max(root.selected - 8, 0)
+                            root.selected = Math.max(root.selected - (root.gridMode ? 20 : 8), 0)
+                            event.accepted = true
+                        } else if (root.gridMode && event.key === Qt.Key_Right) {
+                            root.selected = Math.min(root.selected + 1, root.results.length - 1)
+                            event.accepted = true
+                        } else if (root.gridMode && event.key === Qt.Key_Left) {
+                            root.selected = Math.max(root.selected - 1, 0)
                             event.accepted = true
                         }
                     }
-                    onTextChanged: { root.selected = 0; list.contentY = 0 }
+                    onTextChanged: { root.selected = 0; list.contentY = 0; grid.contentY = 0 }
                 }
                 Text { anchors.left: parent.left; anchors.leftMargin: 46; anchors.verticalCenter: parent.verticalCenter
                     visible: opacity > 0.01; opacity: query.text === "" ? 1 : 0
@@ -148,14 +163,79 @@ PanelWindow {
                 transformOrigin: Item.Left
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-                Layout.leftMargin: Design.space4; Layout.preferredHeight: 40
+                Layout.leftMargin: Design.space4; Layout.preferredHeight: root.calcResult !== "" ? 40 : 0
                 verticalAlignment: Text.AlignVCenter
                 text: root.calcResult; color: Theme.primary
                 font.family: Config.fontFamily; font.pixelSize: Design.textDisplay; font.weight: Design.weightStrong
             }
+            RowLayout {
+                Layout.fillWidth: true; visible: root.gridMode
+                Layout.leftMargin: Design.space4; Layout.rightMargin: Design.space4
+                Label { text: I18n.tr("Aplicativos").toUpperCase()
+                    font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                    color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
+                Item { Layout.fillWidth: true }
+                Label { text: root.results.length + ""
+                    font.pixelSize: Design.textCaption; color: Design.faint; tabular: true }
+            }
             Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 8 * 56
+                Layout.fillWidth: true; Layout.fillHeight: true
+                visible: root.gridMode
+                GridView {
+                    id: grid
+                    anchors.fill: parent
+                    anchors.rightMargin: grid.contentHeight > grid.height ? 10 : 0
+                    model: root.results
+                    clip: true
+                    cellWidth: Math.floor(width / 5)
+                    cellHeight: 104
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickDeceleration: 2500
+                    maximumFlickVelocity: 4000
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: grid.cellWidth - 8; height: 96
+                        radius: Design.radiusLg
+                        color: index === root.selected ? Design.activeBg
+                            : cellMa.containsMouse ? Design.surface2 : "transparent"
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: cellMa.pressed ? Motion.cardPressScale : 1
+                        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                        ColumnLayout {
+                            anchors.fill: parent; anchors.margins: Design.space8
+                            spacing: Design.space6
+                            Item { Layout.alignment: Qt.AlignHCenter
+                                width: 44; height: 44
+                                Rectangle { anchors.fill: parent; radius: Design.radiusMd
+                                    color: Design.surface2
+                                    visible: appIcon.status !== Image.Ready
+                                    Icon { anchors.centerIn: parent; glyph: "\uf00a"
+                                        font.pixelSize: Design.textTitle; color: Design.muted } }
+                                Image { id: appIcon; anchors.fill: parent
+                                    source: Quickshell.iconPath(modelData.icon, "application-x-executable")
+                                    sourceSize.width: 88; sourceSize.height: 88
+                                    fillMode: Image.PreserveAspectFit; asynchronous: true } }
+                            Label { Layout.fillWidth: true
+                                text: modelData.name; color: Design.ink
+                                font.pixelSize: Design.textSmall; font.weight: Design.weightLabel
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap; maximumLineCount: 2
+                                elide: Text.ElideRight }
+                            Item { Layout.fillHeight: true }
+                        }
+                        MouseArea { id: cellMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.selected = index
+                            onClicked: { Config.launchApp(modelData); root.open = false } }
+                    }
+                }
+                SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
+                    anchors.bottom: parent.bottom; target: grid }
+            }
+            Item {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                visible: !root.gridMode
                 ListView {
                     id: list
                     anchors.fill: parent
@@ -255,11 +335,10 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Text {
-                    text: "↑↓ · PgUp/PgDn · Enter · Esc"
+                    text: root.gridMode ? "←↑↓→ · Enter · Esc" : "↑↓ · PgUp/PgDn · Enter · Esc"
                     color: Design.muted; font.family: Config.fontFamily; font.pixelSize: Design.textCaption
                 }
             }
-            Item { Layout.fillHeight: true }
         }
     }
 }

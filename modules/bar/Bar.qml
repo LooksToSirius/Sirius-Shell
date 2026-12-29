@@ -101,7 +101,7 @@ PanelWindow {
         panel.triggerX = tx; launcher.triggerX = tx
         moonPanel.triggerX = tx; notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado","moon"]
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado","moon"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
         case "launcher": launcher.toggle(); break
@@ -214,6 +214,8 @@ PanelWindow {
     property string networkName: ""
     property string cpuInfo: "--%"
     property string ramInfo: "--%"
+    property real cpuPct: -1   // valor real p/ mini-medidor; -1 sem dado
+    property real ramPct: -1
     property string gpuInfo: ""
     property real sysIdle: -1
     property real sysTotal: -1
@@ -231,10 +233,13 @@ PanelWindow {
                 const p = line.split(" ")
                 if (p[0] === "RAW") {
                     const idle = Number(p[1]), total = Number(p[2])
-                    if (root.sysTotal >= 0 && total > root.sysTotal)
-                        root.cpuInfo = Math.round(100 * (1 - (idle - root.sysIdle) / (total - root.sysTotal))) + "%"
+                    if (root.sysTotal >= 0 && total > root.sysTotal) {
+                        root.cpuPct = Math.round(100 * (1 - (idle - root.sysIdle) / (total - root.sysTotal)))
+                        root.cpuInfo = root.cpuPct + "%"
+                    }
                     root.sysIdle = idle; root.sysTotal = total
-                } else if (p[0] === "RAM") root.ramInfo = p[1]
+                } else if (p[0] === "RAM") { root.ramInfo = p[1]
+                    root.ramPct = parseFloat(p[1]) }
                 else if (p[0] === "GPU") root.gpuInfo = line.slice(4)
             }
         } } }
@@ -277,7 +282,9 @@ PanelWindow {
     // sumiu quando recordCap entrou fora da ordem declarada).
     readonly property bool mediaExpected:
         Config.widgetVisible("media") && root.player !== null
-    readonly property bool statusExpected:
+    // L3: status em duas capsulas — conectividade e alerta — cada
+    // uma visivel pela SUA condicao-fonte (nunca cap.visible).
+    readonly property bool connectivityExpected:
         (Config.widgetVisible("tray") && root.trayHasVisible)
         || capture.recording
         || Config.widgetVisible("privacy")
@@ -285,14 +292,17 @@ PanelWindow {
         || Config.widgetVisible("bluetooth")
         || Config.widgetVisible("audio")
         || Config.widgetVisible("clipboard")
-        || Config.widgetVisible("battery")
+    readonly property bool alertExpected:
+        Config.widgetVisible("battery")
         || Config.widgetVisible("notifications")
+    readonly property bool statusExpected:
+        connectivityExpected || alertExpected
     readonly property bool clockExpected:
         Config.widgetVisible("moon") || Config.widgetVisible("clock")
         || Config.widgetVisible("caffeine") || Config.widgetVisible("session")
     function applyWidgetOrder() {
         const order = Config.widgetOrder
-        for (const row of [mediaRow, statusRow, clockRow]) {
+        for (const row of [mediaRow, statusRow, alertRow, clockRow]) {
             const kids = []
             for (let i = 0; i < row.children.length; i++) kids.push(row.children[i])
             kids.sort((a, b) => {
@@ -357,8 +367,9 @@ PanelWindow {
         onTriggered: {
             if (root.barHidden) return
             const expected = mediaIsland.visible || statusIsland.visible
-                || clockIsland.visible
-            const islandDown = (root.statusExpected && !statusIsland.visible)
+                || alertIsland.visible || clockIsland.visible
+            const islandDown = (root.connectivityExpected && !statusIsland.visible)
+                || (root.alertExpected && !alertIsland.visible)
                 || (root.mediaExpected && !mediaIsland.visible)
                 || (root.clockExpected && !clockIsland.visible)
             const broken = !isFinite(rightRow.width) || !isFinite(rightRow.x)
@@ -368,14 +379,17 @@ PanelWindow {
                     + " width=" + rightRow.width + " x=" + rightRow.x
                     + " media=" + mediaIsland.visible
                     + " status=" + statusIsland.visible
+                    + " alert=" + alertIsland.visible
                     + " clock=" + clockIsland.visible
                     + " tray=" + root.trayHasVisible
                     + " player=" + (root.player !== null))
                 root.applyWidgetOrder()
                 // Recupera ilha presa invisivel recolocando o binding
                 // pela condicao-fonte (nunca por cap.visible).
-                if (root.statusExpected && !statusIsland.visible)
-                    statusIsland.visible = Qt.binding(() => root.statusExpected)
+                if (root.connectivityExpected && !statusIsland.visible)
+                    statusIsland.visible = Qt.binding(() => root.connectivityExpected)
+                if (root.alertExpected && !alertIsland.visible)
+                    alertIsland.visible = Qt.binding(() => root.alertExpected)
                 if (root.mediaExpected && !mediaIsland.visible)
                     mediaIsland.visible = Qt.binding(() => root.mediaExpected)
                 if (root.clockExpected && !clockIsland.visible)
@@ -469,38 +483,22 @@ PanelWindow {
                         readonly property bool active: root.focusedWsId === wsId
                         readonly property bool occupied: root.occupiedWs[wsId] === true
                         readonly property bool urgent: root.urgentWs[wsId] === true
-                        width: 30; height: 20
-                        // Atual: pilula cheia na cor do tema. Ocupado:
-                        // fundo forte + ponto embaixo. Vazio: discreto.
-                        Rectangle { anchors.fill: parent; radius: Design.radiusSm
+                        // Largura por estado, animada (L3): ativo
+                        // 46 pill primary, ocupado 30, vazio 22 faint.
+                        // A pill ativa "viaja" ao trocar de workspace.
+                        width: active ? 46 : (occupied || urgent) ? 30 : 22
+                        height: 22
+                        Behavior on width { NumberAnimation { duration: Motion.content
+                            easing.type: Motion.easeSettle } }
+                        Rectangle { anchors.fill: parent; radius: height / 2
                             color: parent.active ? Theme.primary
                                 : (parent.occupied || parent.urgent)
                                   ? Design.activeBgStrong : Design.surface2
                             opacity: parent.active || parent.occupied
                                 || parent.urgent ? 1 : 0.55
-                            scale: parent.active ? 1
-                                : wsMa.containsMouse ? 0.95
-                                : parent.occupied || parent.urgent ? 0.92 : 0.67
-                            // Hover e microinteracao (hover, sem
-                            // overshoot); virar o ativo e a morfose
-                            // aprovada (content + overshoot). Sair do
-                            // ativo cai no hover: saida mais curta,
-                            // como o resto do Motion.
-                            Behavior on scale { NumberAnimation {
-                                duration: parent.active ? Motion.content
-                                    : Motion.hover
-                                easing.type: parent.active
-                                    ? Motion.easeReveal : Motion.easeSettle
-                                easing.overshoot: parent.active
-                                    ? Motion.overshoot : 0 } }
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                             Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
                         Text { anchors.centerIn: parent; text: parent.wsId
-                            transform: Translate {
-                                y: parent.occupied && !parent.active ? -2 : 0
-                                Behavior on y { NumberAnimation {
-                                    duration: Motion.fast
-                                    easing.type: Motion.easeOut } } }
                             color: parent.active ? Theme.onPrimaryColor
                                 : parent.occupied || parent.urgent
                                   ? Design.ink : Design.faint
@@ -511,17 +509,10 @@ PanelWindow {
                             font.weight: parent.active || parent.occupied ? Design.weightStrong : Design.weightBody }
                         Rectangle { width: 4; height: 4; radius: 2
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom; anchors.bottomMargin: Design.space2
-                            visible: opacity > 0.01
-                            opacity: (parent.occupied || parent.urgent)
-                                && !parent.active ? 1 : 0
-                            Behavior on opacity { NumberAnimation {
-                                duration: Motion.fast
-                                easing.type: Motion.easeOut } }
-                            color: parent.urgent ? Theme.error : Theme.primary
-                            Behavior on color { ColorAnimation {
-                                duration: Motion.fast
-                                easing.type: Motion.easeOut } } }
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: 1
+                            visible: (parent.occupied || parent.urgent)
+                                && !parent.active
+                            color: parent.urgent ? Theme.error : Theme.primary }
                         MouseArea { id: wsMa; anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -539,8 +530,12 @@ PanelWindow {
                 onClicked: mouse => root.act("system", mouse, this)
                 Icon { glyph: "\uf2db"; font.pixelSize: Design.textSmall }
                 Label { text: root.cpuInfo; font.pixelSize: Design.textCaption; tabular: true }
+                SiriusMiniMeter { pct: root.cpuPct
+                    anchors.verticalCenter: parent.verticalCenter }
                 Icon { glyph: "\uf1c0"; font.pixelSize: Design.iconSm }
                 Label { text: root.ramInfo; font.pixelSize: Design.textCaption; tabular: true }
+                SiriusMiniMeter { pct: root.ramPct
+                    anchors.verticalCenter: parent.verticalCenter }
                 Icon { glyph: "\uf26c"; font.pixelSize: Design.iconSm; visible: root.gpuInfo !== "" }
                 Label { text: root.gpuInfo; font.pixelSize: Design.textCaption; tabular: true; visible: root.gpuInfo !== "" } }
         }
@@ -574,15 +569,25 @@ PanelWindow {
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
                     Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
                         onClicked: mouse => root.act("media", mouse, this)
+                        // Capa MPRIS 20x20 (L3); sem arte, badge com glifo.
+                        Rectangle { width: 20; height: 20; radius: 6; clip: true
+                            color: Design.surface2
+                            anchors.verticalCenter: parent.verticalCenter
+                            Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+                                source: root.player ? (root.player.trackArtUrl || "") : ""
+                                visible: source !== "" && status === Image.Ready }
+                            Icon { anchors.centerIn: parent; glyph: "\uf001"
+                                font.pixelSize: Design.iconSm; color: Design.muted
+                                visible: !root.player || !root.player.trackArtUrl } }
                         Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
                             color: Theme.primary; font.pixelSize: Design.textSmall }
                         Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: Design.textSmall
-                            width: Math.min(implicitWidth, 120); elide: Text.ElideRight } }
+                            width: Math.min(implicitWidth, 140); elide: Text.ElideRight } }
                 }
             }
             Rectangle {
                 id: statusIsland
-                visible: root.statusExpected
+                visible: root.connectivityExpected
                 height: Config.barCapsuleHeight()
                 width: root.islandWidth(statusRow)
                 radius: height / 2
@@ -665,13 +670,18 @@ PanelWindow {
                     Capsule { id: clipboardCap; grouped: true; hPad: 10; objectName: "clipboard"; visible: Config.widgetVisible("clipboard")
                         onClicked: mouse => root.act("clipboard", mouse, this)
                         Icon { glyph: "\uf0ea" } }
-                    Rectangle { objectName: "clipboard"; width: 1; height: 18
-                        y: ((parent ? parent.height : 0) - height) / 2; color: Design.hairline
-                        visible: (Config.widgetVisible("privacy") || Config.widgetVisible("network")
-                            || Config.widgetVisible("bluetooth") || Config.widgetVisible("audio")
-                            || Config.widgetVisible("clipboard"))
-                            && (Config.widgetVisible("battery")
-                            || Config.widgetVisible("notifications")) }
+                }
+            }
+            Rectangle {
+                id: alertIsland
+                visible: root.alertExpected
+                height: Config.barCapsuleHeight()
+                width: root.islandWidth(alertRow)
+                radius: height / 2
+                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
+                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                Row { id: alertRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
+                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
                     Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"; visible: Config.widgetVisible("battery")
                         onClicked: mouse => root.act("battery", mouse, this)
                         Icon { glyph: "\uf11b"; font.pixelSize: Design.textSmall }
@@ -702,16 +712,15 @@ PanelWindow {
                             font.pixelSize: Design.textBodyLg } }
                     Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
                         onClicked: mouse => root.act("clock", mouse, this)
-                        Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBody; font.weight: Design.weightLabel
-                            font.features: ({ "tnum": 1 })
-                            text: {
-                                const fmt = Config.clockFormat === "12"
+                        Label { visible: Config.barStyle === "macos" || Config.clockShowDate
+                            text: I18n.dateString(clock.date, "ddd d MMM")
+                            font.pixelSize: Design.textBodyLg; color: Design.muted }
+                        Label { font.pixelSize: Design.textBodyLg
+                            font.weight: Design.weightStrong; tabular: true
+                            text: Qt.formatTime(clock.date,
+                                Config.clockFormat === "12"
                                     ? (Config.clockShowSeconds ? "h:mm:ss AP" : "h:mm AP")
-                                    : (Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm")
-                                const time = Qt.formatTime(clock.date, fmt)
-                                return (Config.barStyle === "macos" || Config.clockShowDate)
-                                    ? I18n.dateString(clock.date, "ddd d MMM") + "  " + time
-                                    : time }
+                                    : (Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm"))
                             SystemClock { id: clock
                                 precision: Config.clockShowSeconds
                                     ? SystemClock.Seconds : SystemClock.Minutes } } }

@@ -35,7 +35,7 @@ PanelWindow {
     margins.top: Design.surfaceTop
     margins.right: Design.surfaceSide
     implicitWidth: Design.widthMoon
-    implicitHeight: Math.min(720,
+    implicitHeight: Math.min(760,
         (root.screen ? root.screen.height : 1080) - Design.surfaceTop - Design.space24)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -195,70 +195,47 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true; spacing: Design.space12
                 Item {
-                    Layout.preferredWidth: 56; Layout.preferredHeight: 56
+                    Layout.preferredWidth: 44; Layout.preferredHeight: 44
                     Rectangle { anchors.centerIn: parent
-                        width: 56; height: 56; radius: Design.radiusPill
+                        width: 44; height: 44; radius: Design.radiusPill
                         color: "transparent"; border.width: 1
                         border.color: Qt.rgba(Theme.primary.r, Theme.primary.g,
                                               Theme.primary.b, 0.28) }
                     Rectangle { anchors.centerIn: parent
-                        width: 46; height: 46; radius: Design.radiusPill
+                        width: 36; height: 36; radius: Design.radiusPill
                         color: Design.activeBg }
                     Text { anchors.centerIn: parent; text: "☾"
                         color: Theme.primary; font.family: Config.fontFamily
                         font.pixelSize: Design.textDisplay }
                     Rectangle { width: 11; height: 11; radius: 5.5
                         anchors.right: parent.right; anchors.bottom: parent.bottom
-                        anchors.rightMargin: Design.space2; anchors.bottomMargin: Design.space2
                         color: !root.ready ? Theme.error : Theme.primary
                         Behavior on color { ColorAnimation {
                             duration: Motion.fast; easing.type: Motion.easeOut } }
                         border.width: 2; border.color: Theme.panelColor }
                 }
                 ColumnLayout { Layout.fillWidth: true; spacing: Design.space1
-                    Label { text: "Moon"; font.pixelSize: Design.textHeading
+                    Label { text: "Moon"; font.pixelSize: Design.textHeadingSm
                         font.weight: Design.weightStrong }
                     Label { text: root.statusText()
-                        font.pixelSize: Design.textBody; color: Design.muted
+                        font.pixelSize: Design.textSmall; color: Design.muted
                         Layout.fillWidth: true; elide: Text.ElideRight }
+                }
+                // Segmentado compacto a direita do cabecalho (L8):
+                // devolve ~60px de altura pra conversa.
+                SiriusSegmented {
+                    compact: true; segmentH: 34
+                    model: [{ id: "chat", name: I18n.tr("Conversa") },
+                            { id: "config", name: I18n.tr("Configurar") }]
+                    selectedId: root.tab
+                    onSelected: id => {
+                        root.tab = id
+                        if (root.tab === "chat") input.forceActiveFocus()
+                        else configView.refresh()
+                    }
                 }
                 MoonIconButton { glyph: "\uf00d"; tip: I18n.tr("Fechar")
                     onTapped: root.open = false }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true; implicitHeight: 46; radius: Design.radiusPill
-                color: Design.inset
-                RowLayout { anchors.fill: parent; anchors.margins: Design.space4; spacing: Design.space4
-                    Repeater { model: [
-                        { id: "chat", name: I18n.tr("Conversa") },
-                        { id: "config", name: I18n.tr("Configurar") } ]
-                        Rectangle { required property var modelData
-                            readonly property bool selected: root.tab === modelData.id
-                            Layout.fillWidth: true; Layout.fillHeight: true
-                            radius: Design.radiusLg
-                            color: selected ? Design.activeBgStrong : "transparent"
-                            Behavior on color { ColorAnimation {
-                                duration: Motion.fast; easing.type: Motion.easeOut } }
-                            scale: tabMa.pressed ? Motion.rowPressScale : 1
-                            Behavior on scale { NumberAnimation {
-                                duration: Motion.press; easing.type: Motion.easeSettle } }
-                            Accessible.role: Accessible.PageTab
-                            Accessible.name: modelData.name
-                            Accessible.selected: selected
-                            Label { anchors.centerIn: parent; text: parent.modelData.name
-                                font.pixelSize: Design.textBodyLg
-                                font.weight: parent.selected ? Design.weightStrong : Design.weightBody
-                                color: parent.selected ? Theme.primary : Design.muted }
-                            MouseArea { id: tabMa; anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.tab = parent.modelData.id
-                                    if (root.tab === "chat") input.forceActiveFocus()
-                                    else configView.refresh()
-                                } }
-                        } }
-                }
             }
 
             Item {
@@ -307,8 +284,8 @@ PanelWindow {
                         ListView {
                             id: list
                             anchors.fill: parent
-                            anchors.margins: Design.space16
-                            spacing: Design.space12; clip: true
+                            anchors.margins: Design.space20
+                            spacing: Design.space16; clip: true
                             model: root.messages
                             boundsBehavior: Flickable.StopAtBounds
                             footer: Item { width: list.width; height: 6 }
@@ -322,12 +299,16 @@ PanelWindow {
                                     id: msgCol
                                     anchors.left: msgItem.mine ? undefined : parent.left
                                     anchors.right: msgItem.mine ? parent.right : undefined
-                                    width: Math.min(implicitWidth, list.width * 0.86)
+                                    // Moon: largura total, sem bolha
+                                    // (texto dela e o documento). Usuario:
+                                    // bolha a direita, max 78%.
+                                    width: msgItem.mine
+                                        ? Math.min(implicitWidth, list.width * 0.78)
+                                        : list.width
                                     height: implicitHeight
                                     spacing: Design.space3
                                     RowLayout {
-                                        Layout.alignment: msgItem.mine
-                                            ? Qt.AlignRight : Qt.AlignLeft
+                                        Layout.alignment: Qt.AlignLeft
                                         spacing: Design.space6
                                         visible: !msgItem.mine
                                         Text { text: "☾"; color: Theme.primary
@@ -339,16 +320,24 @@ PanelWindow {
                                         Label { text: root.timeText(msgItem.modelData.ts)
                                             font.pixelSize: Design.textMicro; color: Design.faint }
                                     }
+                                    Text {
+                                        visible: !msgItem.mine
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        text: msgItem.modelData.text
+                                        color: Design.ink
+                                        font.family: Config.fontFamily
+                                        font.pixelSize: Design.textTitle; lineHeight: 1.45
+                                    }
                                     Rectangle {
-                                        Layout.alignment: msgItem.mine
-                                            ? Qt.AlignRight : Qt.AlignLeft
+                                        visible: msgItem.mine
+                                        Layout.alignment: Qt.AlignRight
                                         implicitWidth: Math.min(
                                             bubbleText.implicitWidth + 28,
-                                            list.width * 0.86)
+                                            list.width * 0.78)
                                         implicitHeight: bubbleText.contentHeight + 22
                                         radius: Design.radiusLg
-                                        color: msgItem.mine
-                                            ? Design.activeBgStrong : Design.surface2
+                                        color: Design.activeBgStrong
                                         Text { id: bubbleText
                                             x: 14; y: 11
                                             width: parent.implicitWidth - 28
@@ -356,11 +345,10 @@ PanelWindow {
                                             text: msgItem.modelData.text
                                             color: Design.ink
                                             font.family: Config.fontFamily
-                                            font.pixelSize: Design.textTitle; lineHeight: 1.4 }
+                                            font.pixelSize: Design.textTitle; lineHeight: 1.45 }
                                     }
                                     Label {
-                                        Layout.alignment: msgItem.mine
-                                            ? Qt.AlignRight : Qt.AlignLeft
+                                        Layout.alignment: Qt.AlignRight
                                         font.pixelSize: Design.textMicro; color: Design.faint
                                         text: msgItem.mine
                                             ? (msgItem.modelData.pending
@@ -456,60 +444,59 @@ PanelWindow {
                                 onClicked: root.confirmClear = true } }
                     }
 
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: Design.space10
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: Math.max(54,
-                                Math.min(112, input.contentHeight + 28))
-                            radius: Design.radiusLg; color: Design.inset
-                            border.width: 1; border.color: Design.hairline
-                            Flickable { id: inputFlick
-                                anchors.fill: parent
-                                anchors.leftMargin: Design.space16; anchors.rightMargin: Design.space16
-                                anchors.topMargin: 13; anchors.bottomMargin: 13
-                                clip: true
-                                contentWidth: width
-                                contentHeight: input.contentHeight
-                                boundsBehavior: Flickable.StopAtBounds
-                                TextEdit { id: input
-                                    width: inputFlick.width
-                                    color: Design.ink
-                                    font.family: Config.fontFamily; font.pixelSize: Design.textTitleLg
-                                    wrapMode: TextEdit.Wrap
-                                    selectByMouse: true
-                                    Accessible.role: Accessible.EditableText
-                                    Accessible.name: I18n.tr("Mensagem pra Moon")
-                                    Keys.onPressed: event => {
-                                        if ((event.key === Qt.Key_Return
-                                                || event.key === Qt.Key_Enter)
-                                                && !(event.modifiers & Qt.ShiftModifier)) {
-                                            event.accepted = true
-                                            root.send(text)
-                                            text = ""
-                                        } else if (event.key === Qt.Key_Escape) {
-                                            event.accepted = true
-                                            root.open = false
-                                        }
+                    // Composer pill 54 com enviar circular 40 dentro (L8)
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: Math.max(54,
+                            Math.min(112, input.contentHeight + 28))
+                        radius: Math.min(27, height / 2); color: Design.inset
+                        border.width: 1; border.color: Design.hairline
+                        Flickable { id: inputFlick
+                            anchors.fill: parent
+                            anchors.leftMargin: Design.space20; anchors.rightMargin: 60
+                            anchors.topMargin: 15; anchors.bottomMargin: 15
+                            clip: true
+                            contentWidth: width
+                            contentHeight: input.contentHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            TextEdit { id: input
+                                width: inputFlick.width
+                                color: Design.ink
+                                font.family: Config.fontFamily; font.pixelSize: Design.textTitle
+                                wrapMode: TextEdit.Wrap
+                                selectByMouse: true
+                                Accessible.role: Accessible.EditableText
+                                Accessible.name: I18n.tr("Mensagem pra Moon")
+                                Keys.onPressed: event => {
+                                    if ((event.key === Qt.Key_Return
+                                            || event.key === Qt.Key_Enter)
+                                            && !(event.modifiers & Qt.ShiftModifier)) {
+                                        event.accepted = true
+                                        root.send(text)
+                                        text = ""
+                                    } else if (event.key === Qt.Key_Escape) {
+                                        event.accepted = true
+                                        root.open = false
                                     }
                                 }
                             }
-                            Label { anchors.left: parent.left; anchors.leftMargin: Design.space16
-                                anchors.top: parent.top; anchors.topMargin: Design.space14
-                                visible: opacity > 0.01
-                                opacity: input.text === "" ? 1 : 0
-                                Behavior on opacity { NumberAnimation {
-                                    duration: Motion.hover; easing.type: Motion.easeOut } }
-                                text: I18n.tr("Fala comigo…")
-                                color: Design.faint; font.pixelSize: Design.textTitleLg }
                         }
+                        Label { anchors.left: parent.left; anchors.leftMargin: Design.space20
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: opacity > 0.01
+                            opacity: input.text === "" ? 1 : 0
+                            Behavior on opacity { NumberAnimation {
+                                duration: Motion.hover; easing.type: Motion.easeOut } }
+                            text: I18n.tr("Fala comigo…")
+                            color: Design.faint; font.pixelSize: Design.textTitle }
                         Rectangle {
-                            Layout.preferredWidth: 54; Layout.preferredHeight: 54
-                            Layout.alignment: Qt.AlignBottom
+                            width: 40; height: 40
+                            anchors.right: parent.right; anchors.rightMargin: 7
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: 7
                             radius: Design.radiusPill
                             readonly property bool canSend: input.text.trim() !== ""
                                 && !sendProc.running
-                            color: canSend ? Theme.primary : Design.surface3
+                            color: canSend ? Theme.primary : Design.surface2
                             scale: sendMa.pressed && canSend ? Motion.pressScale : 1
                             Behavior on color { ColorAnimation {
                                 duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -520,7 +507,7 @@ PanelWindow {
                             Text { anchors.centerIn: parent; text: "↑"
                                 color: parent.canSend ? Theme.onPrimaryColor : Design.muted
                                 font.family: Config.fontFamily
-                                font.pixelSize: Design.textHeading; font.weight: Design.weightStrong }
+                                font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong }
                             MouseArea { id: sendMa; anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: if (parent.canSend) {

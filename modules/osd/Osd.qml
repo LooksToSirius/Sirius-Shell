@@ -83,12 +83,13 @@ Item {
         function volume(): void { root.showVolume() }
         function brightness(): void { root.showBrightness() }
         function show(kind: string, pct: real): void { root.show(kind, pct / 100, false) }
+        function showValue(kind: string, pct: real): void { root.show(kind, pct / 100, false) }
     }
 
     PanelWindow {
         anchors.bottom: true
         margins.bottom: 88   // acima da dock
-        implicitWidth: 344; implicitHeight: 64
+        implicitWidth: 440; implicitHeight: 76
         visible: root.shown || osdRect.opacity > 0.01
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
@@ -117,31 +118,34 @@ Item {
                 easing.type: root.shown ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: root.shown ? Motion.overshoot : 0 } }
             Row {
-                anchors.centerIn: parent; spacing: Design.space14
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.kind === "brightness" ? "\uf0eb"
-                        : root.muted ? "\uf026" : root.value < 0.34 ? "\uf027" : "\uf028"
-                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.iconXl
-                    color: Design.ink
-                }
+                anchors.centerIn: parent; spacing: Design.space16
+                // Badge circular 44; mudo = danger a 16% + glifo danger
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 216; height: 8; radius: 4; color: Design.trackBg
-                    Rectangle {
-                        width: parent.width; height: parent.height; radius: 4; color: Theme.primary
-                        transformOrigin: Item.Left
-                        scale: root.muted ? 0 : root.value
-                        // instant: o numero muda na hora; a barra nao
-                        // pode arrastar 110ms atras dele em tecla repetida
-                        Behavior on scale { NumberAnimation { duration: Motion.instant; easing.type: Motion.easeSettle } }
+                    width: 44; height: 44; radius: Design.radiusPill
+                    color: root.muted
+                        ? Qt.rgba(Design.danger.r, Design.danger.g, Design.danger.b, 0.16)
+                        : Design.surface2
+                    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                    Label {
+                        anchors.centerIn: parent
+                        text: root.kind === "brightness" ? "\uf0eb"
+                            : root.muted ? "\uf026" : root.value < 0.34 ? "\uf027" : "\uf028"
+                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.iconXl
+                        color: root.muted ? Design.danger : Design.ink
                     }
+                }
+                // Medidor de 24 segmentos (L7): acesos = valor real
+                SiriusSegmentMeter {
+                    anchors.verticalCenter: parent.verticalCenter
+                    value: root.value; muted: root.muted
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 46
+                    width: 58
                     text: root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
-                    font.family: Config.fontFamily; font.pixelSize: Design.textBodyLg; font.weight: Design.weightLabel; color: Design.ink
+                    font.family: Config.fontFamily; font.pixelSize: Design.textHeading
+                    font.weight: Design.weightStrong; color: Design.ink
                     tabular: true; horizontalAlignment: Text.AlignRight
                 }
             }

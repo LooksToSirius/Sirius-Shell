@@ -19,8 +19,36 @@ PanelWindow {
     // buraco nem card gigante): 1 janela e um card, nao uma tela.
     readonly property int matchCount:
         ToplevelManager.toplevels.values.filter(t => matches(t)).length
-    readonly property int cols: matchCount <= 1 ? 1 : matchCount <= 4 ? 2
-        : matchCount <= 9 ? 3 : 4
+    // Secoes por workspace ocupado (L5): ordem numerica, janela sem
+    // workspace identificado vai pra ultima secao (ws 0), nunca some.
+    // Busca filtra antes: secao sem match nao existe.
+    readonly property var sections: {
+        const byWs = {}
+        for (const t of ToplevelManager.toplevels.values) {
+            if (!matches(t)) continue
+            const ws = workspaceOf(t)
+            if (!byWs[ws]) byWs[ws] = []
+            byWs[ws].push(t)
+        }
+        const ids = Object.keys(byWs).map(Number)
+            .sort((a, b) => (a === 0 ? 99 : a) - (b === 0 ? 99 : b))
+        return ids.map(ws => ({ ws: ws, items: byWs[ws] }))
+    }
+    readonly property var emptyWorkspaces: {
+        const occupied = {}
+        for (const t of ToplevelManager.toplevels.values) {
+            const ws = workspaceOf(t)
+            if (ws >= 1 && ws <= 10) occupied[ws] = true
+        }
+        const out = []
+        for (let i = 1; i <= 10; i++) if (!occupied[i]) out.push(i)
+        return out
+    }
+    function cellWidthFor(count, avail) {
+        const spec = count <= 1 ? 560 : count === 2 ? 440
+            : count === 3 ? 360 : 320
+        return Math.max(200, Math.min(spec, avail))
+    }
     function matches(t) {
         if (query === "") return true
         const q = query.toLowerCase()
@@ -84,7 +112,10 @@ PanelWindow {
                 easing.overshoot: root.open ? Motion.overshoot : 0 } }
             RowLayout { Layout.fillWidth: true; spacing: Design.space16
             Label { text: I18n.tr("Visão geral"); font.pixelSize: Design.textHeading; font.weight: Design.weightStrong; color: Design.ink }
-            Rectangle { Layout.preferredWidth: 320; height: 40; radius: Design.radiusPill
+            Label { text: root.winCount + ""; font.pixelSize: Design.textBody
+                color: Design.muted; tabular: true }
+            Item { Layout.fillWidth: true }
+            Rectangle { Layout.preferredWidth: 380; height: 44; radius: Design.radiusPill
                 color: Design.inset
                 RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space14
                     anchors.rightMargin: Design.space14; spacing: Design.space8
@@ -103,34 +134,6 @@ PanelWindow {
                             text: I18n.tr("Buscar janela")
                             color: Design.muted; font.pixelSize: Design.textBody } } } }
             Item { Layout.fillWidth: true }
-            Row { spacing: Design.space8
-                Repeater { model: 10
-                    Rectangle { required property int index
-                        width: 40; height: 30; radius: Design.radiusPill
-                        color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1
-                            ? Design.ink : wsMa.containsMouse ? Design.surface3 : Design.inset
-                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                        scale: wsMa.pressed ? Motion.pressScale
-                            : wsMa.containsMouse ? Motion.hoverScale : 1
-                        Behavior on scale { NumberAnimation {
-                            duration: wsMa.pressed ? Motion.press
-                                : Motion.hover
-                            easing.type: Motion.easeSettle } }
-                        opacity: root.open ? 1 : 0
-                        transform: Translate { y: root.open ? 0 : Motion.itemShift
-                            Behavior on y { SequentialAnimation {
-                                PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
-                                NumberAnimation { duration: root.open ? Motion.content : Motion.exit
-                                    easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
-                        Behavior on opacity { SequentialAnimation {
-                            PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
-                            NumberAnimation { duration: root.open ? Motion.content : Motion.exit
-                                easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
-                        Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: Design.textSmall
-                            color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? Theme.background : Design.ink }
-                        MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })"); root.open = false } } } } }
             Rectangle { width: 36; height: 36; radius: Design.radiusPill
                 Layout.alignment: Qt.AlignVCenter
                 color: closeHover.hovered ? Design.surface3 : Design.inset
@@ -153,119 +156,157 @@ PanelWindow {
                     onClicked: root.open = false } } }
             Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
-                Grid {
-                    id: grid
-                    anchors.centerIn: parent
-                    columns: root.cols; columnSpacing: 16; rowSpacing: 16
-                    readonly property int rows: Math.max(1, Math.ceil(root.matchCount / root.cols))
-                    // Teto por quantidade: uma janela nao vira card gigante
-                    // (antes 1152px de largura apagada); miniatura reconhecivel
-                    // nao precisa ser enorme, precisa estar limpa.
-                    readonly property real cellW: Math.max(160, Math.min(
-                        root.matchCount <= 1 ? 640 : root.matchCount <= 2 ? 600
-                            : root.matchCount <= 4 ? 540 : root.matchCount <= 9 ? 440 : 360,
-                        (parent.width - (root.cols - 1) * 16) / root.cols,
-                        ((parent.height - 44 - (rows - 1) * 16) / rows) * 16 / 9))
-                    readonly property real thumbH: cellW * 9 / 16
-                    readonly property real cellH: thumbH + 44
-                    Repeater {
-                        model: ToplevelManager.toplevels
-                Rectangle {
-                    required property var modelData
-                    required property int index
-                    visible: root.matches(modelData)
-                    width: grid.cellW; height: grid.cellH
-                    // Card OPACO de proposito: com panelColor translucido a
-                    // regra de blur do Hyprland borrava atras da captura e
-                    // o scrim escurecia a miniatura ate ela sumir. O fundo
-                    // da tela continua translucido com blur (gosto do
-                    // Rafael); a miniatura e ilha opaca e reconhecivel.
-                    radius: Design.radiusLg; clip: true
-                    color: Qt.rgba(Theme.background.r, Theme.background.g,
-                                   Theme.background.b, 1)
-                    border.width: 1; border.color: Design.hairline
-                    opacity: root.open ? 1 : 0
-                    scale: cardMa.pressed ? Motion.cardPressScale
-                        : cardMa.containsMouse ? Motion.cardHoverScale : 1
-                    transform: Translate { y: root.open ? 0 : Motion.itemShift
-                        Behavior on y { SequentialAnimation {
-                            PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
-                            NumberAnimation { duration: root.open ? Motion.content : Motion.exit
-                                easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
-                    Behavior on opacity { SequentialAnimation {
-                        PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
-                        NumberAnimation { duration: root.open ? Motion.content : Motion.exit
-                            easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
-                    Behavior on scale { NumberAnimation {
-                        duration: cardMa.pressed ? Motion.press : Motion.hover
-                        easing.type: Motion.easeSettle } }
-                    // Captura cheia, sem margem, sem veu e sem blur por
-                    // cima: o conteudo da janela e a razao desta tela.
-                    ScreencopyView {
-                        anchors.top: parent.top; anchors.left: parent.left
-                        anchors.right: parent.right; height: grid.thumbH
-                        captureSource: parent.modelData
-                        live: root.open
-                    }
-                    // Rodape legivel: icone do app, titulo e workspace.
-                    Rectangle {
-                        anchors.left: parent.left; anchors.right: parent.right
-                        anchors.bottom: parent.bottom; height: 44
-                        color: cardMa.containsMouse ? Design.surface2 : "transparent"
-                        Behavior on color { ColorAnimation {
-                            duration: Motion.hover; easing.type: Motion.easeOut } }
-                        RowLayout {
-                            anchors.fill: parent; spacing: Design.space10
-                            anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space12
-                            Image {
-                                Layout.preferredWidth: 22; Layout.preferredHeight: 22
-                                sourceSize.width: 44; sourceSize.height: 44
-                                fillMode: Image.PreserveAspectFit
-                                source: Quickshell.iconPath(
-                                    parent.parent.parent.modelData.appId || "",
-                                    "application-x-executable")
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: parent.parent.parent.modelData.title
-                                    || parent.parent.parent.modelData.appId
-                                    || I18n.tr("Janela")
-                                font.pixelSize: Design.textBody; font.weight: Design.weightStrong
-                                elide: Text.ElideRight
-                            }
-                            Rectangle {
-                                readonly property int ws:
-                                    root.workspaceOf(parent.parent.parent.modelData)
-                                visible: ws > 0
-                                width: wsLabel.implicitWidth + 16; height: 24
-                                radius: Design.radiusMd; color: Design.inset
-                                Label { id: wsLabel; anchors.centerIn: parent
-                                    text: parent.ws; font.pixelSize: Design.textSmall
-                                    color: Design.muted }
+                Flickable {
+                    id: sectionsFlick
+                    anchors.fill: parent; anchors.rightMargin: Design.space10
+                    clip: true; boundsBehavior: Flickable.StopAtBounds
+                    contentHeight: sectionsCol.implicitHeight
+                    ColumnLayout {
+                        id: sectionsCol
+                        width: sectionsFlick.width; spacing: Design.space24
+                        Repeater {
+                            model: root.sections
+                            ColumnLayout {
+                                required property var modelData
+                                required property int index
+                                Layout.fillWidth: true; spacing: Design.space12
+                                readonly property int secWs: modelData.ws
+                                readonly property bool secFocused:
+                                    Hyprland.focusedWorkspace
+                                    && Hyprland.focusedWorkspace.id === secWs
+                                RowLayout { spacing: Design.space10
+                                    Rectangle {
+                                        height: 28; radius: Design.radiusPill
+                                        implicitWidth: chipLabel.implicitWidth + 24
+                                        color: parent.parent.secFocused
+                                            ? Theme.primary : Design.inset
+                                        Label { id: chipLabel; anchors.centerIn: parent
+                                            text: parent.parent.parent.secWs > 0
+                                                ? I18n.tr("Workspace") + " " + parent.parent.parent.secWs
+                                                : I18n.tr("Janela")
+                                            font.pixelSize: Design.textSmall
+                                            font.weight: Design.weightStrong
+                                            color: parent.parent.parent.secFocused
+                                                ? Theme.onPrimaryColor : Design.ink } }
+                                    Label { text: parent.parent.modelData.items.length + ""
+                                        font.pixelSize: Design.textSmall
+                                        color: Design.muted; tabular: true }
+                                }
+                                Flow {
+                                    Layout.fillWidth: true; spacing: 16
+                                    Repeater {
+                                        model: parent.parent.modelData.items
+                                        Rectangle {
+                                            required property var modelData
+                                            required property int index
+                                            readonly property real cellW:
+                                                root.cellWidthFor(
+                                                    parent.parent.modelData.items.length,
+                                                    sectionsFlick.width)
+                                            width: cellW
+                                            height: cellW * 9 / 16 + 40
+                                            // Card OPACO de proposito (decisao
+                                            // registrada): miniatura e ilha
+                                            // reconhecivel, sem blur sobre a
+                                            // captura; fundo translucido fica.
+                                            radius: Design.radiusLg; clip: true
+                                            color: Qt.rgba(Theme.background.r, Theme.background.g,
+                                                           Theme.background.b, 1)
+                                            // Ativada: filete interno ink 35%
+                                            // (foco neutro, nao borda colorida)
+                                            border.width: modelData.activated ? 2 : 1
+                                            border.color: modelData.activated
+                                                ? Design.focusRing : Design.hairline
+                                            opacity: root.open ? 1 : 0
+                                            scale: cardMa.pressed ? Motion.cardPressScale
+                                                : cardMa.containsMouse ? Motion.cardHoverScale : 1
+                                            transform: Translate { y: root.open ? 0 : Motion.itemShift
+                                                Behavior on y { SequentialAnimation {
+                                                    PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
+                                                    NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                                            Behavior on opacity { SequentialAnimation {
+                                                PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
+                                                NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+                                            Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                            ScreencopyView {
+                                                anchors.top: parent.top; anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                height: parent.cellW * 9 / 16
+                                                captureSource: parent.modelData
+                                                live: root.open
+                                            }
+                                            Rectangle {
+                                                anchors.left: parent.left; anchors.right: parent.right
+                                                anchors.bottom: parent.bottom; height: 40
+                                                color: cardMa.containsMouse ? Design.surface2 : "transparent"
+                                                Behavior on color { ColorAnimation {
+                                                    duration: Motion.hover; easing.type: Motion.easeOut } }
+                                                RowLayout {
+                                                    anchors.fill: parent; spacing: Design.space10
+                                                    anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space12
+                                                    Image {
+                                                        Layout.preferredWidth: 22; Layout.preferredHeight: 22
+                                                        sourceSize.width: 44; sourceSize.height: 44
+                                                        fillMode: Image.PreserveAspectFit
+                                                        source: Quickshell.iconPath(
+                                                            parent.parent.parent.modelData.appId || "",
+                                                            "application-x-executable")
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: parent.parent.parent.modelData.title
+                                                            || parent.parent.parent.modelData.appId
+                                                            || I18n.tr("Janela")
+                                                        font.pixelSize: Design.textBody
+                                                        font.weight: Design.weightStrong
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+                                            }
+                                            MouseArea { id: cardMa; anchors.fill: parent; hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: { parent.modelData.activate(); root.open = false } }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                    MouseArea { id: cardMa; anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { parent.modelData.activate(); root.open = false } }
                 }
-                    }
+                SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
+                    anchors.bottom: parent.bottom; target: sectionsFlick }
+                // Estado vazio desenhado (strings ja existentes).
+                Column {
+                    anchors.centerIn: parent; spacing: Design.space12
+                    visible: opacity > 0.01
+                    opacity: root.matchCount === 0 ? 1 : 0
+                    Behavior on opacity { NumberAnimation {
+                        duration: Motion.content; easing.type: Motion.easeOut } }
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter
+                        glyph: "\uf24d"; font.pixelSize: Design.textDisplay; color: Design.muted }
+                    Label { anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.winCount === 0 ? I18n.tr("Nenhuma janela aberta")
+                            : I18n.tr("Nenhuma janela encontrada")
+                        color: Design.muted; font.pixelSize: Design.textTitle }
                 }
-            // Estado vazio desenhado no centro da area da grade (strings
-            // ja existentes; nenhuma nova para o I18n).
-            Column {
-                anchors.centerIn: parent; spacing: Design.space12
-                visible: opacity > 0.01
-                opacity: root.matchCount === 0 ? 1 : 0
-                Behavior on opacity { NumberAnimation {
-                    duration: Motion.content; easing.type: Motion.easeOut } }
-                Icon { anchors.horizontalCenter: parent.horizontalCenter
-                    glyph: "\uf24d"; font.pixelSize: Design.textDisplay; color: Design.muted }
-                Label { anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.winCount === 0 ? I18n.tr("Nenhuma janela aberta")
-                        : I18n.tr("Nenhuma janela encontrada")
-                    color: Design.muted; font.pixelSize: Design.textTitle }
             }
+            // Tira de workspaces vazios no rodape: clique pula e fecha.
+            Row {
+                Layout.alignment: Qt.AlignHCenter; spacing: Design.space8
+                visible: root.emptyWorkspaces.length > 0
+                Repeater { model: root.emptyWorkspaces
+                    Rectangle { required property var modelData
+                        width: 36; height: 28; radius: Design.radiusPill
+                        color: wsMa.containsMouse ? Design.surface3 : Design.inset
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: wsMa.pressed ? Motion.pressScale
+                            : wsMa.containsMouse ? Motion.hoverScale : 1
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Label { anchors.centerIn: parent; text: parent.modelData
+                            font.pixelSize: Design.textSmall; color: Design.faint }
+                        MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + parent.modelData + " })"); root.open = false } } } }
             }
         }
         Keys.onEscapePressed: root.open = false
