@@ -11,6 +11,14 @@ import "modules/lock"
 import "modules/desktop"
 import "config"
 ShellRoot {
+    // Fontes embutidas (assets/fonts, licencas junto): sem elas os
+    // icones viram caixinha em distro sem os pacotes (Fedora/Debian).
+    // FontLoader registra a familia no processo; fonte do sistema
+    // com o mesmo nome continua valendo fora da shell.
+    FontLoader { source: Qt.resolvedUrl("assets/fonts/Lexend.ttf") }
+    FontLoader { source: Qt.resolvedUrl("assets/fonts/JetBrainsMonoNerdFont-Regular.ttf") }
+    FontLoader { source: Qt.resolvedUrl("assets/fonts/JetBrainsMonoNerdFont-Bold.ttf") }
+    FontLoader { source: Qt.resolvedUrl("assets/fonts/MaterialSymbolsOutlined-Regular.ttf") }
     Background {}
     Desktop {}
     Bar { id: bar }

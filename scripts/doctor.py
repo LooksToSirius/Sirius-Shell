@@ -24,8 +24,14 @@ REQUIRED = ["Hyprland", "qs", "matugen", "cava", "ffmpeg", "pw-record",
 OPTIONAL = ["nmcli", "brightnessctl", "hyprsunset", "zenity", "curl",
             "pywalfox", "spicetify", "bluetoothctl", "wl-copy", "kitty",
             "satty", "wf-recorder"]
-FONTS = ["Geist", "JetBrainsMono Nerd Font", "Material Symbols",
-         "Noto Sans CJK"]
+# Embutidas em assets/fonts (FontLoader no shell.qml): nao dependem
+# de pacote da distro. So o CJK segue sendo fonte do sistema.
+EMBEDDED_FONTS = {
+    "Lexend": "Lexend.ttf",
+    "JetBrainsMono Nerd Font": "JetBrainsMonoNerdFont-Regular.ttf",
+    "Material Symbols Outlined": "MaterialSymbolsOutlined-Regular.ttf",
+}
+FONTS = ["Noto Sans CJK"]
 
 
 def version_of(cmd):
@@ -56,25 +62,33 @@ def check_commands(names, required):
 
 
 def check_fonts():
+    missing = []
+    fonts_dir = os.path.join(SHELL_DIR, "assets", "fonts")
+    for family, filename in EMBEDDED_FONTS.items():
+        path = os.path.join(fonts_dir, filename)
+        if os.path.isfile(path) and os.path.getsize(path) > 10000:
+            print(f"  ok      fonte {family} (embutida)")
+        else:
+            print(f"  FALTA   fonte {family} (assets/fonts/{filename})")
+            missing.append(family)
     fc = shutil.which("fc-list")
     if not fc:
-        print("  ?       fc-list ausente; fontes nao verificadas")
-        return []
+        print("  ?       fc-list ausente; fonte CJK nao verificada")
+        return missing
     try:
         listing = subprocess.run([fc], capture_output=True, text=True,
                                  timeout=10).stdout
     except Exception:
         listing = ""
-    missing = []
     for font in FONTS:
         found = font.lower() in listing.lower()
         print(f"  {'ok     ' if found else 'FALTA  '} fonte {font}")
         if not found:
             missing.append(font)
     if missing:
-        print("          sem Geist/JetBrainsMono/Material Symbols a "
-              "interface degrada (icones viram caixinha); ver "
-              "DEPENDENCIES.md, secao Fontes")
+        print("          fonte embutida faltando = icones viram "
+              "caixinha; sem Noto Sans CJK o japones/mandarim vira "
+              "tofu; ver DEPENDENCIES.md, secao Fontes")
     return missing
 
 

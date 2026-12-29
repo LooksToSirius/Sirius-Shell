@@ -45,6 +45,20 @@ check_deps() {
         command -v "$cmd" >/dev/null 2>&1 || optional="$optional $cmd"
     done
     [ -z "$optional" ] || say "Opcionais ausentes (recursos degradam sozinhos):$optional"
+    # Fontes da interface/ícones viajam embutidas (assets/fonts);
+    # sem elas os ícones viram caixinha em distro sem os pacotes.
+    fonts_missing=""
+    for f in Lexend.ttf JetBrainsMonoNerdFont-Regular.ttf \
+             JetBrainsMonoNerdFont-Bold.ttf \
+             MaterialSymbolsOutlined-Regular.ttf; do
+        [ -f "$SRC/assets/fonts/$f" ] || fonts_missing="$fonts_missing $f"
+    done
+    if [ -n "$fonts_missing" ]; then
+        say "ATENCAO: fontes embutidas faltando no pacote:$fonts_missing"
+        say "Sem elas os icones podem virar caixinha; ver assets/fonts/README.md."
+    else
+        say "Fontes embutidas presentes (Lexend, JetBrainsMono Nerd, Material Symbols)."
+    fi
 }
 
 if [ "$UNINSTALL" = 1 ]; then

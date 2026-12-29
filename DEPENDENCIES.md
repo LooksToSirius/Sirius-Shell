@@ -29,14 +29,24 @@ compilado contra a mesma versão de Qt instalada**. Se o log mostrar
 esse aviso, recompile/reinstale o Quickshell antes de culpar a Sirius.
 O `scripts/doctor.py` imprime as versões encontradas para conferir.
 
-## Fontes (sem elas a interface degrada, não quebra)
+## Fontes (embutidas — não precisa instalar)
+
+Lexend (interface), JetBrainsMono Nerd Font (ícones/mono) e
+Material Symbols Outlined viajam em `assets/fonts/` com as
+licenças junto (OFL 1.1 / Apache-2.0, redistribuição permitida)
+e são carregadas via `FontLoader` no `shell.qml`. Em distro sem
+os pacotes (Fedora/Debian) a interface nasce certa mesmo assim;
+instalar pelo gerenciador de pacotes só ajuda terminal/outros
+apps. Origem, licenças e o aviso de modificação da Material
+Symbols: `assets/fonts/README.md`. O `doctor.py` confere os
+arquivos embutidos.
 
 | Fonte | Uso | Sem ela |
 |---|---|---|
-| Geist | interface (padrão `fontFamily`) | cai para a fonte do sistema |
-| JetBrainsMono Nerd Font | ícones da shell (glifos) e terminal | ícones viram caixinha |
-| Material Symbols | ícones em algumas superfícies | ícones viram caixinha |
-| Noto Sans CJK JP/SC | japonês e mandarim da interface | CJK vira tofu |
+| Lexend (embutida) | interface (padrão `fontFamily`) | cai para a fonte do sistema |
+| JetBrainsMono Nerd Font (embutida) | ícones da shell (glifos) e mono | ícones viram caixinha |
+| Material Symbols Outlined (embutida) | ícones Material | ícones viram caixinha |
+| Noto Sans CJK JP/SC (sistema) | japonês e mandarim da interface | CJK vira tofu |
 
 ## Opcionais (cada recurso degrada sozinho sem a sua)
 
@@ -67,12 +77,10 @@ sudo pacman -S hyprland quickshell matugen cava ffmpeg pipewire grim wl-clipboar
   ttf-jetbrains-mono-nerd noto-fonts-cjk python
 ```
 
-Geist e Material Symbols podem não estar nos repositórios oficiais.
-Sem Geist a interface cai para a fonte do sistema; sem JetBrainsMono
-Nerd Font/Material Symbols os ícones viram caixinha — é a degradação
-mais visível da primeira execução, então instale as fontes antes de
-julgar a cara da shell. A Geist também pode ser baixada depois, pelo
-catálogo em Configurações → Fonte, mas isso não resolve os ícones. O `install.sh` da Sirius **não**
+As fontes da interface e dos ícones já vêm embutidas (seção
+Fontes acima); `ttf-jetbrains-mono-nerd` no comando é só pro
+terminal/outros apps. Geist/Inter/Space Grotesk são alternativas
+opcionais do catálogo em Configurações → Fonte. O `install.sh` da Sirius **não**
 instala pacote de sistema nem pede senha: ele só verifica e lista o
 que falta. Rode `python3 scripts/doctor.py` depois de instalar para
 conferir versões, fontes e serviços.
