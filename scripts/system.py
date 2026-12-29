@@ -250,10 +250,71 @@ def pipewire(rate, quantum):
     run("pw-metadata", "-n", "settings", "0", "clock.force-quantum", str(int(quantum)))
     print("pipewire", rate, quantum, "(rate vale no proximo login do PipeWire)")
 
+def detect_monitor_output():
+    """Saida real do monitor: env explicita > settings > hyprctl.
+
+    Sem Hyprland respondendo, cai para HDMI-A-1 (comportamento antigo)
+    em vez de quebrar; o nome e validado para nao injetar Lua.
+    """
+    for candidate in (os.environ.get("SIRIUS_MONITOR_OUTPUT"),
+                      cfg().get("sysMonitorOutput")):
+        if candidate and re.fullmatch(r"[A-Za-z0-9._-]+", str(candidate)):
+            return str(candidate)
+    try:
+        monitors = json.loads(run("hyprctl", "monitors", "-j").stdout or "[]")
+    except Exception:
+        monitors = []  # sem hyprctl/sessao: fallback abaixo
+    names = [m.get("name") for m in monitors
+             if isinstance(m, dict) and m.get("name")
+             and re.fullmatch(r"[A-Za-z0-9._-]+", str(m["name"]))]
+    focused = [m["name"] for m in monitors
+               if isinstance(m, dict) and m.get("focused")
+               and m.get("name") in names]
+    if focused:
+        return focused[0]
+    if names:
+        return names[0]
+    return "HDMI-A-1"
+
 def monitor(mode, scale, transform):
-    lua = ('hl.monitor({ output = "HDMI-A-1", mode = "%s", position = "0x0", '
-           'scale = %s, transform = %d })' % (mode, scale, int(transform)))
-    print(run("hyprctl", "eval", lua).stdout.strip())
+    # Valores validados: settings/UI nao injetam Lua arbitrario.
+    if not re.fullmatch(r"(\d+x\d+@[\d.]+|preferred|highres|highrr)",
+                        str(mode)):
+        mode = "preferred"
+    try:
+        scale = float(scale)
+    except Exception:
+        scale = 1.0
+    scale = max(0.5, min(3.0, scale))
+    try:
+        transform = int(transform)
+    except Exception:
+        transform = 0
+    transform = transform if 0 <= transform <= 7 else 0
+    output = detect_monitor_output()
+    lua = ('hl.monitor({ output = "%s", mode = "%s", position = "0x0", '
+           'scale = %s, transform = %d })' % (output, mode, scale, transform))
+    # Persiste entre reboots pelo caminho gerenciado existente: arquivo
+    # proprio requerido pelo windowrules.lua, igual ao sirius-managed.
+    managed = os.path.join(HYPR_DIR, "sirius-monitor.lua")
+    backup(managed)
+    os.makedirs(HYPR_DIR, exist_ok=True)
+    open(managed, "w").write(
+        "-- Gerado pela Sirius Shell (Configuracoes > Tela). Nao editar a mao.\n"
+        + lua + "\n")
+    wr = os.path.join(HYPR_DIR, "windowrules.lua")
+    if os.path.exists(wr):
+        txt = open(wr).read()
+        if "sirius-monitor" not in txt:
+            backup(wr)
+            open(wr, "a").write(
+                '\n-- Sirius Shell: monitor persistido\n'
+                'require("sirius-monitor")\n')
+    try:
+        print(run("hyprctl", "eval", lua).stdout.strip())
+    except Exception:
+        print("hyprctl indisponivel; monitor so persistido")
+    print("monitor", output, mode, scale, transform)
 
 def nightlight(on, temp):
     run("pkill", "hyprsunset")
@@ -297,6 +358,7 @@ def info():
         "pluginPaths": [p for p in ["~/.vst3", "~/.lv2", "~/.clap", "~/Músicas/Plugins"]
                         if os.path.isdir(os.path.expanduser(p))],
         "sink": out("pactl", "get-default-sink"),
+        "monitorOutput": detect_monitor_output(),
         "browsers": {bid: any(shutil.which(b) or os.path.exists(
             os.path.join(HOME, ".local/bin", b)) for b in bins)
             for bid, bins in {"firefox": ["firefox"],

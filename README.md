@@ -1,6 +1,6 @@
 # Sirius Shell
 
-Shell do Rafael em Quickshell/QML. Barra em cápsulas no topo, menu
+Shell em Quickshell/QML. Barra em cápsulas no topo, menu
 central único, launcher, dock, analisador, notificações, lock e painel Moon.
 
 ## Arquitetura (ecossistema)
@@ -179,14 +179,23 @@ A Sirius é a shell principal e única: autostart em
 launcher Super+Space, overview Super+Tab. O Noctalia foi removido por
 completo (processo, configs e pacote) a pedido do Rafael, sem backup.
 
-## Rodando
+## Instalação (beta fechada)
 
-Requer Quickshell, Hyprland, matugen, cava e ffmpeg (LUFS/true peak).
-Clone em `~/.config/quickshell/sirius-shell` e rode:
+Dependências e versões testadas: [`DEPENDENCIES.md`](DEPENDENCIES.md).
+Guia do convidado, limites conhecidos e feedback:
+[`docs/BETA.md`](docs/BETA.md).
 
 ```sh
+./install.sh --dry-run   # mostra o que faria
+./install.sh             # instala em ~/.config/quickshell/sirius-shell
+python3 scripts/doctor.py
 qs -n -c sirius-shell
 ```
+
+O instalador é idempotente e reversível: guarda backup da instalação
+anterior, preserva o `config/settings.json` de quem já usa, não pede
+senha e não instala pacote do sistema (só lista o que falta).
+Desinstalar e restaurar o backup: `./install.sh --uninstall`.
 
 `config/settings.json` é estado vivo (preferências, atalhos, wallpaper)
 e **não é versionado** — a shell cria com os padrões na primeira

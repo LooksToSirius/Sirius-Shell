@@ -11,3 +11,7 @@ __pycache__/
 config/settings.json.lock
 config/settings.json.corrupt-*
 config/settings.json.tmp-*
+# pacote do convidado: nada de backup, estado ou segredo
+.sirius-install-backup
+*.sirius-backup-*/
+*.sirius-uninstalled-*/

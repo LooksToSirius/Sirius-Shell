@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Doctor da Sirius Shell: diagnostico legivel, sem corrigir nada.
+
+Checa dependencias obrigatorias e opcionais, versoes, fontes, sessao
+Hyprland, settings.json valido e instancia unica da shell. Com --fix,
+cria apenas os diretorios de estado que faltam (nada alem disso).
+Saida 0 se o obrigatorio esta presente, 1 se falta algo obrigatorio.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SETTINGS = os.path.join(SHELL_DIR, "config", "settings.json")
+STATE_DIR = os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"),
+    "sirius-shell")
+
+REQUIRED = ["Hyprland", "qs", "matugen", "cava", "ffmpeg", "pw-record",
+            "python3"]
+OPTIONAL = ["nmcli", "brightnessctl", "hyprsunset", "zenity", "curl",
+            "pywalfox", "spicetify", "bluetoothctl", "wl-copy", "kitty"]
+FONTS = ["Geist", "JetBrainsMono Nerd Font", "Material Symbols",
+         "Noto Sans CJK"]
+
+
+def version_of(cmd):
+    for flag in ("--version", "-version", "version"):
+        try:
+            out = subprocess.run([cmd, flag], capture_output=True,
+                                 text=True, timeout=5)
+        except Exception:
+            return ""
+        text = (out.stdout or out.stderr or "").strip().splitlines()
+        if text and out.returncode == 0:
+            return text[0][:100]
+    return ""
+
+
+def check_commands(names, required):
+    missing = []
+    for name in names:
+        path = shutil.which(name)
+        if path:
+            ver = version_of(name)
+            print(f"  ok      {name}" + (f" — {ver}" if ver else ""))
+        else:
+            print(f"  FALTA   {name}")
+            if required:
+                missing.append(name)
+    return missing
+
+
+def check_fonts():
+    fc = shutil.which("fc-list")
+    if not fc:
+        print("  ?       fc-list ausente; fontes nao verificadas")
+        return
+    try:
+        listing = subprocess.run([fc], capture_output=True, text=True,
+                                 timeout=10).stdout
+    except Exception:
+        listing = ""
+    for font in FONTS:
+        found = font.lower() in listing.lower()
+        print(f"  {'ok     ' if found else 'FALTA  '} fonte {font}")
+
+
+def check_settings():
+    if not os.path.exists(SETTINGS):
+        print("  ok      settings.json ausente (primeira execucao nasce "
+              "em ingles, com boas-vindas)")
+        return
+    try:
+        data = json.load(open(SETTINGS, encoding="utf-8"))
+    except Exception as exc:
+        print(f"  ERRO    settings.json invalido: {exc}")
+        return
+    print(f"  ok      settings.json valido ({len(data)} chaves, "
+          f"idioma={data.get('language', 'en')}, "
+          f"welcomeDone={data.get('welcomeDone', False)})")
+
+
+def check_session_and_instance():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        print("  ok      sessao Hyprland detectada")
+    else:
+        print("  aviso   sem HYPRLAND_INSTANCE_SIGNATURE "
+              "(fora de uma sessao Hyprland?)")
+    try:
+        out = subprocess.run(["pgrep", "-fc", "qs.*sirius-shell"],
+                             capture_output=True, text=True,
+                             timeout=5).stdout.strip()
+        count = int(out or 0)
+    except Exception:
+        count = -1
+    if count == 1:
+        print("  ok      uma instancia da Sirius rodando")
+    elif count == 0:
+        print("  aviso   nenhuma instancia da Sirius rodando "
+              "(suba com: qs -n -c sirius-shell)")
+    elif count > 1:
+        print(f"  ERRO    {count} instancias da Sirius rodando; "
+              "mate as extras, uma so deve viver")
+    else:
+        print("  ?       nao deu para contar instancias (pgrep)")
+
+
+def main():
+    fix = "--fix" in sys.argv[1:]
+    print("Sirius Shell — doctor")
+    print(f"Shell: {SHELL_DIR}")
+    print("Dependencias obrigatorias:")
+    missing = check_commands(REQUIRED, required=True)
+    print("Dependencias opcionais:")
+    check_commands(OPTIONAL, required=False)
+    print("Fontes:")
+    check_fonts()
+    print("Configuracao e sessao:")
+    check_settings()
+    check_session_and_instance()
+    print("Nota Qt/Quickshell: o Quickshell precisa ter sido compilado "
+          "contra a mesma versao de Qt instalada; se o log avisar de "
+          "crash provavel por desencontro de Qt, reinstale o "
+          "Quickshell (ver DEPENDENCIES.md).")
+    if fix:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        print(f"--fix: diretorio de estado garantido em {STATE_DIR}")
+    if missing:
+        print("Resultado: faltam dependencias obrigatorias: "
+              + ", ".join(missing))
+        return 1
+    print("Resultado: obrigatorio presente.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
