@@ -4,4 +4,4 @@ singleton Caffeine 1.0 Caffeine.qml
 singleton Spectrum 1.0 Spectrum.qml
 singleton Locks 1.0 Locks.qml
 singleton PlayerState 1.0 PlayerState.qml
-singleton Player 1.0 Player.qml
+singleton PlayerService 1.0 PlayerService.qml

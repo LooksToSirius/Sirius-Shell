@@ -40,7 +40,7 @@ PanelWindow {
     signal menuRequested()
     readonly property bool open: Services.PlayerState.open
     readonly property bool stageMode: Services.PlayerState.stage
-    readonly property var player: Services.Player.player
+    readonly property var player: Services.PlayerService.player
     property var levels: []
     property real lufsM: -70
     property real lufsI: -70
@@ -48,14 +48,14 @@ PanelWindow {
     property real corr: 0
     property bool awake: true
     property int lyricTick: 0
-    readonly property var lyrics: Services.Player.lyrics.map(
+    readonly property var lyrics: Services.PlayerService.lyrics.map(
         function (l) { return { time: l.t, text: l.text } })
     readonly property int currentLyric: lyricTick >= 0
-        ? Services.Player.currentLyricIndex() : -1
-    readonly property var queue: Services.Player.history
+        ? Services.PlayerService.currentLyricIndex() : -1
+    readonly property var queue: Services.PlayerService.history
     property bool liked: false
     readonly property bool likeSupported: true
-    Connections { target: Services.Player
+    Connections { target: Services.PlayerService
         function onLikeResult(ok) { root.liked = ok } }
     property string sideTab: "letra"   // letra | fila
     signal lyricClicked(int index)
@@ -113,7 +113,7 @@ PanelWindow {
     Shortcut { sequence: "Escape"; enabled: root.open
         onActivated: root.close() }
     Shortcut { sequence: "Space"; enabled: root.open
-        onActivated: Services.Player.toggle() }
+        onActivated: Services.PlayerService.toggle() }
     Shortcut { sequence: "F"; enabled: root.open
         onActivated: Services.PlayerState.toggleStage() }
     IpcHandler { target: "sirius-player"
@@ -284,7 +284,7 @@ PanelWindow {
                     PlayerButton { glyph: "\uf004"
                         active: root.liked
                         enabledBtn: root.likeSupported
-                        onTapped: { root.likeToggled(); Services.Player.likeSpotify() } }
+                        onTapped: { root.likeToggled(); Services.PlayerService.likeSpotify() } }
                 }
             }
             // Coluna direita: respiro do palco + letra/fila.
@@ -294,13 +294,13 @@ PanelWindow {
                 Item { Layout.preferredHeight: root.stageMode
                     ? parent.height * 0.52 : 216 }
                 RowLayout { spacing: Design.space8
-                    visible: Services.Player.players.length > 1
-                    Repeater { model: Services.Player.players
+                    visible: Services.PlayerService.players.length > 1
+                    Repeater { model: Services.PlayerService.players
                         SiriusChip { required property var modelData
                             required property int index
                             text: modelData.identity || ("Player " + (index + 1))
-                            selected: Services.Player.playerIdx === index
-                            onTapped: Services.Player.selectPlayer(index) } } }
+                            selected: Services.PlayerService.playerIdx === index
+                            onTapped: Services.PlayerService.selectPlayer(index) } } }
                 RowLayout { spacing: Design.space8
                     SiriusChip { text: I18n.tr("Letra")
                         selected: root.sideTab === "letra"
@@ -341,7 +341,7 @@ PanelWindow {
                             easing.type: Motion.easeOut } }
                         MouseArea { anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { root.lyricClicked(index); Services.Player.seekTo(modelData.time) } }
+                            onClicked: { root.lyricClicked(index); Services.PlayerService.seekTo(modelData.time) } }
                     }
                     SiriusEmptyState { anchors.centerIn: parent
                         glyph: "\uf001"
