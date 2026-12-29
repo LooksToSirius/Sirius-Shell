@@ -8,6 +8,11 @@
 #
 # Alternativas explicitas (outra IA, nao a Muse):
 #   - API compativel com OpenAI (endpoint + modelo + chave)
+#   - OpenCode (modelos gratuitos dele, com a persona da Moon). Honesto:
+#     os gratuitos sao por tempo limitado, tem limite diario, alguns
+#     coletam dados pra treino e a documentacao oficial diz que eles
+#     exigem o app OpenCode -- este cliente externo pode ser recusado.
+#     Nao ha promessa de que funcione; o erro diz isso sem rodeio.
 #   - Comando local (recebe a mensagem no stdin, responde no stdout)
 #
 # Historico persistido em ~/.local/state/sirius-shell/moon/history.jsonl
@@ -27,8 +32,8 @@
 #   moon.py history                 # {"messages": [...]}
 #   moon.py status                  # backend efetivo, fila, faltas, etc.
 #   moon.py doctor                  # diagnostico seguro, sem enviar chat
-#   moon.py set-key                 # chave no stdin, salva 0600
-#   moon.py clear-key               # remove a chave salva
+#   moon.py set-key [--opencode]    # chave no stdin, salva 0600
+#   moon.py clear-key [--opencode]  # remove a chave salva
 #   moon.py clear                   # limpa historico e fila
 import fcntl
 import json
@@ -58,9 +63,16 @@ DEFAULTS = {
     "moonApiEndpoint": "https://api.openai.com/v1",
     "moonApiModel": "",
     "moonApiKeyFile": "~/.config/sirius-shell/moon.key",
+    "moonOpencodeModel": "deepseek-v4.1-flash-free",
     "moonCommand": "",
     "moonSystemPrompt": "",
 }
+
+# OpenCode: endpoint fixo (OpenAI-compativel) e chave propria do usuario
+# (env OPENCODE_API_KEY ou arquivo 0600 fora do repo/settings.json).
+OPENCODE_CHAT_URL = "https://opencode.ai/inference/openai/v1/chat/completions"
+OPENCODE_MODELS_URL = "https://opencode.ai/inference/v1/models"
+OPENCODE_KEY_FILE = "~/.config/sirius-shell/opencode.key"
 
 DEFAULT_SYSTEM = (
     "Você é a Moon, assistente do Rafael dentro da Sirius Shell, a shell "
@@ -146,6 +158,24 @@ def api_key(cfg):
         return ""
 
 
+def opencode_key_path():
+    return os.path.expanduser(OPENCODE_KEY_FILE)
+
+
+def opencode_key():
+    if os.environ.get("OPENCODE_API_KEY"):
+        return os.environ["OPENCODE_API_KEY"].strip()
+    try:
+        with open(opencode_key_path(), encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def opencode_model(cfg):
+    return str(cfg.get("moonOpencodeModel") or "").strip()
+
+
 def missing_for(cfg, backend):
     missing = []
     if backend == "api":
@@ -155,6 +185,11 @@ def missing_for(cfg, backend):
             missing.append("model")
         if not api_key(cfg):
             missing.append("key")
+    elif backend == "opencode":
+        if not opencode_model(cfg):
+            missing.append("model")
+        if not opencode_key():
+            missing.append("key")
     elif backend == "command":
         if not str(cfg.get("moonCommand") or "").strip():
             missing.append("command")
@@ -163,9 +198,10 @@ def missing_for(cfg, backend):
 
 def backend_of(cfg):
     mode = str(cfg.get("moonBackend") or "bridge").strip()
-    if mode in ("bridge", "api", "command"):
+    if mode in ("bridge", "api", "opencode", "command"):
         return mode
     # "auto" legado: API completa, depois comando, depois ponte Muse.
+    # OpenCode nunca entra no auto: so por escolha explicita.
     if not missing_for(cfg, "api"):
         return "api"
     if not missing_for(cfg, "command"):
@@ -217,9 +253,21 @@ def status_data(cfg=None):
         "ready": not missing,
         "missing": missing,
         "isClaude": backend == "bridge",
-        "answersNow": backend in ("api", "command") and not missing,
+        "answersNow": backend in ("api", "opencode", "command")
+                      and not missing,
         "apiConfigured": not missing_for(cfg, "api"),
         "apiMissing": missing_for(cfg, "api"),
+        "opencodeConfigured": not missing_for(cfg, "opencode"),
+        "opencodeMissing": missing_for(cfg, "opencode"),
+        "opencodeModel": opencode_model(cfg),
+        "opencodeKeyPresent": bool(opencode_key()),
+        "opencodeKeyFile": OPENCODE_KEY_FILE,
+        "opencode": {
+            "model": opencode_model(cfg),
+            "keyPresent": bool(opencode_key()),
+            "keyFile": OPENCODE_KEY_FILE,
+            "endpoint": OPENCODE_CHAT_URL,
+        },
         "commandConfigured": not missing_for(cfg, "command"),
         "model": str(cfg.get("moonApiModel") or ""),
         "endpoint": str(cfg.get("moonApiEndpoint") or ""),
@@ -240,14 +288,29 @@ def status_data(cfg=None):
     }
 
 
-def call_api(cfg, history):
-    endpoint = str(cfg["moonApiEndpoint"]).rstrip("/")
+def chat_messages(cfg, history):
+    # Persona da Moon como system (a mesma nos backends de outra IA).
     system = cfg.get("moonSystemPrompt") or DEFAULT_SYSTEM
     msgs = [{"role": "system", "content": system}]
     for m in history[-20:]:
         if m.get("role") in ("user", "assistant"):
             msgs.append({"role": m["role"], "content": m["text"]})
-    body = json.dumps({"model": cfg["moonApiModel"], "messages": msgs,
+    return msgs
+
+
+def chat_content(data):
+    content = data["choices"][0]["message"]["content"]
+    if isinstance(content, list):
+        content = "".join(
+            str(part.get("text") or "") if isinstance(part, dict) else str(part)
+            for part in content)
+    return str(content).strip()
+
+
+def call_api(cfg, history):
+    endpoint = str(cfg["moonApiEndpoint"]).rstrip("/")
+    body = json.dumps({"model": cfg["moonApiModel"],
+                       "messages": chat_messages(cfg, history),
                        "temperature": 0.7}).encode()
     req = urllib.request.Request(
         endpoint + "/chat/completions", data=body, method="POST",
@@ -255,12 +318,23 @@ def call_api(cfg, history):
                  "Authorization": "Bearer " + api_key(cfg)})
     with urllib.request.urlopen(req, timeout=120) as r:
         data = json.load(r)
-    content = data["choices"][0]["message"]["content"]
-    if isinstance(content, list):
-        content = "".join(
-            str(part.get("text") or "") if isinstance(part, dict) else str(part)
-            for part in content)
-    return str(content).strip()
+    return chat_content(data)
+
+
+def call_opencode(cfg, history):
+    # Endpoint fixo do OpenCode; modelo e chave sao do usuario. Se o
+    # gratuito recusar cliente externo, o erro sobe e quem chama traduz
+    # pelo codigo -- nada de fingir que respondeu.
+    body = json.dumps({"model": opencode_model(cfg),
+                       "messages": chat_messages(cfg, history),
+                       "temperature": 0.7}).encode()
+    req = urllib.request.Request(
+        OPENCODE_CHAT_URL, data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Authorization": "Bearer " + opencode_key()})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        data = json.load(r)
+    return chat_content(data)
 
 
 def call_command(cfg, text, msg_id=""):
@@ -273,7 +347,49 @@ def call_command(cfg, text, msg_id=""):
     return p.stdout.strip()
 
 
-def error_code(exc):
+OPENCODE_ERRORS = {
+    "opencode-limit": "Limite diário do OpenCode atingido. "
+                      "Tenta amanhã ou volta pra ponte comigo em Configurar.",
+    "opencode-auth": "Chave do OpenCode inválida. "
+                     "Confere a chave em Configurar.",
+    "opencode-refused": "O OpenCode recusou o modelo gratuito fora do "
+                        "app dele, como a documentação avisa. Volta pra "
+                        "ponte comigo ou usa um modelo pago em Configurar.",
+    "opencode-network": "Sem conexão com o OpenCode. "
+                        "Confere a internet e tenta de novo.",
+    "opencode-model-not-found": "Esse modelo não está na lista atual "
+                                "do OpenCode. Troca o modelo e testa "
+                                "de novo.",
+}
+
+
+def _http_body(exc):
+    try:
+        raw = exc.read()
+    except Exception:
+        return ""
+    if isinstance(raw, bytes):
+        return raw.decode("utf-8", "replace")[:2000]
+    return str(raw or "")[:2000]
+
+
+def error_code(exc, backend=""):
+    if backend == "opencode":
+        if isinstance(exc, urllib.error.HTTPError):
+            body = _http_body(exc)
+            if exc.code == 429 or "FreeUsageLimitError" in body:
+                return "opencode-limit"
+            if exc.code == 401:
+                return "opencode-auth"
+            if exc.code == 403 or "require OpenCode" in body \
+                    or "requires OpenCode" in body \
+                    or "Free-tier" in body:
+                return "opencode-refused"
+            return "opencode-http"
+        if isinstance(exc, (urllib.error.URLError, TimeoutError,
+                            ConnectionError)):
+            return "opencode-network"
+        return "opencode-error"
     if isinstance(exc, urllib.error.HTTPError):
         if exc.code in (401, 403):
             return "api-auth"
@@ -317,14 +433,20 @@ def cmd_send(text):
                          ensure_ascii=False))
         return
     try:
-        reply = (call_api(cfg, history) if backend == "api"
-                 else call_command(cfg, text, msg["id"]))
+        if backend == "api":
+            reply = call_api(cfg, history)
+        elif backend == "opencode":
+            reply = call_opencode(cfg, history)
+        else:
+            reply = call_command(cfg, text, msg["id"])
         if not reply:
             raise RuntimeError("resposta vazia")
     except Exception as e:
+        code = error_code(e, backend)
+        error = OPENCODE_ERRORS.get(code) if backend == "opencode" else None
         print(json.dumps({"ok": False, "status": "error", "id": msg["id"],
-                          "backend": backend, "code": error_code(e),
-                          "error": str(e)[:300]},
+                          "backend": backend, "code": code,
+                          "error": error or str(e)[:300]},
                          ensure_ascii=False))
         return
     with Locked():
@@ -433,6 +555,32 @@ def cmd_doctor():
             except Exception as e:
                 check("api", False, str(e)[:240])
                 status["code"] = error_code(e)
+    elif backend == "opencode":
+        # So confere chave + lista de modelos (GET): nao envia chat,
+        # nao gasta o limite diario e nao prova que o gratuito aceita
+        # este cliente -- a UI diz isso.
+        for item in ("model", "key"):
+            check(item, item not in status["missing"])
+        if not status["missing"]:
+            req = urllib.request.Request(
+                OPENCODE_MODELS_URL, method="GET",
+                headers={"Authorization": "Bearer " + opencode_key()})
+            try:
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    data = json.load(r)
+                models = [str(m.get("id") or "")
+                          for m in (data.get("data") or [])
+                          if isinstance(m, dict)]
+                check("opencode", True, OPENCODE_MODELS_URL)
+                if models:
+                    available = opencode_model(cfg) in models
+                    check("model-available", available,
+                          opencode_model(cfg))
+                    if not available:
+                        status["code"] = "opencode-model-not-found"
+            except Exception as e:
+                check("opencode", False, str(e)[:240])
+                status["code"] = error_code(e, "opencode")
     elif backend == "command":
         command = str(cfg.get("moonCommand") or "").strip()
         check("command", bool(command), command)
@@ -450,13 +598,7 @@ def cmd_doctor():
     print(json.dumps(status, ensure_ascii=False))
 
 
-def cmd_set_key(text):
-    key = text.strip()
-    if not key:
-        print(json.dumps({"ok": False, "code": "empty-key"}))
-        return
-    cfg = load_settings()
-    path = key_path(cfg)
+def write_key_file(path, key):
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, mode=0o700, exist_ok=True)
@@ -470,12 +612,40 @@ def cmd_set_key(text):
     finally:
         os.close(fd)
     os.chmod(path, 0o600)
+
+
+def cmd_set_key(text, opencode=False):
+    key = text.strip()
+    if not key:
+        print(json.dumps({"ok": False, "code": "empty-key"}))
+        return
+    if opencode:
+        write_key_file(opencode_key_path(), key)
+        print(json.dumps({"ok": True, "backend": "opencode",
+                          "keyPresent": True,
+                          "opencodeKeyPresent": True,
+                          "keyFile": OPENCODE_KEY_FILE},
+                         ensure_ascii=False))
+        return
+    cfg = load_settings()
+    write_key_file(key_path(cfg), key)
     print(json.dumps({"ok": True, "keyPresent": True,
                       "keyFile": cfg.get("moonApiKeyFile")},
                      ensure_ascii=False))
 
 
-def cmd_clear_key():
+def cmd_clear_key(opencode=False):
+    if opencode:
+        try:
+            os.remove(opencode_key_path())
+        except FileNotFoundError:
+            pass
+        present = bool(opencode_key())
+        print(json.dumps({"ok": True, "backend": "opencode",
+                          "keyPresent": present,
+                          "opencodeKeyPresent": present},
+                         ensure_ascii=False))
+        return
     cfg = load_settings()
     try:
         os.remove(key_path(cfg))
@@ -520,9 +690,9 @@ def main(argv):
     elif cmd == "doctor" or cmd == "test":
         cmd_doctor()
     elif cmd == "set-key":
-        cmd_set_key(sys.stdin.read())
+        cmd_set_key(sys.stdin.read(), opencode="--opencode" in argv[2:])
     elif cmd == "clear-key":
-        cmd_clear_key()
+        cmd_clear_key(opencode="--opencode" in argv[2:])
     elif cmd == "clear":
         with Locked():
             open(HISTORY, "w").close()

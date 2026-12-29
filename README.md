@@ -124,6 +124,12 @@ O painel Moon tem conversa e configuração guiada no mesmo lugar
 - **Outra IA por API** — serviço compatível com OpenAI, resposta na
   hora. Não é a Muse. A chave é salva fora do repositório, em arquivo
   protegido (0600), nunca no `settings.json`.
+- **OpenCode (gratuito)** — modelos gratuitos do OpenCode com a persona
+  da Moon; não é a Muse. São por tempo limitado, têm limite diário,
+  alguns coletam dados pra treino e a documentação oficial diz que os
+  gratuitos exigem o app OpenCode, então este cliente externo pode ser
+  recusado — sem promessa de que funcione. A chave própria fica em
+  arquivo protegido (0600) fora do repositório.
 - **Outra IA no PC** — comando local (ex.: Ollama). Também não é a Muse.
 
 `scripts/moon.py status|doctor` mostra o estado honesto (pronto, o que

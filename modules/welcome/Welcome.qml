@@ -714,6 +714,8 @@ PanelWindow {
                             SummaryRow { label: "Moon"
                                 value: Config.moonBackend === "api"
                                     ? I18n.tr("Outra IA por API")
+                                    : Config.moonBackend === "opencode"
+                                        ? I18n.tr("OpenCode (gratuito)")
                                     : Config.moonBackend === "command"
                                         ? I18n.tr("Outra IA no teu PC")
                                         : I18n.tr("Moon (Muse) pela ponte") } } }

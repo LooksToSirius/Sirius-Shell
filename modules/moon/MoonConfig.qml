@@ -52,6 +52,8 @@ ColumnLayout {
                 : I18n.tr("Ponte comigo ativa · sou eu, a Muse")
         if (missing.length > 0)
             return I18n.tr("Falta configurar: ") + missingText(missing)
+        if (backend === "opencode")
+            return I18n.tr("OpenCode pronto · outro modelo, pode ser recusado")
         if (backend === "api")
             return I18n.tr("API pronta · outra IA, resposta na hora")
         if (backend === "command")
@@ -64,22 +66,39 @@ ColumnLayout {
         testMessage = ""
         doctorProc.running = true
     }
-    function saveKey(text) {
+    function saveKey(text, opencode) {
         const key = (text || "").trim()
         if (key === "" || keyBusy) return
         keyBusy = true
-        keyProc.command = ["python3", script, "set-key"]
+        keyProc.command = opencode
+            ? ["python3", script, "set-key", "--opencode"]
+            : ["python3", script, "set-key"]
         keyProc.pendingText = key
         keyProc.stdinEnabled = true
         keyProc.running = true
     }
-    function clearKey() {
+    function clearKey(opencode) {
         if (keyBusy) return
         keyBusy = true
-        keyProc.command = ["python3", script, "clear-key"]
+        keyProc.command = opencode
+            ? ["python3", script, "clear-key", "--opencode"]
+            : ["python3", script, "clear-key"]
         keyProc.pendingText = ""
         keyProc.stdinEnabled = false
         keyProc.running = true
+    }
+    function opencodeErrorText(code) {
+        if (code === "opencode-limit")
+            return I18n.tr("Limite diário do OpenCode atingido. Tenta amanhã ou volta pra ponte comigo em Configurar.")
+        if (code === "opencode-auth")
+            return I18n.tr("Chave do OpenCode inválida. Confere a chave em Configurar.")
+        if (code === "opencode-refused")
+            return I18n.tr("O OpenCode recusou o modelo gratuito fora do app dele, como a documentação avisa. Volta pra ponte comigo ou usa um modelo pago em Configurar.")
+        if (code === "opencode-network")
+            return I18n.tr("Sem conexão com o OpenCode. Confere a internet e tenta de novo.")
+        if (code === "opencode-model-not-found")
+            return I18n.tr("Esse modelo não está na lista atual do OpenCode. Troca o modelo e testa de novo.")
+        return ""
     }
 
     Component.onCompleted: refresh()
@@ -104,8 +123,12 @@ ColumnLayout {
                 root.testOk = !!r.ok
                 if (r.ok && r.backend === "bridge")
                     root.testMessage = I18n.tr("Ponte pronta. Escreve pra mim na conversa; eu acordo e respondo aqui.")
+                else if (r.ok && r.backend === "opencode")
+                    root.testMessage = I18n.tr("Chave e modelo conferem. Isso não garante resposta: o gratuito pode ser recusado fora do app OpenCode.")
                 else if (r.ok)
                     root.testMessage = I18n.tr("Teste passou. Já dá pra conversar.")
+                else if (root.opencodeErrorText(r.code) !== "")
+                    root.testMessage = root.opencodeErrorText(r.code)
                 else if ((r.missing || []).length > 0)
                     root.testMessage = I18n.tr("Ainda falta: ") + root.missingText(r.missing)
                 else
@@ -299,6 +322,11 @@ ColumnLayout {
         desc: I18n.tr("Resposta na hora, mas não sou eu. Precisa de endereço, modelo e chave de um serviço compatível com OpenAI.")
     }
     BackendCard {
+        backendId: "opencode"; glyph: "\uf121"
+        title: I18n.tr("OpenCode (gratuito)")
+        desc: I18n.tr("Resposta na hora com os modelos gratuitos do OpenCode — mas não sou eu: é outro modelo com a minha persona, e pode ser recusado fora do app OpenCode.")
+    }
+    BackendCard {
         backendId: "command"; glyph: "\uf120"
         title: I18n.tr("Outra IA no teu PC")
         desc: I18n.tr("Um programa local responde, como o Ollama. Também não sou eu; depende do modelo instalado.")
@@ -357,6 +385,65 @@ ColumnLayout {
                         visible: !!root.status.keyPresent
                         enabledBtn: !root.keyBusy
                         onTapped: root.clearKey() }
+                }
+            }
+
+            ColumnLayout { visible: root.backend === "opencode"
+                Layout.fillWidth: true; spacing: Design.space12
+                Label { text: I18n.tr("OpenCode (gratuito)")
+                    font.pixelSize: Design.textBodyLg; font.weight: Design.weightStrong }
+                Label { text: I18n.tr("Modelo")
+                    font.pixelSize: Design.textBodyLg; font.weight: Design.weightLabel }
+                Flow { Layout.fillWidth: true; spacing: Design.space8
+                    Repeater {
+                        model: ["deepseek-v4.1-flash-free", "big-pickle",
+                                "hy4-flash-free", "mimo-v2.6-flash-free",
+                                "nemotron-3.5-lightning-free",
+                                "nemotron-3.5-super-vl-free",
+                                "tidepool-alpha-free", "iceman-free",
+                                "flint-v1.1-free"]
+                        SiriusChip { required property string modelData
+                            text: modelData
+                            selected: Config.moonOpencodeModel === modelData
+                            onTapped: {
+                                Config.set("moonOpencodeModel", modelData)
+                                root.refresh()
+                            } }
+                    }
+                }
+                Field { title: I18n.tr("Ou escreve outro modelo")
+                    value: Config.moonOpencodeModel
+                    placeholder: "deepseek-v4.1-flash-free"
+                    help: I18n.tr("Gratuitos hoje, por tempo limitado: deepseek-v4.1-flash-free (padrão, zero-retention, sem treino), big-pickle, muse-ember-1.1-free, tidepool-alpha-free, iceman-free, flint-v1.1-free, hy4-flash-free, mimo-v2.6-flash-free, nemotron-3.5-lightning-free, nemotron-3.5-super-vl-free. O muse-ember-1.1-free usa outra rota (responses), que este painel não usa. A lista muda; confere no OpenCode.")
+                    onEdited: v => { Config.set("moonOpencodeModel", v); root.refresh() } }
+                Field { id: opencodeKeyField
+                    title: I18n.tr("Chave do OpenCode")
+                    value: ""
+                    password: true
+                    placeholder: root.status.opencodeKeyPresent
+                        ? I18n.tr("Chave salva — cola outra pra trocar")
+                        : I18n.tr("Cola a chave aqui")
+                    help: I18n.tr("Cria a chave na tua conta do OpenCode e cola aqui. Ela fica só num arquivo protegido do teu PC, nunca nas configurações nem no GitHub.")
+                    onEdited: v => { root.saveKey(v, true); opencodeKeyField.currentText = "" } }
+                RowLayout { spacing: Design.space8
+                    ActionButton { text: root.status.opencodeKeyPresent
+                            ? I18n.tr("Trocar chave") : I18n.tr("Salvar chave")
+                        primary: true; enabledBtn: !root.keyBusy
+                        onTapped: { root.saveKey(opencodeKeyField.currentText, true); opencodeKeyField.currentText = "" } }
+                    ActionButton { text: I18n.tr("Remover chave")
+                        visible: !!root.status.opencodeKeyPresent
+                        enabledBtn: !root.keyBusy
+                        onTapped: root.clearKey(true) }
+                }
+                Rectangle { Layout.fillWidth: true
+                    implicitHeight: opencodeWarn.implicitHeight + 24
+                    radius: Design.radiusMd; color: Design.surface2
+                    Label { id: opencodeWarn
+                        anchors.fill: parent; anchors.margins: Design.space12
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: Design.textSmall; color: Design.ink
+                        lineHeight: Design.lineHeightBody
+                        text: I18n.tr("Sem rodeio: os modelos gratuitos são por tempo limitado, têm limite diário e a documentação oficial diz que eles exigem o app OpenCode — este painel é um cliente externo e pode ser recusado. Alguns gratuitos coletam dados pra treino. E não é a Moon/Muse: é outro modelo respondendo com a persona dela.") }
                 }
             }
 

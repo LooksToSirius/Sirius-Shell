@@ -68,6 +68,7 @@ PanelWindow {
         if (!ready) return I18n.tr("Precisa configurar")
         if (queued) return I18n.tr("Mensagem na fila")
         if (backend === "bridge") return I18n.tr("Tô por aqui")
+        if (backend === "opencode") return I18n.tr("OpenCode (gratuito)")
         if (backend === "api") return I18n.tr("Outra IA por API")
         if (backend === "command") return I18n.tr("Outra IA no teu PC")
         return I18n.tr("Tô por aqui")
@@ -137,6 +138,14 @@ PanelWindow {
                 root.pendingId = ""
             } else if (r.code === "incomplete") {
                 root.errorMsg = I18n.tr("Ainda falta configurar. Abre a aba Configurar que está explicado passo a passo.")
+            } else if (r.code === "opencode-limit") {
+                root.errorMsg = I18n.tr("Limite diário do OpenCode atingido. Tenta amanhã ou volta pra ponte comigo em Configurar.")
+            } else if (r.code === "opencode-auth") {
+                root.errorMsg = I18n.tr("Chave do OpenCode inválida. Confere a chave em Configurar.")
+            } else if (r.code === "opencode-refused") {
+                root.errorMsg = I18n.tr("O OpenCode recusou o modelo gratuito fora do app dele, como a documentação avisa. Volta pra ponte comigo ou usa um modelo pago em Configurar.")
+            } else if (r.code === "opencode-network") {
+                root.errorMsg = I18n.tr("Sem conexão com o OpenCode. Confere a internet e tenta de novo.")
             } else {
                 root.errorMsg = I18n.tr("Não consegui responder agora. Tenta de novo ou confere em Configurar.")
             }
