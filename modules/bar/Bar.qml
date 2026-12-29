@@ -269,7 +269,7 @@ PanelWindow {
                             color: active ? Theme.onPrimaryColor : Design.muted
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                             font.family: Config.fontFamily; font.pixelSize: 11; font.bold: active }
-                        MouseArea { anchors.fill: parent; onClicked: Hyprland.dispatch("workspace " + wsId) } } } } }
+                        MouseArea { anchors.fill: parent; onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsId + " })") } } } } }
             Capsule { objectName: "appname"
                 visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
                 Label { font.pixelSize: 12; font.bold: Config.barStyle === "macos"

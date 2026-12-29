@@ -67,7 +67,7 @@ PanelWindow {
                         Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: 12
                             color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? Theme.background : Design.ink }
                         MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
-                            onClicked: { Hyprland.dispatch("workspace " + (index + 1)); root.open = false } } } } }
+                            onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })"); root.open = false } } } } }
             GridLayout {
                 columns: 4; columnSpacing: 16; rowSpacing: 16
                 Layout.fillWidth: true; Layout.fillHeight: true
