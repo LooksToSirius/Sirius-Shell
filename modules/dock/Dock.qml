@@ -396,6 +396,7 @@ PanelWindow {
         // Acrilico da Base: brilho superior + hairline no topo
         Rectangle {
             anchors.fill: parent
+            radius: parent.radius
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(1,1,1,0.07) }
                 GradientStop { position: 0.5; color: Qt.rgba(1,1,1,0.02) }
