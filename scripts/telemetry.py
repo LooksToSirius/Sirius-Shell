@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Telemetria da Sirius: uma linha JSON por segundo, so com a aba aberta.
+
+Uso: telemetry.py stream   (a shell mata o processo ao fechar a aba)
+
+Tudo de fonte real: /proc/stat (CPU total e por nucleo, delta entre
+ticks), cpufreq, /proc/meminfo, /proc/net/dev + rota padrao,
+/proc/diskstats + statvfs da raiz, hwmon, /proc/loadavg, /proc/uptime.
+Sem fonte, o campo vai null -- a UI mostra indisponivel, nunca inventa.
+"""
+import json
+import os
+import sys
+import time
+
+
+def read_stat():
+    """{'cpu': (idle,total), 'cpu0': (...), ...} de /proc/stat."""
+    out = {}
+    try:
+        with open("/proc/stat") as f:
+            for line in f:
+                if not line.startswith("cpu"):
+                    break
+                p = line.split()
+                vals = [int(x) for x in p[1:]]
+                idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+                out[p[0]] = (idle, sum(vals))
+    except OSError:
+        pass
+    return out
+
+
+def pct_delta(prev, cur):
+    if not prev or not cur:
+        return None
+    dt = cur[1] - prev[1]
+    if dt <= 0:
+        return None
+    v = 100.0 * (1 - (cur[0] - prev[0]) / dt)
+    return round(max(0.0, min(100.0, v)), 1)
+
+
+def read_freq_mhz():
+    """Frequencia media dos nucleos em MHz, ou None sem cpufreq."""
+    vals = []
+    base = "/sys/devices/system/cpu"
+    try:
+        for name in sorted(os.listdir(base)):
+            if not (name.startswith("cpu") and name[3:].isdigit()):
+                continue
+            for leaf in ("cpufreq/scaling_cur_freq", "cpufreq/cpuinfo_cur_freq"):
+                try:
+                    with open(os.path.join(base, name, leaf)) as f:
+                        vals.append(int(f.read().strip()) / 1000.0)
+                    break
+                except (OSError, ValueError):
+                    continue
+    except OSError:
+        return None
+    return round(sum(vals) / len(vals)) if vals else None
+
+
+def read_mem():
+    want = {"MemTotal", "MemAvailable", "MemFree", "Cached", "Buffers",
+            "SwapTotal", "SwapFree", "Shmem", "SReclaimable"}
+    m = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, _, rest = line.partition(":")
+                if k in want:
+                    m[k] = int(rest.split()[0]) * 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    if not m.get("MemTotal"):
+        return None
+    total = m["MemTotal"]
+    avail = m.get("MemAvailable", m.get("MemFree", 0))
+    used = total - avail
+    # Cache exibido = Cached + SReclaimable - Shmem (como o free -h).
+    cache = max(0, m.get("Cached", 0) + m.get("SReclaimable", 0)
+                - m.get("Shmem", 0))
+    swap_total = m.get("SwapTotal", 0)
+    return {
+        "total": total, "used": used, "available": avail,
+        "free": m.get("MemFree", 0), "cache": cache,
+        "buffers": m.get("Buffers", 0),
+        "pct": round(100.0 * used / total, 1),
+        "swap_total": swap_total,
+        "swap_used": swap_total - m.get("SwapFree", 0),
+    }
+
+
+def default_iface():
+    best = None
+    try:
+        with open("/proc/net/route") as f:
+            next(f, None)
+            for line in f:
+                p = line.split()
+                if len(p) >= 8 and p[1] == "00000000" and p[0] != "lo":
+                    metric = int(p[6])
+                    if best is None or metric < best[1]:
+                        best = (p[0], metric)
+    except (OSError, ValueError):
+        pass
+    return best[0] if best else None
+
+
+def read_net():
+    """{iface: (rx_bytes, tx_bytes)} sem loopback."""
+    out = {}
+    try:
+        with open("/proc/net/dev") as f:
+            for line in f:
+                if ":" not in line:
+                    continue
+                name, rest = line.split(":", 1)
+                name = name.strip()
+                if name == "lo":
+                    continue
+                p = rest.split()
+                out[name] = (int(p[0]), int(p[8]))
+    except (OSError, ValueError, IndexError):
+        pass
+    return out
+
+
+def root_device():
+    try:
+        with open("/proc/mounts") as f:
+            for line in f:
+                p = line.split()
+                if len(p) >= 2 and p[1] == "/" and p[0].startswith("/dev/"):
+                    return os.path.basename(p[0])
+    except OSError:
+        pass
+    return None
+
+
+def disk_candidates(dev):
+    """Particao -> disco pai, para casar com /proc/diskstats."""
+    if not dev:
+        return []
+    cands = [dev]
+    if dev.startswith(("nvme", "mmcblk")) and "p" in dev:
+        cands.append(dev.rsplit("p", 1)[0])
+    else:
+        stripped = dev.rstrip("0123456789")
+        if stripped and stripped != dev:
+            cands.append(stripped)
+    return cands
+
+
+def read_diskstats():
+    """{dev: (sectores_lidos, sectores_escritos)}."""
+    out = {}
+    try:
+        with open("/proc/diskstats") as f:
+            for line in f:
+                p = line.split()
+                if len(p) >= 10:
+                    out[p[2]] = (int(p[5]), int(p[9]))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def read_disk(prev, dt):
+    try:
+        st = os.statvfs("/")
+        total = st.f_blocks * st.f_frsize
+        free = st.f_bavail * st.f_frsize
+        used = total - st.f_bfree * st.f_frsize
+    except OSError:
+        return None, prev
+    dev = root_device()
+    stats = read_diskstats()
+    cur = None
+    name = dev
+    for cand in disk_candidates(dev):
+        if cand in stats:
+            cur = stats[cand]
+            name = cand
+            break
+    read_bps = write_bps = None
+    if prev and cur and dt > 0:
+        # Setor do diskstats e sempre 512 bytes.
+        read_bps = max(0, int((cur[0] - prev[0]) * 512 / dt))
+        write_bps = max(0, int((cur[1] - prev[1]) * 512 / dt))
+    return {
+        "device": name, "total": total, "used": used, "free": free,
+        "pct": round(100.0 * used / total, 1) if total else None,
+        "read_bps": read_bps, "write_bps": write_bps,
+    }, cur
+
+
+def read_temps():
+    out = []
+    base = "/sys/class/hwmon"
+    try:
+        hwmons = sorted(os.listdir(base))
+    except OSError:
+        return out
+    for hw in hwmons:
+        d = os.path.join(base, hw)
+        try:
+            with open(os.path.join(d, "name")) as f:
+                chip = f.read().strip()
+        except OSError:
+            chip = hw
+        try:
+            files = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for fn in files:
+            if not (fn.startswith("temp") and fn.endswith("_input")):
+                continue
+            try:
+                with open(os.path.join(d, fn)) as f:
+                    milli = int(f.read().strip())
+            except (OSError, ValueError):
+                continue
+            celsius = milli / 1000.0
+            if not (-50 <= celsius <= 150):
+                continue
+            label = ""
+            try:
+                with open(os.path.join(d, fn.replace("_input", "_label"))) as f:
+                    label = f.read().strip()
+            except OSError:
+                pass
+            out.append({"name": label or chip,
+                        "celsius": round(celsius, 1)})
+            if len(out) >= 8:
+                return out
+    return out
+
+
+def read_gpu():
+    try:
+        for card in sorted(os.listdir("/sys/class/drm")):
+            p = f"/sys/class/drm/{card}/device/gpu_busy_percent"
+            if os.path.exists(p):
+                with open(p) as f:
+                    return int(f.read().strip())
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def read_load():
+    try:
+        with open("/proc/loadavg") as f:
+            p = f.read().split()
+        running, threads = p[3].split("/")
+        return {"load": [float(p[0]), float(p[1]), float(p[2])],
+                "running": int(running), "threads": int(threads)}
+    except (OSError, ValueError, IndexError):
+        return {"load": None, "running": None, "threads": None}
+
+
+def count_processes():
+    try:
+        return sum(1 for n in os.listdir("/proc") if n.isdigit())
+    except OSError:
+        return None
+
+
+def read_uptime():
+    try:
+        with open("/proc/uptime") as f:
+            return int(float(f.read().split()[0]))
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def snapshot(prev, dt):
+    stat = read_stat()
+    cores = []
+    for name in sorted((k for k in stat if k != "cpu"),
+                       key=lambda k: int(k[3:])):
+        cores.append(pct_delta(prev.get("stat", {}).get(name), stat[name]))
+    net = read_net()
+    iface = default_iface()
+    if iface not in net:
+        iface = max(net, key=lambda k: net[k][0] + net[k][1]) if net else None
+    net_out = None
+    if iface:
+        rx, tx = net[iface]
+        prev_net = prev.get("net")
+        down = up = None
+        if prev_net and prev.get("iface") == iface and dt > 0:
+            down = max(0, int((rx - prev_net[0]) / dt))
+            up = max(0, int((tx - prev_net[1]) / dt))
+        net_out = {"iface": iface, "down_bps": down, "up_bps": up,
+                   "rx_total": rx, "tx_total": tx}
+    disk, disk_cur = read_disk(prev.get("disk"), dt)
+    load = read_load()
+    data = {
+        "cpu": pct_delta(prev.get("stat", {}).get("cpu"), stat.get("cpu")),
+        "cores": cores,
+        "freq_mhz": read_freq_mhz(),
+        "mem": read_mem(),
+        "gpu": read_gpu(),
+        "net": net_out,
+        "disk": disk,
+        "temps": read_temps(),
+        "load": load["load"], "running": load["running"],
+        "threads": load["threads"],
+        "processes": count_processes(),
+        "uptime": read_uptime(),
+        "kernel": os.uname().sysname + " " + os.uname().release,
+    }
+    state = {"stat": stat, "net": net.get(iface) if iface else None,
+             "iface": iface, "disk": disk_cur}
+    return data, state
+
+
+def stream():
+    prev, last = {}, None
+    while True:
+        now = time.monotonic()
+        dt = now - last if last else 0
+        data, prev = snapshot(prev, dt)
+        last = now
+        sys.stdout.write(json.dumps(data) + "\n")
+        sys.stdout.flush()
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "stream":
+        try:
+            stream()
+        except (BrokenPipeError, KeyboardInterrupt):
+            pass
+    else:
+        print(__doc__.strip())

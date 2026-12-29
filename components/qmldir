@@ -4,3 +4,5 @@ Label 1.0 Label.qml
 CloseButton 1.0 CloseButton.qml
 OutsideCatcher 1.0 OutsideCatcher.qml
 SiriusActionRow 1.0 SiriusActionRow.qml
+MeterRow 1.0 MeterRow.qml
+Sparkline 1.0 Sparkline.qml

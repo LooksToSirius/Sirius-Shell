@@ -20,7 +20,7 @@ PanelWindow {
     property bool enteredOnce: false
     onOpenChanged: {
         if (open) enteredOnce = true
-        else { root.sysPrevIdle = -1; root.sysPrevTotal = -1; root.sysData = "" }
+        else { root.tele = null; root.cpuHist = []; root.ramHist = [] }
     }
     property string tab: "home"
     property int tabDir: 1
@@ -121,23 +121,19 @@ PanelWindow {
     property string wifiError: ""
     property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
-    property string sysData: ""; property string batData: ""; property string clipData: ""
-    // Contadores crus da leitura anterior de /proc/stat: CPU% e o delta
-    // entre ticks de 1s, sem dormir dentro do processo de leitura.
-    property real sysPrevIdle: -1; property real sysPrevTotal: -1
+    property string batData: ""; property string clipData: ""
+    // Telemetria ao vivo (scripts/telemetry.py stream, 1 linha JSON/s,
+    // so com a aba Sistema aberta). Historico de 60s p/ os graficos.
+    property var tele: null
+    property var cpuHist: []
+    property var ramHist: []
     property string weatherData: ""; property int brightness: -2; property bool night: false
     property int calOffset: 0
-    function refreshSys() { if (!sysProc.running) sysProc.running = true }
     function refresh() {
         wifiStateProc.running = true; btStateProc.running = true; briProc.running = true; nightProc.running = true
         if (tab === "network") wifiProc.running = true
         if (tab === "bluetooth") btProc.running = true
-        if (tab === "system") {
-            refreshSys()
-            // Primeira leitura nao tem delta: segunda amostra curta pra
-            // CPU aparecer em ~350ms em vez de esperar o tick de 1s.
-            if (sysPrevTotal < 0) sysKick.restart()
-        }
+
         if (tab === "battery") batProc.running = true
         if (tab === "clipboard") clipProc.running = true
         if (tab === "weather" && Config.weatherCity.trim() !== ""
@@ -145,7 +141,6 @@ PanelWindow {
             weatherProc.running = true
     }
     onTabChanged: {
-        if (tab !== "system") { sysPrevIdle = -1; sysPrevTotal = -1 }
         const ids = tabs.map(t => t.id)
         for (const sec of settingsContent.sections) ids.push("cfg:" + sec.id)
         tabDir = ids.indexOf(tab) >= ids.indexOf(prevTab) ? 1 : -1
@@ -162,24 +157,24 @@ PanelWindow {
     Process { id: btProc
         command: ["sh", "-c", "bluetoothctl devices Paired; echo ---; bluetoothctl devices Connected; echo ---; bluetoothctl devices"]
         stdout: StdioCollector { onStreamFinished: root.btList = text.trim() } }
-    Process { id: sysProc
-        // Leitura instantanea: imprime contadores crus (idle+iowait e
-        // total de /proc/stat) e o QML calcula CPU% pelo delta entre
-        // ticks. RAM/GPU/uptime/kernel ja vem prontos, como antes.
-        command: ["sh", "-c", "awk 'NR==1{print \"RAW\", $5+$6, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%% (%.1f/%.1f GiB)\\n\",(t-a)/t*100,(t-a)/1048576,t/1048576}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); echo \"GPU ${g:-n/d}%\"; uptime -p; uname -sr"]
-        stdout: StdioCollector { onStreamFinished: {
-            const lines = text.trim().split("\n")
-            const raw = (lines[0] || "").split(" ")
-            if (raw[0] === "RAW" && raw.length >= 3) {
-                const idle = Number(raw[1]); const total = Number(raw[2])
-                const dt = total - root.sysPrevTotal
-                lines[0] = (root.sysPrevTotal >= 0 && dt > 0)
-                    ? "CPU " + Math.round(Math.max(0, Math.min(100,
-                        100 * (1 - (idle - root.sysPrevIdle) / dt)))) + "%"
-                    : "CPU —"
-                root.sysPrevIdle = idle; root.sysPrevTotal = total
-            }
-            root.sysData = lines.join("\n")
+    Process { id: teleProc
+        // Nasce ao abrir a aba Sistema, morre ao sair/fechar: nada
+        // coletando atras, maquina e um PS4.
+        running: root.open && root.tab === "system"
+        command: ["python3", Quickshell.shellDir + "/scripts/telemetry.py", "stream"]
+        stdout: SplitParser { onRead: data => {
+            try {
+                const d = JSON.parse(data)
+                root.tele = d
+                if (d.cpu !== null && d.cpu !== undefined) {
+                    const h = root.cpuHist.slice(-59); h.push(d.cpu)
+                    root.cpuHist = h
+                }
+                if (d.mem) {
+                    const h = root.ramHist.slice(-59); h.push(d.mem.pct)
+                    root.ramHist = h
+                }
+            } catch (e) {}
         } } }
     Process { id: batProc
         command: ["sh", "-c", "upower -d 2>/dev/null | awk '/^Device:/{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state; dev=$2;model=\"\";pct=\"\";state=\"\"} /model:/{sub(/.*model:[ ]*/,\"\");model=$0} /percentage:/{pct=$2} /state:/{state=$2} END{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state}'"]
@@ -261,13 +256,6 @@ PanelWindow {
         wifiConnectProc.running = true
     }
     Timer { id: refreshTimer; interval: 900; onTriggered: root.refresh() }
-    // Sistema ao vivo: 1 tick/s so com painel aberto na aba Sistema.
-    // Fechou ou trocou de aba, para -- nada rodando atras, maquina e PS4.
-    Timer { interval: 1000; repeat: true
-        running: root.open && root.tab === "system"
-        onTriggered: root.refreshSys() }
-    Timer { id: sysKick; interval: 350
-        onTriggered: if (root.open && root.tab === "system") root.refreshSys() }
     Timer { id: scanTimer; interval: 8500; onTriggered: btProc.running = true }
     Timer { interval: 1000; running: root.open && root.tab === "media"; repeat: true
         onTriggered: if (root.player) root.player.positionChanged() }
@@ -499,6 +487,8 @@ PanelWindow {
                     Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
         }
     }
+    // Grafico de historico (60s): Canvas enxuto, redesenha a 1 Hz
+    // quando o historico muda. Escala fixa 0-100, sem maquiagem.
     component InfoRow: RowLayout {
         property string label: ""; property string value: ""
         Layout.fillWidth: true; spacing: 12
@@ -913,30 +903,144 @@ PanelWindow {
                                         onTapped: root.tab = "cfg:tema" }
                                 }
                             }
-                            // SISTEMA
+                            // SISTEMA: telemetria ao vivo (1 Hz, so com
+                            // a aba aberta; sem botao Atualizar, o
+                            // stream e o relogio)
                             ColumnLayout { visible: root.tab === "system"; spacing: 14; Layout.fillWidth: true
                                 RowLayout { spacing: 10; Layout.fillWidth: true
                                     StatTile { glyph: "\uf2db"; label: "CPU"
-                                        value: root.sysPct("CPU") >= 0 ? root.sysPct("CPU") + "%" : "—"
-                                        pct: root.sysPct("CPU") }
+                                        value: root.fmtPct(root.tele ? root.tele.cpu : null)
+                                        pct: root.tele && root.tele.cpu !== null ? root.tele.cpu : -1 }
                                     StatTile { glyph: "\uf1c0"; label: "RAM"
-                                        value: root.sysPct("RAM") >= 0 ? root.sysPct("RAM") + "%" : "—"
-                                        pct: root.sysPct("RAM") }
+                                        value: root.fmtPct(root.tele && root.tele.mem ? root.tele.mem.pct : null)
+                                        pct: root.tele && root.tele.mem ? root.tele.mem.pct : -1 }
                                     StatTile { glyph: "\uf108"; label: "GPU"
-                                        value: root.sysPct("GPU") >= 0 ? root.sysPct("GPU") + "%" : "n/d"
-                                        pct: root.sysPct("GPU") }
+                                        value: root.tele && root.tele.gpu !== null && root.tele.gpu !== undefined
+                                            ? root.tele.gpu + "%" : I18n.tr("indisponível")
+                                        pct: root.tele && root.tele.gpu !== null && root.tele.gpu !== undefined ? root.tele.gpu : -1 }
+                                }
+                                SectionLabel { text: I18n.tr("HISTÓRICO (60S)") }
+                                Card {
+                                    RowLayout { Layout.fillWidth: true
+                                        Label { text: "CPU"; font.pixelSize: 11; font.weight: Font.DemiBold
+                                            color: root.muted; Layout.fillWidth: true }
+                                        Label { text: I18n.tr("Pico") + " " + root.histPeak(root.cpuHist)
+                                            font.pixelSize: 11; color: root.muted } }
+                                    Sparkline { values: root.cpuHist }
+                                    RowLayout { Layout.fillWidth: true
+                                        Label { text: "RAM"; font.pixelSize: 11; font.weight: Font.DemiBold
+                                            color: root.muted; Layout.fillWidth: true }
+                                        Label { text: I18n.tr("Pico") + " " + root.histPeak(root.ramHist)
+                                            font.pixelSize: 11; color: root.muted } }
+                                    Sparkline { values: root.ramHist
+                                        lineColor: Theme.secondary }
+                                }
+                                SectionLabel { text: I18n.tr("NÚCLEOS") }
+                                Card {
+                                    Label { visible: !root.tele || !root.tele.cores || root.tele.cores.length === 0
+                                        text: I18n.tr("indisponível"); font.pixelSize: 12; color: root.muted }
+                                    GridLayout { columns: 2; columnSpacing: 22; rowSpacing: 7
+                                        Layout.fillWidth: true
+                                        visible: !!(root.tele && root.tele.cores && root.tele.cores.length > 0)
+                                        Repeater { model: root.tele && root.tele.cores ? root.tele.cores : []
+                                            MeterRow { required property var modelData
+                                                required property int index
+                                                label: "CPU" + index
+                                                pct: modelData === null ? -1 : modelData
+                                                value: root.fmtPct(modelData) } } }
+                                    InfoRow { visible: !!(root.tele && root.tele.freq_mhz)
+                                        label: I18n.tr("Frequência média")
+                                        value: root.tele && root.tele.freq_mhz
+                                            ? (root.tele.freq_mhz >= 1000
+                                                ? (root.tele.freq_mhz / 1000).toFixed(2) + " GHz"
+                                                : root.tele.freq_mhz + " MHz") : "—" }
+                                }
+                                SectionLabel { text: I18n.tr("MEMÓRIA") }
+                                Card {
+                                    MeterRow { label: I18n.tr("Usada")
+                                        pct: root.tele && root.tele.mem ? root.tele.mem.pct : -1
+                                        value: root.tele && root.tele.mem
+                                            ? root.fmtBytes(root.tele.mem.used) + " / " + root.fmtBytes(root.tele.mem.total) : "—" }
+                                    InfoRow { label: "Cache"
+                                        value: root.tele && root.tele.mem ? root.fmtBytes(root.tele.mem.cache) : "—" }
+                                    Divider {}
+                                    InfoRow { label: "Buffers"
+                                        value: root.tele && root.tele.mem ? root.fmtBytes(root.tele.mem.buffers) : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Disponível")
+                                        value: root.tele && root.tele.mem ? root.fmtBytes(root.tele.mem.available) : "—" }
+                                    Divider {}
+                                    InfoRow { label: "Swap / zram"
+                                        value: root.tele && root.tele.mem && root.tele.mem.swap_total > 0
+                                            ? root.fmtBytes(root.tele.mem.swap_used) + " / " + root.fmtBytes(root.tele.mem.swap_total)
+                                            : I18n.tr("indisponível") }
+                                }
+                                SectionLabel { text: I18n.tr("REDE") }
+                                Card {
+                                    InfoRow { label: I18n.tr("Interface")
+                                        value: root.tele && root.tele.net ? root.tele.net.iface : I18n.tr("indisponível") }
+                                    Divider {}
+                                    InfoRow { label: "↓ Download"
+                                        value: root.tele && root.tele.net ? root.fmtRate(root.tele.net.down_bps) : "—" }
+                                    Divider {}
+                                    InfoRow { label: "↑ Upload"
+                                        value: root.tele && root.tele.net ? root.fmtRate(root.tele.net.up_bps) : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Total recebido")
+                                        value: root.tele && root.tele.net ? root.fmtBytes(root.tele.net.rx_total) : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Total enviado")
+                                        value: root.tele && root.tele.net ? root.fmtBytes(root.tele.net.tx_total) : "—" }
+                                }
+                                SectionLabel { text: I18n.tr("DISCO") }
+                                Card {
+                                    MeterRow { label: root.tele && root.tele.disk && root.tele.disk.device
+                                            ? root.tele.disk.device : "/"
+                                        pct: root.tele && root.tele.disk ? root.tele.disk.pct : -1
+                                        value: root.tele && root.tele.disk
+                                            ? root.fmtBytes(root.tele.disk.used) + " / " + root.fmtBytes(root.tele.disk.total) : "—" }
+                                    InfoRow { label: I18n.tr("Leitura")
+                                        value: root.tele && root.tele.disk ? root.fmtRate(root.tele.disk.read_bps) : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Escrita")
+                                        value: root.tele && root.tele.disk ? root.fmtRate(root.tele.disk.write_bps) : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Livre")
+                                        value: root.tele && root.tele.disk ? root.fmtBytes(root.tele.disk.free) : "—" }
+                                }
+                                SectionLabel { text: I18n.tr("SENSORES") }
+                                Card {
+                                    Label { visible: !root.tele || !root.tele.temps || root.tele.temps.length === 0
+                                        text: I18n.tr("Nenhum sensor de temperatura exposto nesta máquina.")
+                                        font.pixelSize: 12; color: root.muted
+                                        wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                    Repeater { model: root.tele && root.tele.temps ? root.tele.temps : []
+                                        ColumnLayout { required property var modelData
+                                            required property int index
+                                            Layout.fillWidth: true; spacing: 12
+                                            Divider { visible: index > 0 }
+                                            InfoRow { label: modelData.name
+                                                value: modelData.celsius.toFixed(1) + " °C" } } }
                                 }
                                 SectionLabel { text: I18n.tr("DETALHES") }
                                 Card {
-                                    InfoRow { label: I18n.tr("Memória"); value: root.sysDetail("RAM") }
+                                    InfoRow { label: I18n.tr("Carga média")
+                                        value: root.tele && root.tele.load
+                                            ? root.tele.load.map(v => v.toFixed(2)).join("  ") : "—" }
                                     Divider {}
-                                    InfoRow { label: I18n.tr("Tempo ligado"); value: root.sysLine(3) }
+                                    InfoRow { label: I18n.tr("Processos")
+                                        value: root.tele && root.tele.processes !== null && root.tele.processes !== undefined
+                                            ? String(root.tele.processes) : "—" }
                                     Divider {}
-                                    InfoRow { label: I18n.tr("Kernel"); value: root.sysLine(4) }
-                                }
-                                ListCard {
-                                    RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar")
-                                        onTapped: root.refreshSys() }
+                                    InfoRow { label: "Threads"
+                                        value: root.tele && root.tele.threads !== null && root.tele.threads !== undefined
+                                            ? root.tele.running + " " + I18n.tr("rodando") + " / " + root.tele.threads : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Tempo ligado")
+                                        value: root.tele ? root.fmtUptime(root.tele.uptime) : "—" }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Kernel")
+                                        value: root.tele ? root.tele.kernel : "—" }
                                 }
                             }
                             // REDE
@@ -1338,30 +1442,28 @@ PanelWindow {
                            connected: connected.includes(d.mac) })
         return out
     }
-    function sysLine(i) {
-        if (sysData === "") return "—"
-        const lines = sysData.split("\n")
-        return lines[i] || "—"
+    function fmtBytes(n) {
+        if (n === null || n === undefined) return "—"
+        const u = ["B", "KiB", "MiB", "GiB", "TiB"]
+        let v = n, i = 0
+        while (v >= 1024 && i < u.length - 1) { v /= 1024; i++ }
+        return (i === 0 ? Math.round(v) : v.toFixed(v >= 100 ? 0 : 1)) + " " + u[i]
     }
-    function sysPct(prefix) {
-        if (sysData === "") return -1
-        for (const line of sysData.split("\n")) {
-            if (line.startsWith(prefix)) {
-                const m = line.match(/(\d+)%/)
-                return m ? parseInt(m[1]) : -1
-            }
-        }
-        return -1
+    function fmtRate(n) {
+        return (n === null || n === undefined) ? "—" : fmtBytes(n) + "/s"
     }
-    function sysDetail(prefix) {
-        if (sysData === "") return "—"
-        for (const line of sysData.split("\n")) {
-            if (line.startsWith(prefix)) {
-                const m = line.match(/\((.*)\)/)
-                return m ? m[1] : line
-            }
-        }
-        return "—"
+    function fmtPct(v) {
+        return (v === null || v === undefined) ? "—" : Math.round(v) + "%"
+    }
+    function fmtUptime(sec) {
+        if (sec === null || sec === undefined) return "—"
+        const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600)
+        const m = Math.floor(sec % 3600 / 60)
+        return (d > 0 ? d + "d " : "") + h + "h " + (m < 10 ? "0" : "") + m + "m"
+    }
+    function histPeak(hist) {
+        if (!hist || hist.length === 0) return "—"
+        return Math.round(Math.max.apply(null, hist)) + "%"
     }
     function weatherFields() { return weatherData.split("|") }
     function weatherTemp() {
