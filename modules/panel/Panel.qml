@@ -18,7 +18,10 @@ PanelWindow {
     id: root
     property bool open: false
     property bool enteredOnce: false
-    onOpenChanged: if (open) enteredOnce = true
+    onOpenChanged: {
+        if (open) enteredOnce = true
+        else { root.sysPrevIdle = -1; root.sysPrevTotal = -1; root.sysData = "" }
+    }
     property string tab: "home"
     property int tabDir: 1
     property string prevTab: "home"
@@ -119,13 +122,22 @@ PanelWindow {
     property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
     property string sysData: ""; property string batData: ""; property string clipData: ""
+    // Contadores crus da leitura anterior de /proc/stat: CPU% e o delta
+    // entre ticks de 1s, sem dormir dentro do processo de leitura.
+    property real sysPrevIdle: -1; property real sysPrevTotal: -1
     property string weatherData: ""; property int brightness: -2; property bool night: false
     property int calOffset: 0
+    function refreshSys() { if (!sysProc.running) sysProc.running = true }
     function refresh() {
         wifiStateProc.running = true; btStateProc.running = true; briProc.running = true; nightProc.running = true
         if (tab === "network") wifiProc.running = true
         if (tab === "bluetooth") btProc.running = true
-        if (tab === "system") sysProc.running = true
+        if (tab === "system") {
+            refreshSys()
+            // Primeira leitura nao tem delta: segunda amostra curta pra
+            // CPU aparecer em ~350ms em vez de esperar o tick de 1s.
+            if (sysPrevTotal < 0) sysKick.restart()
+        }
         if (tab === "battery") batProc.running = true
         if (tab === "clipboard") clipProc.running = true
         if (tab === "weather" && Config.weatherCity.trim() !== ""
@@ -133,6 +145,7 @@ PanelWindow {
             weatherProc.running = true
     }
     onTabChanged: {
+        if (tab !== "system") { sysPrevIdle = -1; sysPrevTotal = -1 }
         const ids = tabs.map(t => t.id)
         for (const sec of settingsContent.sections) ids.push("cfg:" + sec.id)
         tabDir = ids.indexOf(tab) >= ids.indexOf(prevTab) ? 1 : -1
@@ -150,8 +163,24 @@ PanelWindow {
         command: ["sh", "-c", "bluetoothctl devices Paired; echo ---; bluetoothctl devices Connected; echo ---; bluetoothctl devices"]
         stdout: StdioCollector { onStreamFinished: root.btList = text.trim() } }
     Process { id: sysProc
-        command: ["sh", "-c", "a=$(awk 'NR==1{print $2+$4, $2+$3+$4+$5+$6+$7+$8}' /proc/stat); sleep 0.25; b=$(awk 'NR==1{print $2+$4, $2+$3+$4+$5+$6+$7+$8}' /proc/stat); set -- $a; u1=$1; t1=$2; set -- $b; awk -v du=$(($1-u1)) -v dt=$(($2-t1)) 'BEGIN{printf \"CPU %.0f%%\\n\", (dt>0?du/dt*100:0)}'; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%% (%.1f/%.1f GiB)\\n\",(t-a)/t*100,(t-a)/1048576,t/1048576}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); echo \"GPU ${g:-n/d}%\"; uptime -p; uname -sr"]
-        stdout: StdioCollector { onStreamFinished: root.sysData = text.trim() } }
+        // Leitura instantanea: imprime contadores crus (idle+iowait e
+        // total de /proc/stat) e o QML calcula CPU% pelo delta entre
+        // ticks. RAM/GPU/uptime/kernel ja vem prontos, como antes.
+        command: ["sh", "-c", "awk 'NR==1{print \"RAW\", $5+$6, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%% (%.1f/%.1f GiB)\\n\",(t-a)/t*100,(t-a)/1048576,t/1048576}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); echo \"GPU ${g:-n/d}%\"; uptime -p; uname -sr"]
+        stdout: StdioCollector { onStreamFinished: {
+            const lines = text.trim().split("\n")
+            const raw = (lines[0] || "").split(" ")
+            if (raw[0] === "RAW" && raw.length >= 3) {
+                const idle = Number(raw[1]); const total = Number(raw[2])
+                const dt = total - root.sysPrevTotal
+                lines[0] = (root.sysPrevTotal >= 0 && dt > 0)
+                    ? "CPU " + Math.round(Math.max(0, Math.min(100,
+                        100 * (1 - (idle - root.sysPrevIdle) / dt)))) + "%"
+                    : "CPU —"
+                root.sysPrevIdle = idle; root.sysPrevTotal = total
+            }
+            root.sysData = lines.join("\n")
+        } } }
     Process { id: batProc
         command: ["sh", "-c", "upower -d 2>/dev/null | awk '/^Device:/{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state; dev=$2;model=\"\";pct=\"\";state=\"\"} /model:/{sub(/.*model:[ ]*/,\"\");model=$0} /percentage:/{pct=$2} /state:/{state=$2} END{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state}'"]
         stdout: StdioCollector { onStreamFinished: root.batData = text.trim() } }
@@ -232,6 +261,13 @@ PanelWindow {
         wifiConnectProc.running = true
     }
     Timer { id: refreshTimer; interval: 900; onTriggered: root.refresh() }
+    // Sistema ao vivo: 1 tick/s so com painel aberto na aba Sistema.
+    // Fechou ou trocou de aba, para -- nada rodando atras, maquina e PS4.
+    Timer { interval: 1000; repeat: true
+        running: root.open && root.tab === "system"
+        onTriggered: root.refreshSys() }
+    Timer { id: sysKick; interval: 350
+        onTriggered: if (root.open && root.tab === "system") root.refreshSys() }
     Timer { id: scanTimer; interval: 8500; onTriggered: btProc.running = true }
     Timer { interval: 1000; running: root.open && root.tab === "media"; repeat: true
         onTriggered: if (root.player) root.player.positionChanged() }
@@ -900,7 +936,7 @@ PanelWindow {
                                 }
                                 ListCard {
                                     RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar")
-                                        onTapped: sysProc.running = true }
+                                        onTapped: root.refreshSys() }
                                 }
                             }
                             // REDE

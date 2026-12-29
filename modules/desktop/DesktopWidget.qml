@@ -652,35 +652,44 @@ Item {
         id: systemComp
         Item {
             id: s
-            property real cpu: 0
+            property real cpu: -1   // -1 = ainda sem delta, mostra —
             property real ram: 0
+            property real prevTotal: -1
+            property real prevIdle: -1
             property string uptime: ""
             property string load: ""
             Process {
                 id: proc
+                // Instantaneo, sem sleep: imprime contadores crus e o
+                // QML calcula CPU% pelo delta entre ticks de 1s.
                 command: ["python3", "-c",
-                    "import time,os\n"
-                    + "def stat():\n"
-                    + " v=[int(x) for x in open('/proc/stat').readline().split()[1:]]\n"
-                    + " return sum(v), v[3]+v[4]\n"
-                    + "t1,i1=stat(); time.sleep(0.25); t2,i2=stat()\n"
-                    + "cpu=100*(1-(i2-i1)/max(1,t2-t1))\n"
+                    "import os\n"
+                    + "v=[int(x) for x in open('/proc/stat').readline().split()[1:9]]\n"
                     + "mi={l.split(':')[0]:int(l.split()[1]) for l in open('/proc/meminfo') if ':' in l}\n"
                     + "ram=100*(1-mi['MemAvailable']/mi['MemTotal'])\n"
                     + "up=float(open('/proc/uptime').read().split()[0])\n"
-                    + "print(f'{cpu:.0f} {ram:.0f} {int(up//3600)}h{int(up%3600//60):02d} {os.getloadavg()[0]:.2f}')\n"]
+                    + "print(f'{sum(v)} {v[3]+v[4]} {ram:.0f} {int(up//3600)}h{int(up%3600//60):02d} {os.getloadavg()[0]:.2f}')\n"]
                 stdout: SplitParser {
                     onRead: data => {
                         const p = data.trim().split(" ")
-                        if (p.length >= 4) {
-                            s.cpu = Number(p[0]); s.ram = Number(p[1])
-                            s.uptime = p[2]; s.load = p[3]
+                        if (p.length >= 5) {
+                            const total = Number(p[0]); const idle = Number(p[1])
+                            const dt = total - s.prevTotal
+                            if (s.prevTotal >= 0 && dt > 0)
+                                s.cpu = Math.max(0, Math.min(100,
+                                    100 * (1 - (idle - s.prevIdle) / dt)))
+                            s.prevTotal = total; s.prevIdle = idle
+                            s.ram = Number(p[2])
+                            s.uptime = p[3]; s.load = p[4]
                         }
                     }
                 }
             }
-            Timer { interval: 4000; running: true; repeat: true
-                    triggeredOnStart: true; onTriggered: proc.running = true }
+            // 1s so enquanto o widget existe e o desktop esta ligado;
+            // sem widget o componente nem nasce, custo zero.
+            Timer { interval: 1000; repeat: true; triggeredOnStart: true
+                    running: root.visible && Config.desktopEnabled
+                    onTriggered: if (!proc.running) proc.running = true }
             Column {
                 anchors.fill: parent
                 anchors.margins: Design.space4
@@ -732,7 +741,8 @@ Item {
                                 anchors.centerIn: parent; spacing: 0
                                 Label {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: Math.round(modelData.value) + "%"
+                                    text: modelData.value < 0 ? "—"
+                                        : Math.round(modelData.value) + "%"
                                     font.pixelSize: Design.textHeading
                                     font.weight: Font.DemiBold
                                 }
