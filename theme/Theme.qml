@@ -129,6 +129,7 @@ Singleton {
     FileView {
         path: Quickshell.env("HOME") + "/.local/state/sirius-shell/colors.json"
         watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
             try { root.rawColors = JSON.parse(text()).colors }
             catch(e) { console.warn("Theme:", e) }
