@@ -32,8 +32,8 @@ import "../../services" as Services
 // Contrato com implementacao/programacao (propriedades injetaveis,
 // este modulo nao abre processo): player (MPRIS, padrao o
 // primeiro), levels/lufsM/lufsI/tp/corr/awake do Analyzer,
-// lyrics [{time,text}] + currentLyric, queue [{title,artist}],
-// liked/likeSupported. Sinais: lyricClicked, queueClicked,
+// lyrics [{time,text}] + currentLyric,
+// liked/likeSupported. Sinais: lyricClicked,
 // likeToggled. Controles basicos chamam o MPRIS direto.
 PanelWindow {
     id: root
@@ -50,14 +50,11 @@ PanelWindow {
         function (l) { return { time: l.t, text: l.text } })
     readonly property int currentLyric: lyricTick >= 0
         ? Services.PlayerService.currentLyricIndex() : -1
-    readonly property var queue: Services.PlayerService.history
     property bool liked: false
     readonly property bool likeSupported: true
     Connections { target: Services.PlayerService
         function onLikeResult(ok) { root.liked = ok } }
-    property string sideTab: "letra"   // letra | fila
     signal lyricClicked(int index)
-    signal queueClicked(int index)
     signal likeToggled()
     function toggle() { Services.PlayerState.toggle() }
     function close() { Services.PlayerState.close() }
@@ -325,19 +322,13 @@ PanelWindow {
                         color: Design.muted }
                 }
             }
-            // Coluna direita: respiro do espectro + letra/fila.
+            // Coluna direita: respiro do espectro + letra.
             ColumnLayout {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Layout.minimumWidth: 0
                 spacing: Design.space14
                 Item { Layout.preferredHeight: root.stageH }
                 RowLayout { spacing: Design.space8
-                    SiriusChip { text: I18n.tr("Letra")
-                        selected: root.sideTab === "letra"
-                        onTapped: root.sideTab = "letra" }
-                    SiriusChip { text: I18n.tr("Fila")
-                        selected: root.sideTab === "fila"
-                        onTapped: root.sideTab = "fila" }
                     Item { Layout.fillWidth: true }
                     PlayerButton { glyph: "\uf00d"; size: 36
                         onTapped: root.close() }
@@ -345,7 +336,6 @@ PanelWindow {
                 // Letra sincronizada clicavel.
                 ListView {
                     Layout.fillWidth: true; Layout.fillHeight: true
-                    visible: root.sideTab === "letra"
                     clip: true; spacing: Design.space8
                     model: root.lyrics
                     currentIndex: root.currentLyric
@@ -372,26 +362,6 @@ PanelWindow {
                         glyph: "\uf001"
                         text: I18n.tr("Sem letra disponível")
                         visible: root.lyrics.length === 0 }
-                }
-                // Fila viva (quem alimenta e a implementacao).
-                ListView {
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    visible: root.sideTab === "fila"
-                    clip: true; spacing: Design.space4
-                    model: root.queue
-                    delegate: SiriusRow {
-                        required property var modelData
-                        required property int index
-                        width: ListView.view.width
-                        glyph: "\uf001"
-                        text: modelData.title || ""
-                        subtitle: modelData.artist || ""
-                        onTapped: root.queueClicked(index)
-                    }
-                    SiriusEmptyState { anchors.centerIn: parent
-                        glyph: "\uf001"
-                        text: I18n.tr("Fila indisponível neste player")
-                        visible: root.queue.length === 0 }
                 }
             }
         }
