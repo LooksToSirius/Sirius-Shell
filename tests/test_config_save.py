@@ -59,6 +59,35 @@ class ConfigSave(unittest.TestCase):
         self.assertEqual(self.read(self.cfg), {"a": 2})
         self.assertEqual(self.read(self.cfg + ".bak"), {"a": 1})
 
+    def test_corrompido_sem_bak_avisa_sem_backup(self):
+        pathlib.Path(self.cfg).write_text("{corrompido!!!")
+        out = self.save({"dnd": True})
+        # aviso nao pode dizer que restaurou backup inexistente
+        self.assertEqual(out.get("recoveredKind"), "corrupt-no-backup")
+        self.assertEqual(self.read(self.cfg), {"dnd": True})
+
+    def test_settings_sumiu_restaura_bak(self):
+        json.dump({"language": "pt-BR"}, open(self.cfg + ".bak", "w"))
+        out = self.save({"dnd": True})
+        self.assertEqual(out.get("recoveredKind"), "missing-backup")
+        self.assertEqual(self.read(self.cfg),
+                         {"language": "pt-BR", "dnd": True})
+
+    def test_reset_apaga_settings_e_bak(self):
+        self.save({"language": "pt-BR"})
+        self.save({"language": "en"})
+        self.assertTrue(os.path.exists(self.cfg + ".bak"))
+        r = subprocess.run(
+            [sys.executable, self.dir + "/scripts/config-save.py",
+             "--reset"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(json.loads(r.stdout)["reset"])
+        self.assertFalse(os.path.exists(self.cfg))
+        self.assertFalse(os.path.exists(self.cfg + ".bak"))
+        # gravacao seguinte nao ressuscita preferencia antiga
+        self.save({"dnd": True})
+        self.assertEqual(self.read(self.cfg), {"dnd": True})
+
     def test_primeira_execucao_sem_arquivo(self):
         out = self.save({"language": "en"})
         self.assertTrue(out["ok"])

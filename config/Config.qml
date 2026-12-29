@@ -533,7 +533,9 @@ Singleton {
     // lock + tmp unico + replace atomico + backup). Mudanca durante
     // a gravacao marca saveAgain e regrava o estado mais novo.
     property bool saveAgain: false
+    property bool resetting: false
     function flushSave() {
+        if (root.resetting) return
         if (saveProc.running) { saveAgain = true; return }
         root.lastSaved = JSON.parse(JSON.stringify(root.data))
         saveProc.pendingPayload = JSON.stringify(root.data)
@@ -550,7 +552,13 @@ Singleton {
             let r = {}
             try { r = JSON.parse(text) } catch (e) {}
             if (r.recovered) {
-                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e restaurei o último backup bom.")
+                // Aviso honesto por tipo: sem .bak bom nao dizer
+                // que restaurou backup (revisao Claude v3).
+                root.saveError = r.recoveredKind === "corrupt-no-backup"
+                    ? I18n.tr("A configuração estava corrompida e não havia backup bom: isolei o arquivo e comecei dos padrões.")
+                    : r.recoveredKind === "missing-backup"
+                    ? I18n.tr("As configurações sumiram: restaurei o último backup bom.")
+                    : I18n.tr("A configuração estava corrompida: isolei o arquivo e restaurei o último backup bom.")
                 Quickshell.execDetached(["notify-send", "Sirius Shell", root.saveError])
             } else if (r.ok) root.saveError = ""
         } }
@@ -560,8 +568,25 @@ Singleton {
                 root.saveError = I18n.tr("Não consegui salvar a configuração.")
                 Quickshell.execDetached(["notify-send", "Sirius Shell", root.saveError])
             }
+            if (root.resetting) { resetProc.running = true; return }
             if (root.saveAgain) { root.saveAgain = false; root.flushSave() }
         }
+    }
+    // Restaurar padroes de verdade: apaga settings.json E o .bak
+    // (apagar so o settings trazia as preferencias de volta do
+    // backup) e recarrega a shell nos valores padrao.
+    function resetToDefaults() {
+        if (root.resetting) return
+        root.resetting = true
+        saveTimer.stop(); root.saveAgain = false
+        root.data = {}; root.lastSaved = {}
+        if (!saveProc.running) resetProc.running = true
+        // se uma gravacao esta em voo, o onExited dela dispara o reset
+    }
+    Process {
+        id: resetProc
+        command: ["python3", Quickshell.shellDir + "/scripts/config-save.py", "--reset"]
+        onExited: (code, status) => Quickshell.reload()
     }
     FileView {
         path: Quickshell.shellDir + "/config/settings.json"
@@ -602,7 +627,9 @@ Singleton {
                 // forca gravacao -- config-save.py isola o arquivo
                 // ruim e recria um novo em vez de falhar pra sempre.
                 console.warn("Config:", e)
-                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e restaurei o último backup bom.")
+                // Ainda nao sabe se ha backup bom: aviso neutro ate
+                // o config-save.py responder com o tipo de recuperacao.
+                root.saveError = I18n.tr("A configuração estava corrompida: isolando o arquivo…")
                 if (!root.loaded) { root.data = {}; root.loaded = true }
                 saveTimer.restart()
             }
