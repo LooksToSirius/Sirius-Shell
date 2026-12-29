@@ -84,7 +84,10 @@ PanelWindow {
     // Espectro IDENTICO ao da barra, so maior: mesma proporcao
     // (analyzerWidth x barCapsuleHeight, ~11:1). Esticar pra
     // painel alto deformava a montanha em pilares coloridos.
-    readonly property real stageX: Design.panelPad + 320 + Design.space24
+    // Capa grande: coluna esquerda larga, sem vao entre album e
+    // progresso (o filler some porque a capa ocupa o espaco).
+    readonly property int coverW: Math.max(320, Math.min(420, expH - 320))
+    readonly property real stageX: Design.panelPad + coverW + Design.space24
     readonly property real stageW: expW - stageX - Design.panelPad
     readonly property real stageCanvasH: (stageW - Design.space10 * 2)
         * Config.barCapsuleHeight() / Math.max(1, Config.analyzerWidth)
@@ -180,19 +183,19 @@ PanelWindow {
             visible: opacity > 0.01
             // Coluna esquerda: capa, meta, progresso, transporte.
             ColumnLayout {
-                Layout.minimumWidth: 320
-                Layout.preferredWidth: 320
-                Layout.maximumWidth: 320
+                Layout.minimumWidth: root.coverW
+                Layout.preferredWidth: root.coverW
+                Layout.maximumWidth: root.coverW
                 Layout.fillWidth: false
                 Layout.fillHeight: true
                 spacing: Design.space10
                 Rectangle {
-                    Layout.minimumWidth: 320
-                    Layout.preferredWidth: 320
-                    Layout.maximumWidth: 320
-                    Layout.minimumHeight: 320
-                    Layout.preferredHeight: 320
-                    Layout.maximumHeight: 320
+                    Layout.minimumWidth: root.coverW
+                    Layout.preferredWidth: root.coverW
+                    Layout.maximumWidth: root.coverW
+                    Layout.minimumHeight: root.coverW
+                    Layout.preferredHeight: root.coverW
+                    Layout.maximumHeight: root.coverW
                     radius: Design.radiusLg; clip: true
                     color: Design.inset
                     Image { anchors.fill: parent
