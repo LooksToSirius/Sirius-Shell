@@ -23,6 +23,24 @@ PanelWindow {
     property int selected: 0
     property bool loading: false
     property string error: ""
+    // Posicao continua da selecao: uma unica animacao dirige
+    // largura/altura/x/veu de todas as tiras (distancia fracionaria).
+    // Interromper no meio redireciona do valor atual, nunca reinicia.
+    property real pos: 0
+    property bool posReady: false
+    Behavior on pos { enabled: root.posReady
+        NumberAnimation { duration: Motion.content
+            easing.type: Motion.easeSettle
+            easing.overshoot: Motion.overshoot * 0.4 } }
+    // Revelacao de abertura/fechamento: 0..1, tiras entram com
+    // stagger a partir do centro e saem na ordem inversa.
+    property real reveal: (open && items.length > 0) ? 1 : 0
+    Behavior on reveal { NumberAnimation {
+        duration: root.open ? Motion.slow + Motion.stagger * 6
+                            : Motion.exit + Motion.stagger * 3
+        easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+    property bool applying: false
+    property real wheelAcc: 0
     readonly property int radius: 9
     readonly property var currentItem:
         items.length > 0 && selected >= 0 && selected < items.length
@@ -30,15 +48,28 @@ PanelWindow {
 
     function toggle() { open = !open }
     function move(delta) {
-        if (items.length === 0) return
+        if (items.length === 0 || applying) return
         selected = Math.max(0, Math.min(items.length - 1, selected + delta))
+        pos = selected
+    }
+    function jump(index) {
+        if (applying) return
+        selected = Math.max(0, Math.min(items.length - 1, index))
+        pos = selected
     }
     function applySelected() {
-        if (!currentItem) return
+        if (!currentItem || applying) return
         Config.set("wallpaper", currentItem.path)
         Wallpaper.set(currentItem.path)
-        open = false
+        // Confirmacao visual breve na tira antes de fechar;
+        // desligada fecha na hora (duracao 0).
+        applying = true
+        applyTimer.interval = Motion.style === "desligada" ? 1
+            : Math.max(120, Motion.fast + 60)
+        applyTimer.restart()
     }
+    Timer { id: applyTimer; onTriggered: {
+        root.open = false; root.applying = false } }
     function reload() {
         loading = true
         listProc.command = ["python3",
@@ -73,6 +104,9 @@ PanelWindow {
             const cur = Wallpaper.current || Config.wallpaper
             const idx = root.items.findIndex(it => it.path === cur)
             root.selected = idx >= 0 ? idx : 0
+            root.posReady = false
+            root.pos = root.selected
+            root.posReady = true
             root.prepareThumbs()
         } } }
     Process { id: prepareProc
@@ -104,9 +138,8 @@ PanelWindow {
             case Qt.Key_Escape: root.open = false; break
             case Qt.Key_Left: case Qt.Key_H: root.move(-1); break
             case Qt.Key_Right: case Qt.Key_L: root.move(1); break
-            case Qt.Key_Home: root.selected = 0; break
-            case Qt.Key_End:
-                root.selected = Math.max(0, root.items.length - 1); break
+            case Qt.Key_Home: root.jump(0); break
+            case Qt.Key_End: root.jump(root.items.length - 1); break
             case Qt.Key_Return: case Qt.Key_Enter:
                 root.applySelected(); break
             default: return
@@ -150,10 +183,14 @@ PanelWindow {
             anchors.fill: parent
             onClicked: root.open = false
             onWheel: wheel => {
-                if (wheel.angleDelta.y < 0 || wheel.angleDelta.x < 0)
-                    root.move(1)
-                else if (wheel.angleDelta.y > 0 || wheel.angleDelta.x > 0)
-                    root.move(-1)
+                // Acumula delta: roda rapida nao pula tiras nem
+                // reinicia a animacao a cada evento.
+                root.wheelAcc += wheel.angleDelta.y !== 0
+                    ? wheel.angleDelta.y : wheel.angleDelta.x
+                while (root.wheelAcc <= -60) {
+                    root.move(1); root.wheelAcc += 60 }
+                while (root.wheelAcc >= 60) {
+                    root.move(-1); root.wheelAcc -= 60 }
                 wheel.accepted = true
             }
         }
@@ -204,39 +241,53 @@ PanelWindow {
                 readonly property real selW:
                     Math.min(width * 0.40, height * 1.55)
                 readonly property real selH: Math.min(height * 0.86, selW / 1.55)
-                function stripW(dist) {
-                    if (dist === 0) return selW
-                    return Math.max(30, selW * 0.115 - (dist - 1) * 5)
+                // Geometria continua: largura/altura interpolam entre
+                // distancias inteiras; x integra largura+gap ao longo
+                // do deslocamento fracionario — vizinhas empurram
+                // com inercia, sem salto ao segurar a seta.
+                function widthInt(d) {
+                    if (d === 0) return selW
+                    return Math.max(30, selW * 0.115 - (d - 1) * 5)
                 }
-                function stripH(dist) {
-                    if (dist === 0) return selH
-                    return selH * Math.max(0.72, 0.94 - dist * 0.035)
+                function heightInt(d) {
+                    if (d === 0) return selH
+                    return selH * Math.max(0.72, 0.94 - d * 0.035)
                 }
+                function lerpInt(fn, d) {
+                    const lo = Math.floor(d), f = d - lo
+                    return fn(lo) + (fn(lo + 1) - fn(lo)) * f
+                }
+                function stripW(d) { return lerpInt(widthInt, d) }
+                function stripH(d) { return lerpInt(heightInt, d) }
                 function stripX(index) {
+                    const o = index - root.pos
+                    if (Math.abs(o) > root.radius + 1)
+                        return o < 0 ? -width : width * 2
                     const gap = Design.space8
-                    let x = (width - selW) / 2
-                    if (index === root.selected) return x
-                    if (index > root.selected) {
-                        x += selW + gap
-                        for (let i = root.selected + 1; i < index; i++)
-                            x += stripW(i - root.selected) + gap
-                        return x
+                    const steps = 16
+                    let integral = 0
+                    for (let i = 0; i < steps; i++) {
+                        const t = Math.abs(o) * (i + 0.5) / steps
+                        integral += (stripW(t) + gap) * Math.abs(o) / steps
                     }
-                    for (let i = index; i < root.selected; i++)
-                        x -= stripW(root.selected - i) + gap
-                    return x
+                    const center = width / 2
+                        + (o < 0 ? -integral : integral)
+                    return center - stripW(Math.abs(o)) / 2
                 }
                 Repeater {
                     model: root.items
                     SiriusWallpaperStrip {
                         required property var modelData
                         required property int index
-                        readonly property int dist:
-                            Math.abs(index - root.selected)
+                        readonly property real dist:
+                            Math.abs(index - root.pos)
                         path: modelData.path
                         thumb: modelData.thumb
                         thumbReady: !!modelData.thumbReady
                         selected: index === root.selected
+                        applying: root.applying
+                            && index === root.selected
+                        reveal: root.reveal
                         current: modelData.path
                             === (Wallpaper.current || Config.wallpaper)
                         near: dist <= root.radius
@@ -251,7 +302,7 @@ PanelWindow {
                             if (index === root.selected)
                                 root.applySelected()
                             else
-                                root.selected = index
+                                root.jump(index)
                         }
                     }
                 }

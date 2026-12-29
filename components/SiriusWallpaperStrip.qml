@@ -14,26 +14,32 @@ Item {
     property bool selected: false
     property bool current: false
     property bool near: false
-    property int distance: 0
+    property real distance: 0
+    property real reveal: 1
+    property bool applying: false
     signal tapped()
+    // Stagger a partir do centro: distancia maior entra depois
+    // (e sai antes). Minimalista: revealScale/shift sao 1/0,
+    // sobra so o fade; desligada: reveal instantaneo.
+    readonly property real revealT: Math.max(0, Math.min(1,
+        reveal * (1 + distance * 0.07) - distance * 0.07))
 
     readonly property string imgSource: {
         if (!near || path === "") return ""
         const p = thumbReady && thumb !== "" ? thumb : path
         return "file://" + encodeURI(p)
     }
-    opacity: selected ? 1 : Math.max(0.35, 0.85 - distance * 0.09)
-    Behavior on opacity { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeOut } }
-    Behavior on x { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeSettle } }
-    Behavior on width { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeSettle } }
-    Behavior on height { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeSettle } }
-    Behavior on y { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeSettle } }
-
+    // Sem Behavior de geometria: x/largura/altura ja vem da
+    // posicao continua do seletor, animada uma vez so.
+    opacity: revealT * (distance < 0.5 ? 1
+        : Math.max(0.35, 0.85 - distance * 0.09))
+    scale: (Motion.revealScale + (1 - Motion.revealScale) * revealT)
+        * (applying ? 1 + (Motion.hoverScale - 1) * 0.8 : 1)
+    Behavior on scale { NumberAnimation {
+        duration: Motion.fast; easing.type: Motion.easeSettle
+        easing.overshoot: Motion.overshoot * 0.4 } }
+    transform: Translate {
+        y: (1 - root.revealT) * Motion.itemShift * 2 }
     Rectangle {
         anchors.fill: parent
         radius: Design.radiusMd
@@ -56,7 +62,7 @@ Item {
         // Veu nas vizinhas: a selecionada e a unica em cor cheia.
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, root.selected ? 0 : 0.38)
+            color: Qt.rgba(0, 0, 0, 0.38 * Math.min(1, root.distance))
             Behavior on color { ColorAnimation {
                 duration: Motion.content; easing.type: Motion.easeOut } }
         }
@@ -66,9 +72,12 @@ Item {
             radius: Design.radiusMd
             color: "transparent"
             border.width: 1
-            border.color: root.selected
+            border.color: root.applying ? Theme.primary
+                : root.selected
                 ? Qt.rgba(Design.ink.r, Design.ink.g, Design.ink.b, 0.55)
                 : Design.hairline
+            Behavior on border.color { ColorAnimation {
+                duration: Motion.fast; easing.type: Motion.easeOut } }
         }
         // Ponto do wallpaper em uso, discreto no rodape da tira.
         Rectangle {
