@@ -230,12 +230,16 @@ def spicetify(scheme):
     open(conf, "w").write(txt)
     print(run("spicetify", "apply", "-n").stdout[-200:])
 
-def firefox_dynamic(on):
-    host = os.path.join(HOME, ".mozilla/native-messaging-hosts/pywalfox.json")
-    off = host + ".sirius-off"
-    if on and os.path.exists(off): os.rename(off, host)
-    if not on and os.path.exists(host): backup(host); os.rename(host, off)
-    print("pywalfox", on)
+def firefox_dynamic(on, bid="firefox"):
+    # Tema da Sirius nos navegadores (scripts/pywalfox.py): Firefox/Zen via
+    # pywalfox, Chromium via tema gerado. on restaura/instala e sincroniza
+    # a paleta da shell; off move pra .sirius-off.
+    print(run("python3", os.path.join(SHELL_DIR, "scripts/pywalfox.py"),
+              "on" if on else "off", bid).stdout[-300:])
+
+def browser_install(bid):
+    print(run("python3", os.path.join(SHELL_DIR, "scripts/pywalfox.py"),
+              "install", bid).stdout[-300:])
 
 def pipewire(rate, quantum):
     d = os.path.join(HOME, ".config/pipewire/pipewire.conf.d"); os.makedirs(d, exist_ok=True)
@@ -293,6 +297,12 @@ def info():
         "pluginPaths": [p for p in ["~/.vst3", "~/.lv2", "~/.clap", "~/Músicas/Plugins"]
                         if os.path.isdir(os.path.expanduser(p))],
         "sink": out("pactl", "get-default-sink"),
+        "browsers": {bid: any(shutil.which(b) or os.path.exists(
+            os.path.join(HOME, ".local/bin", b)) for b in bins)
+            for bid, bins in {"firefox": ["firefox"],
+                              "zen": ["zen-browser", "zen"],
+                              "chromium": ["chromium", "chromium-browser"]
+                              }.items()},
     }, ensure_ascii=False))
 
 if __name__ == "__main__":
@@ -306,6 +316,8 @@ if __name__ == "__main__":
      "spicetify": lambda: spicetify(rest[0]),
      "spicetify-theme": lambda: print(run("python3", os.path.join(SHELL_DIR, "scripts/spicetify.py"), "apply").stdout[-500:]),
      "firefox-dynamic": lambda: firefox_dynamic(rest[0] == "on"),
+     "browser-theme": lambda: firefox_dynamic(rest[1] == "on", rest[0]),
+     "browser-install": lambda: browser_install(rest[0]),
      "pipewire": lambda: pipewire(rest[0], rest[1]),
      "monitor": lambda: monitor(rest[0], rest[1], rest[2]),
      "nightlight": lambda: nightlight(rest[0] == "on", rest[1]),

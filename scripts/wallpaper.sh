@@ -9,3 +9,5 @@ MATUGEN="$(command -v matugen || echo "$HOME/.local/bin/matugen")"
 printf '%s' "$IMG" > "$STATE/current-wallpaper"
 # Sirius Editorial no Spicetify segue a paleta (sem reiniciar o Spotify)
 python3 "$HOME/.config/quickshell/sirius-shell/scripts/spicetify.py" sync >/dev/null 2>&1 || true
+# Firefox dinâmico (pywalfox) segue o tema da shell
+python3 "$HOME/.config/quickshell/sirius-shell/scripts/pywalfox.py" sync >/dev/null 2>&1 || true

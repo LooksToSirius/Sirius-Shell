@@ -126,6 +126,19 @@ Singleton {
     Behavior on tertiary { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
     Behavior on textColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
 
+    // Firefox dinâmico: qualquer troca da paleta efetiva (wallpaper,
+    // preset, modo claro/escuro, custom) sincroniza o pywalfox.
+    onPaletteChanged: if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
+    Timer {
+        id: pywalfoxSync
+        interval: 900
+        onTriggered: pywalfoxProc.running = true
+    }
+    Process {
+        id: pywalfoxProc
+        command: ["python3", Quickshell.shellDir + "/scripts/pywalfox.py", "sync"]
+    }
+
     FileView {
         path: Quickshell.env("HOME") + "/.local/state/sirius-shell/colors.json"
         watchChanges: true

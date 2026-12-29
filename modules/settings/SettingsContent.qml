@@ -119,6 +119,26 @@ Item {
     property int termThemeLimit: 8
     property int termFontLimit: 8
     property string termPending: ""
+    property string browserBusy: ""
+    property string browserMsg: ""
+    Process { id: browserInstallProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}
+            try { r = JSON.parse(text) } catch(e) {}
+            root.browserBusy = ""
+            root.browserMsg = r.ok
+                ? (r.pacman
+                    ? I18n.tr("Abri o Kitty com o pacman — digite sua senha lá e depois volte aqui.")
+                    : I18n.tr("Pronto."))
+                : (r.error || "")
+            root.refreshInfo() } } }
+    function browserInstall(bid) {
+        if (root.browserBusy !== "") return
+        root.browserBusy = bid; root.browserMsg = ""
+        browserInstallProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/system.py",
+            "browser-install", bid]
+        browserInstallProc.running = true }
     Process { id: termProc
         command: ["python3", Quickshell.shellDir + "/scripts/terminal.py",
             "catalog"]
@@ -217,6 +237,9 @@ Item {
             const d = text.trim(); if (d) root.setWallpaperDir(d) } } }
 
     property string importMsg: ""
+    property bool resetConfirm: false
+    Timer { id: resetConfirmTimer; interval: 4000
+        onTriggered: root.resetConfirm = false }
     Process { id: importPicker
         command: ["zenity", "--file-selection",
                   "--title=" + I18n.tr("Importar backup"),
@@ -1823,10 +1846,54 @@ Item {
                             font.pixelSize: 11; color: Theme.textVariant
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         ToggleRow { title: I18n.tr("Firefox dinâmico (pywalfox)")
-                            sub: I18n.tr("Cores do wallpaper no Firefox. Desligar move o native host pra .sirius-off.")
+                            sub: I18n.tr("Segue o tema da Sirius (wallpaper, preset ou custom). Desligar move o native host pra .sirius-off.")
                             on: Config.sysFirefoxDynamic
                             onTapped: { const v = !Config.sysFirefoxDynamic
-                                Config.sysSet("sysFirefoxDynamic", v, ["firefox-dynamic", (v ? "on" : "off")]) } }
+                                Config.sysSet("sysFirefoxDynamic", v, ["browser-theme", "firefox", (v ? "on" : "off")]) } }
+                        RowLayout { Layout.fillWidth: true; spacing: 12
+                            visible: !(root.sysInfo.browsers || {}).firefox
+                            Label { text: I18n.tr("Não instalado")
+                                font.pixelSize: 11; color: Theme.textVariant
+                                Layout.fillWidth: true }
+                            SiriusButton { primary: true
+                                text: root.browserBusy === "firefox"
+                                    ? I18n.tr("Baixando…") : I18n.tr("Instalar")
+                                enabledBtn: root.browserBusy === ""
+                                onTapped: root.browserInstall("firefox") } }
+                        ToggleRow { title: I18n.tr("Zen dinâmico (pywalfox)")
+                            sub: I18n.tr("Segue o tema da Sirius, igual ao Firefox. Desligar move o native host pra .sirius-off.")
+                            on: Config.sysZenDynamic
+                            onTapped: { const v = !Config.sysZenDynamic
+                                Config.sysSet("sysZenDynamic", v, ["browser-theme", "zen", (v ? "on" : "off")]) } }
+                        RowLayout { Layout.fillWidth: true; spacing: 12
+                            visible: !(root.sysInfo.browsers || {}).zen
+                            Label { text: I18n.tr("Não instalado")
+                                font.pixelSize: 11; color: Theme.textVariant
+                                Layout.fillWidth: true }
+                            SiriusButton { primary: true
+                                text: root.browserBusy === "zen"
+                                    ? I18n.tr("Baixando…") : I18n.tr("Instalar")
+                                enabledBtn: root.browserBusy === ""
+                                onTapped: root.browserInstall("zen") } }
+                        ToggleRow { title: I18n.tr("Chromium dinâmico (tema gerado)")
+                            sub: I18n.tr("Tema gerado em ~/.local/share/sirius-shell/chromium-theme — carregue uma vez em chrome://extensions (modo desenvolvedor). Atualiza ao reabrir o navegador.")
+                            on: Config.sysChromiumDynamic
+                            onTapped: { const v = !Config.sysChromiumDynamic
+                                Config.sysSet("sysChromiumDynamic", v, ["browser-theme", "chromium", (v ? "on" : "off")]) } }
+                        RowLayout { Layout.fillWidth: true; spacing: 12
+                            visible: !(root.sysInfo.browsers || {}).chromium
+                            Label { text: I18n.tr("Não instalado")
+                                font.pixelSize: 11; color: Theme.textVariant
+                                Layout.fillWidth: true }
+                            SiriusButton { primary: true
+                                text: root.browserBusy === "chromium"
+                                    ? I18n.tr("Baixando…") : I18n.tr("Instalar")
+                                enabledBtn: root.browserBusy === ""
+                                onTapped: root.browserInstall("chromium") } }
+                        Label { visible: root.browserMsg !== ""
+                            text: root.browserMsg
+                            font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         ChoiceRow { title: I18n.tr("Tema do Spotify"); current: Config.sysSpicetifyTheme
                             model: [{id:"sirius",name:"Sirius Editorial"}]
                             onSelected: id => Config.sysSet("sysSpicetifyTheme", id, ["spicetify-theme"]) }
@@ -2148,6 +2215,15 @@ Item {
                             on: false
                             onTapped: Quickshell.execDetached(
                                 ["xdg-open", Quickshell.shellDir]) }
+                        ToggleRow { title: root.resetConfirm
+                                ? I18n.tr("Toque de novo pra confirmar o reset")
+                                : I18n.tr("Restaurar padrões")
+                            sub: I18n.tr("Apaga o settings.json e o backup e recarrega a Sirius nos padrões. Não dá pra desfazer.")
+                            on: false
+                            onTapped: {
+                                if (root.resetConfirm) Config.resetToDefaults()
+                                else { root.resetConfirm = true
+                                    resetConfirmTimer.restart() } } }
                     }
                     Card {
                         ToggleRow { title: I18n.tr("Restaurar padrões visuais")
