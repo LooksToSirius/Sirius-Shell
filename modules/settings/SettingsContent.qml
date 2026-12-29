@@ -288,7 +288,7 @@ Item {
     readonly property var sections: [
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
-        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock capsula ilha base trilho notch grade minima fundida inferior lateral barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
+        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock capsula ilha base notch grade minima fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
@@ -745,11 +745,9 @@ Item {
                             onSelected: id => Config.setDockStyle(id) }
                         SiriusChoiceRow { title: I18n.tr("Posição"); current: Config.dockOpt("position")
                             // Base/notch/grade/minima sao de base por
-                            // definicao; trilho so esquerda/direita.
-                            visible: ["capsula","ilha","trilho"].includes(Config.dockStyle)
-                            model: Config.dockStyle === "trilho"
-                                ? [{id:"left",name:I18n.tr("Esquerda")},{id:"right",name:I18n.tr("Direita")}]
-                                : [{id:"bottom",name:I18n.tr("Base")},{id:"top",name:I18n.tr("Topo")},
+                            // definicao; capsula/ilha aceitam as quatro.
+                            visible: ["capsula","ilha"].includes(Config.dockStyle)
+                            model: [{id:"bottom",name:I18n.tr("Base")},{id:"top",name:I18n.tr("Topo")},
                                    {id:"left",name:I18n.tr("Esquerda")},{id:"right",name:I18n.tr("Direita")}]
                             onSelected: id => Config.setDockOpt("position", id) }
                         SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 64; step: 1; unit: " px"
@@ -766,7 +764,7 @@ Item {
                             value: Config.dockOpt("opacity")
                             onChanged: v => Config.setDockOpt("opacity", v) }
                         SiriusSliderRow { title: I18n.tr("Raio dos cantos"); min: 0; max: 40; step: 1; unit: " px"
-                            visible: !["minima","base","trilho"].includes(Config.dockStyle)
+                            visible: !["minima","base"].includes(Config.dockStyle)
                             value: Config.dockOpt("radius")
                             onChanged: v => Config.setDockOpt("radius", Math.round(v)) }
                         SiriusSwitchRow { title: I18n.tr("Blur do compositor")
@@ -791,7 +789,7 @@ Item {
                             on: Config.dockOpt("pinned")
                             onTapped: Config.setDockOpt("pinned", !Config.dockOpt("pinned")) }
                         SiriusSwitchRow { title: I18n.tr("Prévia da janela no hover")
-                            visible: ["capsula","ilha","base","trilho","notch"].includes(Config.dockStyle)
+                            visible: ["capsula","ilha","base","notch"].includes(Config.dockStyle)
                             on: Config.dockOpt("preview")
                             onTapped: Config.setDockOpt("preview", !Config.dockOpt("preview")) }
                         SiriusSwitchRow { title: I18n.tr("Lixeira")
@@ -801,7 +799,7 @@ Item {
                         SiriusSwitchRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
                             onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
                         SiriusSwitchRow { title: I18n.tr("Widgets na dock (relógio e Moon)")
-                            visible: ["ilha","base","trilho"].includes(Config.dockStyle)
+                            visible: ["ilha","base"].includes(Config.dockStyle)
                             on: Config.dockOpt("widgets")
                             onTapped: Config.setDockOpt("widgets", !Config.dockOpt("widgets")) }
                         SiriusSwitchRow { title: I18n.tr("Botão iniciar (logo da distro)")

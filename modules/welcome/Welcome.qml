@@ -315,24 +315,19 @@ PanelWindow {
     component DockPreview: Rectangle {
         id: dp
         property string styleId: Config.dockStyle
-        readonly property bool vertical: styleId === "trilho"
         Layout.fillWidth: true; height: 116; radius: Design.radiusMd
         color: Design.inset; clip: true
         Rectangle { id: dockBody
-            radius: dp.styleId === "base" || dp.vertical ? 0
+            radius: dp.styleId === "base" ? 0
                 : dp.styleId === "capsula" ? 22 : 16
             color: dp.styleId === "minima" ? "transparent" : Design.surface3
             width: dp.styleId === "base" ? parent.width
-                : dp.vertical ? 52 : iconRow.implicitWidth + 28
-            height: dp.vertical ? parent.height
-                : dp.styleId === "base" ? 44 : 62
+                : iconRow.implicitWidth + 28
+            height: dp.styleId === "base" ? 44 : 62
             anchors.bottom: parent.bottom
-            anchors.left: dp.vertical ? parent.left : undefined
-            anchors.right: undefined
-            anchors.horizontalCenter: dp.vertical ? undefined : parent.horizontalCenter
-            anchors.bottomMargin: dp.styleId === "base" || dp.vertical ? 0 : 10
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottomMargin: dp.styleId === "base" ? 0 : 10
             Row { id: iconRow; anchors.centerIn: parent; spacing: Design.space8
-                visible: !dp.vertical
                 Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001", "\uf121", "\uf013"]
                     Column { required property string modelData
                         required property int index
@@ -509,7 +504,7 @@ PanelWindow {
                                 model: Config.barStyles
                                 onSelected: id => Config.setBarStyle(id) }
                             Explain { visible: Config.dockFused
-                                text: I18n.tr("Com a dock Base ou Trilho, a barra de cima some e se funde na dock: workspaces, status, relógio e Moon vivem nela.") } }
+                                text: I18n.tr("Com a dock Base, a barra de cima some e se funde na dock: workspaces, status, relógio e Moon vivem nela.") } }
                         SiriusCard {
                             SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                                 sub: I18n.tr("Espectro no centro da barra, com LUFS e true peak reais (EBU R128). Clique nele abre a aba de mídia.")
@@ -520,7 +515,7 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Cápsula magnifica, Ilha tem widgets, Base e Trilho fundem a barra na dock, Notch se esconde, Grade abre em duas fileiras e Mínima é só ícones.") }
+                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Cápsula magnifica, Ilha tem widgets, Base funde a barra na dock, Notch se esconde, Grade abre em duas fileiras e Mínima é só ícones.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")

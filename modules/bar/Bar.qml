@@ -30,7 +30,7 @@ PanelWindow {
     anchors.left: true; anchors.right: true
     margins.top: Config.barOpt("margin"); margins.bottom: Config.barOpt("margin")
     margins.left: Config.barOpt("sideMargin"); margins.right: Config.barOpt("sideMargin")
-    // Dock fundida (Base inferior ou Trilho vertical): a barra de
+    // Dock fundida (Base inferior): a barra de
     // cima sai e tudo integra na dock. Conteudo some; IPC e paineis
     // continuam vivos. Sair do estilo restaura a barra como estava
     // (nenhuma setting da barra e tocada).

@@ -38,20 +38,15 @@ PanelWindow {
     visible: surfaceShown || surface.opacity > 0.01
     // Dock Base: analisador integrado a barra inferior fundida, a
     // esquerda, sem duplicar cava/meter (e a mesma janela, so muda
-    // a ancora). No Trilho ele volta pro topo da coluna? Nao: a
-    // barra some, entao sem Base o analisador fica onde a barra
-    // estava apenas se a dock nao estiver fundida; no Trilho ele
-    // ancora no topo, encostado na coluna.
+    // a ancora).
     readonly property bool winMode: Config.dockEnabled
         && Config.dockStyle === "base"
-    readonly property bool trilhoMode: Config.dockEnabled
-        && Config.dockStyle === "trilho"
     anchors.top: !winMode && Config.barPosition !== "bottom"
     anchors.bottom: winMode || Config.barPosition === "bottom"
-    anchors.left: winMode || trilhoMode
+    anchors.left: winMode
     margins.top: Config.barOpt("margin")
     margins.bottom: winMode ? 0 : Config.barOpt("margin")
-    margins.left: winMode ? 12 : trilhoMode ? Config.dockOpt("iconSize") + 42 : 0
+    margins.left: winMode ? 12 : 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "sirius:analyzer"

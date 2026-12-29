@@ -119,21 +119,21 @@ Singleton {
     property var dockStyleSettings: ({})
     // Nomes proprios, descritivos do comportamento (nada de outro
     // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
-    // trilho=coluna fundida com a barra, base=barra inferior fundida
+    // base=barra inferior fundida com a barra de cima
     // de largura total (a barra de cima some e vive nela),
     // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
     readonly property var dockStyles: [
         {id:"capsula",name:I18n.tr("Cápsula")},{id:"ilha",name:I18n.tr("Ilha")},
-        {id:"base",name:I18n.tr("Base")},{id:"trilho",name:I18n.tr("Trilho")},
+        {id:"base",name:I18n.tr("Base")},
         {id:"notch",name:I18n.tr("Notch")},{id:"grade",name:I18n.tr("Grade")},
         {id:"minima",name:I18n.tr("Mínima")}]
     // Estilos fundidos: a barra de cima some e os widgets dela
     // vivem na dock (nunca nos dois lugares).
     readonly property bool dockFused: dockEnabled
-        && (dockStyle === "base" || dockStyle === "trilho")
+        && dockStyle === "base"
     readonly property var dockStyleMigration: ({
         "mac":"capsula","minimalista":"capsula","orbita":"capsula",
-        "prateleira":"capsula","esquerda":"trilho","direita":"trilho",
+        "prateleira":"capsula","esquerda":"base","direita":"base","trilho":"base",
         "windows":"base","tarefas":"base","pilula":"capsula",
         "transparente":"minima","nuvem":"minima","rotulos":"grade",
         "lista":"grade" })
@@ -152,7 +152,6 @@ Singleton {
         "capsula": {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
         "ilha":    {iconSize:42,magnification:0.35,spacing:6,opacity:0.55,blur:true,radius:28,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
         "base":    {iconSize:38,magnification:0,spacing:6,opacity:0.85,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true,winStart:true,winSearch:true,winTray:true,winClock:true,winAlign:"center",winReserve:true},
-        "trilho":  {iconSize:40,magnification:0,spacing:8,opacity:0.85,blur:true,radius:0,position:"left",autohide:"intellihide",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
         "notch":   {iconSize:38,magnification:0,spacing:5,opacity:0.9,blur:true,radius:18,position:"bottom",autohide:"intellihide",autohideDelay:450,indicators:true,labels:false,pinned:false,showOpen:true,preview:true,trash:false},
         "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
         "minima":  {iconSize:44,magnification:0.35,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false}
@@ -196,7 +195,7 @@ Singleton {
     property real panelOpacity: 0.72
     property int panelRadius: 24
     property bool panelBlur: true
-    property string fontFamily: "Lexend"
+    property string fontFamily: "Lexend Giga"
     property real fontScale: 1.0
     property bool analyzerEnabled: false
     property string analyzerColorMode: "minimeters"

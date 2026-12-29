@@ -12,21 +12,19 @@ import "../../components"
 
 // Dock da Sirius: estilos selecionaveis nas configuracoes, cada um com
 // opcoes proprias persistidas (Config.dockStyleSettings[estilo]).
-// Estilos: capsula, ilha, base (inferior fundida), trilho (vertical
-// fundido), notch, grade, minima. Clique direito abre menu do app;
+// Estilos: capsula, ilha, base (inferior fundida), notch, grade,
+// minima. Clique direito abre menu do app;
 // arrastar um fixado reordena.
 PanelWindow {
     id: root
     visible: Config.dockEnabled && !emptyNotch
     readonly property string style: Config.dockStyle || "capsula"
     // Posicao efetiva: cada estilo tem a geometria que o define.
-    // Base/notch/grade/minima sao de base; trilho e vertical
-    // (esquerda/direita); capsula/ilha aceitam as quatro. Sem isso,
-    // uma posicao salva de outro estilo quebrava o estilo novo
-    // (grade vertical, notch flutuando, trilho horizontal).
-    readonly property string pos: style === "trilho"
-        ? (Config.dockOpt("position") === "right" ? "right" : "left")
-        : ["base","notch","grade","minima"].includes(style) ? "bottom"
+    // Base/notch/grade/minima sao de base; capsula/ilha aceitam as
+    // quatro. Sem isso, uma posicao salva de outro estilo quebrava
+    // o estilo novo (grade vertical, notch flutuando).
+    readonly property string pos:
+        ["base","notch","grade","minima"].includes(style) ? "bottom"
         : Config.dockOpt("position")
     readonly property bool vertical: pos === "left" || pos === "right"
     // Base: barra inferior fundida de largura total. A barra de
@@ -36,7 +34,6 @@ PanelWindow {
     readonly property bool fullBar: tarefasMode
     // Cada estilo tem comportamento proprio:
     // orbita=vidro fixo, icone magnifica dentro do slot, lixeira;
-    // trilho=vertical altura total, grade de apps no rodape;
     // tarefas=barra completa com inicio/busca/bandeja/relogio;
     // prateleira=colada na base, zoom empurra vizinhos;
     // nuvem=sem fundo, so icones e sombra; lista=botoes com rotulo.
@@ -46,8 +43,6 @@ PanelWindow {
     readonly property bool gradeMode: style === "grade"
     readonly property bool minimaMode: style === "minima"
     readonly property bool dashMode: false
-    readonly property bool trilhoMode: style === "trilho"
-    readonly property bool painelMode: trilhoMode
     readonly property bool prateleiraMode: style === "notch"
     readonly property bool nuvemMode: style === "minima"
     readonly property bool listaMode: style === "grade"
@@ -77,11 +72,11 @@ PanelWindow {
         && !(Config.dockOpt("pinned") && Config.pinned.length > 0)
     readonly property int itemW: tarefasMode ? winIconSize + 20
         : listaMode ? iconSize + 34
-        : dashMode || trilhoMode || painelMode ? iconSize + 18
+        : dashMode ? iconSize + 18
         : orbitaMode ? iconSize + 8 : iconSize + 12
     readonly property int itemH: tarefasMode ? winBarH - 8
         : listaMode ? iconSize + 30
-        : dashMode || trilhoMode || painelMode ? iconSize + 18
+        : dashMode ? iconSize + 18
         : orbitaMode ? iconSize + 24 : iconSize + 16 + labelH
     readonly property int thickness: tarefasMode ? winBarH
         : (vertical ? itemW : itemH) + (fullBar ? 10 : 16)
@@ -101,17 +96,16 @@ PanelWindow {
         + (vertical ? bgPadW : bgPadH))) / 2))
 
     anchors.bottom: pos === "bottom" || fullBar && pos !== "top"
-        || (trilhoMode && vertical)
-    anchors.top: pos === "top" || (trilhoMode && vertical)
+    anchors.top: pos === "top"
     anchors.left: pos === "left" || fullBar
     anchors.right: pos === "right" || fullBar
-    margins.bottom: fullBar || prateleiraMode || trilhoMode ? 0
+    margins.bottom: fullBar || prateleiraMode ? 0
         : orbitaMode ? 8 : nuvemMode ? 16 : 10
-    margins.top: fullBar || trilhoMode ? 0
+    margins.top: fullBar ? 0
         : (Config.barPosition === "top" && pos === "top"
         ? Config.barThickness + Config.barMargin + 10 : 10)
-    margins.left: fullBar || trilhoMode ? 0 : 10
-    margins.right: fullBar || trilhoMode ? 0 : 10
+    margins.left: fullBar ? 0 : 10
+    margins.right: fullBar ? 0 : 10
     // Estilos que empurram vizinhos (fora mac/windows/rotulos, de
     // slot fixo): o conteudo cresce ~1,4x magRoom no pico da
     // gaussiana. Sem respiro reservado a JANELA redimensionava a
@@ -133,7 +127,6 @@ PanelWindow {
     // ativo nao reserva: a dock sobrepoe ao revelar, sem empurrar a
     // janela a cada hover. Barra de tarefas respeita a opcao winReserve.
     readonly property bool flushEdge: tarefasMode || prateleiraMode
-        || (trilhoMode && vertical)
     // O compositor soma a margem da borda ao exclusiveZone.
     readonly property int reserveZone: {
         const winT = vertical ? thickness + 24
@@ -323,7 +316,7 @@ PanelWindow {
         }
         return order
     }
-    // Workspaces da fusao (Base/Trilho): mesmo ws-events.py da
+    // Workspaces da fusao (Base): mesmo ws-events.py da
     // barra, mas so roda com a dock fundida — a barra desliga o
     // dela ao esconder, nunca dois coletores.
     property int focusedWsId: -1
@@ -371,35 +364,28 @@ PanelWindow {
     Rectangle {
         id: bg
         readonly property real bgOpacity: Config.dockOpt("opacity")
-        x: root.tarefasMode || (root.trilhoMode && root.vertical) ? 0
+        x: root.tarefasMode ? 0
             : root.vertical && root.pos === "left" ? root.bgGap
             : root.vertical && root.pos === "right"
                 ? parent.width - width - root.bgGap
             : (parent.width - width) / 2
         y: root.tarefasMode || root.prateleiraMode ? parent.height - height
-            : (root.trilhoMode && root.vertical) ? 0
             : root.vertical ? (parent.height - height) / 2
             : root.pos === "top" ? root.bgGap
             : parent.height - height - root.bgGap
         width: root.fullBar && !root.vertical ? parent.width
             : content.implicitWidth + root.bgPadW
         height: root.tarefasMode ? root.winBarH
-            : (root.trilhoMode && root.vertical) ? parent.height
-            : root.fullBar && root.vertical ? parent.height
             : content.implicitHeight + root.bgPadH
-        radius: root.trilhoMode && root.vertical ? 0
-            : root.tarefasMode ? 0
+        radius: root.tarefasMode ? 0
             : root.prateleiraMode ? 18
             : Math.min(Config.dockOpt("radius"), height / 2)
-        border.width: root.orbitaMode || root.painelMode ? 1 : 0
+        border.width: root.orbitaMode ? 1 : 0
         border.color: root.orbitaMode ? Design.hairline
             : Qt.rgba(1, 1, 1, 0.14)
         color: root.orbitaMode
             ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g,
                       Theme.capsuleColor.b, Math.max(bgOpacity, 0.55))
-            : root.trilhoMode ? Qt.rgba(Theme.capsuleColor.r,
-                      Theme.capsuleColor.g, Theme.capsuleColor.b,
-                      Math.max(bgOpacity, 0.85))
             : root.prateleiraMode ? Qt.rgba(Theme.capsuleColor.r,
                       Theme.capsuleColor.g, Theme.capsuleColor.b,
                       Math.max(bgOpacity, 0.45))
@@ -470,58 +456,19 @@ PanelWindow {
             // Visibilidade pelo modo-alvo, nunca pela opacidade
             // animada: com visible preso a opacity>0.01 a troca de
             // estilo podia deixar o conteudo invisivel (pilula vazia
-            // na Órbita/Trilho/Prateleira) mesmo com os slots no lugar.
+            // na Órbita/Prateleira) mesmo com os slots no lugar.
             visible: !root.tarefasMode
             enabled: !root.tarefasMode
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: root.trilhoMode && root.vertical
-                ? undefined : parent.verticalCenter
-            anchors.top: root.trilhoMode && root.vertical
-                ? parent.top : undefined
-            anchors.topMargin: root.trilhoMode && root.vertical ? 14 : 0
+            anchors.verticalCenter: parent.verticalCenter
             columns: root.vertical ? 1 : root.gradeMode ? root.gradeCols : 999
             rows: root.vertical ? 999 : root.gradeMode ? 2 : 1
             columnSpacing: root.spacing
             rowSpacing: root.spacing
 
-            // Trilho fundido: logo, workspaces e status da barra
-            // vivem na coluna (a barra de cima some).
-            ExtraBtn { visible: root.painelMode; kind: "logo" }
-            Repeater { model: root.painelMode && !!Config.dockOpt("widgets") ? 10 : 0
-                Item { required property int index
-                    readonly property int wsId: index + 1
-                    readonly property bool active: root.focusedWsId === wsId
-                    readonly property bool occupied: root.occupiedWs[wsId] === true
-                    Layout.preferredWidth: root.itemW
-                    Layout.preferredHeight: 26
-                    Layout.alignment: Qt.AlignHCenter
-                    Rectangle { anchors.centerIn: parent
-                        width: parent.active ? 40 : parent.occupied ? 32 : 24
-                        height: 24; radius: 12
-                        color: parent.active ? Theme.primary
-                            : parent.occupied ? Design.activeBgStrong
-                            : Design.surface2
-                        opacity: parent.active || parent.occupied ? 1 : 0.55
-                        Behavior on width { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-                    Text { anchors.centerIn: parent; text: parent.wsId
-                        color: parent.active ? Theme.onPrimaryColor
-                            : parent.occupied ? Design.ink : Design.faint
-                        font.family: Config.fontFamily
-                        font.pixelSize: Design.textCaption
-                        font.weight: parent.active || parent.occupied
-                            ? Design.weightStrong : Design.weightBody }
-                    MouseArea { anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Quickshell.execDetached(["hyprctl",
-                            "dispatch", "hl.dsp.focus({ workspace = "
-                            + parent.wsId + " })"]) } } }
-            Rectangle { visible: root.painelMode && !!Config.dockOpt("widgets")
-                Layout.preferredWidth: root.iconSize; Layout.preferredHeight: 1
-                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
-            ExtraBtn { visible: root.ilhaMode && !!Config.dockOpt("widgets"); kind: "moon" }
-            ExtraBtn { visible: root.ilhaMode && !!Config.dockOpt("widgets"); kind: "clock" }
-            Rectangle { visible: root.ilhaMode && !!Config.dockOpt("widgets")
+            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "moon" }
+            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "clock" }
+            Rectangle { visible: root.ilhaMode && Config.dockOpt("widgets")
                 Layout.preferredWidth: 1; Layout.preferredHeight: root.iconSize
                 Layout.alignment: Qt.AlignCenter; color: Design.hairline }
             Repeater {
@@ -563,38 +510,7 @@ PanelWindow {
                 color: Qt.rgba(0, 0, 0, 0.22)
             }
             ExtraBtn { visible: Config.dockOpt("trash"); kind: "trash" }
-            Rectangle { visible: root.painelMode && !!Config.dockOpt("widgets")
-                Layout.preferredWidth: root.iconSize; Layout.preferredHeight: 1
-                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
-            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
-                glyph: "\uf1eb"; tip: I18n.tr("Rede")
-                onTapped: root.ipc(["panel", "network"]) }
-            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
-                glyph: "\uf294"; tip: "Bluetooth"
-                onTapped: root.ipc(["panel", "bluetooth"]) }
-            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
-                glyph: "\uf028"; tip: I18n.tr("Áudio")
-                onTapped: root.ipc(["panel", "audio"]) }
-            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
-                glyph: "\uf0ea"; tip: "Clipboard"
-                onTapped: root.ipc(["panel", "clipboard"]) }
-            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
-                glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
-                tip: I18n.tr("Notificações")
-                onTapped: root.ipc(["notifications"]) }
-            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
-                glyph: "\uf0f4"; tip: I18n.tr("Cafeína")
-                glyphColor: Caffeine.active ? Theme.primary : Theme.textColor
-                onTapped: Caffeine.toggle() }
-            ExtraBtn { visible: root.painelMode && !!Config.dockOpt("widgets"); kind: "moon" }
-            ExtraBtn { visible: root.painelMode && !!Config.dockOpt("widgets"); kind: "clock" }
-            ExtraBtn { visible: root.trilhoMode; kind: "apps" }
         }
-
-        // (grade de apps do trilho vive no fluxo do content, no
-        // fim: ancorada no rodape ela sobrepunha status/relogio
-        // quando a coluna fundida enchia a altura)
-
 
         // ===== Taskbar Barra de tarefas =====
         Item {
@@ -930,8 +846,7 @@ PanelWindow {
         property bool suppressClick: false
 
         Rectangle {
-            visible: root.tarefasMode || root.dashMode || root.trilhoMode
-                || root.painelMode || root.listaMode
+            visible: root.tarefasMode || root.dashMode || root.listaMode
             anchors.fill: parent; anchors.margins: 2
             radius: root.dashMode ? 15 : root.listaMode ? 10 : 12
             color: Qt.rgba(1, 1, 1, item.itemHovered ? 0.16
@@ -958,8 +873,7 @@ PanelWindow {
                 ? (root.itemH - root.winIconSize) / 2 + 2
                 : root.listaMode ? (root.itemH - root.iconSize) / 2
                 : root.orbitaMode ? 15
-                : root.dashMode || root.trilhoMode || root.painelMode
-                    ? (root.itemH - root.iconSize) / 2
+                : root.dashMode ? (root.itemH - root.iconSize) / 2
                 : 7 + root.labelH
             // Barra de tarefas ignora mag: magnificacao herdada do estilo
             // anterior nao pode inflar o icone da taskbar.
@@ -1001,27 +915,22 @@ PanelWindow {
         // Indicador de janela aberta: tamanho fixo + escala (transform),
         // sem animar width/height nem empurrar os vizinhos.
         Rectangle {
-            readonly property real targetW: root.trilhoMode && root.vertical ? 4
-                : root.tarefasMode ? (item.activated ? 20 : 6)
-                : root.painelMode ? (item.activated ? 22 : 12)
+            readonly property real targetW: root.tarefasMode
+                ? (item.activated ? 20 : 6)
                 : root.orbitaMode || root.dashMode ? 5
                 : item.activated ? 14 : 6
-            readonly property real targetH: root.trilhoMode && root.vertical
-                ? (item.activated ? 30 : 18)
-                : root.orbitaMode || root.dashMode ? 5 : 3
+            readonly property real targetH:
+                root.orbitaMode || root.dashMode ? 5 : 3
             visible: opacity > 0.01
             opacity: root.showIndicators && item.running && !root.listaMode ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-            x: root.trilhoMode && root.vertical ? 0 : (parent.width - width) / 2
-            y: root.trilhoMode && root.vertical
-                ? (parent.height - height) / 2
-                : parent.height - height
-                    - (root.tarefasMode ? 2 : root.orbitaMode ? 2
-                       : root.dashMode || root.painelMode ? 3
-                       : 1 + root.labelH)
-            width: root.trilhoMode && root.vertical ? 4 : 22
-            height: root.trilhoMode && root.vertical ? 30 : 5
-            transformOrigin: root.trilhoMode && root.vertical ? Item.Left : Item.Bottom
+            x: (parent.width - width) / 2
+            y: parent.height - height
+                - (root.tarefasMode ? 2 : root.orbitaMode ? 2
+                   : root.dashMode ? 3 : 1 + root.labelH)
+            width: 22
+            height: 5
+            transformOrigin: Item.Bottom
             scale: 1
             transform: Scale {
                 xScale: parent.targetW / parent.width
@@ -1030,8 +939,7 @@ PanelWindow {
                 Behavior on yScale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             }
             radius: 2.5
-            color: root.trilhoMode ? Theme.primary
-                : root.orbitaMode ? Theme.primary
+            color: root.orbitaMode ? Theme.primary
                 : root.dashMode ? Qt.rgba(1, 1, 1, 0.9)
                 : root.tarefasMode && !item.activated
                 ? Qt.rgba(1, 1, 1, 0.55) : Theme.primary
@@ -1067,7 +975,7 @@ PanelWindow {
             elide: Text.ElideRight
             text: root.prettyName(item.appId)
             color: root.orbitaMode ? Theme.textColor
-                : (root.dashMode || root.trilhoMode || root.prateleiraMode) ? "#f2f2f5"
+                : (root.dashMode || root.prateleiraMode) ? "#f2f2f5"
                 : Theme.textColor
             font.family: Config.fontFamily
             font.pixelSize: root.listaMode ? 13 : 10
@@ -1141,16 +1049,14 @@ PanelWindow {
     }
 
 
-    // Botoes extras por estilo: lixeira (mac), mostrar apps
-    // (Trilho), kickoff com logo (Trilho).
+    // Botoes extras por estilo: lixeira, Moon e relogio (Ilha).
     component ExtraBtn: Item {
         id: extra
-        property string kind: "apps"
+        property string kind: "trash"
         Layout.preferredWidth: root.itemW
             + (root.orbitaMode || root.minimaMode ? 0
                : root.iconSize * (mag - 1))
-        Layout.preferredHeight: (root.painelMode
-                && (kind === "moon" || kind === "clock") ? 36 : root.itemH)
+        Layout.preferredHeight: root.itemH
             + (root.orbitaMode || root.minimaMode ? 0
                : root.iconSize * (mag - 1))
         z: mag
@@ -1187,7 +1093,7 @@ PanelWindow {
         readonly property string tip: kind === "trash"
             ? I18n.tr("Lixeira") : kind === "moon" ? "Moon"
             : kind === "clock" ? I18n.tr("Calendário")
-            : I18n.tr("Mostrar aplicativos")
+            : "" 
         SystemClock { id: extraClock; precision: SystemClock.Minutes }
         Text { visible: extra.kind === "moon" || extra.kind === "clock"
             anchors.centerIn: parent
@@ -1198,13 +1104,13 @@ PanelWindow {
             font.pixelSize: extra.kind === "moon" ? 26 : 15
             font.weight: Font.DemiBold }
         Rectangle {
-            visible: root.dashMode || root.trilhoMode || root.painelMode
+            visible: root.dashMode
             anchors.fill: parent; anchors.margins: 2; radius: 14
             color: Qt.rgba(1, 1, 1, extraMa.containsMouse ? 0.16 : 0)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         }
         Image {
-            visible: extra.kind !== "apps" && extra.kind !== "moon" && extra.kind !== "clock"
+            visible: extra.kind !== "moon" && extra.kind !== "clock"
                 && !(extra.kind === "trash" && root.trashSource === "")
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: root.orbitaMode
@@ -1252,31 +1158,6 @@ PanelWindow {
                     easing.type: Motion.easeSettle } }
             }
         }
-        // Grade 3x3 de pontos (mostrar aplicativos)
-        // Grade: mag no wrapper (sem Behavior, tracking 1:1) e
-        // press na grade. Antes scale = mag*press com Behavior:
-        // a mag mudando a cada frame reiniciava a animacao de
-        // hover sem parar e a grade atrasava/borrachava vs icones.
-        Item {
-            visible: extra.kind === "apps"
-            anchors.centerIn: parent
-            width: appsGrid.implicitWidth; height: appsGrid.implicitHeight
-            scale: extra.mag
-            Grid {
-                id: appsGrid
-                anchors.centerIn: parent
-                columns: 3; spacing: 5
-                scale: extraMa.pressed ? Motion.pressScale : 1
-                Behavior on scale { NumberAnimation {
-                    duration: extraMa.pressed ? Motion.press : Motion.hover
-                    easing.type: Motion.easeSettle } }
-                Repeater { model: 9
-                    Rectangle { width: 6; height: 6; radius: 3
-                        color: Qt.rgba(1, 1, 1,
-                            extraMa.containsMouse ? 0.95 : 0.75)
-                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } } }
-            }
-        }
         Rectangle { id: extraTipBox
             readonly property bool shown: extraMa.containsMouse && root.revealed
             visible: opacity > 0.01
@@ -1306,8 +1187,6 @@ PanelWindow {
                 : extra.kind === "clock" ? root.ipc(["panel", "calendar"])
                 : root.ipc(["launcher"]) }
     }
-
-
 
 
 
