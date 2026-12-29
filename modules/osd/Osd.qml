@@ -93,81 +93,39 @@ Item {
         function showValue(kind: string, pct: real): void { root.show(kind, pct / 100, false) }
     }
 
+    readonly property bool isLock: kind === "caps" || kind === "num"
+
+    // Volume/brilho: embaixo, acima da dock
     PanelWindow {
-        anchors.top: (root.kind === "caps" || root.kind === "num")
-        anchors.bottom: !(root.kind === "caps" || root.kind === "num")
-        margins.top: 76   // embaixo do analisador
-        margins.bottom: 88   // acima da dock
+        anchors.bottom: true
+        margins.bottom: 88
         implicitWidth: 440; implicitHeight: 76
-        visible: root.shown || osdRect.opacity > 0.01
+        visible: !root.isLock && (root.shown || bottomCapsule.opacity > 0.01)
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
+        OsdCapsule {
+            id: bottomCapsule
+            anchors.fill: parent
+            kind: root.kind; value: root.value; muted: root.muted
+            shown: root.shown && !root.isLock; enteredOnce: root.enteredOnce
+        }
+    }
 
-        Rectangle {
-            id: osdRect
-            anchors.fill: parent; radius: Design.radiusPill
-            color: Theme.panelColor   // preto translucido, sem borda colorida
-            border.width: 1; border.color: Design.hairline
-            opacity: root.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation {
-                duration: root.shown ? Motion.content : Motion.exit
-                easing.type: root.shown ? Motion.easeOut : Motion.easeExit } }
-            scale: root.shown ? 1
-                : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
-            transform: Translate {
-                y: root.shown ? 0
-                    : (root.enteredOnce ? -Motion.exitShift : -Motion.revealShift)
-                Behavior on y { NumberAnimation {
-                    duration: root.shown ? Motion.content : Motion.exit
-                    easing.type: root.shown ? Motion.easeReveal : Motion.easeExit
-                    easing.overshoot: root.shown ? Motion.overshoot : 0 } } }
-            Behavior on scale { NumberAnimation {
-                duration: root.shown ? Motion.content : Motion.exit
-                easing.type: root.shown ? Motion.easeReveal : Motion.easeExit
-                easing.overshoot: root.shown ? Motion.overshoot : 0 } }
-            Row {
-                anchors.centerIn: parent; spacing: Design.space16
-                // Badge circular 44; mudo = danger a 16% + glifo danger
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 44; height: 44; radius: Design.radiusPill
-                    color: root.muted
-                        ? Qt.rgba(Design.danger.r, Design.danger.g, Design.danger.b, 0.16)
-                        : Design.surface2
-                    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                    Label {
-                        anchors.centerIn: parent
-                        text: root.kind === "caps" ? "A"
-                            : root.kind === "num" ? "123"
-                            : root.kind === "brightness" ? "\uf0eb"
-                            : root.muted ? "\uf026" : root.value < 0.34 ? "\uf027" : "\uf028"
-                        font.family: (root.kind === "caps" || root.kind === "num") ? Config.fontFamily : "JetBrainsMono Nerd Font"
-                        font.pixelSize: root.kind === "num" ? Design.textBody : Design.iconXl
-                        font.weight: Design.weightStrong
-                        color: root.muted ? Design.danger : Design.ink
-                    }
-                }
-                // Medidor de 24 segmentos (L7): acesos = valor real
-                SiriusSegmentMeter {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.kind !== "caps" && root.kind !== "num"
-                    value: root.value; muted: root.muted
-                }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: (root.kind === "caps" || root.kind === "num") ? implicitWidth : 58
-                    text: root.kind === "caps"
-                            ? I18n.tr(root.value > 0 ? "Caps Lock ativado" : "Caps Lock desativado")
-                        : root.kind === "num"
-                            ? I18n.tr(root.value > 0 ? "Num Lock ativado" : "Num Lock desativado")
-                        : root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
-                    font.family: Config.fontFamily
-                    font.pixelSize: Design.textHeading
-                    font.weight: Design.weightStrong; color: Design.ink
-                    tabular: true; horizontalAlignment: (root.kind === "caps" || root.kind === "num") ? Text.AlignLeft : Text.AlignRight
-                }
-            }
+    // Caps/Num Lock: em cima, embaixo do analisador
+    PanelWindow {
+        anchors.top: true
+        margins.top: 76
+        implicitWidth: 440; implicitHeight: 76
+        visible: root.isLock && (root.shown || topCapsule.opacity > 0.01)
+        color: "transparent"; exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: Config.panelBlur ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
+        WlrLayershell.layer: WlrLayer.Overlay
+        OsdCapsule {
+            id: topCapsule
+            anchors.fill: parent
+            kind: root.kind; value: root.value; muted: root.muted
+            shown: root.shown && root.isLock; enteredOnce: root.enteredOnce
         }
     }
 }
