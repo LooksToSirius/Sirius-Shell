@@ -80,9 +80,9 @@ PanelWindow {
     readonly property int capH: Config.barOpt("thickness")
     readonly property int capY: Config.barOpt("margin")
     // Retangulo expandido (destino) e palco (tela quase cheia).
-    readonly property int expW: Math.min(stageMode ? screenW - 48 : 980,
+    readonly property int expW: Math.min(stageMode ? screenW - 48 : 1140,
                                          screenW - Design.space24 * 2)
-    readonly property int expH: Math.min(stageMode ? screenH - 96 : 624,
+    readonly property int expH: Math.min(stageMode ? screenH - 96 : 740,
                                          screenH - Design.surfaceTop
                                          - Design.space24)
     readonly property int expY: stageMode ? 48 : Design.surfaceTop
@@ -156,17 +156,18 @@ PanelWindow {
             levels: root.levels; lufsM: root.lufsM; lufsI: root.lufsI
             tp: root.tp; corr: root.corr; awake: root.awake
             onTapped: if (root.p > 0.9) root.close()
+            // Destino: painel alto na coluna direita, em cima da
+            // letra (porte Moonboy), nao faixinha no topo.
             readonly property real tx: root.stageMode
-                ? Design.panelPad : parent.width * 0.40
-            readonly property real tw: root.stageMode
-                ? parent.width - Design.panelPad * 2
-                : parent.width * 0.60 - Design.panelPad
+                ? Design.panelPad
+                : Design.panelPad + 320 + Design.space24
+            readonly property real tw: parent.width - tx
+                - Design.panelPad
             x: 0 + (tx - 0) * root.gp
-            y: 0 + ((root.stageMode ? parent.height * 0.52
-                                    : Design.panelPad) - 0) * root.gp
+            y: Design.panelPad * root.gp
             width: parent.width + (tw - parent.width) * root.gp
             height: parent.height
-                + ((root.stageMode ? parent.height * 0.40 : 216)
+                + ((root.stageMode ? parent.height * 0.52 : 420)
                    - parent.height) * root.gp
             opacity: 0.35 + 0.65 * root.born(root.p, 0.10)
         }
@@ -292,7 +293,7 @@ PanelWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 spacing: Design.space14
                 Item { Layout.preferredHeight: root.stageMode
-                    ? parent.height * 0.52 : 216 }
+                    ? parent.height * 0.52 : 420 }
                 RowLayout { spacing: Design.space8
                     visible: Services.PlayerService.players.length > 1
                     Repeater { model: Services.PlayerService.players
