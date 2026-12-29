@@ -39,7 +39,7 @@ QtObject {
     // ---- cores de texto (derivadas do tema, nunca hardcoded) ----
     readonly property color ink: Theme.textColor
     readonly property color muted: Theme.textVariant
-    readonly property color faint: Qt.rgba(Theme.textVariant.r, Theme.textVariant.g, Theme.textVariant.b, 0.62)
+    readonly property color faint: Qt.rgba(Theme.textVariant.r, Theme.textVariant.g, Theme.textVariant.b, 0.80)
     readonly property color accent: Theme.primary
     readonly property color onAccent: Theme.onPrimaryColor
     readonly property color danger: Theme.error
@@ -50,7 +50,7 @@ QtObject {
     readonly property color surface2: veil(0.07)   // hover / inset claro
     readonly property color surface3: veil(0.11)   // press / selecionado neutro
     readonly property color inset: Theme.light ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0, 0, 0, 0.28)
-    readonly property color hairline: veil(0.06)   // divisoria neutra (nao e borda colorida)
+    readonly property color hairline: veil(0.08)   // divisoria neutra (nao e borda colorida)
 
     // ---- estados ----
     readonly property color hoverBg: surface2

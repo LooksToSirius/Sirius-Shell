@@ -141,7 +141,8 @@ PanelWindow {
             anchors.fill: parent; anchors.margins: Design.panelPad; spacing: 12
             RowLayout {
                 spacing: 12
-                Layout.rightMargin: 38
+                Layout.fillWidth: true
+                Layout.rightMargin: 48
                 Rectangle {
                     width: 46; height: 46; radius: 23
                     color: Design.activeBg
@@ -189,20 +190,20 @@ PanelWindow {
                     delegate: Item {
                         required property var modelData
                         readonly property bool mine: modelData.role === "user"
-                        width: list.width
+                        width: root.implicitWidth - 64
                         height: bubble.height
                         Rectangle {
                             id: bubble
                             width: Math.min(bubbleText.implicitWidth + 24,
-                                            list.width * 0.84)
-                            height: bubbleText.implicitHeight + 18
+                                            (root.implicitWidth - 64) * 0.84)
+                            height: bubbleText.contentHeight + 18
                             radius: Design.radiusMd
                             x: parent.mine ? parent.width - width : 0
                             color: parent.mine ? Design.activeBgStrong : Design.surface2
                             Text {
                                 id: bubbleText
-                                anchors.centerIn: parent
-                                width: Math.min(implicitWidth, list.width * 0.84 - 24)
+                                x: 12; y: 9
+                                width: parent.width - 24
                                 wrapMode: Text.WordWrap
                                 text: parent.parent.modelData.text
                                 color: Design.ink
@@ -243,6 +244,8 @@ PanelWindow {
 
             RowLayout {
                 spacing: 10
+                Layout.fillWidth: true
+                Layout.maximumWidth: root.implicitWidth - 40
                 Rectangle {
                     Layout.fillWidth: true; height: Design.controlH
                     radius: Design.radiusMd; color: Design.inset

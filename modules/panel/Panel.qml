@@ -72,10 +72,16 @@ PanelWindow {
         for (const t of tabs) if (t.id === id) return t.sub; return "" }
     function normalize(name) {
         const map = { "clock": "calendar", "controlcenter": "home", "controlcenter-media": "media",
-                      "settings": "cfg:tema", "settings-tab": "cfg:tema" }
+                      "settings": "cfg:tema", "settings-tab": "cfg:tema",
+                      "inicio": "home", "midia": "media", "audio": "audio",
+                      "tela": "display", "sistema": "system", "rede": "network",
+                      "clima": "weather", "calendario": "calendar",
+                      "notificacoes": "notifications", "bateria": "battery",
+                      "privacidade": "privacy" }
         if (map[name]) return map[name]
+        if (tabs.some(t => t.id === name)) return name
         if (settingsContent.sections.some(x => x.id === name)) return "cfg:" + name
-        return name || "home"
+        return "home"
     }
     function show(name) {
         tab = normalize(name)

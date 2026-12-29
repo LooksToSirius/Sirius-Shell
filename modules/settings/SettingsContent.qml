@@ -321,7 +321,6 @@ Item {
             sistema: I18n.tr("Notificações, cafeína e restauração.")
         })[sid] || ""
         ColumnLayout { spacing: 2
-            Label { text: parent.parent.title; font.pixelSize: 19; font.bold: true }
             Label { text: parent.parent.desc; visible: text !== ""
                 font.pixelSize: 12; color: Theme.textVariant
                 wrapMode: Text.WordWrap; Layout.fillWidth: true } }
@@ -1634,11 +1633,32 @@ Item {
                             on: Config.sysFirefoxDynamic
                             onTapped: { const v = !Config.sysFirefoxDynamic
                                 Config.sysSet("sysFirefoxDynamic", v, ["firefox-dynamic", (v ? "on" : "off")]) } }
-                        ChoiceRow { title: I18n.tr("Spicetify (Pyaar)"); current: Config.sysSpicetifyScheme
-                            model: [{id:"Dark",name:I18n.tr("Dark")}]
-                            onSelected: id => Config.sysSet("sysSpicetifyScheme", id, ["spicetify",id]) }
-                        Label { text: I18n.tr("Pyaar só tem o esquema Dark e tinge pela capa do álbum. Aplicar reinicia o Spotify.")
+                        ChoiceRow { title: I18n.tr("Tema do Spotify"); current: Config.sysSpicetifyTheme
+                            model: [{id:"pyaar",name:"Pyaar"},{id:"sirius",name:"Sirius Editorial"}]
+                            onSelected: id => Config.sysSet("sysSpicetifyTheme", id, ["spicetify-theme"]) }
+                        Label { text: I18n.tr("Sirius Editorial é minimalista, só CSS e segue a paleta da Sirius. O Pyaar continua intacto pra voltar. Aplicar reinicia o Spotify.")
                             font.pixelSize: 11; color: Theme.textVariant; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        ColumnLayout { visible: Config.sysSpicetifyTheme === "sirius"
+                            Layout.fillWidth: true; spacing: 12
+                            ToggleRow { title: I18n.tr("Seguir paleta da Sirius")
+                                sub: I18n.tr("Wallpaper, preset ou cores próprias. Trocar o wallpaper regenera a paleta sem reiniciar o Spotify.")
+                                on: Config.sysSpicetifyFollow
+                                onTapped: Config.sysSet("sysSpicetifyFollow", !Config.sysSpicetifyFollow, ["spicetify-theme"]) }
+                            ChoiceRow { title: I18n.tr("Densidade"); current: Config.sysSpicetifyStyle
+                                model: [{id:"editorial",name:I18n.tr("Editorial")},{id:"compacto",name:I18n.tr("Compacto")},{id:"arejado",name:I18n.tr("Arejado")}]
+                                onSelected: id => Config.sysSet("sysSpicetifyStyle", id, ["spicetify-theme"]) }
+                            ChoiceRow { title: I18n.tr("Cantos"); current: Config.sysSpicetifyCorners
+                                model: [{id:"suaves",name:I18n.tr("Suaves")},{id:"retos",name:I18n.tr("Retos")}]
+                                onSelected: id => Config.sysSet("sysSpicetifyCorners", id, ["spicetify-theme"]) }
+                            ToggleRow { title: I18n.tr("Títulos em serifada")
+                                sub: I18n.tr("Manchetes no estilo editorial. Desligado usa Geist/Inter em tudo.")
+                                on: Config.sysSpicetifySerif
+                                onTapped: Config.sysSet("sysSpicetifySerif", !Config.sysSpicetifySerif, ["spicetify-theme"]) }
+                            ToggleRow { title: I18n.tr("Ocultar extras")
+                                sub: I18n.tr("Esconde podcasts, vídeos e feed de amigos quando o Spotify mostra.")
+                                on: Config.sysSpicetifyHideExtras
+                                onTapped: Config.sysSet("sysSpicetifyHideExtras", !Config.sysSpicetifyHideExtras, ["spicetify-theme"]) }
+                        }
                     }
                     Card {
                         RowLayout { Layout.fillWidth: true

@@ -45,7 +45,7 @@ PanelWindow {
                 duration: root.open ? Motion.slow : Motion.exit
                 easing.type: root.open ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: root.open ? Motion.overshoot : 0 } }
-            Label { text: "Overview"; font.pixelSize: 20; font.bold: true; color: Design.ink }
+            Label { text: I18n.tr("Visão geral"); font.pixelSize: 20; font.bold: true; color: Design.ink }
             Row { spacing: 8
                 Repeater { model: 10
                     Rectangle { required property int index
