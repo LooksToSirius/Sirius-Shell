@@ -14,11 +14,28 @@ PanelWindow {
     property bool enteredOnce: false
     property string query: ""
     readonly property int winCount: ToplevelManager.toplevels.values.length
-    readonly property int cols: winCount <= 1 ? 1 : winCount <= 4 ? 2 : winCount <= 9 ? 3 : 4
+    // Grade pelo numero de janelas VISIVEIS (busca filtrando nao deixa
+    // buraco nem card gigante): 1 janela e um card, nao uma tela.
+    readonly property int matchCount:
+        ToplevelManager.toplevels.values.filter(t => matches(t)).length
+    readonly property int cols: matchCount <= 1 ? 1 : matchCount <= 4 ? 2
+        : matchCount <= 9 ? 3 : 4
     function matches(t) {
         if (query === "") return true
         const q = query.toLowerCase()
         return ((t.title || "") + " " + (t.appId || "")).toLowerCase().includes(q)
+    }
+    // Workspace da janela via Hyprland (o foreign toplevel nao sabe).
+    // Sem correspondencia, 0 e o selo nem aparece.
+    function workspaceOf(t) {
+        const vals = (Hyprland.toplevels && Hyprland.toplevels.values) || []
+        for (const h of vals) {
+            const same = (h.wayland && h.wayland === t)
+                || ((h.title || "") === (t.title || "")
+                    && (h.class || h.appId || "") === (t.appId || ""))
+            if (same && h.workspace) return h.workspace.id || 0
+        }
+        return 0
     }
     onOpenChanged: { if (open) { enteredOnce = true; query = ""; searchInput.text = ""
         searchInput.forceActiveFocus() } }
@@ -126,12 +143,17 @@ PanelWindow {
                     id: grid
                     anchors.centerIn: parent
                     columns: root.cols; columnSpacing: 16; rowSpacing: 16
-                    readonly property int rows: Math.max(1, Math.ceil(root.winCount / root.cols))
+                    readonly property int rows: Math.max(1, Math.ceil(root.matchCount / root.cols))
+                    // Teto por quantidade: uma janela nao vira card gigante
+                    // (antes 1152px de largura apagada); miniatura reconhecivel
+                    // nao precisa ser enorme, precisa estar limpa.
                     readonly property real cellW: Math.max(160, Math.min(
-                        root.winCount <= 1 ? 1152 : root.winCount <= 2 ? 860 : 720,
+                        root.matchCount <= 1 ? 640 : root.matchCount <= 2 ? 600
+                            : root.matchCount <= 4 ? 540 : root.matchCount <= 9 ? 440 : 360,
                         (parent.width - (root.cols - 1) * 16) / root.cols,
-                        ((parent.height - (rows - 1) * 16) / rows) * 16 / 9))
-                    readonly property real cellH: cellW * 9 / 16 + 16
+                        ((parent.height - 44 - (rows - 1) * 16) / rows) * 16 / 9))
+                    readonly property real thumbH: cellW * 9 / 16
+                    readonly property real cellH: thumbH + 44
                     Repeater {
                         model: ToplevelManager.toplevels
                 Rectangle {
@@ -139,7 +161,15 @@ PanelWindow {
                     required property int index
                     visible: root.matches(modelData)
                     width: grid.cellW; height: grid.cellH
-                    radius: Design.radiusLg; color: Theme.panelColor; clip: true
+                    // Card OPACO de proposito: com panelColor translucido a
+                    // regra de blur do Hyprland borrava atras da captura e
+                    // o scrim escurecia a miniatura ate ela sumir. O fundo
+                    // da tela continua translucido com blur (gosto do
+                    // Rafael); a miniatura e ilha opaca e reconhecivel.
+                    radius: Design.radiusLg; clip: true
+                    color: Qt.rgba(Theme.background.r, Theme.background.g,
+                                   Theme.background.b, 1)
+                    border.width: 1; border.color: Design.hairline
                     opacity: root.open ? 1 : 0
                     scale: cardMa.pressed ? Motion.cardPressScale
                         : cardMa.containsMouse ? Motion.cardHoverScale : 1
@@ -151,33 +181,73 @@ PanelWindow {
                         PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
                         NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
                     Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                    // Captura cheia, sem margem, sem veu e sem blur por
+                    // cima: o conteudo da janela e a razao desta tela.
                     ScreencopyView {
-                        anchors.fill: parent; anchors.margins: 8
+                        anchors.top: parent.top; anchors.left: parent.left
+                        anchors.right: parent.right; height: grid.thumbH
                         captureSource: parent.modelData
                         live: root.open
                     }
+                    // Rodape legivel: icone do app, titulo e workspace.
                     Rectangle {
-                        anchors.left: parent.left; anchors.bottom: parent.bottom
-                        anchors.margins: 12; radius: 12; color: Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.8)
-                        width: title.implicitWidth + 20; height: 26
-                        Label { id: title; anchors.centerIn: parent
-                            text: parent.parent.modelData.title || parent.parent.modelData.appId || I18n.tr("Janela")
-                            font.pixelSize: 11; elide: Text.ElideRight }
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.bottom: parent.bottom; height: 44
+                        color: cardMa.containsMouse ? Design.surface2 : "transparent"
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.hover; easing.type: Motion.easeOut } }
+                        RowLayout {
+                            anchors.fill: parent; spacing: 10
+                            anchors.leftMargin: 14; anchors.rightMargin: 12
+                            Image {
+                                Layout.preferredWidth: 22; Layout.preferredHeight: 22
+                                sourceSize.width: 44; sourceSize.height: 44
+                                fillMode: Image.PreserveAspectFit
+                                source: Quickshell.iconPath(
+                                    parent.parent.parent.modelData.appId || "",
+                                    "application-x-executable")
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: parent.parent.parent.modelData.title
+                                    || parent.parent.parent.modelData.appId
+                                    || I18n.tr("Janela")
+                                font.pixelSize: Design.textBody; font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Rectangle {
+                                readonly property int ws:
+                                    root.workspaceOf(parent.parent.parent.modelData)
+                                visible: ws > 0
+                                width: wsLabel.implicitWidth + 16; height: 24
+                                radius: 12; color: Design.inset
+                                Label { id: wsLabel; anchors.centerIn: parent
+                                    text: parent.ws; font.pixelSize: Design.textSmall
+                                    color: Design.muted }
+                            }
+                        }
                     }
                     MouseArea { id: cardMa; anchors.fill: parent; hoverEnabled: true
                         onClicked: { parent.modelData.activate(); root.open = false } }
                 }
                     }
                 }
-            }
-            Label { Layout.alignment: Qt.AlignHCenter
+            // Estado vazio desenhado no centro da area da grade (strings
+            // ja existentes; nenhuma nova para o I18n).
+            Column {
+                anchors.centerIn: parent; spacing: 12
                 visible: opacity > 0.01
-                opacity: root.winCount === 0 || (root.query !== ""
-                    && !ToplevelManager.toplevels.values.some(t => root.matches(t))) ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                text: root.winCount === 0 ? I18n.tr("Nenhuma janela aberta")
-                    : I18n.tr("Nenhuma janela encontrada")
-                color: Design.muted; font.pixelSize: 13 }
+                opacity: root.matchCount === 0 ? 1 : 0
+                Behavior on opacity { NumberAnimation {
+                    duration: Motion.content; easing.type: Motion.easeOut } }
+                Icon { anchors.horizontalCenter: parent.horizontalCenter
+                    glyph: "\uf24d"; font.pixelSize: 28; color: Design.muted }
+                Label { anchors.horizontalCenter: parent.horizontalCenter
+                    text: root.winCount === 0 ? I18n.tr("Nenhuma janela aberta")
+                        : I18n.tr("Nenhuma janela encontrada")
+                    color: Design.muted; font.pixelSize: Design.textTitle }
+            }
+            }
         }
         Keys.onEscapePressed: root.open = false
         focus: root.open
