@@ -253,42 +253,36 @@ PanelWindow {
                             color: Design.muted }
                         Item { Layout.fillWidth: true }
                         Label { tabular: true
-                            text: root.player && root.player.isPlaying
-                                ? I18n.tr("Tocando agora")
-                                : I18n.tr("Pausado")
-                            font.pixelSize: Design.textCaption
-                            color: Design.faint }
-                        Item { Layout.fillWidth: true }
-                        Label { tabular: true
                             text: root.fmtTime(root.player
                                 ? root.player.length : 0)
                             font.pixelSize: Design.textCaption
                             color: Design.muted } }
                 }
-                RowLayout { Layout.alignment: Qt.AlignHCenter
-                    spacing: Design.space6
-                    PlayerButton { glyph: "\uf074"; size: 40
-                        active: !!(root.player && root.player.shuffle)
-                        onTapped: if (root.player
-                            && root.player.shuffleSupported)
-                            root.player.shuffle = !root.player.shuffle }
-                    PlayerButton { glyph: "\uf048"; size: 40
-                        onTapped: if (root.player) root.player.previous() }
-                    PlayerButton { primary: true; size: 52
-                        glyph: root.player && root.player.isPlaying
-                            ? "\uf04c" : "\uf04b"
-                        onTapped: if (root.player)
-                            root.player.togglePlaying() }
-                    PlayerButton { glyph: "\uf051"; size: 40
-                        onTapped: if (root.player) root.player.next() }
-                    PlayerButton { glyph: "\uf01e"; size: 40
-                        active: !!(root.player
-                            && root.player.loopState !== 0)
-                        onTapped: Services.PlayerService.cycleLoop() }
-                    PlayerButton { glyph: "\uf004"; size: 40
-                        active: root.liked
-                        enabledBtn: root.likeSupported
-                        onTapped: { root.likeToggled(); Services.PlayerService.likeSpotify() } }
+                Item { Layout.fillWidth: true; Layout.preferredHeight: 52
+                    Row { anchors.right: playBtn.left; anchors.rightMargin: Design.space6
+                        anchors.verticalCenter: parent.verticalCenter; spacing: Design.space6
+                        PlayerButton { glyph: "\uf074"; size: 40
+                            active: !!(root.player && root.player.shuffle)
+                            onTapped: if (root.player && root.player.shuffleSupported)
+                                root.player.shuffle = !root.player.shuffle }
+                        PlayerButton { glyph: "\uf048"; size: 40
+                            onTapped: if (root.player) root.player.previous() }
+                    }
+                    PlayerButton { id: playBtn; primary: true; size: 52
+                        anchors.centerIn: parent
+                        glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+                        onTapped: if (root.player) root.player.togglePlaying() }
+                    Row { anchors.left: playBtn.right; anchors.leftMargin: Design.space6
+                        anchors.verticalCenter: parent.verticalCenter; spacing: Design.space6
+                        PlayerButton { glyph: "\uf051"; size: 40
+                            onTapped: if (root.player) root.player.next() }
+                        PlayerButton { glyph: "\uf01e"; size: 40
+                            active: !!(root.player && root.player.loopState !== 0)
+                            onTapped: Services.PlayerService.cycleLoop() }
+                        PlayerButton { glyph: "\uf004"; size: 40
+                            active: root.liked; enabledBtn: root.likeSupported
+                            onTapped: { root.likeToggled(); Services.PlayerService.likeSpotify() } }
+                    }
                 }
                 // Volume do player (MPRIS), sempre visivel.
                 RowLayout { Layout.fillWidth: true
