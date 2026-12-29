@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.SystemTray
 import QtQuick.Effects
 import QtQuick
+import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../services"
