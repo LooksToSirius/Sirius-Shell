@@ -9,7 +9,11 @@ Protocolo stdout (uma linha por evento):
   STATUS ok <sink> | STATUS erro <motivo> | STATUS reiniciando <motivo>
 Silencio digital vira piso -70 (gate absoluto do R128), nunca congela.
 Comandos stdin: "reset" zera o integrated; "fps N" troca o ritmo
-sem reiniciar (integrated preservado, tambem na troca de sink).
+sem reiniciar (integrated preservado, tambem na troca de sink);
+"needs W C" diz se WAVE/CORR tem consumidor (estilo/modulos):
+sem consumidor, o loop de amostras nem roda. Silencio digital
+emite CORR/WAVE a ~4 Hz depois de 1 s (valores exatos, so o
+ritmo cai); LUFS/TP do ebur128 nao sao afetados.
 
 Robustez (auditoria 2026-12-29):
   - pw-record --raw + s16le: sem supor cabecalho AU de 24 bytes, que
@@ -88,6 +92,9 @@ class Meter:
         self.lock = threading.RLock()
         self.stop = False
         self.reset_requested = False
+        self.need_wave = True
+        self.need_corr = True
+        self.silent_frames = 0
 
     def emit(self, line):
         try:
@@ -254,6 +261,16 @@ class Meter:
                         self.chunk = max(400, 48000 // self.fps)
                     except (ValueError, IndexError):
                         pass
+                elif cmd.startswith("needs "):
+                    # WAVE so p/ waveform/linha; CORR so p/ modulos
+                    # correlacao/pico-lr/rms. Sem consumidor, nao
+                    # calcular nem emitir (auditoria item 2).
+                    try:
+                        _n, w, c = cmd.split()
+                        self.need_wave = w == "1"
+                        self.need_corr = c == "1"
+                    except ValueError:
+                        pass
                 elif cmd == "quit":
                     self.stop = True
                     self.stop_pipeline()
@@ -262,6 +279,25 @@ class Meter:
             pass
 
     def emit_frame(self, data):
+        need_wave = getattr(self, "need_wave", True)
+        need_corr = getattr(self, "need_corr", True)
+        if not need_wave and not need_corr:
+            return
+        # Silencio digital: any() em C, sem loop Python. Depois de
+        # 1 s de piso, CORR/WAVE caem para ~4 Hz (o valor continua
+        # exato; LUFS/TP vem do ebur128 e nao muda de ritmo).
+        if not any(data):
+            self.silent_frames = getattr(self, "silent_frames", 0) + 1
+            step = max(1, self.fps // 4)
+            if (self.silent_frames > self.fps
+                    and self.silent_frames % step != 0):
+                return
+            if need_corr:
+                self.emit("CORR 0.00 -60.0 -60.0 -60.0 x")
+            if need_wave:
+                self.emit("WAVE " + " ".join(["0.000"] * 144))
+            return
+        self.silent_frames = 0
         vals = array.array("h")
         vals.frombytes(data[:len(data) // 4 * 4])
         if sys.byteorder == "big" or not self.raw:
@@ -269,35 +305,50 @@ class Meter:
         n = len(vals) // 2
         if n == 0:
             return
-        sl = sr = slr = 0.0
-        peakl = peakr = 0.0
+        # Dominio inteiro (int16): sem divisao por amostra; somas
+        # exatas em int, conversao para float so no fim.
+        sl = sr = slr = 0
+        peakl = peakr = 0
         buckets = []
         per = max(1, n // 48)
-        sgn = bl = br = 0.0
+        sgn = bl = br = 0
         cnt = 0
-        for i in range(n):
-            l, r = vals[2 * i] / 32768, vals[2 * i + 1] / 32768
-            sl += l * l
-            sr += r * r
-            slr += l * r
-            peakl = max(peakl, abs(l))
-            peakr = max(peakr, abs(r))
-            bl = max(bl, abs(l))
-            br = max(br, abs(r))
-            cnt += 1
-            m = (l + r) / 2
-            if abs(m) > abs(sgn):
-                sgn = m
-            if cnt >= per and len(buckets) < 96:
-                buckets += [f"{bl:.3f}", f"{br:.3f}", f"{sgn:.3f}"]
-                bl = br = sgn = 0.0
-                cnt = 0
-        corr = slr / math.sqrt(sl * sr) if sl > 0 and sr > 0 else 0
-        db = lambda x: 20 * math.log10(x) if x > 0 else -60.0
-        rms = math.sqrt((sl + sr) / (2 * n))
-        self.emit(f"CORR {corr:.2f} {db(peakl):.1f} {db(peakr):.1f} "
-                  f"{db(rms):.1f} x")
-        self.emit("WAVE " + " ".join(buckets))
+        for i in range(0, 2 * n, 2):
+            l = vals[i]
+            r = vals[i + 1]
+            al = l if l >= 0 else -l
+            ar = r if r >= 0 else -r
+            if need_corr:
+                sl += l * l
+                sr += r * r
+                slr += l * r
+                if al > peakl:
+                    peakl = al
+                if ar > peakr:
+                    peakr = ar
+            if need_wave:
+                if al > bl:
+                    bl = al
+                if ar > br:
+                    br = ar
+                m = l + r
+                if (m if m >= 0 else -m) > (sgn if sgn >= 0 else -sgn):
+                    sgn = m
+                cnt += 1
+                if cnt >= per and len(buckets) < 144:
+                    buckets += [f"{bl / 32768:.3f}", f"{br / 32768:.3f}",
+                                f"{sgn / 65536:.3f}"]
+                    bl = br = sgn = 0
+                    cnt = 0
+        if need_corr:
+            corr = slr / math.sqrt(sl * sr) if sl > 0 and sr > 0 else 0
+            db = lambda x: 20 * math.log10(x / 32768) if x > 0 else -60.0
+            rms = math.sqrt((sl + sr) / (2 * n)) / 32768
+            rms_db = 20 * math.log10(rms) if rms > 0 else -60.0
+            self.emit(f"CORR {corr:.2f} {db(peakl):.1f} {db(peakr):.1f} "
+                      f"{rms_db:.1f} x")
+        if need_wave:
+            self.emit("WAVE " + " ".join(buckets))
 
     def run(self):
         threading.Thread(target=self.watch_sink, daemon=True).start()

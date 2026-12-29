@@ -33,6 +33,7 @@ Singleton {
         function onAnalyzerHighFreqChanged() { root.restart() }
         function onAnalyzerHonestChanged() { root.restart() } }
     Process {
+        id: cavaProc
         // Modo honesto: sensitivity neutra do cava (100), sem o
         // reforco 500 que inflava o espectro aprovado.
         command: ["sh", "-c",
@@ -44,10 +45,29 @@ Singleton {
             // honesto tambem zera a suavizacao interna do cava
             Config.analyzerHonest ? "0" : "5"]
         running: root.procOn
+        // Silencio assentado nao precisa acordar os consumidores a
+        // 60 FPS: pico cru no piso por ~1,5 s entrega 1 em cada 6
+        // quadros (onset detectado em <=100 ms). O cava segue no
+        // framerate configurado; quem descansa e o QML.
+        property int quietFrames: 0
         stdout: SplitParser { onRead: data => {
-            const parts = data.trim().split(";")
-                .filter(x => x.length > 0).map(Number)
-            if (parts.length > 0) root.frame(parts)
+            // parse manual: split/filter/map alocava 3 arrays/quadro
+            const parts = []
+            let cur = 0, has = false, peak = 0
+            for (let i = 0; i < data.length; i++) {
+                const c = data.charCodeAt(i)
+                if (c >= 48 && c <= 57) { cur = cur * 10 + (c - 48); has = true }
+                else if (has) { parts.push(cur); if (cur > peak) peak = cur
+                                cur = 0; has = false }
+            }
+            if (has) { parts.push(cur); if (cur > peak) peak = cur }
+            if (parts.length === 0) return
+            if (peak <= 3) {
+                cavaProc.quietFrames++
+                if (cavaProc.quietFrames > 90 && cavaProc.quietFrames % 6 !== 0)
+                    return
+            } else cavaProc.quietFrames = 0
+            root.frame(parts)
         } }
     }
 }

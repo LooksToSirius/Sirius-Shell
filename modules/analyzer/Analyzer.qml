@@ -82,6 +82,18 @@ PanelWindow {
     property int frameCount: 0
     property int waveCount: 0
     property var bandMax: []
+    // Performance (auditoria item 2): niveis 0..1 calculados uma vez
+    // por quadro e reusados por todos os estilos (antes cada estilo
+    // chamava lvlOf/log10 varias vezes por banda); buffers ping-pong
+    // em vez de alocar arrays novos a 60 FPS; fatores edge*tilt em
+    // cache (antes 2 exp() por banda por quadro).
+    property var levels: []
+    property var rawBuf: []
+    property var bufA: []
+    property var bufB: []
+    property var factors: []
+    property string factorKey: ""
+    property int quietFrames: 0
     // Processos: trocar comando de um Process rodando NAO reinicia
     // no Quickshell -- era por isso que FPS/bandas nao pegavam.
     // Reinicio explicito sempre que fps/bandas/cortes mudam.
@@ -102,7 +114,25 @@ PanelWindow {
     // processo zerava o LUFS integrated sem avisar.
     onFpsChanged: if (meterProc.running) meterProc.write("fps " + root.fps + "\n")
     onBandsChanged: { spectrum = []; hold = []; barPeak = []; specHist = []
-        bandMax = [] }
+        bandMax = []; levels = []; rawBuf = []; bufA = []; bufB = []
+        factors = []; factorKey = ""; quietFrames = 0 }
+    // O meter so calcula/emite WAVE e CORR se algum estilo/modulo
+    // visivel consome: espectro com TP/LUFS nao precisa de nenhum
+    // dos dois, e era esse loop Python a 60 Hz que custava 28%.
+    property bool meterProcReady: false
+    function syncMeterNeeds() {
+        if (!root.meterProcReady || !meterProc.running) return
+        const mods = Config.analyzerModules("left")
+            .concat(Config.analyzerModules("right"))
+        const wave = root.style === "waveform" || root.style === "linha"
+        const corr = mods.indexOf("correlacao") >= 0
+            || mods.indexOf("pico-lr") >= 0 || mods.indexOf("rms") >= 0
+        meterProc.write("needs " + (wave ? 1 : 0) + " " + (corr ? 1 : 0) + "\n")
+    }
+    onStyleChanged: syncMeterNeeds()
+    Connections { target: Config
+        function onAnalyzerModulesLeftChanged() { root.syncMeterNeeds() }
+        function onAnalyzerModulesRightChanged() { root.syncMeterNeeds() } }
     Connections { target: Spectrum
         function onFrame(parts) { root.feedSpectrum(parts) } }
     Component.onCompleted: syncProcs()
@@ -138,23 +168,33 @@ PanelWindow {
         command: ["python3", Quickshell.shellDir + "/modules/analyzer/meter.py", String(root.fps)]
         running: root.meterOn
         stdinEnabled: true
+        onRunningChanged: if (running) { root.meterProcReady = true
+            root.syncMeterNeeds() }
         stdout: SplitParser { onRead: data => {
             const a = data.trim().split(" ")
             if (a[0] === "STATUS") { root.meterStatus = a[1] || "ok" }
             else if (a[0] === "LUFS") { const v = parseFloat(a[1])
                 // Silencio = piso -70: a leitura CAI, nao congela
                 // nem e descartada (bug apontado na auditoria).
-                if (!isNaN(v)) { root.lufs = Math.max(-70, v)
-                    root.shown = root.lufs
+                if (!isNaN(v)) { const nv = Math.max(-70, v)
+                    if (nv !== root.lufs) { root.lufs = nv; root.shown = nv }
                     if (root.lufs > root.peak) root.peak = root.lufs
                     if (root.lufs > -45) { root.awake = true; sleepTimer.restart() } }
-                root.tp = parseFloat(a[2])
-                if (a.length >= 6) { root.lufsM = parseFloat(a[3])
-                    root.lufsI = parseFloat(a[4]); root.lra = parseFloat(a[5]) } }
-            else if (a[0] === "CORR") { root.corr = parseFloat(a[1])
-                if (a.length >= 6) { root.peakL = parseFloat(a[2])
-                    root.peakR = parseFloat(a[3]); root.rms = parseFloat(a[4]) } }
+                const ntp = parseFloat(a[2]); if (ntp !== root.tp) root.tp = ntp
+                if (a.length >= 6) { const nm = parseFloat(a[3])
+                    const ni = parseFloat(a[4]); const nl = parseFloat(a[5])
+                    if (nm !== root.lufsM) root.lufsM = nm
+                    if (ni !== root.lufsI) root.lufsI = ni
+                    if (nl !== root.lra) root.lra = nl } }
+            else if (a[0] === "CORR") { const nc = parseFloat(a[1])
+                if (nc !== root.corr) root.corr = nc
+                if (a.length >= 6) { const nl2 = parseFloat(a[2])
+                    const nr2 = parseFloat(a[3]); const nrm = parseFloat(a[4])
+                    if (nl2 !== root.peakL) root.peakL = nl2
+                    if (nr2 !== root.peakR) root.peakR = nr2
+                    if (nrm !== root.rms) root.rms = nrm } }
             else if (a[0] === "WAVE") {
+                if (root.style !== "waveform" && root.style !== "linha") return
                 root.waveCount++
                 const vals = a.slice(1).map(Number)
                 let l = 0, r = 0
@@ -195,19 +235,32 @@ PanelWindow {
             return (parts[lo] || 0) + ((parts[hi] || 0) - (parts[lo] || 0)) * (x - lo)
         }
         const prev = root.spectrum
-        const raw = new Array(n)
+        if (root.rawBuf.length !== n) root.rawBuf = new Array(n)
+        const raw = root.rawBuf
         const release = Math.max(0.05, 1 - Config.analyzerSmoothing / 100)
         const gain = Config.analyzerGain / 100
-        let peakBand = 0
+        let peakBand = 0, srcPeak = 0
         const honest = Config.analyzerHonest
+        // Visual aprovado tem maquiagem (reforco de pontas +
+        // inclinacao); modo honesto mostra o cava como ele e.
+        // edge*tilt so depende de (n, honest): cache, nao exp/quadro.
+        const fkey = n + "|" + honest
+        if (root.factorKey !== fkey) {
+            root.factorKey = fkey
+            const f = new Array(n)
+            for (let i = 0; i < n; i++)
+                f[i] = honest ? 1
+                    : (1 + 0.7 * Math.exp(-i / 2.5)
+                        + 1.1 * Math.exp(-(n - 1 - i) / 3))
+                      * Math.exp(-0.48 * i / n)
+            root.factors = f
+        }
+        const factors = root.factors
+        const amp = (honest ? 1 : root.agc) * gain
         for (let i = 0; i < n; i++) {
-            // Visual aprovado tem maquiagem (reforco de pontas +
-            // inclinacao); modo honesto mostra o cava como ele e.
-            const edge = honest ? 1 : 1 + 0.7 * Math.exp(-i / 2.5)
-                + 1.1 * Math.exp(-(n - 1 - i) / 3)
-            const tilt = honest ? 1 : Math.exp(-0.48 * i / n)
-            const v = Math.max(0, srcVal(i) - 1) * tilt
-                * edge * (honest ? 1 : root.agc) * gain
+            const sv = srcVal(i)
+            if (sv > srcPeak) srcPeak = sv
+            const v = Math.max(0, sv - 1) * factors[i] * amp
             const old = prev[i] || 0
             if (honest) raw[i] = v  // sem hold nem suavizacao temporal
             else if (v >= old) { raw[i] = v; root.hold[i] = 3 }
@@ -218,7 +271,10 @@ PanelWindow {
             root.barPeak[i] = honest ? raw[i]
                 : raw[i] >= bp ? raw[i] : bp * 0.995
         }
-        const sm = new Array(n)
+        // ping-pong: nunca escreve no array que e o quadro anterior
+        if (root.bufA.length !== n) root.bufA = new Array(n)
+        if (root.bufB.length !== n) root.bufB = new Array(n)
+        const sm = prev === root.bufA ? root.bufB : root.bufA
         const quarter = Math.floor(n / 4)
         for (let i = 0; i < n; i++) {
             const g = j => raw[Math.max(0, Math.min(n - 1, j))]
@@ -228,23 +284,43 @@ PanelWindow {
                 ? (g(i-2)+2*g(i-1)+3*raw[i]+2*g(i+1)+g(i+2))/9 : raw[i]
         }
         root.spectrum = sm
+        // Niveis uma vez por quadro + maior mudanca vs quadro
+        // anterior: quadro identico (silencio assentado) nao pinta.
+        if (root.levels.length !== n) root.levels = new Array(n)
+        const lv = root.levels
+        let maxDelta = 0
+        for (let i = 0; i < n; i++) {
+            const nl = root.lvlOf(sm[i])
+            const d = Math.abs(nl - (lv[i] || 0))
+            if (d > maxDelta) maxDelta = d
+            lv[i] = nl
+        }
         // bandMax so serve ao status IPC: nao calcular todo quadro
         if (root.statsWanted)
             for (let i = 0; i < n; i++)
-                root.bandMax[i] = Math.max(root.bandMax[i] || 0, root.lvlOf(sm[i]))
+                root.bandMax[i] = Math.max(root.bandMax[i] || 0, lv[i])
         root.energy = peakBand
-        if (root.style === "espectrograma") {
+        // Silencio de verdade: pico cru do cava no piso. Antes o
+        // AGC amplificava o ruido de fundo, peakBand ficava > 1
+        // para sempre, awake nunca dormia e a capsula pintava
+        // 60 FPS de retangulo preto (auditoria itens 2 e 19).
+        const quiet = srcPeak <= 3
+        root.quietFrames = quiet ? root.quietFrames + 1 : 0
+        if (root.style === "espectrograma" && !quiet) {
             const h = root.specHist.slice(-89)
-            h.push(sm.map(v => root.lvlOf(v))); root.specHist = h
+            h.push(lv.slice()); root.specHist = h
         }
-        if (peakBand > 1) {
+        if (!quiet) {
             root.awake = true; sleepTimer.restart()
-            if (Config.analyzerAgc) {
+            if (Config.analyzerAgc && !honest) {
                 const desired = Math.max(0.5, Math.min(4, 95 / Math.max(peakBand / root.agc, 1)))
                 root.agc += (desired - root.agc) * (desired < root.agc ? 0.15 : 0.02)
-            } else root.agc = 1
+            } else if (!Config.analyzerAgc) root.agc = 1
+        } else if (root.quietFrames > 90) {
+            root.awake = false  // ~1,5 s de piso: dorme sem esperar timer
         }
-        if (root.visible && root.awake && !root.minimalFallback)
+        if (root.visible && root.awake && !root.minimalFallback
+                && (maxDelta > 0.0015 || root.style === "espectrograma"))
             canvas.requestPaint()
     }
     Timer { interval: Math.round(1000 / root.fps); repeat: true; running: Config.analyzerDemo
@@ -307,8 +383,9 @@ PanelWindow {
     Row {
         anchors.centerIn: parent
         spacing: 8
-        opacity: root.minimal || root.awake || Config.analyzerDemo ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } }
+        // Modulos laterais nao somem no silencio; quem dorme e so
+        // o canvas, substituido pela linha de silencio (item 19).
+        opacity: 1
         Repeater { model: Config.analyzerModules("left")
             Loader { required property string modelData
                 sourceComponent: moduleComp; property string mod: modelData } }
@@ -330,8 +407,17 @@ PanelWindow {
                 color: root.effectiveBackground === "preto" ? "#f1dedd" : Theme.textColor
                 font.family: Config.fontFamily
                 font.pixelSize: 13; font.bold: true }
+            // Estado de silencio desenhado: linha fina no centro da
+            // capsula, sem fingir medicao (item 19). Encolher a
+            // capsula exigiria mexer na largura em Config/Bar.
+            Rectangle { anchors.centerIn: parent
+                width: parent.width * 0.55; height: 2; radius: 1
+                color: root.markerColor; opacity: 0.28
+                visible: !root.awake && !root.minimal && !Config.analyzerDemo }
             Canvas {
                 id: canvas; anchors.fill: parent; visible: !root.minimalFallback
+                opacity: root.awake || Config.analyzerDemo ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } }
                 renderStrategy: Canvas.Threaded
                 onPaint: {
                     const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)
@@ -373,35 +459,42 @@ PanelWindow {
                     return m
                 }
                 function paintSpectrum(ctx, spec) {
+                    // Visual aprovado intacto (montanha solida, cor
+                    // por volume); custo cortado reusando root.levels
+                    // e agrupando segmentos consecutivos da mesma cor
+                    // da LUT num unico path/fill.
                     const insetY = 3, bandX = 5
                     const base = height - insetY, maxH = height - 2*insetY
-                    const xs = [], ys = []
-                    for (let i = 0; i < spec.length; i++) {
-                        xs.push(bandX + i*(width-2*bandX)/(spec.length-1))
-                        ys.push(base - Math.max(root.lvlOf(spec[i]||0), root.honest ? 0 : 0.09)*0.99*maxH)
-                    }
-                    ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(0, ys[0])
-                    ctx.lineTo(xs[0], ys[0]); ctx.lineTo(xs[0], base); ctx.closePath()
-                    ctx.fillStyle = root.cmap(root.lvlOf(spec[0]||0)); ctx.fill()
-                    for (let i = 0; i < spec.length - 1; i++) {
-                        ctx.beginPath()
-                        ctx.moveTo(xs[i], base); ctx.lineTo(xs[i], ys[i])
-                        ctx.lineTo(xs[i+1], ys[i+1]); ctx.lineTo(xs[i+1], base)
+                    const lv = root.levels, n = spec.length
+                    const stepX = (width - 2*bandX) / (n - 1)
+                    const floor = root.honest ? 0 : 0.09
+                    let curColor = null
+                    const seg = (x0, y0, x1, y1, color) => {
+                        if (color !== curColor) {
+                            if (curColor !== null) ctx.fill()
+                            ctx.beginPath(); ctx.fillStyle = color
+                            curColor = color
+                        }
+                        ctx.moveTo(x0, base); ctx.lineTo(x0, y0)
+                        ctx.lineTo(x1, y1); ctx.lineTo(x1, base)
                         ctx.closePath()
-                        ctx.fillStyle = root.cmap((root.lvlOf(spec[i]||0)
-                            + root.lvlOf(spec[i+1]||0))/2); ctx.fill()
                     }
-                    ctx.beginPath(); ctx.moveTo(xs[spec.length-1], base); ctx.lineTo(xs[spec.length-1], ys[spec.length-1])
-                    ctx.lineTo(width, ys[spec.length-1]); ctx.lineTo(width, base); ctx.closePath()
-                    ctx.fillStyle = root.cmap(root.lvlOf(spec[spec.length-1]||0)); ctx.fill()
+                    const yAt = i => base - Math.max(lv[i] || 0, floor) * 0.99 * maxH
+                    seg(0, yAt(0), bandX, yAt(0), root.cmap(lv[0] || 0))
+                    for (let i = 0; i < n - 1; i++)
+                        seg(bandX + i*stepX, yAt(i), bandX + (i+1)*stepX, yAt(i+1),
+                            root.cmap(((lv[i] || 0) + (lv[i+1] || 0)) / 2))
+                    seg(bandX + (n-1)*stepX, yAt(n-1), width, yAt(n-1),
+                        root.cmap(lv[n-1] || 0))
+                    if (curColor !== null) ctx.fill()
                 }
                 function paintBars(ctx, spec) {
                     const n = Math.min(64, spec.length), bw = (width - 24) / n
                     for (let i = 0; i < n; i++) {
-                        const v = bucket(spec, i, n)
-                        const h = Math.max(root.lvlOf(v), root.honest ? 0 : 0.04) * (height - 8)
+                        const v = bucket(root.levels, i, n)
+                        const h = Math.max(v, root.honest ? 0 : 0.04) * (height - 8)
                         const x = 12 + i*bw
-                        ctx.fillStyle = root.cmap(root.lvlOf(v))
+                        ctx.fillStyle = root.cmap(v)
                         ctx.fillRect(x + 1, height - 4 - h, bw - 2, h)
                         if (Config.analyzerPeakHold && !root.honest) {
                             const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (height - 8)
@@ -414,7 +507,7 @@ PanelWindow {
                     const cx = width/2, cy = height/2
                     const n = 64
                     for (let i = 0; i < n; i++) {
-                        const v = root.lvlOf(bucket(spec, i, n))
+                        const v = bucket(root.levels, i, n)
                         const ang = i/n * Math.PI * 2 - Math.PI/2
                         const rx0 = width * 0.30, ry0 = 7
                         const rx1 = rx0 + v * width * 0.16, ry1 = ry0 + v * 9
@@ -432,7 +525,7 @@ PanelWindow {
                     ctx.beginPath()
                     for (let i = 0; i < spec.length; i++) {
                         const x = 5 + i*(width-10)/(spec.length-1)
-                        const y = base - Math.max(root.lvlOf(spec[i]||0), root.honest ? 0 : 0.03)*maxH
+                        const y = base - Math.max(root.levels[i]||0, root.honest ? 0 : 0.03)*maxH
                         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
                     }
                     ctx.strokeStyle = root.accent; ctx.lineWidth = 1.8; ctx.stroke()
@@ -444,7 +537,7 @@ PanelWindow {
                     const n = Math.min(64, spec.length), bw = (width - 24) / n
                     const mid = height / 2
                     for (let i = 0; i < n; i++) {
-                        const v = root.lvlOf(bucket(spec, i, n))
+                        const v = bucket(root.levels, i, n)
                         const h = Math.max(v, root.honest ? 0 : 0.04) * (mid - 4)
                         ctx.fillStyle = root.cmap(v)
                         ctx.fillRect(12 + i*bw + 1, mid - h, bw - 2, h * 2)
@@ -460,7 +553,7 @@ PanelWindow {
                     const n = Math.min(48, spec.length), rows = 8
                     const cw = (width - 24) / n, ch = (height - 10) / rows
                     for (let i = 0; i < n; i++) {
-                        const v = root.lvlOf(bucket(spec, i, n))
+                        const v = bucket(root.levels, i, n)
                         const lit = root.honest ? Math.round(v * rows)
                         : v > 0.02 ? Math.max(1, Math.round(v * rows)) : 0
                         for (let r2 = 0; r2 < rows; r2++) {
@@ -478,7 +571,7 @@ PanelWindow {
                     const pts = []
                     for (let i = 0; i < spec.length; i++)
                         pts.push([5 + i*(width-10)/(spec.length-1),
-                            base - Math.max(root.lvlOf(spec[i]||0), root.honest ? 0 : 0.05)*maxH])
+                            base - Math.max(root.levels[i]||0, root.honest ? 0 : 0.05)*maxH])
                     ctx.beginPath(); ctx.moveTo(pts[0][0], base)
                     ctx.lineTo(pts[0][0], pts[0][1])
                     for (let i = 1; i < pts.length - 1; i++) {
@@ -498,14 +591,30 @@ PanelWindow {
                     if (h.length < 2) return
                     const cols = 90, cw = (width - 16) / cols
                     const rows = 24, ch = (height - 8) / rows
+                    // 90x24 celulas: agrupar por cor da LUT (alfa
+                    // quantizado em 32 passos fora do modo honesto)
+                    // em vez de 2160 fillStyle/fillRect soltos.
+                    const groups = {}
                     for (let c = 0; c < h.length; c++) {
                         const col = h[c], x = 8 + (cols - h.length + c) * cw
                         for (let r2 = 0; r2 < rows; r2++) {
                             const v = bucket(col, r2, rows)
-                            ctx.globalAlpha = root.honest ? v : 0.06 + 0.94 * v
-                            ctx.fillStyle = root.cmap(v)
-                            ctx.fillRect(x, height - 4 - (r2+1)*ch, cw + 0.5, ch + 0.5)
+                            const key = Math.round(v * 255) + "|"
+                                + (root.honest ? Math.round(v * 255)
+                                               : Math.round(v * 31))
+                            if (!groups[key]) groups[key] = []
+                            groups[key].push([x, height - 4 - (r2+1)*ch, v])
                         }
+                    }
+                    for (const key in groups) {
+                        const cells = groups[key]
+                        ctx.globalAlpha = root.honest ? cells[0][2]
+                            : 0.06 + 0.94 * (Math.round(cells[0][2] * 31) / 31)
+                        ctx.fillStyle = root.cmap(cells[0][2])
+                        ctx.beginPath()
+                        for (let k = 0; k < cells.length; k++)
+                            ctx.rect(cells[k][0], cells[k][1], cw + 0.5, ch + 0.5)
+                        ctx.fill()
                     }
                     ctx.globalAlpha = 1
                 }
@@ -639,21 +748,23 @@ PanelWindow {
                     color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 12 } }
             Canvas { anchors.fill: parent; visible: mod === "mini"
                 renderStrategy: Canvas.Threaded
+                property int lastFrame: -1
                 Timer { interval: Math.round(1000 / root.fps); repeat: true
                     running: parent.visible && root.awake
-                    onTriggered: parent.requestPaint() }
+                    onTriggered: if (parent.lastFrame !== root.frameCount) {
+                        parent.lastFrame = root.frameCount
+                        parent.requestPaint() } }
                 onPaint: {
                     const ctx = getContext("2d"); ctx.clearRect(0,0,width,height)
-                    const spec = root.spectrum
+                    const spec = root.levels
                     if (!spec || spec.length < 16) return
                     const n = 32, bw = (width-20)/n
                     for (let i = 0; i < n; i++) {
                         const lo = Math.floor(i * spec.length / n)
                         const hi = Math.max(lo + 1, Math.ceil((i + 1) * spec.length / n))
-                        let mv = 0
+                        let v = 0
                         for (let j = lo; j < hi && j < spec.length; j++)
-                            mv = Math.max(mv, spec[j] || 0)
-                        const v = root.lvlOf(mv)
+                            v = Math.max(v, spec[j] || 0)
                         ctx.fillStyle = root.cmap(v)
                         const hv = Math.max(v, root.honest ? 0 : 0.05)
                         ctx.fillRect(10 + i*bw + 0.5, height-5-hv*(height-10),
