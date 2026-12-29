@@ -44,9 +44,10 @@ PanelWindow {
     // nome em pilula; sintonia=escala/agulha de nivel do audio.
     readonly property bool pierMode: style === "pier"
     readonly property bool prismaMode: style === "prisma"
+    readonly property bool vidroMode: style === "vidro"
     readonly property bool veuMode: style === "veu"
     readonly property bool sintoniaMode: style === "sintonia"
-    readonly property bool catalogMode: pierMode || prismaMode
+    readonly property bool catalogMode: pierMode || prismaMode || vidroMode
         || veuMode || sintoniaMode
     readonly property int iconSize: Math.max(24, Math.min(64, Config.dockOpt("iconSize") || 52))
     // Barra de tarefas: icone tem teto proprio. iconSize guardado de outro
@@ -74,9 +75,9 @@ PanelWindow {
     // estilos o item cresce empurrando os vizinhos. A janela guarda
     // respiro fixo pro crescimento maximo + tooltip.
     readonly property int magRoom: Math.ceil(iconSize * magnification)
-    readonly property int bgPadW: pierMode ? 24 : prismaMode ? 18
+    readonly property int bgPadW: pierMode ? 24 : vidroMode ? 12 : prismaMode ? 18
         : veuMode ? 18 : sintoniaMode ? 20 : 22
-    readonly property int bgPadH: pierMode ? 10 : prismaMode ? 12
+    readonly property int bgPadH: pierMode ? 10 : vidroMode ? 8 : prismaMode ? 12
         : veuMode ? 14 : sintoniaMode ? 12 : 14
     readonly property bool flushEdge: tarefasMode
     readonly property int bgGap: flushEdge ? 0 : Math.max(0, Math.round(
