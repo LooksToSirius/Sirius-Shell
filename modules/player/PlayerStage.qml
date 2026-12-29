@@ -3,93 +3,85 @@ import "../../theme"
 import "../../config"
 import "../../components"
 
-// Espectro do Sirius Player: o analisador da barra em tamanho grande,
-// montanha solida com cor por volume (mesma linguagem do
-// analisador aprovado), sobre fundo preto #030308, com a fileira
-// de medidores honestos embaixo: LUFS momentary/integrated, true
-// peak e correlacao. Sem numero inventado: sem medicao, "—".
-//
-// Contrato com a implementacao: levels (0..1 por banda, mesmo
-// vetor do Analyzer), lufsM/lufsI/tp/corr reais do meter.py.
-// Este componente nao abre processo nenhum: quem alimenta e o
-// Analyzer (um cava, um meter, sem duplicar).
+// Espectro do Sirius Player: o MESMO analisador das opcoes no menu
+// (AnalyzerCanvas compartilhado com a barra: estilo, cores e escala
+// de Config.analyzer*), ao vivo do mesmo cava/meter. Um so: o
+// central some da barra e este viaja pra direita da capa.
+// levels e mutado in-place no Analyzer, entao o repaint vem do
+// sinal frameReady (nada de onLevelsChanged, que nunca disparava
+// e congelava o desenho). Repaint gated por visivel.
 Item {
     id: root
-    property var levels: []
+    property var source: null   // Analyzer (frameReady + dados)
     property real lufsM: -70
     property real lufsI: -70
     property real tp: -60
     property real corr: 0
     property bool awake: true
     signal tapped()
-    // Cor por volume: rampa fria->quente derivada do tema nao;
-    // o analisador usa LUT propria, aqui uma rampa equivalente
-    // simplificada (implementacao pode injetar a LUT real).
-    function ramp(t) {
-        const stops = [[0.10, "#2b1a6e"], [0.35, "#6d28d9"],
-                       [0.55, "#c026d3"], [0.75, "#f43f5e"],
-                       [0.92, "#fb923c"], [1.0, "#fde68a"]]
-        for (let i = 1; i < stops.length; i++) {
-            if (t <= stops[i][0]) {
-                const a = stops[i-1], b = stops[i]
-                const f = (t - a[0]) / Math.max(0.001, b[0] - a[0])
-                const ca = Qt.color(a[1]), cb = Qt.color(b[1])
-                return Qt.rgba(ca.r + (cb.r-ca.r)*f,
-                               ca.g + (cb.g-ca.g)*f,
-                               ca.b + (cb.b-ca.b)*f, 1)
-            }
-        }
-        return Qt.color(stops[stops.length-1][1])
-    }
     function fmt(v, floor, digits) {
         return v <= floor ? "—" : v.toFixed(digits)
     }
+    readonly property string bg: Config.analyzerBackground === "automatico"
+        ? (Theme.light ? "transparent" : "#030308")
+        : Config.analyzerBackground === "transparente" ? "transparent"
+        : Config.analyzerBackground === "tema" ? String(Theme.capsuleColor)
+        : "#030308"
     Rectangle { anchors.fill: parent; radius: Design.radiusLg
-        color: "#030308" }
-    MouseArea { anchors.fill: parent
-        onClicked: root.tapped() }
-    Canvas {
+        color: root.bg; opacity: Config.analyzerBgOpacity / 100 }
+    AnalyzerCanvas {
         id: canvas
         anchors.fill: parent
         anchors.margins: Design.space10
         anchors.bottomMargin: 44
-        renderStrategy: Canvas.Threaded
-        opacity: root.awake ? 1 : 0.25
+        opacity: root.awake || Config.analyzerDemo ? 1 : 0.25
         Behavior on opacity { NumberAnimation {
             duration: Motion.content; easing.type: Motion.easeOut } }
-        onPaint: {
-            const ctx = getContext("2d")
-            ctx.clearRect(0, 0, width, height)
-            const lv = root.levels
-            if (!lv || lv.length < 2) {
-                // Linha de silencio: nao finge medicao.
-                ctx.strokeStyle = "rgba(241,222,221,0.28)"
-                ctx.lineWidth = 2
-                ctx.beginPath()
-                ctx.moveTo(width * 0.22, height / 2)
-                ctx.lineTo(width * 0.78, height / 2)
-                ctx.stroke()
-                return
-            }
-            const n = lv.length, base = height - 2
-            const maxH = height - 6, step = width / (n - 1)
-            for (let i = 0; i < n - 1; i++) {
-                const a = Math.max(0, Math.min(1, lv[i] || 0))
-                const b = Math.max(0, Math.min(1, lv[i+1] || 0))
-                ctx.fillStyle = root.ramp((a + b) / 2)
-                ctx.beginPath()
-                ctx.moveTo(i * step, base)
-                ctx.lineTo(i * step, base - a * maxH)
-                ctx.lineTo((i+1) * step, base - b * maxH)
-                ctx.lineTo((i+1) * step, base)
-                ctx.closePath(); ctx.fill()
-            }
-        }
-        Connections { target: root
-            function onLevelsChanged() { canvas.requestPaint() } }
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
+        levels: root.source ? root.source.levels : []
+        spectrum: root.source ? root.source.spectrum : []
+        barPeak: root.source ? root.source.barPeak : []
+        waveHist: root.source ? root.source.waveHist : []
+        waveLine: root.source ? root.source.waveLine : []
+        specHist: root.source ? root.source.specHist : []
+        bands: root.source ? root.source.bands : 16
+        markerColor: root.source ? root.source.markerColor : "#f1dedd"
     }
+    Connections { target: root.source
+        function onFrameReady() {
+            if (root.visible && root.opacity > 0.01)
+                canvas.requestPaint()
+        } }
+    // Hover frequencia/nota, mesma conta da barra.
+    property string hoverLabel: ""
+    Rectangle {
+        anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: Design.space10
+        width: hoverText.implicitWidth + 14; height: 16; radius: 8
+        color: "#cc030308"; visible: opacity > 0.01
+        opacity: root.hoverLabel !== "" ? 1 : 0
+        Text { id: hoverText; anchors.centerIn: parent
+            text: root.hoverLabel; color: "#ffffff"
+            font.family: Config.fontFamily
+            font.pixelSize: 10; font.bold: true } }
+    MouseArea { anchors.fill: parent; hoverEnabled: true
+        onClicked: root.tapped()
+        onExited: root.hoverLabel = ""
+        onPositionChanged: mouse => {
+            const style = Config.analyzerStyle
+            if (["waveform", "linha", "minimalista"].includes(style)
+                    || mouse.y > height - 44) { root.hoverLabel = ""; return }
+            const t = Math.max(0, Math.min(1,
+                (mouse.x - Design.space10 - 5)
+                / Math.max(1, width - 2*Design.space10 - 10)))
+            const f = Config.analyzerLowFreq
+                * Math.pow(Config.analyzerHighFreq / Config.analyzerLowFreq, t)
+            const notes = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]
+            const midi = Math.round(69 + 12 * Math.log2(f / 440))
+            const note = notes[((midi % 12) + 12) % 12]
+                + (Math.floor(midi / 12) - 1)
+            root.hoverLabel = (f < 1000 ? Math.round(f) + " Hz"
+                : (f/1000).toFixed(2) + " kHz") + "  " + note
+        } }
     Row {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: parent.bottom

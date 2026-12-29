@@ -39,7 +39,7 @@ PanelWindow {
     id: root
     readonly property bool open: Services.PlayerState.open
     readonly property var player: Services.PlayerService.player
-    property var levels: []
+    property var analyzerSource: null
     property real lufsM: -70
     property real lufsI: -70
     property real tp: -60
@@ -149,7 +149,7 @@ PanelWindow {
         // analisador) e assenta no topo da coluna direita.
         PlayerStage {
             id: spectrum
-            levels: root.levels; lufsM: root.lufsM; lufsI: root.lufsI
+            source: root.analyzerSource; lufsM: root.lufsM; lufsI: root.lufsI
             tp: root.tp; corr: root.corr; awake: root.awake
             onTapped: if (root.p > 0.9) root.close()
             // Destino: painel alto na coluna direita, em cima da

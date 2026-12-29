@@ -15,10 +15,12 @@ import QtQuick
 import "../../theme"
 import "../../config"
 import "../../services"
+import "../../components"
 PanelWindow {
     id: root
     signal tapped()
     signal menuTapped()
+    signal frameReady()  // quadro novo (levels mutado in-place)
     // Fullscreen de verdade (video, jogo) esconde o analisador: ele e
     // uma janela layer separada da barra e ficava flutuando por cima
     // do video. Estado vem do toplevel Wayland (evento, sem polling);
@@ -243,8 +245,8 @@ PanelWindow {
                 root.waveLine = signed
                 const h = root.waveHist.slice(-119); h.push({l: l, r: r})
                 root.waveHist = h
-                if (root.awake && (root.style === "waveform" || root.style === "linha"))
-                    canvas.requestPaint()
+                if (root.awake && (root.style === "waveform" || root.style === "linha")) {
+                    canvas.requestPaint(); root.frameReady() }
             } } }
     }
     Timer { id: sleepTimer; interval: 2500; onTriggered: root.awake = false }
@@ -385,6 +387,7 @@ PanelWindow {
                     canvas.height - y))
             } else canvas.requestPaint()
         }
+        root.frameReady()
     }
     Timer { interval: Math.round(1000 / root.fps); repeat: true; running: Config.analyzerDemo
         property real t: 0
@@ -410,7 +413,7 @@ PanelWindow {
             for (let i = 0; i < 48; i++) wl.push(Math.sin(i/4 + t*9) * (0.3+0.7*beat))
             root.waveLine = wl
             root.awake = true
-            canvas.requestPaint()
+            canvas.requestPaint(); root.frameReady()
         } }
     function lvlOf(v) {
         if (root.lvlLinear)
@@ -501,258 +504,17 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation {
                     duration: root.awake ? Motion.content : Motion.slow
                     easing.type: Motion.easeOut } } }
-            Canvas {
+            AnalyzerCanvas {
                 id: canvas; anchors.fill: parent; visible: !root.minimalFallback
                 opacity: root.awake || Config.analyzerDemo ? 1 : 0
-                // Acordar e resposta (content); dormir e despedida
-                // (slow). Antes os dois slow: a musica comecava e o
-                // espectro levava 420ms pra aparecer no suave.
                 Behavior on opacity { NumberAnimation {
                     duration: root.awake || Config.analyzerDemo
                         ? Motion.content : Motion.slow
                     easing.type: Motion.easeOut } }
-                renderStrategy: Canvas.Threaded
-                onPaint: {
-                    const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)
-                    const spec = root.spectrum
-                    ctx.save()
-                    ctx.beginPath()
-                    const cr = 21
-                    ctx.moveTo(2+cr, 2); ctx.lineTo(width-2-cr, 2)
-                    ctx.arc(width-2-cr, 2+cr, cr, -Math.PI/2, 0)
-                    ctx.lineTo(width-2, height-2-cr)
-                    ctx.arc(width-2-cr, height-2-cr, cr, 0, Math.PI/2)
-                    ctx.lineTo(2+cr, height-2)
-                    ctx.arc(2+cr, height-2-cr, cr, Math.PI/2, Math.PI)
-                    ctx.lineTo(2, 2+cr)
-                    ctx.arc(2+cr, 2+cr, cr, Math.PI, Math.PI*1.5)
-                    ctx.closePath(); ctx.clip()
-                    if (root.style === "waveform") paintWaveform(ctx)
-                    else if (root.style === "linha") paintLine(ctx)
-                    else if (root.style === "espectrograma") paintSpectrogram(ctx)
-                    else if (spec && spec.length >= root.bands) {
-                        if (root.style === "barras") paintBars(ctx, spec)
-                        else if (root.style === "espelhado") paintMirrored(ctx, spec)
-                        else if (root.style === "pontos") paintDots(ctx, spec)
-                        else if (root.style === "fft") paintFft(ctx, spec)
-                        else if (root.style === "ondas") paintWaves(ctx, spec)
-                        else if (root.style === "circular") paintCircular(ctx, spec)
-                        else paintSpectrum(ctx, spec)
-                    }
-                    ctx.restore()
-                }
-                // Agrega TODAS as bandas no bucket (max), sem pular
-                // bandas como a amostragem j=floor(i*len/n) fazia.
-                function bucket(arr, i, n) {
-                    const lo = Math.floor(i * arr.length / n)
-                    const hi = Math.max(lo + 1, Math.ceil((i + 1) * arr.length / n))
-                    let m = 0
-                    for (let j = lo; j < hi && j < arr.length; j++)
-                        m = Math.max(m, arr[j] || 0)
-                    return m
-                }
-                function paintSpectrum(ctx, spec) {
-                    // Visual aprovado intacto (montanha solida, cor
-                    // por volume); custo cortado: x em cache, y em
-                    // buffer reusado, sem closure por segmento, cor
-                    // como objeto (sem parse CSS) quantizada em 128
-                    // passos para agrupar mais fills consecutivos.
-                    const insetY = 3, bandX = 5
-                    const base = height - insetY, maxH = height - 2*insetY
-                    const lv = root.levels, n = spec.length
-                    const floor = root.honest ? 0 : 0.09
-                    const xkey = width + "|" + n
-                    if (root.specXsKey !== xkey) {
-                        root.specXsKey = xkey
-                        const xs = new Array(n + 2)
-                        const stepX = (width - 2*bandX) / (n - 1)
-                        xs[0] = 0
-                        for (let i = 0; i < n; i++) xs[i+1] = bandX + i*stepX
-                        xs[n+1] = width
-                        root.specXs = xs
-                    }
-                    if (root.specYs.length !== n + 2)
-                        root.specYs = new Array(n + 2)
-                    const xs = root.specXs, ys = root.specYs
-                    for (let i = 0; i < n; i++)
-                        ys[i+1] = base - Math.max(lv[i] || 0, floor) * 0.99 * maxH
-                    ys[0] = ys[1]; ys[n+1] = ys[n]
-                    const lut = root.cmapLut
-                    let curIdx = -1
-                    for (let i = 0; i < n + 1; i++) {
-                        const a = lv[Math.max(0, i-1)] || 0
-                        const b = lv[Math.min(n-1, i)] || 0
-                        const idx = Math.min(127,
-                            Math.round((a + b) * 63.5)) * 2
-                        if (idx !== curIdx) {
-                            if (curIdx >= 0) ctx.fill()
-                            ctx.beginPath(); ctx.fillStyle = lut[idx]
-                            curIdx = idx
-                        }
-                        ctx.moveTo(xs[i], base); ctx.lineTo(xs[i], ys[i])
-                        ctx.lineTo(xs[i+1], ys[i+1]); ctx.lineTo(xs[i+1], base)
-                        ctx.closePath()
-                    }
-                    if (curIdx >= 0) ctx.fill()
-                }
-                function paintBars(ctx, spec) {
-                    const n = Math.min(64, spec.length), bw = (width - 24) / n
-                    for (let i = 0; i < n; i++) {
-                        const v = bucket(root.levels, i, n)
-                        const h = Math.max(v, root.honest ? 0 : 0.04) * (height - 8)
-                        const x = 12 + i*bw
-                        ctx.fillStyle = root.cmap(v)
-                        ctx.fillRect(x + 1, height - 4 - h, bw - 2, h)
-                        if (Config.analyzerPeakHold && !root.honest) {
-                            const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (height - 8)
-                            ctx.fillStyle = root.markerColor
-                            ctx.fillRect(x + 1, height - 6 - pk, bw - 2, 2)
-                        }
-                    }
-                }
-                function paintCircular(ctx, spec) {
-                    const cx = width/2, cy = height/2
-                    const n = 64
-                    for (let i = 0; i < n; i++) {
-                        const v = bucket(root.levels, i, n)
-                        const ang = i/n * Math.PI * 2 - Math.PI/2
-                        const rx0 = width * 0.30, ry0 = 7
-                        const rx1 = rx0 + v * width * 0.16, ry1 = ry0 + v * 9
-                        ctx.strokeStyle = root.cmap(v); ctx.lineWidth = 2.6
-                        ctx.beginPath()
-                        ctx.moveTo(cx + Math.cos(ang)*rx0, cy + Math.sin(ang)*ry0)
-                        ctx.lineTo(cx + Math.cos(ang)*rx1, cy + Math.sin(ang)*ry1)
-                        ctx.stroke()
-                    }
-                    ctx.fillStyle = root.markerColor
-                    ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, Math.PI*2); ctx.fill()
-                }
-                function paintFft(ctx, spec) {
-                    const base = height - 3, maxH = height - 6
-                    ctx.beginPath()
-                    for (let i = 0; i < spec.length; i++) {
-                        const x = 5 + i*(width-10)/(spec.length-1)
-                        const y = base - Math.max(root.levels[i]||0, root.honest ? 0 : 0.03)*maxH
-                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
-                    }
-                    ctx.strokeStyle = root.accent; ctx.lineWidth = 1.8; ctx.stroke()
-                    ctx.lineTo(width-5, base); ctx.lineTo(5, base); ctx.closePath()
-                    ctx.globalAlpha = 0.28; ctx.fillStyle = root.accent; ctx.fill()
-                    ctx.globalAlpha = 1
-                }
-                function paintMirrored(ctx, spec) {
-                    const n = Math.min(64, spec.length), bw = (width - 24) / n
-                    const mid = height / 2
-                    for (let i = 0; i < n; i++) {
-                        const v = bucket(root.levels, i, n)
-                        const h = Math.max(v, root.honest ? 0 : 0.04) * (mid - 4)
-                        ctx.fillStyle = root.cmap(v)
-                        ctx.fillRect(12 + i*bw + 1, mid - h, bw - 2, h * 2)
-                        if (Config.analyzerPeakHold && !root.honest) {
-                            const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (mid - 4)
-                            ctx.fillStyle = root.markerColor
-                            ctx.fillRect(12 + i*bw + 1, mid - pk - 2, bw - 2, 2)
-                            ctx.fillRect(12 + i*bw + 1, mid + pk, bw - 2, 2)
-                        }
-                    }
-                }
-                function paintDots(ctx, spec) {
-                    const n = Math.min(48, spec.length), rows = 8
-                    const cw = (width - 24) / n, ch = (height - 10) / rows
-                    for (let i = 0; i < n; i++) {
-                        const v = bucket(root.levels, i, n)
-                        const lit = root.honest ? Math.round(v * rows)
-                        : v > 0.02 ? Math.max(1, Math.round(v * rows)) : 0
-                        for (let r2 = 0; r2 < rows; r2++) {
-                            const on = r2 < lit
-                            ctx.fillStyle = on ? root.cmap((r2 + 1) / rows) : "rgba(255,255,255,0.16)"
-                            ctx.beginPath()
-                            ctx.arc(12 + i*cw + cw/2, height - 5 - r2*ch - ch/2,
-                                Math.min(cw * 0.38, ch * 0.48), 0, Math.PI*2)
-                            ctx.fill()
-                        }
-                    }
-                }
-                function paintWaves(ctx, spec) {
-                    const base = height - 3, maxH = height - 6
-                    const pts = []
-                    for (let i = 0; i < spec.length; i++)
-                        pts.push([5 + i*(width-10)/(spec.length-1),
-                            base - Math.max(root.levels[i]||0, root.honest ? 0 : 0.05)*maxH])
-                    ctx.beginPath(); ctx.moveTo(pts[0][0], base)
-                    ctx.lineTo(pts[0][0], pts[0][1])
-                    for (let i = 1; i < pts.length - 1; i++) {
-                        const mx = (pts[i][0] + pts[i+1][0]) / 2
-                        const my = (pts[i][1] + pts[i+1][1]) / 2
-                        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my)
-                    }
-                    ctx.lineTo(width-5, base); ctx.closePath()
-                    const grad = ctx.createLinearGradient(0, 0, 0, height)
-                    grad.addColorStop(0, String(root.cmap(0.95)))
-                    grad.addColorStop(0.55, String(root.cmap(0.55)))
-                    grad.addColorStop(1, String(root.cmap(0.08)))
-                    ctx.fillStyle = grad; ctx.fill()
-                }
-                function paintSpectrogram(ctx) {
-                    const h = root.specHist
-                    if (h.length < 2) return
-                    const cols = 90, cw = (width - 16) / cols
-                    const rows = 24, ch = (height - 8) / rows
-                    // 90x24 celulas: agrupar por cor da LUT (alfa
-                    // quantizado em 32 passos fora do modo honesto)
-                    // em vez de 2160 fillStyle/fillRect soltos.
-                    const groups = {}
-                    for (let c = 0; c < h.length; c++) {
-                        const col = h[c], x = 8 + (cols - h.length + c) * cw
-                        for (let r2 = 0; r2 < rows; r2++) {
-                            const v = bucket(col, r2, rows)
-                            const key = Math.round(v * 255) + "|"
-                                + (root.honest ? Math.round(v * 255)
-                                               : Math.round(v * 31))
-                            if (!groups[key]) groups[key] = []
-                            groups[key].push([x, height - 4 - (r2+1)*ch, v])
-                        }
-                    }
-                    for (const key in groups) {
-                        const cells = groups[key]
-                        ctx.globalAlpha = root.honest ? cells[0][2]
-                            : 0.06 + 0.94 * (Math.round(cells[0][2] * 31) / 31)
-                        ctx.fillStyle = root.cmap(cells[0][2])
-                        ctx.beginPath()
-                        for (let k = 0; k < cells.length; k++)
-                            ctx.rect(cells[k][0], cells[k][1], cw + 0.5, ch + 0.5)
-                        ctx.fill()
-                    }
-                    ctx.globalAlpha = 1
-                }
-                function paintWaveform(ctx) {
-                    const h = root.waveHist, mid = height/2
-                    if (h.length < 2) return
-                    const step = (width - 20) / 119
-                    for (let i = 0; i < h.length; i++) {
-                        const x = 10 + i*step, c = h[i]
-                        ctx.strokeStyle = root.cmap(Math.min(1, Math.max(c.l, c.r)))
-                        ctx.lineWidth = Math.max(1.4, step - 0.8)
-                        ctx.beginPath()
-                        ctx.moveTo(x, mid - c.l*(mid-3))
-                        ctx.lineTo(x, mid + c.r*(mid-3))
-                        ctx.stroke()
-                    }
-                }
-                function paintLine(ctx) {
-                    const wl = root.waveLine, mid = height/2
-                    ctx.strokeStyle = root.accent; ctx.lineWidth = 2
-                    ctx.shadowColor = root.accent; ctx.shadowBlur = 6
-                    ctx.beginPath()
-                    const n = Math.max(wl.length, 2)
-                    for (let i = 0; i < n; i++) {
-                        const x = 8 + i/(n-1)*(width-16)
-                        const v = Math.max(-1, Math.min(1, (wl[i] || 0) * 1.8))
-                        const y = mid - v*(mid-4)
-                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
-                    }
-                    ctx.stroke(); ctx.shadowBlur = 0
-                }
+                levels: root.levels; spectrum: root.spectrum
+                barPeak: root.barPeak; waveHist: root.waveHist
+                waveLine: root.waveLine; specHist: root.specHist
+                bands: root.bands; markerColor: root.markerColor
             }
         }
         Repeater { model: Config.analyzerModules("right")
