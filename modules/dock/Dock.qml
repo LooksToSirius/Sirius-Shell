@@ -18,7 +18,7 @@ import "../../components"
 // reordena. Desligada por padrao (Config.dockEnabled).
 PanelWindow {
     id: root
-    visible: Config.dockEnabled && !emptyNotch
+    visible: Config.dockEnabled
     readonly property string style: Config.dockStyle || "capsula"
     // Posicao efetiva: cada estilo tem a geometria que o define.
     // Base/notch/grade/minima sao de base; capsula/ilha aceitam as
@@ -38,15 +38,6 @@ PanelWindow {
     // tarefas=barra completa com inicio/busca/bandeja/relogio;
     // prateleira=colada na base, zoom empurra vizinhos;
     // nuvem=sem fundo, so icones e sombra; lista=botoes com rotulo.
-    readonly property bool orbitaMode: style === "capsula" || style === "ilha"
-    readonly property bool ilhaMode: style === "ilha"
-    readonly property bool notchMode: style === "notch"
-    readonly property bool gradeMode: style === "grade"
-    readonly property bool minimaMode: style === "minima"
-    readonly property bool dashMode: false
-    readonly property bool prateleiraMode: style === "notch"
-    readonly property bool nuvemMode: style === "minima"
-    readonly property bool listaMode: style === "grade"
     // Docks do catalogo (inspiracao unixporn, nomes proprios):
     // pier=baixa e larga, icone grande que eleva; prisma=vidro
     // escuro com luz de borda do tema; veu=vidro quase some,
@@ -67,33 +58,14 @@ PanelWindow {
     readonly property string autohideMode: Config.dockOpt("autohide")
     readonly property real magnification: Math.max(0, Math.min(1, Config.dockOpt("magnification") || 0))
     readonly property bool showLabels: !!Config.dockOpt("labels")
-    readonly property int labelH: showLabels && !listaMode ? 15 : 0
-    // Grade: colunas pelo conteudo real (2 fileiras sempre), nao 6
-    // fixas — com poucos apps sobrava meia grade vazia e com muitos
-    // estourava pra terceira fileira fora da janela.
-    readonly property int gradeCount:
-        (Config.dockOpt("pinned") ? Config.pinned.length : 0)
-        + (Config.dockOpt("showOpen") ? openGroups().length : 0)
-        + (Config.dockOpt("trash") ? 1 : 0)
-    readonly property int gradeCols: Math.max(1, Math.ceil(gradeCount / 2))
-    // Notch sem nenhum app aberto (e sem fixados) nao mostra pilula
-    // vazia flutuando na base.
-    readonly property bool emptyNotch: notchMode
-        && openGroups().length === 0
-        && !(Config.dockOpt("pinned") && Config.pinned.length > 0)
+    readonly property int labelH: showLabels ? 15 : 0
     readonly property int itemW: tarefasMode ? winIconSize + 20
-        : listaMode ? iconSize + 34
-        : dashMode ? iconSize + 18
         : pierMode ? iconSize + 14
-        : catalogMode ? iconSize + 10
-        : orbitaMode ? iconSize + 8 : iconSize + 12
+        : catalogMode ? iconSize + 10 : iconSize + 12
     readonly property int itemH: tarefasMode ? winBarH - 8
-        : listaMode ? iconSize + 30
-        : dashMode ? iconSize + 18
         : pierMode ? iconSize + 14
         : sintoniaMode ? iconSize + 30
-        : catalogMode ? iconSize + 16
-        : orbitaMode ? iconSize + 24 : iconSize + 16 + labelH
+        : catalogMode ? iconSize + 16 : iconSize + 16 + labelH
     readonly property int thickness: tarefasMode ? winBarH
         : (vertical ? itemW : itemH) + (fullBar ? 10 : 16)
     // Magnificacao: na Órbita o fundo/vidro e FIXO e o icone cresce
@@ -102,12 +74,10 @@ PanelWindow {
     // estilos o item cresce empurrando os vizinhos. A janela guarda
     // respiro fixo pro crescimento maximo + tooltip.
     readonly property int magRoom: Math.ceil(iconSize * magnification)
-    readonly property int bgPadW: dashMode ? 16 : orbitaMode ? 18
-        : pierMode ? 24 : prismaMode ? 18 : veuMode ? 18
-        : sintoniaMode ? 20 : nuvemMode ? 8 : 22
-    readonly property int bgPadH: orbitaMode ? 10 : prateleiraMode ? 8
-        : pierMode ? 10 : prismaMode ? 12 : veuMode ? 14
-        : sintoniaMode ? 12 : nuvemMode ? 4 : 14
+    readonly property int bgPadW: pierMode ? 24 : prismaMode ? 18
+        : veuMode ? 18 : sintoniaMode ? 20 : 22
+    readonly property int bgPadH: pierMode ? 10 : prismaMode ? 12
+        : veuMode ? 14 : sintoniaMode ? 12 : 14
     readonly property bool flushEdge: tarefasMode
     readonly property int bgGap: flushEdge ? 0 : Math.max(0, Math.round(
         ((vertical ? thickness + 24 : thickness + 26)
@@ -118,9 +88,8 @@ PanelWindow {
     anchors.top: pos === "top"
     anchors.left: pos === "left" || fullBar
     anchors.right: pos === "right" || fullBar
-    margins.bottom: fullBar || prateleiraMode ? 0
-        : pierMode ? 10 : veuMode ? 6
-        : orbitaMode ? 8 : nuvemMode ? 16 : 10
+    margins.bottom: fullBar ? 0
+        : pierMode ? 10 : veuMode ? 6 : 10
     margins.top: fullBar ? 0
         : (Config.barPosition === "top" && pos === "top"
         ? Config.barThickness + Config.barMargin + 10 : 10)
@@ -133,8 +102,8 @@ PanelWindow {
     // blur mudando). Reservar 2x magRoom no eixo do crescimento
     // mantem a superficie fixa; o fundo continua crescendo dentro
     // dela, mesma sensacao. Magnificacao 0 = magRoom 0, nada muda.
-    readonly property int magGrowRoom: (orbitaMode || tarefasMode
-        || listaMode || minimaMode || catalogMode) ? 0 : magRoom * 2
+    readonly property int magGrowRoom: (tarefasMode
+        || catalogMode) ? 0 : magRoom * 2
     implicitWidth: vertical ? thickness + 24 + magRoom
         : Math.max(content.implicitWidth + 40 + magGrowRoom, 120)
     implicitHeight: vertical
@@ -386,7 +355,7 @@ PanelWindow {
             : root.vertical && root.pos === "right"
                 ? parent.width - width - root.bgGap
             : (parent.width - width) / 2
-        y: root.tarefasMode || root.prateleiraMode ? parent.height - height
+        y: root.tarefasMode ? parent.height - height
             : root.vertical ? (parent.height - height) / 2
             : root.pos === "top" ? root.bgGap
             : parent.height - height - root.bgGap
@@ -395,24 +364,16 @@ PanelWindow {
         height: root.tarefasMode ? root.winBarH
             : content.implicitHeight + root.bgPadH
         radius: root.tarefasMode ? 0
-            : root.prateleiraMode ? 18
             : Math.min(Config.dockOpt("radius"), height / 2)
-        border.width: root.orbitaMode || root.catalogMode ? 1 : 0
+        border.width: root.catalogMode ? 1 : 0
         border.color: root.prismaMode && Config.dockOpt("rim")
             ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b,
                       root.hovered ? 0.55 : 0.28)
             : root.veuMode ? Qt.rgba(1, 1, 1, 0.16)
-            : root.orbitaMode ? Design.hairline
             : Qt.rgba(1, 1, 1, 0.14)
         color: root.catalogMode
             ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g,
                       Theme.capsuleColor.b, bgOpacity)
-            : root.orbitaMode
-            ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g,
-                      Theme.capsuleColor.b, Math.max(bgOpacity, 0.55))
-            : root.prateleiraMode ? Qt.rgba(Theme.capsuleColor.r,
-                      Theme.capsuleColor.g, Theme.capsuleColor.b,
-                      Math.max(bgOpacity, 0.45))
             : Config.themeSource === "wallpaper" && !Theme.light
             ? Qt.rgba(3/255, 3/255, 8/255, bgOpacity)
             : Qt.rgba(Theme.background.r, Theme.background.g,
@@ -484,16 +445,11 @@ PanelWindow {
             enabled: !root.tarefasMode
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            columns: root.vertical ? 1 : root.gradeMode ? root.gradeCols : 999
-            rows: root.vertical ? 999 : root.gradeMode ? 2 : 1
+            columns: root.vertical ? 1 : 999
+            rows: root.vertical ? 999 : 1
             columnSpacing: root.spacing
             rowSpacing: root.spacing
 
-            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "moon" }
-            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "clock" }
-            Rectangle { visible: root.ilhaMode && Config.dockOpt("widgets")
-                Layout.preferredWidth: 1; Layout.preferredHeight: root.iconSize
-                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
             Repeater {
                 model: Config.dockOpt("pinned") ? Config.pinned : []
                 DockItem {
@@ -518,15 +474,16 @@ PanelWindow {
                 model: Config.dockOpt("showOpen") ? root.openGroups() : []
                 DockItem {
                     required property var modelData
-                    appId: modelData.appId; pinned: false
-                    running: true; activated: modelData.activated
-                    windowCount: modelData.count
-                    onActivatedApp: root.launchOrFocus(modelData.appId)
+                    appId: modelData; pinned: true; pinIndex: index
+                    running: root.isRunning(modelData)
+                    activated: { const t = root.toplevelFor(modelData)
+                        return t ? t.activated : false }
+                    onActivatedApp: root.launchOrFocus(modelData)
                 }
             }
             // Orbita/Prateleira: separador + Lixeira na ponta
             Rectangle {
-                visible: root.orbitaMode || root.pierMode || root.prismaMode
+                visible: root.pierMode || root.prismaMode
                 Layout.preferredWidth: root.vertical ? root.iconSize : 1
                 Layout.preferredHeight: root.vertical ? 1 : root.iconSize
                 Layout.alignment: Qt.AlignCenter
@@ -538,6 +495,7 @@ PanelWindow {
         // ===== Taskbar Barra de tarefas =====
         Item {
             id: winContent
+            visible: root.tarefasMode
             anchors.fill: parent
             SystemClock { id: winClockObj; precision: SystemClock.Minutes }
 
@@ -823,11 +781,11 @@ PanelWindow {
         // Slot movel criava feedback (centro anda -> dist muda ->
         // mag oscila) e os apps tremiam parados no hover.
         Layout.preferredWidth: root.itemW
-            + (root.tarefasMode || root.listaMode || root.orbitaMode
-               || root.minimaMode || root.catalogMode ? 0 : root.iconSize * (mag - 1))
+            + (root.tarefasMode || root.catalogMode ? 0
+               : root.iconSize * (mag - 1))
         Layout.preferredHeight: root.itemH
-            + (root.tarefasMode || root.listaMode || root.orbitaMode
-               || root.minimaMode || root.catalogMode ? 0 : root.iconSize * (mag - 1))
+            + (root.tarefasMode || root.catalogMode ? 0
+               : root.iconSize * (mag - 1))
         z: mag
         implicitWidth: Layout.preferredWidth
         implicitHeight: Layout.preferredHeight
@@ -843,7 +801,7 @@ PanelWindow {
             + (root.vertical ? height : width) / 2
         readonly property real dist: Math.abs(root.mousePos - center)
         readonly property real magTarget: !Motion.continuous
-                || root.tarefasMode || root.listaMode
+                || root.tarefasMode
                 || root.mousePos < -900 || !root.hovered
             ? 1 : (root.prismaMode || root.veuMode)
                 // sino de cosseno, alcance ~3,1 icones, sem jitter
@@ -882,13 +840,10 @@ PanelWindow {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: root.tarefasMode
                 ? (root.itemH - root.winIconSize) / 2 + 2
-                : root.listaMode ? (root.itemH - root.iconSize) / 2
                 : root.pierMode ? 8 + (Config.dockOpt("lift")
                     ? (item.mag - 1) * root.iconSize * 1.6 : 0)
                 : root.sintoniaMode ? 26
                 : root.catalogMode ? 9
-                : root.orbitaMode ? 15
-                : root.dashMode ? (root.itemH - root.iconSize) / 2
                 : 7 + root.labelH
             // Barra de tarefas ignora mag: magnificacao herdada do estilo
             // anterior nao pode inflar o icone da taskbar.
@@ -919,18 +874,18 @@ PanelWindow {
         Rectangle {
             readonly property real targetW: root.tarefasMode
                 ? (item.activated ? 20 : 6)
-                : root.orbitaMode || root.dashMode || root.catalogMode ? 4
+                : root.catalogMode ? 4
                 : item.activated ? 14 : 6
             readonly property real targetH:
-                root.orbitaMode || root.dashMode || root.catalogMode ? 4 : 3
+                root.catalogMode ? 4 : 3
             visible: opacity > 0.01
             opacity: root.showIndicators && item.running ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
             x: (parent.width - width) / 2
             y: parent.height - height
-                - (root.tarefasMode ? 2 : root.orbitaMode ? 2
+                - (root.tarefasMode ? 2
                    : root.sintoniaMode ? 22 : root.catalogMode ? 2
-                   : root.dashMode ? 3 : 1 + root.labelH)
+                   : 1 + root.labelH)
             width: 22
             height: 5
             transformOrigin: Item.Bottom
@@ -966,7 +921,7 @@ PanelWindow {
             width: tipText.implicitWidth + (root.veuMode ? 22 : 16)
             height: root.veuMode ? 26 : 24
             radius: root.veuMode && Config.dockOpt("pill") ? 13 : 12
-            color: root.orbitaMode || root.veuMode
+            color: root.veuMode
                 ? Qt.rgba(0.15, 0.15, 0.17, 0.88) : Theme.panelColor
             border.width: root.veuMode ? 1 : 0
             border.color: Qt.rgba(1, 1, 1, 0.12)
@@ -1025,10 +980,10 @@ PanelWindow {
         id: extra
         property string kind: "trash"
         Layout.preferredWidth: root.itemW
-            + (root.orbitaMode || root.minimaMode || root.catalogMode ? 0
+            + (root.catalogMode ? 0
                : root.iconSize * (mag - 1))
         Layout.preferredHeight: root.itemH
-            + (root.orbitaMode || root.minimaMode || root.catalogMode ? 0
+            + (root.catalogMode ? 0
                : root.iconSize * (mag - 1))
         z: mag
         implicitWidth: Layout.preferredWidth
