@@ -522,7 +522,6 @@ PanelWindow {
                         Text { id: startTip; anchors.centerIn: parent
                             text: "Iniciar"; color: Theme.textColor
                             font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                             font.pixelSize: 11 } }
                     MouseArea { id: startMa; anchors.fill: parent
                         hoverEnabled: true
@@ -552,7 +551,6 @@ PanelWindow {
                                 color: Qt.rgba(Theme.textColor.r,
                                     Theme.textColor.g, Theme.textColor.b, 0.75)
                                 font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                                 font.pixelSize: 13
                                 anchors.verticalCenter: parent.verticalCenter } } }
                     MouseArea { id: searchMa; anchors.fill: parent
@@ -649,7 +647,6 @@ PanelWindow {
                             text: Qt.formatDateTime(winClockObj.date, "HH:mm")
                             color: Theme.textColor
                             font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                             font.pixelSize: 13 }
                         Text { anchors.horizontalCenter: parent.horizontalCenter
                             text: Qt.formatDateTime(winClockObj.date,
@@ -657,7 +654,6 @@ PanelWindow {
                             color: Qt.rgba(Theme.textColor.r,
                                 Theme.textColor.g, Theme.textColor.b, 0.8)
                             font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                             font.pixelSize: 11 } }
                     MouseArea { id: clockMa; anchors.fill: parent
                         hoverEnabled: true
@@ -888,7 +884,6 @@ PanelWindow {
                 : (root.dashMode || root.trilhoMode || root.prateleiraMode) ? "#f2f2f5"
                 : Theme.textColor
             font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
             font.pixelSize: root.listaMode ? 13 : 10
         }
         // Tooltip quando labels estao desligados
@@ -914,7 +909,6 @@ PanelWindow {
                        : "  ·  botão direito fixa")
                 color: root.orbitaMode ? "white" : Theme.textColor
                 font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                 font.pixelSize: 11 }
         }
         MouseArea {
@@ -1005,7 +999,7 @@ PanelWindow {
             text: extra.kind === "moon" ? "☾"
                 : Qt.formatDateTime(extraClock.date, "HH:mm")
             color: extra.kind === "moon" ? Theme.primary : Theme.textColor
-            font.family: Config.fontFamily; font.letterSpacing: Design.tracking
+            font.family: Config.fontFamily
             font.pixelSize: extra.kind === "moon" ? 26 : 15
             font.weight: Font.DemiBold }
         Rectangle {
@@ -1107,7 +1101,7 @@ PanelWindow {
                 text: extra.tip
                 color: root.orbitaMode ? "white" : Theme.textColor
                 font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: 11 }
+                    font.pixelSize: 11 }
         }
         MouseArea { id: extraMa; anchors.fill: parent
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1148,7 +1142,6 @@ PanelWindow {
             color: Qt.rgba(0,0,0,0.85)
             Text { id: btnTip; anchors.centerIn: parent; text: tip
                 color: Theme.textColor; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                 font.pixelSize: 11 } }
         MouseArea { id: btnMa; anchors.fill: parent; hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
@@ -1176,7 +1169,6 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter }
             Text { text: label; color: Theme.textColor
                 font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                 font.pixelSize: 13
                 anchors.verticalCenter: parent.verticalCenter } }
         MouseArea { id: ctxMa; anchors.fill: parent
@@ -1231,7 +1223,7 @@ PanelWindow {
                                || root.prettyName(root.previewAppId)) : ""
                         color: Theme.textColor
                         font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: 12 } }
+                    font.pixelSize: 12 } }
                 Rectangle { width: parent.width; height: 142; radius: 8
                     color: Qt.rgba(1,1,1,0.05); clip: true
                     ScreencopyView { anchors.fill: parent

@@ -116,7 +116,7 @@ PanelWindow {
                     anchors.fill: parent; anchors.leftMargin: 46; anchors.rightMargin: Design.space16
                     verticalAlignment: TextInput.AlignVCenter
                     color: Design.ink; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textTitleLg
+                    font.pixelSize: Design.textTitleLg
                     onAccepted: {
                         if (root.calcResult !== "") { Quickshell.execDetached(["wl-copy", root.calcResult.slice(2)]); root.open = false; return }
                         if (text.trim().startsWith(">")) {
@@ -156,7 +156,7 @@ PanelWindow {
                     Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                     text: I18n.tr("Buscar app, calcular ou > comando")
                     color: Design.muted; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textTitle }
+                    font.pixelSize: Design.textTitle }
             }
             Text {
                 visible: opacity > 0.01
@@ -169,7 +169,7 @@ PanelWindow {
                 verticalAlignment: Text.AlignVCenter
                 text: root.calcResult; color: Theme.primary
                 font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textDisplay; font.weight: Design.weightStrong
+                    font.pixelSize: Design.textDisplay; font.weight: Design.weightStrong
             }
             RowLayout {
                 Layout.fillWidth: true; visible: root.gridMode
@@ -298,7 +298,7 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     text: modelData.name; color: Design.ink
                                     font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textTitle
+                    font.pixelSize: Design.textTitle
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -307,7 +307,7 @@ PanelWindow {
                                     text: modelData.genericName || modelData.comment || ""
                                     color: Design.muted
                                     font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textSmall
+                    font.pixelSize: Design.textSmall
                                     elide: Text.ElideRight
                                 }
                             }
@@ -337,13 +337,13 @@ PanelWindow {
                 Text {
                     text: root.results.length + " " + I18n.tr("Apps")
                     color: Design.muted; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textCaption
+                    font.pixelSize: Design.textCaption
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     text: root.gridMode ? "←↑↓→ · Enter · Esc" : "↑↓ · PgUp/PgDn · Enter · Esc"
                     color: Design.muted; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textCaption
+                    font.pixelSize: Design.textCaption
                 }
             }
         }

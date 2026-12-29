@@ -30,7 +30,6 @@ ColumnLayout {
             TextInput { id: layoutSearch; Layout.fillWidth: true
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.textColor; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                 font.pixelSize: Design.textBody; clip: true
                 onTextChanged: layoutList.query = text.trim()
                 Label { anchors.verticalCenter: parent.verticalCenter

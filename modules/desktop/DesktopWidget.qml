@@ -954,7 +954,6 @@ Item {
                 text: root.noteText
                 color: Design.ink
                 font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                 font.pixelSize: Design.textBody + 1
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true

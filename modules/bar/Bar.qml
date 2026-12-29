@@ -507,7 +507,7 @@ PanelWindow {
                                 || parent.urgent ? 1 : 0.75
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                             font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textCaption
+                    font.pixelSize: Design.textCaption
                             font.weight: parent.active || parent.occupied ? Design.weightStrong : Design.weightBody }
                         Rectangle { width: 4; height: 4; radius: 2
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -552,7 +552,7 @@ PanelWindow {
                 opacity: Config.analyzerEnabled ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 text: I18n.tr("analisador"); color: Design.faint; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textSmall }
+                    font.pixelSize: Design.textSmall }
         }
         // Barra direita em 3 ilhas: midia | status | relogio/energia.
         // Segmentos planos dentro da ilha; nos estilos de faixa as
@@ -712,7 +712,6 @@ PanelWindow {
                     Capsule { id: moonCap; grouped: true; hPad: 10; objectName: "moon"; visible: Config.widgetVisible("moon")
                         onClicked: mouse => root.act("moon", mouse, this)
                         Text { text: "☾"; color: Theme.primary; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                             font.pixelSize: Design.textBodyLg } }
                     Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
                         onClicked: mouse => root.act("clock", mouse, this)

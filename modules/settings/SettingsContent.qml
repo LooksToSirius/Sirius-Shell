@@ -1072,7 +1072,6 @@ Item {
                                 anchors.leftMargin: Design.space12; anchors.rightMargin: Design.space12
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: Theme.textColor; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
                                 font.pixelSize: Design.textBody; clip: true
                                 Label { anchors.verticalCenter: parent.verticalCenter
                                     visible: keyboardTestInput.text === ""
@@ -2180,7 +2179,7 @@ Item {
                                 anchors.leftMargin: Design.space12; anchors.rightMargin: Design.space12
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: Theme.textColor; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textBody
+                    font.pixelSize: Design.textBody
                                 onTextChanged: root.keybindQuery = text.trim()
                                 Label { anchors.verticalCenter: parent.verticalCenter
                                     visible: hyprSearch.text === ""

@@ -123,7 +123,7 @@ PanelWindow {
                     TextInput { id: searchInput; Layout.fillWidth: true
                         verticalAlignment: TextInput.AlignVCenter
                         color: Design.ink; font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textBody
+                    font.pixelSize: Design.textBody
                         onTextChanged: root.query = text.trim()
                         onAccepted: { const tops = ToplevelManager.toplevels.values
                             for (const t of tops) if (root.matches(t)) {

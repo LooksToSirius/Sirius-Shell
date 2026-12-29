@@ -37,7 +37,6 @@ Rectangle {
             verticalAlignment: TextInput.AlignVCenter
             color: Design.ink
             font.family: Config.fontFamily
-                    font.letterSpacing: Design.tracking
             font.pixelSize: Design.textBody
             clip: true
             Accessible.role: Accessible.EditableText
