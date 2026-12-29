@@ -116,7 +116,22 @@ PanelWindow {
         if (root.source) o.push(root.source)
         for (const n of Pipewire.nodes.values) if (n.isStream && n.audio) o.push(n)
         return o } }
-    property string wifiState: "?"; property string wifiList: ""
+    property string wifiState: "?"
+    property var wifiData: []
+    property bool wifiScanning: false
+    property bool wifiScanDenied: false
+    property double wifiLastScan: 0
+    // Busca de verdade ao abrir a aba, com debounce: reabrir em
+    // menos de 15s reaproveita a lista; o botao forca.
+    function wifiScan(force) {
+        if (wifiProc.running) return
+        const now = Date.now()
+        if (!force && wifiLastScan > 0 && now - wifiLastScan < 15000) return
+        wifiLastScan = now
+        wifiScanning = true
+        wifiScanDenied = false
+        wifiProc.running = true
+    }
     property string wifiPendingSsid: ""
     property string wifiError: ""
     property bool wifiConnecting: false
@@ -131,7 +146,7 @@ PanelWindow {
     property int calOffset: 0
     function refresh() {
         wifiStateProc.running = true; btStateProc.running = true; briProc.running = true; nightProc.running = true
-        if (tab === "network") wifiProc.running = true
+        if (tab === "network") wifiScan(false)
         if (tab === "bluetooth") btProc.running = true
 
         if (tab === "battery") batProc.running = true
@@ -149,9 +164,21 @@ PanelWindow {
     }
     Process { id: wifiStateProc; command: ["nmcli", "radio", "wifi"]
         stdout: StdioCollector { onStreamFinished: root.wifiState = text.trim() } }
+    // Coletor de busca: pede rescan, espera o resultado e emite
+    // JSON por etapa. Antes o rescan tinha o erro engolido e a
+    // lista saia 1s depois, do cache velho que so guarda a
+    // conectada -- por isso so aparecia a rede dele.
     Process { id: wifiProc
-        command: ["sh", "-c", "nmcli device wifi rescan 2>/dev/null; sleep 1; nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list | head -24"]
-        stdout: StdioCollector { onStreamFinished: root.wifiList = text.trim() } }
+        command: ["python3", Quickshell.shellDir + "/scripts/wifi-scan.py"]
+        stdout: SplitParser { onRead: line => {
+            try {
+                const d = JSON.parse(line)
+                root.wifiData = d.networks || []
+                root.wifiScanning = d.state === "scanning"
+                root.wifiScanDenied = d.state === "denied"
+            } catch (e) {}
+        } }
+        onExited: root.wifiScanning = false }
     Process { id: btStateProc; command: ["sh", "-c", "bluetoothctl show | awk '/Powered/{print $2}'"]
         stdout: StdioCollector { onStreamFinished: root.btState = text.trim() } }
     Process { id: btProc
@@ -231,7 +258,7 @@ PanelWindow {
             root.refresh()
         } }
     function wifiTap(net) {
-        if (net.connected || root.wifiConnecting) return
+        if (net.connected || root.wifiConnecting || net.ssid === "") return
         root.wifiError = ""
         wifiPasswordInput.text = ""
         if (net.security !== "") {
@@ -1110,14 +1137,31 @@ PanelWindow {
                                 }
                                 RowLayout { Layout.fillWidth: true
                                     SectionLabel { text: I18n.tr("REDES DISPONÍVEIS") }
-                                    IconBtn { glyph: "\uf021"; onTapped: wifiProc.running = true } }
+                                    IconBtn { glyph: "\uf021"; onTapped: root.wifiScan(true) } }
                                 ListCard {
+                                    RowLayout { visible: root.wifiScanning
+                                        Layout.fillWidth: true; spacing: 10
+                                        Label { text: "\uf021"; font.family: "JetBrainsMono Nerd Font"
+                                            font.pixelSize: 13; color: root.muted
+                                            RotationAnimation on rotation {
+                                                from: 0; to: 360; duration: 900
+                                                loops: Animation.Infinite
+                                                running: root.wifiScanning } }
+                                        Label { text: I18n.tr("Procurando redes…")
+                                            font.pixelSize: 13; color: root.muted } }
+                                    Label { visible: root.wifiScanDenied
+                                        text: I18n.tr("A busca de redes foi negada pelo sistema; mostrando só o que já era conhecido.")
+                                        font.pixelSize: 12; color: Theme.error
+                                        wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                     Repeater { model: root.wifiNetworks()
                                         RowBtn { required property var modelData
-                                            glyph: "\uf1eb"; text: modelData.ssid
-                                            subtitle: modelData.connected
-                                                ? I18n.tr("Conectada") + (modelData.security !== "" ? " • " + modelData.security : "")
-                                                : (modelData.security !== "" ? modelData.security : I18n.tr("Aberta"))
+                                            glyph: "\uf1eb"
+                                            text: modelData.hidden ? I18n.tr("Rede oculta") : modelData.ssid
+                                            subtitle: (modelData.connected
+                                                ? I18n.tr("Conectada")
+                                                : (modelData.security !== "" ? modelData.security : I18n.tr("Aberta")))
+                                                + (modelData.band !== "" ? " • " + modelData.band : "")
+                                                + (modelData.connected && modelData.security !== "" ? " • " + modelData.security : "")
                                             signal: modelData.signal
                                             trailing: modelData.signal + "%"
                                             check: modelData.connected
@@ -1125,7 +1169,7 @@ PanelWindow {
                                             onTapped: root.wifiTap(modelData) } }
                                     EmptyState { glyph: "\uf1eb"; text: I18n.tr("Nenhuma rede encontrada")
                                         subtitle: root.wifiState === "enabled" ? I18n.tr("Toque em atualizar pra reescanear") : I18n.tr("Ligue o Wi-Fi pra ver redes")
-                                        visible: root.wifiNetworks().length === 0 }
+                                        visible: root.wifiNetworks().length === 0 && !root.wifiScanning }
                                 }
                                 Card { visible: root.wifiPendingSsid !== ""
                                     Label { text: I18n.tr("Senha de ") + root.wifiPendingSsid
@@ -1459,24 +1503,7 @@ PanelWindow {
         const s = Math.floor(sec)
         return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2)
     }
-    function wifiNetworks() {
-        if (wifiList === "") return []
-        const seen = {}
-        let nets = []
-        for (const line of wifiList.split("\n")) {
-            const p = line.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"))
-            const ssid = (p[1] || "").trim()
-            if (ssid === "") continue
-            const net = { ssid: ssid, signal: parseInt(p[2]) || 0,
-                          security: (p[3] || "").trim(), connected: p[0] === "*" }
-            if (seen[ssid] !== undefined) {
-                const prev = nets[seen[ssid]]
-                if (net.connected || net.signal > prev.signal) nets[seen[ssid]] = net
-            } else { seen[ssid] = nets.length; nets.push(net) }
-        }
-        nets.sort((a, b) => (b.connected - a.connected) || (b.signal - a.signal))
-        return nets.slice(0, 10)
-    }
+    function wifiNetworks() { return wifiData }
     function connectedSsid() {
         const nets = wifiNetworks()
         for (const n of nets) if (n.connected) return n.ssid

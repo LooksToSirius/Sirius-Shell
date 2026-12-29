@@ -61,7 +61,14 @@ PanelWindow {
     }
     function back() { if (step > 0) step-- }
     onOpenChanged: if (open) enteredOnce = true
-    onStepChanged: flick.contentY = 0
+    onStepChanged: {
+        flick.contentY = 0
+        // Resumo honesto: reler instalados ao entrar, pra pegar
+        // instalacao feita fora (pacman no Kitty) durante o passo 4.
+        if (step === stepCount - 1) {
+            termProc.running = true; infoProc.running = true
+        }
+    }
 
     // Primeira execucao: sem settings.json ou sem welcomeDone, abre
     // sozinho uma vez por sessao, depois que o Config carregou (pra
@@ -156,6 +163,37 @@ PanelWindow {
             if (Config.sysTermEmulator === e.id
                     || Config.sysDefaultTerminal === e.desktop) return e.name
         return Config.sysDefaultTerminal.replace(".desktop", "") }
+    // Resumo honesto: so nomeia o que a deteccao do passo 4 achou
+    // instalado. Padrao configurado mas ausente nao vira promessa.
+    function terminalSummary() {
+        const emus = termData.emulators || []
+        if (emus.length === 0) return I18n.tr("Carregando…")
+        const installed = emus.filter(e => e.installed)
+        if (installed.length === 0)
+            return I18n.tr("Nenhum encontrado — dá pra instalar no passo do terminal ou em Configurações")
+        for (const e of installed)
+            if (Config.sysTermEmulator === e.id
+                    || Config.sysDefaultTerminal === e.desktop) return e.name
+        return terminalName() + " · " + I18n.tr("Não instalado")
+            + " · " + I18n.tr("instalado: ")
+            + installed.map(e => e.name).join(", ")
+    }
+    // Navegador ausente some do resumo (o passo 4 ja mostrou o
+    // botao de instalar); nenhum instalado, o resumo diz isso.
+    function browsersSummary() {
+        const browsers = sysInfo.browsers
+        if (!browsers) return I18n.tr("Carregando…")
+        const parts = []
+        if (browsers.firefox)
+            parts.push("Firefox " + onOff(Config.sysFirefoxDynamic))
+        if (browsers.zen)
+            parts.push("Zen " + onOff(Config.sysZenDynamic))
+        if (browsers.chromium)
+            parts.push("Chromium " + onOff(Config.sysChromiumDynamic))
+        if (parts.length === 0)
+            return I18n.tr("Nenhum navegador instalado")
+        return parts.join(" · ")
+    }
     function onOff(v) { return v ? I18n.tr("Ligado") : I18n.tr("Desligado") }
 
     readonly property var stepTitles: [
@@ -766,7 +804,11 @@ PanelWindow {
                             SummaryRow { label: I18n.tr("Opacidade dos painéis")
                                 value: Config.panelOpacity.toFixed(2) }
                             SummaryRow { label: I18n.tr("Estilo da barra")
-                                value: root.nameOf(Config.barStyles, Config.barStyle) }
+                                value: root.nameOf(Config.barStyles, Config.barStyle)
+                                    + (Config.dockEnabled
+                                        && Config.dockStyle === "windows"
+                                        ? " · " + I18n.tr("oculta pela dock Windows")
+                                        : "") }
                             SummaryRow { label: I18n.tr("Analisador de espectro")
                                 value: root.onOff(Config.analyzerEnabled) }
                             SummaryRow { label: "Dock"
@@ -777,11 +819,9 @@ PanelWindow {
                                             ? I18n.tr("Nunca") : Config.dockOpt("autohide"))
                                     : I18n.tr("Desligado") }
                             SummaryRow { label: I18n.tr("Emulador de terminal")
-                                value: root.terminalName() }
+                                value: root.terminalSummary() }
                             SummaryRow { label: I18n.tr("Navegadores seguindo o tema")
-                                value: "Firefox " + root.onOff(Config.sysFirefoxDynamic)
-                                    + " · Zen " + root.onOff(Config.sysZenDynamic)
-                                    + " · Chromium " + root.onOff(Config.sysChromiumDynamic) }
+                                value: root.browsersSummary() }
                             SummaryRow { label: I18n.tr("Layout principal")
                                 value: root.nameOf(root.keyboardLayouts,
                                     root.keyboardLayoutId()) }
