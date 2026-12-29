@@ -332,14 +332,6 @@ PanelWindow {
                 spacing: Design.space14
                 Item { Layout.preferredHeight: root.stageH }
                 RowLayout { spacing: Design.space8
-                    visible: Services.PlayerService.players.length > 1
-                    Repeater { model: Services.PlayerService.players
-                        SiriusChip { required property var modelData
-                            required property int index
-                            text: modelData.identity || ("Player " + (index + 1))
-                            selected: Services.PlayerService.playerIdx === index
-                            onTapped: Services.PlayerService.selectPlayer(index) } } }
-                RowLayout { spacing: Design.space8
                     SiriusChip { text: I18n.tr("Letra")
                         selected: root.sideTab === "letra"
                         onTapped: root.sideTab = "letra" }

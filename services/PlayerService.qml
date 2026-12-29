@@ -9,10 +9,15 @@ import "../config"
 // Design/programacao consomem daqui; nada de Mpris solto pela shell.
 Singleton {
     id: root
-    property int playerIdx: 0
     readonly property var players: Mpris.players.values
-    readonly property var player: players.length > 0
-        ? players[Math.min(playerIdx, players.length - 1)] : null
+    // Automatico: quem esta tocando; pausado so se nada tocando.
+    // Sem seletor, sem nome de fonte na UI.
+    readonly property var player: {
+        const ps = players
+        for (let i = 0; i < ps.length; i++)
+            if (ps[i] && ps[i].isPlaying) return ps[i]
+        return ps.length > 0 ? ps[0] : null
+    }
     readonly property bool playing: !!(player && player.isPlaying)
     readonly property string title: player ? (player.trackTitle || "") : ""
     readonly property string artist: player ? (player.trackArtist || "") : ""
@@ -41,7 +46,6 @@ Singleton {
         player.loopState = loopState === 0 ? 2 : loopState === 2 ? 1 : 0 }
     function setVolume(v) { if (player && player.volume !== undefined)
         player.volume = Math.max(0, Math.min(1, v)) }
-    function selectPlayer(i) { playerIdx = i }
     function currentLyricIndex() {
         let idx = -1
         for (let i = 0; i < lyrics.length; i++)
