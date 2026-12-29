@@ -278,7 +278,12 @@ PanelWindow {
     property string weatherData: ""; property int brightness: -2; property bool night: false
     property int calOffset: 0
     function refresh() {
-        wifiStateProc.running = true; btStateProc.running = true; briProc.running = true; nightProc.running = true
+        // So o que a aba mostra: antes toda troca de aba spawnava
+        // nmcli + bluetoothctl + brightnessctl + pgrep, mesmo
+        // abrindo o Calendario.
+        if (tab === "home" || tab === "network") wifiStateProc.running = true
+        if (tab === "home" || tab === "bluetooth") btStateProc.running = true
+        if (tab === "home" || tab === "display") { briProc.running = true; nightProc.running = true }
         if (tab === "network") wifiScan(false)
         if (tab === "bluetooth") btProc.running = true
 

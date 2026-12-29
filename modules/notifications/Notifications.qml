@@ -203,10 +203,10 @@ Item {
                             }
                         }
                         HoverHandler { id: toastHover }
-                        Timer { interval: 50; repeat: true
+                        Timer { interval: 200; repeat: true
                             running: Config.notifTimeout > 0 && !toastHover.hovered && !toastItem.leaving
                             onTriggered: {
-                                toastItem.elapsedMs += 50
+                                toastItem.elapsedMs += 200
                                 if (toastItem.elapsedMs >= Config.notifTimeout * 1000)
                                     root.dismissToast(modelData)
                             } }

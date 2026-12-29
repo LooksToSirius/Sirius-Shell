@@ -224,24 +224,22 @@ PanelWindow {
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
         stdout: StdioCollector { onStreamFinished: root.networkName = text.trim() } }
     Process { id: sysProc
-        // GPU: ocupacao quando o driver expoe gpu_busy_percent;
-        // sem ela (PS4, amdgpu.dpm=0), VRAM rotulada VRAM.
-        command: ["sh", "-c", "awk 'NR==1{print \"RAW\", $5+$6, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%%\\n\", (t-a)/t*100}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); if [ -n \"$g\" ]; then echo \"GPU $g%\"; else for d in /sys/class/drm/card*/device; do if [ -r \"$d/mem_info_vram_total\" ]; then awk -v u=\"$(cat \"$d/mem_info_vram_used\" 2>/dev/null)\" -v t=\"$(cat \"$d/mem_info_vram_total\")\" 'BEGIN{if(t>0) printf \"GPU VRAM %.0f%%\\n\", u/t*100}'; break; fi; done; fi"]
-        stdout: StdioCollector { onStreamFinished: {
-            root.gpuInfo = ""  // sem dado neste tick, sem numero velho
-            for (const line of text.trim().split("\n")) {
-                const p = line.split(" ")
-                if (p[0] === "RAW") {
-                    const idle = Number(p[1]), total = Number(p[2])
-                    if (root.sysTotal >= 0 && total > root.sysTotal) {
-                        root.cpuPct = Math.round(100 * (1 - (idle - root.sysIdle) / (total - root.sysTotal)))
-                        root.cpuInfo = root.cpuPct + "%"
-                    }
-                    root.sysIdle = idle; root.sysTotal = total
-                } else if (p[0] === "RAM") { root.ramInfo = p[1]
-                    root.ramPct = parseFloat(p[1]) }
-                else if (p[0] === "GPU") root.gpuInfo = line.slice(4)
-            }
+        // Um coletor so (scripts/bar-stats.py), 1 linha JSON/s.
+        // Antes: sh + 3 awk + cat spawnados a cada segundo.
+        // GPU: ocupacao quando exposta; sem ela (PS4), VRAM rotulada.
+        running: Config.widgetVisible("system") && !root.barHidden
+        command: ["python3", Quickshell.shellDir + "/scripts/bar-stats.py"]
+        stdout: SplitParser { onRead: line => {
+            try {
+                const d = JSON.parse(line)
+                if (d.cpu !== null && d.cpu !== undefined) {
+                    root.cpuPct = d.cpu; root.cpuInfo = d.cpu + "%"
+                }
+                if (d.ram !== null && d.ram !== undefined) {
+                    root.ramPct = d.ram; root.ramInfo = d.ram + "%"
+                }
+                root.gpuInfo = d.gpu || ""
+            } catch (e) {}
         } } }
     // Bateria: varre UPower.devices (controle PS4 nao e o displayDevice)
     readonly property var batteryDevice: {
@@ -252,11 +250,14 @@ PanelWindow {
     Process { id: batProc
         command: ["sh", "-c", "upower -d | awk '/percentage:/{print $2; exit}'"]
         stdout: StdioCollector { onStreamFinished: root.batteryInfo = text.trim() || "--%" } }
-    Timer { interval: 15000; running: true; repeat: true; triggeredOnStart: true
+    // Poll so do widget visivel: nmcli/upower spawnados com a
+    // capsula escondida eram custo idle puro.
+    Timer { interval: 15000; repeat: true; triggeredOnStart: true
+        running: Config.widgetVisible("network") && !root.barHidden
         onTriggered: netProc.running = true }
-    Timer { interval: 1000; running: Config.widgetVisible("system"); repeat: true; triggeredOnStart: true
-        onTriggered: if (!sysProc.running) sysProc.running = true }
-    Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true
+    Timer { interval: 30000; repeat: true; triggeredOnStart: true
+        running: Config.widgetVisible("battery") && !root.barHidden
+            && root.batteryDevice === null
         onTriggered: batProc.running = true }
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
