@@ -328,11 +328,6 @@ PanelWindow {
                 Layout.minimumWidth: 0
                 spacing: Design.space14
                 Item { Layout.preferredHeight: root.stageH }
-                RowLayout { spacing: Design.space8
-                    Item { Layout.fillWidth: true }
-                    PlayerButton { glyph: "\uf00d"; size: 36
-                        onTapped: root.close() }
-                }
                 // Letra sincronizada clicavel.
                 ListView {
                     Layout.fillWidth: true; Layout.fillHeight: true
