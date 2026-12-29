@@ -109,6 +109,7 @@ Item {
             case "analyzer": return analyzerComp
             case "moon": return moonComp
             case "cmatrix": return cmatrixComp
+            case "pipes": return pipesComp
             case "fetch": return fetchComp
             default: return clockComp
             }
@@ -1374,5 +1375,9 @@ Item {
     Component {
         id: cmatrixComp
         CmatrixWidget { anchors.fill: parent }
+    }
+    Component {
+        id: pipesComp
+        PipesWidget { anchors.fill: parent }
     }
 }

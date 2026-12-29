@@ -45,6 +45,7 @@ Scope {
         { type: "analyzer", glyph: "\uf080", name: I18n.tr("Analisador"), w: 2, h: 1 },
         { type: "moon",     glyph: "\uf186", name: "Moon",                 w: 3, h: 1 },
         { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2 },
+        { type: "pipes",    glyph: "\uf0e8", name: I18n.tr("Canos"),        w: 2, h: 2 },
         { type: "fetch",    glyph: "\uf05a", name: I18n.tr("Fetch do sistema"), w: 3, h: 2 }
     ]
     readonly property var styles: [

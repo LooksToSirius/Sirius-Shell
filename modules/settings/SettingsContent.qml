@@ -289,7 +289,7 @@ Item {
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
-        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva tela inicial home fetch relogio gigante player espectro sistema" },
+        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "idioma", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
@@ -891,6 +891,14 @@ Item {
                             min: 0.15; max: 1; step: 0.05; decimals: 2
                             value: Config.cmatrixDensity
                             onChanged: v => Config.set("cmatrixDensity", v) }
+                        SiriusSliderRow { title: I18n.tr("Velocidade dos canos")
+                            min: 0.3; max: 2.5; step: 0.1; decimals: 1; unit: "x"
+                            value: Config.pipesSpeed
+                            onChanged: v => Config.set("pipesSpeed", v) }
+                        SiriusSliderRow { title: I18n.tr("Densidade dos canos")
+                            min: 0.1; max: 1; step: 0.05; decimals: 2
+                            value: Config.pipesDensity
+                            onChanged: v => Config.set("pipesDensity", v) }
                         SiriusSliderRow { title: I18n.tr("Tamanho dos caracteres")
                             min: 9; max: 28; step: 1; unit: " px"
                             value: Config.cmatrixSize
