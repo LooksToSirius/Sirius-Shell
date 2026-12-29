@@ -486,7 +486,7 @@ PanelWindow {
             // Trilho fundido: logo, workspaces e status da barra
             // vivem na coluna (a barra de cima some).
             ExtraBtn { visible: root.painelMode; kind: "logo" }
-            Repeater { model: root.painelMode && Config.dockOpt("widgets") ? 10 : 0
+            Repeater { model: root.painelMode && !!Config.dockOpt("widgets") ? 10 : 0
                 Item { required property int index
                     readonly property int wsId: index + 1
                     readonly property bool active: root.focusedWsId === wsId
@@ -515,12 +515,12 @@ PanelWindow {
                         onClicked: Quickshell.execDetached(["hyprctl",
                             "dispatch", "hl.dsp.focus({ workspace = "
                             + parent.wsId + " })"]) } } }
-            Rectangle { visible: root.painelMode && Config.dockOpt("widgets")
+            Rectangle { visible: root.painelMode && !!Config.dockOpt("widgets")
                 Layout.preferredWidth: root.iconSize; Layout.preferredHeight: 1
                 Layout.alignment: Qt.AlignCenter; color: Design.hairline }
-            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "moon" }
-            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "clock" }
-            Rectangle { visible: root.ilhaMode && Config.dockOpt("widgets")
+            ExtraBtn { visible: root.ilhaMode && !!Config.dockOpt("widgets"); kind: "moon" }
+            ExtraBtn { visible: root.ilhaMode && !!Config.dockOpt("widgets"); kind: "clock" }
+            Rectangle { visible: root.ilhaMode && !!Config.dockOpt("widgets")
                 Layout.preferredWidth: 1; Layout.preferredHeight: root.iconSize
                 Layout.alignment: Qt.AlignCenter; color: Design.hairline }
             Repeater {
@@ -562,31 +562,31 @@ PanelWindow {
                 color: Qt.rgba(0, 0, 0, 0.22)
             }
             ExtraBtn { visible: Config.dockOpt("trash"); kind: "trash" }
-            Rectangle { visible: root.painelMode && Config.dockOpt("widgets")
+            Rectangle { visible: root.painelMode && !!Config.dockOpt("widgets")
                 Layout.preferredWidth: root.iconSize; Layout.preferredHeight: 1
                 Layout.alignment: Qt.AlignCenter; color: Design.hairline }
-            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
                 glyph: "\uf1eb"; tip: I18n.tr("Rede")
                 onTapped: root.ipc(["panel", "network"]) }
-            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
                 glyph: "\uf294"; tip: "Bluetooth"
                 onTapped: root.ipc(["panel", "bluetooth"]) }
-            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
                 glyph: "\uf028"; tip: I18n.tr("Áudio")
                 onTapped: root.ipc(["panel", "audio"]) }
-            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
                 glyph: "\uf0ea"; tip: "Clipboard"
                 onTapped: root.ipc(["panel", "clipboard"]) }
-            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
                 glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
                 tip: I18n.tr("Notificações")
                 onTapped: root.ipc(["notifications"]) }
-            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+            SiriusFusedBtn { itemW: root.itemW; itemH: root.itemH; visible: root.painelMode && !!Config.dockOpt("widgets")
                 glyph: "\uf0f4"; tip: I18n.tr("Cafeína")
                 glyphColor: Caffeine.active ? Theme.primary : Theme.textColor
                 onTapped: Caffeine.toggle() }
-            ExtraBtn { visible: root.painelMode && Config.dockOpt("widgets"); kind: "moon" }
-            ExtraBtn { visible: root.painelMode && Config.dockOpt("widgets"); kind: "clock" }
+            ExtraBtn { visible: root.painelMode && !!Config.dockOpt("widgets"); kind: "moon" }
+            ExtraBtn { visible: root.painelMode && !!Config.dockOpt("widgets"); kind: "clock" }
             ExtraBtn { visible: root.trilhoMode; kind: "apps" }
         }
 
@@ -608,7 +608,7 @@ PanelWindow {
                 spacing: root.spacing
                 anchors.verticalCenter: parent.verticalCenter
                 x: Config.dockOpt("winAlign") === "left"
-                    ? 12 + (Config.dockOpt("widgets") ? 330 : 0)
+                    ? 12 + (!!Config.dockOpt("widgets") ? 330 : 0)
                         + (Config.analyzerEnabled
                             ? Config.analyzerTotalWidth(true) + 12 : 0)
                     : (parent.width - width) / 2
@@ -702,7 +702,7 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.ipc(["launcher"]) }
                 }
-                WinBtn { glyph: "\uf24d"; tip: I18n.tr("Visão de tarefas")
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf24d"; tip: I18n.tr("Visão de tarefas")
                     onTapped: root.ipc(["overview"]) }
                 Repeater {
                     model: Config.dockOpt("pinned") ? Config.pinned : []
@@ -738,7 +738,7 @@ PanelWindow {
 
             // Esquerda da Base: workspaces (a barra sumiu, eles
             // vivem aqui; clique foca, nunca abre overview).
-            Row { visible: Config.dockOpt("widgets")
+            Row { visible: !!Config.dockOpt("widgets")
                 anchors.left: parent.left; anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter; spacing: 4
                 Repeater { model: 10
@@ -772,24 +772,24 @@ PanelWindow {
                 anchors.right: parent.right; anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
-                WinBtn { glyph: "\uf1eb"; tip: I18n.tr("Rede")
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf1eb"; tip: I18n.tr("Rede")
                     onTapped: root.ipc(["panel", "network"]) }
-                WinBtn { glyph: "\uf294"; tip: "Bluetooth"
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf294"; tip: "Bluetooth"
                     onTapped: root.ipc(["panel", "bluetooth"]) }
-                WinBtn { glyph: "\uf028"; tip: I18n.tr("Áudio")
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf028"; tip: I18n.tr("Áudio")
                     onTapped: root.ipc(["panel", "audio"]) }
-                WinBtn { glyph: "\uf0ea"; tip: "Clipboard"
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf0ea"; tip: "Clipboard"
                     onTapped: root.ipc(["panel", "clipboard"]) }
-                WinBtn { glyph: "\uf11b"; tip: I18n.tr("Bateria")
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf11b"; tip: I18n.tr("Bateria")
                     onTapped: root.ipc(["panel", "battery"]) }
-                WinBtn { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
                     tip: I18n.tr("Notificações")
                     onTapped: root.ipc(["notifications"]) }
-                WinBtn { glyph: "\uf0f4"; tip: I18n.tr("Cafeína")
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf0f4"; tip: I18n.tr("Cafeína")
                     glyphColor: Caffeine.active ? Theme.primary
                         : Theme.textColor
                     onTapped: Caffeine.toggle() }
-                WinBtn { glyph: "\uf186"; tip: "Moon"
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf186"; tip: "Moon"
                     glyphColor: Theme.primary
                     onTapped: root.ipc(["moon"]) }
                 Row {
@@ -1306,58 +1306,9 @@ PanelWindow {
                 : root.ipc(["launcher"]) }
     }
 
-    component FusedBtn: Item {
-        property string glyph: ""
-        property string tip: ""
-        property color glyphColor: Theme.textColor
-        signal tapped()
-        Layout.preferredWidth: root.itemW; Layout.preferredHeight: 34
-        Layout.alignment: Qt.AlignHCenter
-        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 10
-            color: Qt.rgba(1,1,1, fusedMa.containsMouse ? 0.13 : 0)
-            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-        Text { anchors.centerIn: parent; text: glyph; color: glyphColor
-            font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16 }
-        MouseArea { id: fusedMa; anchors.fill: parent; hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tapped() }
-    }
 
-    component WinBtn: Item {
-        property string glyph: ""
-        property string tip: ""
-        property color glyphColor: Theme.textColor
-        signal tapped()
-        width: 38; height: root.itemH
-        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 8
-            color: Qt.rgba(1,1,1, btnMa.containsMouse ? 0.13 : 0)
-            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-        Text { anchors.centerIn: parent; text: glyph; color: glyphColor
-            font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16
-            scale: btnMa.pressed ? Motion.pressScale
-                : btnMa.containsMouse ? Motion.hoverScale : 1
-            Behavior on scale { NumberAnimation {
-                duration: btnMa.pressed ? Motion.press : Motion.hover
-                easing.type: Motion.easeSettle } } }
-        Rectangle { id: btnTipBox; readonly property bool shown: btnMa.containsMouse && tip !== ""
-            visible: opacity > 0.01; opacity: shown ? 1 : 0
-            scale: shown ? 1 : Motion.exitScale
-            anchors.bottomMargin: 10
-            transform: Translate { y: btnTipBox.shown ? 0 : Motion.itemShift
-                Behavior on y { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
-            Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-            Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.top
-            width: btnTip.implicitWidth + 16; height: 24; radius: 8
-            color: Qt.rgba(0,0,0,0.85)
-            Text { id: btnTip; anchors.centerIn: parent; text: tip
-                color: Theme.textColor; font.family: Config.fontFamily
-                font.pixelSize: 11 } }
-        MouseArea { id: btnMa; anchors.fill: parent; hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tapped() }
-    }
+
+
 
     component CtxItem: Item {
         property string glyph: ""
