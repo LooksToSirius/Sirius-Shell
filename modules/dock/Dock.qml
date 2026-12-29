@@ -108,6 +108,7 @@ PanelWindow {
     readonly property int bgPadH: orbitaMode ? 10 : prateleiraMode ? 8
         : pierMode ? 10 : prismaMode ? 12 : veuMode ? 14
         : sintoniaMode ? 12 : nuvemMode ? 4 : 14
+    readonly property bool flushEdge: tarefasMode
     readonly property int bgGap: flushEdge ? 0 : Math.max(0, Math.round(
         ((vertical ? thickness + 24 : thickness + 26)
         - ((vertical ? itemW : itemH)
