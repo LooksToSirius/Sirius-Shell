@@ -8,6 +8,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../services"
+import "../../components"
 
 // Dock da Sirius: estilos selecionaveis nas configuracoes, cada um com
 // opcoes proprias persistidas (Config.dockStyleSettings[estilo]).
