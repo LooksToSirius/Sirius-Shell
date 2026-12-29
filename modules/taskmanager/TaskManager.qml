@@ -21,6 +21,7 @@ PanelWindow {
     property var rows: []
     property var selected: null
     property var pendingKill: null      // {proc, force, restart}
+    property var expanded: ({})         // chave do grupo -> aberto
     property string notice: ""
 
     function toggle() { open = !open }
@@ -68,47 +69,124 @@ PanelWindow {
     function decorate(p) {
         const exeBase = (p.exe || "").split("/").pop().toLowerCase()
         const tops = ToplevelManager.toplevels.values || []
-        let app = false, title = ""
+        let app = false, title = "", appId = ""
         for (const t of tops) {
             const id = (t.appId || "").toLowerCase()
             if (id && (id === exeBase || id.endsWith("." + exeBase)
                     || exeBase === id.split(".").pop()
                     || (p.cmd || "").toLowerCase().includes(id))) {
-                app = true; title = t.title || ""; break }
+                app = true; title = t.title || ""; appId = id; break }
         }
         let entry = null
         const apps = DesktopEntries.applications.values || []
         for (const a of apps) {
             const id = (a.id || "").replace(/\.desktop$/, "").toLowerCase()
-            if (id === exeBase || id.endsWith("." + exeBase)) {
+            if (id === exeBase || id.endsWith("." + exeBase)
+                    || (appId !== "" && (id === appId
+                        || id.endsWith("." + appId)
+                        || appId.endsWith("." + id)))) {
                 entry = a; break }
         }
         return { pid: p.pid, ppid: p.ppid, name: p.name, exe: p.exe,
             cmd: p.cmd, rss: p.rss, cpu: p.cpu, starttime: p.starttime,
-            protected: p.protected, app: app, title: title,
+            protected: p.protected, app: app, title: title, appId: appId,
             label: entry ? entry.name : p.name,
             icon: entry ? entry.icon : "", entry: entry }
     }
+    // Aplicativos agrupados por app (estilo Windows): uma linha por
+    // aplicacao com CPU/memoria somadas e contagem; expandir mostra
+    // os processos. Segundo plano continua individual.
     function rebuild() {
         if (!snap) return
         const q = query.toLowerCase()
-        let list = snap.procs.map(decorate).filter(p => q === ""
+        const all = snap.procs.map(decorate)
+        const match = p => q === ""
             || (p.label + " " + p.name + " " + p.cmd + " " + p.pid)
-                .toLowerCase().includes(q))
+                .toLowerCase().includes(q)
         const key = sortKey, desc = sortDesc ? -1 : 1
-        list.sort((a, b) => {
-            if (a.app !== b.app) return a.app ? -1 : 1
+        const cmp = (a, b) => {
             if (key === "name")
                 return desc * a.label.localeCompare(b.label)
             const d = key === "mem" ? a.rss - b.rss : a.cpu - b.cpu
             return desc * (d !== 0 ? d : a.label.localeCompare(b.label))
-        })
-        rows = list
+        }
+        // agrupa os aplicativos; busca que casa so num filho mantem
+        // o grupo (e abre expandido pra mostrar quem casou)
+        const groups = {}
+        const order = []
+        for (const p of all) {
+            if (!p.app) continue
+            const gk = p.appId !== "" ? p.appId
+                : (p.entry ? p.entry.id : p.label.toLowerCase())
+            if (!groups[gk]) { groups[gk] = []; order.push(gk) }
+            groups[gk].push(p)
+        }
+        let list = []
+        for (const gk of order) {
+            const kids = groups[gk]
+            const visibleKids = kids.filter(match)
+            if (visibleKids.length === 0) continue
+            // principal: quem nao e filho de outro do grupo (dono da
+            // janela); empate, o de maior memoria
+            const pids = {}
+            for (const k of kids) pids[k.pid] = true
+            let main = kids[0]
+            for (const k of kids)
+                if (!pids[k.ppid] && (pids[main.ppid] || k.rss > main.rss))
+                    main = k
+            let cpu = 0, rss = 0, prot = false, title = "", entry = null
+            for (const k of kids) {
+                cpu += k.cpu; rss += k.rss
+                if (k.protected) prot = true
+                if (title === "" && k.title !== "") title = k.title
+                if (!entry && k.entry) entry = k.entry
+            }
+            const open = q !== "" || expanded[gk] === true
+            list.push({ group: true, child: false, app: true, key: gk,
+                pid: main.pid, ppid: main.ppid, starttime: main.starttime,
+                name: main.name, exe: main.exe, cmd: main.cmd,
+                cpu: Math.round(cpu * 10) / 10, rss: rss,
+                protected: prot, title: title, count: kids.length,
+                expanded: open, label: entry ? entry.name : main.label,
+                icon: entry ? entry.icon : main.icon, entry: entry })
+            if (open && kids.length > 1) {
+                const sorted = visibleKids.slice().sort(cmp)
+                for (const k of sorted) {
+                    k.group = false; k.child = true; k.key = gk
+                    k.count = 1; k.expanded = false
+                    list.push(k)
+                }
+            }
+        }
+        // ordena grupos entre si sem separar os filhos do pai
+        const heads = list.filter(r => r.group).sort(cmp)
+        const grouped = []
+        for (const h of heads) {
+            grouped.push(h)
+            for (const r of list)
+                if (r.child && r.key === h.key) grouped.push(r)
+        }
+        const bg = all.filter(p => !p.app && match(p)).sort(cmp)
+        for (const p of bg) {
+            p.group = false; p.child = false; p.key = ""
+            p.count = 1; p.expanded = false
+            grouped.push(p)
+        }
+        rows = grouped
         if (selected) {
-            const still = list.find(p => p.pid === selected.pid
-                && p.starttime === selected.starttime)
+            const still = grouped.find(r => selected.group
+                ? (r.group && r.key === selected.key)
+                : (!r.group && r.pid === selected.pid
+                    && r.starttime === selected.starttime))
             selected = still || null
         }
+    }
+    function toggleGroup(row) {
+        const next = {}
+        for (const k in expanded) next[k] = expanded[k]
+        next[row.key] = !(expanded[row.key] === true)
+        expanded = next
+        rebuild()
     }
     onQueryChanged: rebuild()
     onSortKeyChanged: rebuild()
@@ -267,7 +345,13 @@ PanelWindow {
                         width: list.width; height: 44
                         radius: Design.radiusMd
                         color: root.selected
-                            && root.selected.pid === modelData.pid
+                            && (modelData.group
+                                ? (root.selected.group
+                                    && root.selected.key === modelData.key)
+                                : (!root.selected.group
+                                    && root.selected.pid === modelData.pid
+                                    && root.selected.starttime
+                                        === modelData.starttime))
                             ? Design.activeBg
                             : rowHover.hovered ? Design.surface2
                                                : "transparent"
@@ -276,7 +360,22 @@ PanelWindow {
                             easing.type: Motion.easeOut } }
                         HoverHandler { id: rowHover }
                         RowLayout { anchors.fill: parent; spacing: 12
-                            anchors.leftMargin: 12; anchors.rightMargin: 12
+                            anchors.leftMargin: modelData.child ? 44 : 12
+                            anchors.rightMargin: 12
+                            Icon { visible: modelData.group
+                                    && modelData.count > 1
+                                glyph: modelData.expanded
+                                    ? "\uf078" : "\uf054"
+                                color: Design.muted; font.pixelSize: 11
+                                Layout.preferredWidth: 16
+                                horizontalAlignment: Text.AlignHCenter
+                                MouseArea { anchors.fill: parent
+                                    anchors.margins: -8
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.toggleGroup(modelData) } }
+                            Item { visible: modelData.group
+                                    && modelData.count <= 1
+                                Layout.preferredWidth: 16 }
                             Image { Layout.preferredWidth: 24
                                 Layout.preferredHeight: 24
                                 sourceSize.width: 24; sourceSize.height: 24
@@ -291,6 +390,8 @@ PanelWindow {
                                 horizontalAlignment: Text.AlignHCenter }
                             ColumnLayout { Layout.fillWidth: true; spacing: 0
                                 Label { text: modelData.label
+                                    + (modelData.group && modelData.count > 1
+                                        ? " (" + modelData.count + ")" : "")
                                     + (modelData.protected
                                         ? "  ·  " + I18n.tr("crítico") : "")
                                     font.pixelSize: Design.textBody
@@ -300,7 +401,8 @@ PanelWindow {
                                     Layout.fillWidth: true }
                                 Label { visible: modelData.title !== ""
                                         || modelData.cmd !== ""
-                                    text: modelData.title !== ""
+                                    text: !modelData.child
+                                            && modelData.title !== ""
                                         ? modelData.title : modelData.cmd
                                     font.pixelSize: Design.textCaption
                                     color: Design.muted
@@ -363,7 +465,8 @@ PanelWindow {
                                             || "/"])
                                 } } } }
                     Item { Layout.fillWidth: true }
-                    Label { text: root.rows.length + " "
+                    Label { text: (root.snap ? root.snap.procs.length : 0)
+                            + " "
                             + I18n.tr("processos")
                         color: Design.muted
                         font.pixelSize: Design.textCaption } }
