@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # Sirius Shell - atalhos globais.
 # Le Config.keybinds de settings.json, detecta conflito com os binds
-# atuais do Hyprland (~/.dotfiles/hypr/keybinds.lua) e gera
-# ~/.dotfiles/hypr/sirius-keybinds.lua com os combos livres.
+# atuais do Hyprland (keybinds.lua no diretorio do Hyprland) e gera
+# sirius-keybinds.lua ao lado dele com os combos livres. Instalacao
+# nova sem diretorio/keybinds.lua: apply cria os dois (status diz o
+# que foi criado e se o hyprland.lua le o keybinds.lua).
 # Combo em conflito NAO e aplicado por padrao. Se o Rafael confirmar
 # "Substituir" (settings.json: keybindOverrides), o arquivo gerenciado
 # desativa a bind antiga com hl.unbind + marcador -- sirius-substituido
@@ -75,7 +77,8 @@ def normalize(combo):
 
 def cfg():
     try:
-        return json.load(open(SETTINGS))
+        with open(SETTINGS) as f:
+            return json.load(f)
     except Exception:
         return {}
 
@@ -106,7 +109,8 @@ def clean_action(snippet, variables):
 
 def hypr_binds():
     try:
-        text = open(KEYBINDS).read()
+        with open(KEYBINDS) as f:
+            text = f.read()
     except Exception:
         return []
     # comentarios fora: um bind comentado nao pode virar conflito
@@ -176,7 +180,26 @@ def status():
     disabled = {b["combo"] for b in shell if b["overridden"]}
     for h in hypr:
         h["disabled"] = h["combo"] in disabled
-    return {"shell": shell, "hypr": hypr}
+    # Estado honesto da instalacao: numa maquina nova o diretorio e
+    # o keybinds.lua podem nem existir (apply cria), e o arquivo so
+    # vale se o hyprland.lua fizer require("keybinds") -- sem isso
+    # os atalhos gerados nao sao lidos, e a UI nao pode fingir que sim.
+    return {"shell": shell, "hypr": hypr,
+            "hyprDir": HYPR_DIR,
+            "keybindsFile": KEYBINDS,
+            "keybindsExists": os.path.exists(KEYBINDS),
+            "managedFile": MANAGED,
+            "managedExists": os.path.exists(MANAGED),
+            "keybindsRequired": keybinds_required()}
+
+def keybinds_required():
+    """True/False se da pra saber, None se nao ha hyprland.lua."""
+    try:
+        with open(os.path.join(HYPR_DIR, "hyprland.lua")) as f:
+            text = f.read()
+    except Exception:
+        return None
+    return bool(re.search(r'require\s*\(?\s*["\']keybinds["\']', text))
 
 def run_hypr(*args):
     env = dict(os.environ)
@@ -189,7 +212,19 @@ def run_hypr(*args):
 
 def apply():
     st = status()
-    os.makedirs(BACKUP, exist_ok=True)
+    created = []
+    try:
+        # Instalacao nova: ~/.config/hypr/ (ou o dir configurado)
+        # pode nao existir; sem criar, open(MANAGED, "w") quebrava
+        # com FileNotFoundError e nenhum atalho era aplicado.
+        if not os.path.isdir(HYPR_DIR):
+            created.append(HYPR_DIR)
+        os.makedirs(HYPR_DIR, exist_ok=True)
+        os.makedirs(BACKUP, exist_ok=True)
+    except OSError as e:
+        print(json.dumps({"error": "não consegui criar %s: %s"
+                          % (HYPR_DIR, e)}, ensure_ascii=False))
+        return 1
     for path in (KEYBINDS, MANAGED):
         if os.path.exists(path):
             dst = os.path.join(BACKUP, os.path.basename(path))
@@ -197,7 +232,10 @@ def apply():
                 shutil.copy2(path, dst)
     # Backup com timestamp sempre que uma substituicao entra ou sai,
     # pra existir caminho de volta fora da UI tambem.
-    managed_now = open(MANAGED).read() if os.path.exists(MANAGED) else ""
+    managed_now = ""
+    if os.path.exists(MANAGED):
+        with open(MANAGED) as f:
+            managed_now = f.read()
     if any(b["overridden"] for b in st["shell"]) or "sirius-substituido" in managed_now:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         for path in (KEYBINDS, MANAGED):
@@ -222,16 +260,46 @@ def apply():
         elif b["combo"]:
             lines.append('-- conflito, nao aplicado: %s -> sirius:%s (%s)'
                          % (b["combo"], b["id"], b["conflict"]))
-    open(MANAGED, "w").write("\n".join(lines) + "\n")
-    text = open(KEYBINDS).read()
-    if "sirius-keybinds" not in text:
-        with open(KEYBINDS, "a") as f:
-            f.write('\n-- Sirius Shell: atalhos globais (gerado, reversivel)\nrequire("sirius-keybinds")\n')
-    out = run_hypr("hyprctl", "reload")
-    errors = run_hypr("hyprctl", "configerrors").stdout.strip()
-    st["reload"] = (out.stdout or out.stderr).strip()
-    st["configErrors"] = errors
+    try:
+        if not os.path.exists(MANAGED):
+            created.append(MANAGED)
+        with open(MANAGED, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        if not os.path.exists(KEYBINDS):
+            # Sem keybinds.lua (instalacao nova) o open(...).read()
+            # abaixo quebrava. Cria um minimo, so com o require do
+            # arquivo gerenciado; binds do usuario entram aqui.
+            created.append(KEYBINDS)
+            with open(KEYBINDS, "w") as f:
+                f.write("-- Atalhos do Hyprland. Criado pela Sirius Shell\n"
+                        "-- (nao existia); os seus binds entram neste arquivo.\n")
+        with open(KEYBINDS) as f:
+            text = f.read()
+        if "sirius-keybinds" not in text:
+            with open(KEYBINDS, "a") as f:
+                f.write('\n-- Sirius Shell: atalhos globais (gerado, reversivel)\nrequire("sirius-keybinds")\n')
+    except OSError as e:
+        print(json.dumps({"error": "não consegui gravar os atalhos em %s: %s"
+                          % (HYPR_DIR, e), "created": created},
+                         ensure_ascii=False))
+        return 1
+    st["created"] = created
+    st["keybindsExists"] = os.path.exists(KEYBINDS)
+    st["managedExists"] = os.path.exists(MANAGED)
+    st["keybindsRequired"] = keybinds_required()
+    try:
+        out = run_hypr("hyprctl", "reload")
+        errors = run_hypr("hyprctl", "configerrors").stdout.strip()
+        st["reload"] = (out.stdout or out.stderr).strip()
+        st["configErrors"] = errors
+    except (OSError, subprocess.TimeoutExpired) as e:
+        # Arquivos gravados, mas sem hyprctl/Hyprland rodando nao
+        # houve reload: dizer isso, nao fingir que aplicou ao vivo.
+        st["reload"] = "não recarregado (hyprctl indisponível: %s); " \
+            "os atalhos valem na próxima sessão do Hyprland" % e
+        st["configErrors"] = ""
     print(json.dumps(st, ensure_ascii=False))
+    return 0
 
 def set_override(action_id, on):
     """Substituir/restaurar pela CLI (a UI faz via Config + apply)."""
@@ -256,17 +324,17 @@ def set_override(action_id, on):
     else:
         ov.pop(action_id, None)
     data["keybindOverrides"] = ov
+    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
     tmp = SETTINGS + ".tmp"
     with open(tmp, "w") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     os.replace(tmp, SETTINGS)
-    apply()
-    return 0
+    return apply()
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "apply":
-        apply()
+        sys.exit(apply())
     elif cmd in ("override", "restore") and len(sys.argv) > 2:
         sys.exit(set_override(sys.argv[2], cmd == "override"))
     else:

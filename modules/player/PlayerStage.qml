@@ -17,7 +17,7 @@ Item {
     property real lufsI: -70
     property real tp: -60
     property real corr: 0
-    property bool awake: true
+    property bool awake: false
     // Medidores nascem por limiar da morfose (0..1, dirigido pelo
     // Player): o espectro viaja sozinho, numeros chegam depois.
     property real reveal: 1
@@ -73,9 +73,12 @@ Item {
             const style = Config.analyzerStyle
             if (["waveform", "linha", "minimalista"].includes(style)
                     || mouse.y > height - 44) { root.hoverLabel = ""; return }
+            // Inset real do desenho: margem + bandX escalado
+            // (5*unit); com 5 fixo a frequencia deslocava no
+            // canvas grande do player.
+            const inset = Design.space10 + 5 * canvas.unit
             const t = Math.max(0, Math.min(1,
-                (mouse.x - Design.space10 - 5)
-                / Math.max(1, width - 2*Design.space10 - 10)))
+                (mouse.x - inset) / Math.max(1, width - 2 * inset)))
             const f = Config.analyzerLowFreq
                 * Math.pow(Config.analyzerHighFreq / Config.analyzerLowFreq, t)
             const notes = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]

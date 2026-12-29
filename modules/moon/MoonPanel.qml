@@ -20,6 +20,7 @@ PanelWindow {
     property var messages: []
     property var status: ({})
     property bool sending: false
+    property var sendQueue: []  // textos aguardando o envio atual
     property string pendingId: ""
     property string errorMsg: ""
     property bool confirmClear: false
@@ -74,22 +75,46 @@ PanelWindow {
         if (backend === "command") return I18n.tr("Outra IA no teu PC")
         return I18n.tr("Tô por aqui")
     }
+    // Retorna true se aceitou (disparou ou enfileirou): quem
+    // chama so limpa o input nesse caso. Antes, Enter durante um
+    // envio limpava o input e a mensagem sumia sem fila nem erro.
     function send(text) {
         const t = (text || "").trim()
-        if (t === "" || sendProc.running) return
+        if (t === "") return false
         errorMsg = ""
         confirmClear = false
-        sending = backend !== "bridge"
-        messages = messages.concat([{
-            id: "local-" + Date.now(), role: "user", text: t,
-            ts: Math.floor(Date.now() / 1000), pending: backend === "bridge"
-        }])
+        const msg = {
+            id: "local-" + Date.now() + "-" + Math.floor(Math.random() * 1e6),
+            role: "user", text: t,
+            ts: Math.floor(Date.now() / 1000),
+            pending: backend === "bridge" || sendProc.running,
+            localPending: true
+        }
+        messages = messages.concat([msg])
         scrollEnd()
+        if (sendProc.running) {
+            sendQueue = sendQueue.concat([{ text: t, id: msg.id }])
+            return true
+        }
+        dispatchSend(t, msg.id)
+        return true
+    }
+    function dispatchSend(t, localId) {
+        sending = backend !== "bridge"
+        messages = messages.map(m => m.id === localId
+            ? Object.assign({}, m, { pending: backend === "bridge" }) : m)
         sendProc.pendingText = t
         sendProc.stdinEnabled = true
         sendProc.running = true
     }
+    function dispatchNextQueued() {
+        if (sendProc.running || sendQueue.length === 0) return
+        const next = sendQueue[0]
+        sendQueue = sendQueue.slice(1)
+        dispatchSend(next.text, next.id)
+    }
     function clearChat() {
+        sendQueue = []
         messages = []
         pendingId = ""
         errorMsg = ""
@@ -119,10 +144,26 @@ PanelWindow {
         stdout: StdioCollector { onStreamFinished: {
             try {
                 const msgs = JSON.parse(text).messages || []
-                const changed = JSON.stringify(msgs) !== JSON.stringify(root.messages)
+                // Mensagem local ainda nao confirmada pelo
+                // historico (enviando/enfileirada) nao some no
+                // poll: fica ate o servidor ter a mesma
+                // role+texto, ai a versao dele assume.
+                const used = {}
+                const locals = root.messages.filter(m => m.localPending
+                    && !msgs.some((srv, i) => {
+                        if (used[i] || srv.role !== m.role
+                                || srv.text !== m.text
+                                || (srv.ts && srv.ts < m.ts - 10))
+                            return false
+                        used[i] = true
+                        return true
+                    }))
+                const merged = msgs.concat(locals)
+                const changed = JSON.stringify(merged)
+                    !== JSON.stringify(root.messages)
                 // Poll de 2s sem mudanca nao recria os delegates
                 // (relayout/repaint de todas as bolhas a toa).
-                if (changed) { root.messages = msgs; root.scrollEnd() }
+                if (changed) { root.messages = merged; root.scrollEnd() }
             } catch (e) {}
         } }
     }
@@ -163,7 +204,11 @@ PanelWindow {
                 root.errorMsg = I18n.tr("Não consegui responder agora. Tenta de novo ou confere em Configurar.")
             }
             root.refresh()
+            root.dispatchNextQueued()
         } }
+        // Stream pode fechar antes do processo sair: a fila
+        // tambem anda no onExited, senao fica presa.
+        onExited: root.dispatchNextQueued()
     }
     Process { id: clearProc
         command: ["python3", root.script, "clear"] }
@@ -324,7 +369,7 @@ PanelWindow {
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap; lineHeight: 1.3
                                 font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong
-                                text: I18n.tr("Oi, Rafael. Sou eu, aqui dentro da Sirius.") }
+                                text: I18n.tr("Oi. Sou eu, aqui dentro da Sirius.") }
                             Label { Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap; lineHeight: Design.lineHeightBody
@@ -573,8 +618,7 @@ PanelWindow {
                                             || event.key === Qt.Key_Enter)
                                             && !(event.modifiers & Qt.ShiftModifier)) {
                                         event.accepted = true
-                                        root.send(text)
-                                        text = ""
+                                        if (root.send(text)) text = ""
                                     } else if (event.key === Qt.Key_Escape) {
                                         event.accepted = true
                                         root.open = false
@@ -600,8 +644,9 @@ PanelWindow {
                             anchors.right: parent.right; anchors.rightMargin: 7
                             anchors.bottom: parent.bottom; anchors.bottomMargin: 7
                             radius: Design.radiusPill
+                            // Durante um envio, enviar enfileira
+                            // (nao descarta): botao segue ativo.
                             readonly property bool canSend: input.text.trim() !== ""
-                                && !sendProc.running
                             color: canSend ? Theme.primary : Design.surface2
                             scale: sendMa.pressed && canSend ? Motion.pressScale : 1
                             Behavior on color { ColorAnimation {
@@ -616,9 +661,9 @@ PanelWindow {
                                 font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong }
                             MouseArea { id: sendMa; anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: if (parent.canSend) {
-                                    root.send(input.text); input.text = ""
-                                } }
+                                onClicked: if (parent.canSend
+                                        && root.send(input.text))
+                                    input.text = "" }
                         }
                     }
                     Label { Layout.fillWidth: true

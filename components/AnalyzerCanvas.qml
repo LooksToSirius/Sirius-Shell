@@ -62,6 +62,10 @@ Canvas {
     function cmap(t) {
         return cmapLut[Math.max(0, Math.min(255, Math.round(t * 255)))]
     }
+    // Alternar o switch repinta na hora (silencio nao gera quadro
+    // novo e o tique velho ficava na tela).
+    readonly property bool peakHold: Config.analyzerPeakHold
+    onPeakHoldChanged: requestPaint()
     onStyleChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -150,6 +154,27 @@ Canvas {
             ctx.closePath()
         }
         if (curIdx >= 0) ctx.fill()
+        paintPeakTicks(ctx, base, maxH, bandX, 0.99)
+    }
+    // Peak hold nos estilos de montanha/linha (o padrao e
+    // espectro: sem isto o switch nao fazia nada nele). Tique
+    // por banda na altura do pico segurado, cor do marcador.
+    function paintPeakTicks(ctx, base, maxH, insetX, scale) {
+        if (!root.peakHold || root.honest) return
+        const n = root.barPeak.length
+        if (n < 2) return
+        const u = root.unit
+        ctx.fillStyle = root.markerColor
+        ctx.globalAlpha = 0.85
+        const stepX = (width - 2*insetX) / (n - 1)
+        for (let i = 0; i < n; i++) {
+            const pk = root.lvlOf(root.barPeak[i] || 0)
+            if (pk <= 0.01) continue
+            ctx.fillRect(insetX + i*stepX - u,
+                base - pk*(scale || 1)*maxH - u,
+                2*u, 2*u)
+        }
+        ctx.globalAlpha = 1
     }
     function paintBars(ctx, spec) {
         const u = root.unit
@@ -160,7 +185,7 @@ Canvas {
             const x = 12*u + i*bw
             ctx.fillStyle = root.cmap(v)
             ctx.fillRect(x + u, height - 4*u - h, bw - 2*u, h)
-            if (Config.analyzerPeakHold && !root.honest) {
+            if (root.peakHold && !root.honest) {
                 const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (height - 8*u)
                 ctx.fillStyle = root.markerColor
                 ctx.fillRect(x + u, height - 6*u - pk, bw - 2*u, 2*u)
@@ -197,6 +222,7 @@ Canvas {
         ctx.lineTo(width-5*u, base); ctx.lineTo(5*u, base); ctx.closePath()
         ctx.globalAlpha = 0.28; ctx.fillStyle = root.accent; ctx.fill()
         ctx.globalAlpha = 1
+        paintPeakTicks(ctx, base, maxH, 5*u)
     }
     function paintMirrored(ctx, spec) {
         const u = root.unit
@@ -207,7 +233,7 @@ Canvas {
             const h = Math.max(v, root.honest ? 0 : 0.04) * (mid - 4*u)
             ctx.fillStyle = root.cmap(v)
             ctx.fillRect(12*u + i*bw + u, mid - h, bw - 2*u, h * 2)
-            if (Config.analyzerPeakHold && !root.honest) {
+            if (root.peakHold && !root.honest) {
                 const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (mid - 4*u)
                 ctx.fillStyle = root.markerColor
                 ctx.fillRect(12*u + i*bw + u, mid - pk - 2*u, bw - 2*u, 2*u)
@@ -253,6 +279,7 @@ Canvas {
         grad.addColorStop(0.55, String(root.cmap(0.55)))
         grad.addColorStop(1, String(root.cmap(0.08)))
         ctx.fillStyle = grad; ctx.fill()
+        paintPeakTicks(ctx, base, maxH, 5*u)
     }
     function paintSpectrogram(ctx) {
         const h = root.specHist

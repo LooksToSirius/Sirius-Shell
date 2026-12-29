@@ -32,6 +32,23 @@ PanelWindow {
     // cima some (Config.dockFused) e launcher/busca/apps/status/
     // tray/relogio/Moon vivem aqui, numa superficie so.
     readonly property bool tarefasMode: style === "base"
+    // Analisador integrado a Base: janela separada encostada a
+    // esquerda (margem 12). A taskbar reserva a largura dele;
+    // sem isso ele cobria os workspaces e a esquerda ficava
+    // ilegivel. minimalista sem modulos usa 166 (Analyzer.qml).
+    readonly property bool analyzerOnBase: tarefasMode
+        && (Config.analyzerEnabled || Config.analyzerDemo)
+    readonly property int analyzerBaseWidth: !analyzerOnBase ? 0
+        : (Config.analyzerStyle === "minimalista"
+            && Config.analyzerModules("left").length === 0
+            && Config.analyzerModules("right").length === 0)
+            ? 166 : Config.analyzerTotalWidth(true)
+    // Fim do bloco esquerdo (analisador + workspaces): a fileira
+    // central nunca comeca antes daqui. Workspaces: 10 pilulas
+    // de ate 40/28/22 + espacos = 328 no maximo, +12 de respiro.
+    readonly property int baseLeftReserved: 12
+        + (analyzerOnBase ? analyzerBaseWidth + 12 : 0)
+        + (!!Config.dockOpt("widgets") ? 340 : 0)
     readonly property bool fullBar: tarefasMode
     // Cada estilo tem comportamento proprio:
     // orbita=vidro fixo, icone magnifica dentro do slot, lixeira;
@@ -506,10 +523,9 @@ PanelWindow {
                 spacing: root.spacing
                 anchors.verticalCenter: parent.verticalCenter
                 x: Config.dockOpt("winAlign") === "left"
-                    ? 12 + (!!Config.dockOpt("widgets") ? 330 : 0)
-                        + (Config.analyzerEnabled
-                            ? Config.analyzerTotalWidth(true) + 12 : 0)
-                    : (parent.width - width) / 2
+                    ? root.baseLeftReserved
+                    : Math.max(root.baseLeftReserved,
+                               (parent.width - width) / 2)
                 Behavior on x { NumberAnimation { duration: Motion.content
                     easing.type: Motion.easeSettle } }
 
@@ -644,7 +660,12 @@ PanelWindow {
             // Esquerda da Base: workspaces (a barra sumiu, eles
             // vivem aqui; clique foca, nunca abre overview).
             Row { visible: !!Config.dockOpt("widgets")
-                anchors.left: parent.left; anchors.leftMargin: 12
+                anchors.left: parent.left
+                anchors.leftMargin: 12 + (root.analyzerOnBase
+                    ? root.analyzerBaseWidth + 12 : 0)
+                Behavior on anchors.leftMargin { NumberAnimation {
+                    duration: Motion.content
+                    easing.type: Motion.easeSettle } }
                 anchors.verticalCenter: parent.verticalCenter; spacing: 4
                 Repeater { model: 10
                     Item { required property int index

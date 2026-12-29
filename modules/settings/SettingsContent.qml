@@ -336,7 +336,7 @@ Item {
         { id: "jogos", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "captura", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
-        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper hyprland conflito" },
+        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
         { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" },
         { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" }
     ]
@@ -372,7 +372,11 @@ Item {
         {id:"captureWindow",title:I18n.tr("Captura: janela ativa"),sub:I18n.tr("Só a janela focada")},
         {id:"captureAnnotate",title:I18n.tr("Captura: anotar"),sub:I18n.tr("Captura e abre no satty")},
         {id:"captureRecord",title:I18n.tr("Gravação de tela"),sub:I18n.tr("Inicia ou para a gravação")},
-        {id:"wallpaper",title:I18n.tr("Seletor de wallpaper"),sub:I18n.tr("Abre o seletor de wallpaper")}]
+        {id:"wallpaper",title:I18n.tr("Seletor de wallpaper"),sub:I18n.tr("Abre o seletor de wallpaper")},
+        {id:"player",title:"Sirius Player",sub:I18n.tr("Abre o player expandido")},
+        {id:"playPause",title:I18n.tr("Tocar/pausar"),sub:I18n.tr("Toca ou pausa a faixa atual")},
+        {id:"nextTrack",title:I18n.tr("Próxima faixa"),sub:I18n.tr("Avança para a próxima faixa")},
+        {id:"prevTrack",title:I18n.tr("Faixa anterior"),sub:I18n.tr("Volta para a faixa anterior")}]
     Process { id: keybindProc
         command: ["python3", Quickshell.shellDir + "/scripts/keybinds.py", "status"]
         stdout: StdioCollector { onStreamFinished: {
@@ -410,6 +414,15 @@ Item {
         special[Qt.Key_BracketRight] = "BRACKETRIGHT"
         special[Qt.Key_Semicolon] = "SEMICOLON"; special[Qt.Key_Apostrophe] = "APOSTROPHE"
         special[Qt.Key_Backslash] = "BACKSLASH"; special[Qt.Key_QuoteLeft] = "GRAVE"
+        // Teclas de midia: sem isto, capturar playPause/nextTrack/
+        // prevTrack pressionando a propria tecla nao gerava combo
+        // (event.text vem vazio) e a linha ficava ineditavel nela.
+        special[Qt.Key_MediaPlay] = "XF86AUDIOPLAY"
+        special[Qt.Key_MediaPause] = "XF86AUDIOPAUSE"
+        special[Qt.Key_MediaTogglePlayPause] = "XF86AUDIOPLAY"
+        special[Qt.Key_MediaNext] = "XF86AUDIONEXT"
+        special[Qt.Key_MediaPrevious] = "XF86AUDIOPREV"
+        special[Qt.Key_MediaStop] = "XF86AUDIOSTOP"
         let key = special[event.key] || ""
         if (!key && event.key >= Qt.Key_F1 && event.key <= Qt.Key_F35)
             key = "F" + (event.key - Qt.Key_F1 + 1)
@@ -2335,11 +2348,21 @@ Item {
                                     keybindRefresh.restart() } } }
                         SiriusSwitchRow { title: I18n.tr("Restaurar atalhos padrão"); on: false
                             onTapped: {
+                                // Todas as 21 binds, igual a
+                                // Config.defaultKeybinds/keybinds.py:
+                                // antes restaurar so voltava 10 e o
+                                // resto ficava como estava, calado.
                                 const defaults = { launcher:"SUPER+SPACE", overview:"SUPER+TAB",
                                     panel:"SUPER+SHIFT+SPACE", notifications:"SUPER+SHIFT+N",
                                     settings:"SUPER+SHIFT+X", binds:"SUPER+H", lock:"SUPER+L",
                                     caffeine:"SUPER+SHIFT+C", dock:"SUPER+SHIFT+D",
-                                    analyzer:"SUPER+SHIFT+A" }
+                                    analyzer:"SUPER+SHIFT+A", tasks:"CTRL+SHIFT+ESCAPE",
+                                    captureFull:"PRINT", captureRegion:"SUPER+CTRL+P",
+                                    captureWindow:"SUPER+SHIFT+PRINT",
+                                    captureAnnotate:"SUPER+SHIFT+P",
+                                    captureRecord:"SUPER+SHIFT+R", wallpaper:"SUPER+W",
+                                    player:"SUPER+SHIFT+M", playPause:"XF86AUDIOPLAY",
+                                    nextTrack:"XF86AUDIONEXT", prevTrack:"XF86AUDIOPREV" }
                                 for (const k in defaults) Config.setKeybind(k, defaults[k])
                                 keybindRefresh.restart() } }
                     }

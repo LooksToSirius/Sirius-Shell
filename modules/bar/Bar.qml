@@ -110,7 +110,9 @@ PanelWindow {
         moonPanel.triggerX = tx; notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
         bindsPanel.triggerX = tx
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado","moon"]
+        // "moon" fora da lista de proposito: e o painel da Moon,
+        // nao aba do painel central; abrir a Moon fecha o painel.
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
         case "launcher": launcher.toggle(); break

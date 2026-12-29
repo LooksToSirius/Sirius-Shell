@@ -8,14 +8,19 @@ import "../../theme"
 import "../../config"
 import "../../components"
 // Passo 5: toasts topo-direito + central agrupada por app com acoes.
-// O NotificationServer so registra com notificationsEnabled=true no
-// settings.json; padrao false pra nao roubar o servidor do Noctalia.
+// O NotificationServer so registra com as notificacoes da Sirius
+// ligadas (Configuracoes -> Sistema); padrao desligado.
 Item {
     id: root
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property bool centerOpen: false
     property bool centerEnteredOnce: false
-    onCenterOpenChanged: if (centerOpen) centerEnteredOnce = true
+    onCenterOpenChanged: if (centerOpen) {
+        centerEnteredOnce = true
+        // Toast e central ocupam o mesmo canto: abrir a central
+        // dispensa os toasts (continuam no historico dela).
+        toasts = []; leavingToasts = []; deferredDismiss = []
+    }
     property var history: []   // {app, summary, body, actions, notif, time}
     property var toasts: []
     property var leavingToasts: []
@@ -125,7 +130,8 @@ Item {
         if (keys.length > 100) for (const k of keys)
             if (now - toastSilence[k].at >= silenceMs)
                 delete toastSilence[k]
-        if (!Config.dnd) {
+        // Central aberta ja mostra a notificacao: sem toast por cima.
+        if (!Config.dnd && !centerOpen) {
             const next = [item].concat(toasts)
             // O 5o toast nao some de uma vez: sai animado como os
             // outros e o timer de saida remove (teto temporario 5).
@@ -152,7 +158,7 @@ Item {
         margins.top: Design.surfaceTop; margins.bottom: Design.surfaceTop
         margins.right: Design.surfaceSide; margins.left: Design.surfaceSide
         implicitWidth: Design.widthToast; implicitHeight: Math.max(1, toastCol.implicitHeight)
-        visible: root.toasts.length > 0
+        visible: root.toasts.length > 0 && !root.centerOpen
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:toasts" : "siriusnoblur:" + "sirius:toasts".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
@@ -375,7 +381,7 @@ Item {
                 }
                 Label {
                     visible: !Config.notificationsEnabled
-                    text: I18n.tr("Servidor da Sirius desligado (notificationsEnabled: false) pra não conflitar com o Noctalia. Ligue no settings.json quando ela substituir.")
+                    text: I18n.tr("As notificações da Sirius estão desligadas. Ligue em Configurações → Sistema para receber avisos aqui.")
                     color: Design.muted; font.pixelSize: Design.textSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 }
                 SiriusEmptyState {

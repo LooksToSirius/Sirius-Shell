@@ -44,10 +44,16 @@ PanelWindow {
     property real lufsI: -70
     property real tp: -60
     property real corr: 0
-    property bool awake: true
+    // Sem audio medido ainda = dormindo: correlacao mostra "—",
+    // nunca 0.00 fingindo medicao (Analyzer acorda com audio real).
+    property bool awake: false
     property int lyricTick: 0
     readonly property var lyrics: Services.PlayerService.lyrics.map(
         function (l) { return { time: l.t, text: l.text } })
+    // Letra so-texto (sem sincronia) tambem e letra: exibe rolavel
+    // em vez de "sem letra" com found:true.
+    readonly property string lyricsPlain: Services.PlayerService.lyricsPlain
+    readonly property bool lyricsLoading: Services.PlayerService.lyricsLoading
     readonly property int currentLyric: lyricTick >= 0
         ? Services.PlayerService.currentLyricIndex() : -1
     property bool liked: false
@@ -353,7 +359,7 @@ PanelWindow {
                     spacing: Design.space8
                     Icon { glyph: root.player && root.player.volume > 0.01
                             ? "\uf028" : "\uf026"
-                        font.pixelSize: Design.iconMd
+                        font.pixelSize: Design.icon
                         color: "#ffffff" }
                     Rectangle { Layout.fillWidth: true; height: 22
                         color: "transparent"
@@ -390,10 +396,14 @@ PanelWindow {
                 Layout.minimumWidth: 0
                 spacing: Design.space14
                 Item { Layout.preferredHeight: root.stageH }
-                // Letra sincronizada clicavel.
+                // Letra sincronizada clicavel; sem sincronia, a
+                // plain rolavel; buscando, estado honesto.
+                Item {
+                    Layout.fillWidth: true; Layout.fillHeight: true
                 ListView {
                     id: lyricsView
-                    Layout.fillWidth: true; Layout.fillHeight: true
+                    anchors.fill: parent
+                    visible: root.lyrics.length > 0
                     clip: true; spacing: Design.space8
                     model: root.lyrics
                     currentIndex: root.currentLyric
@@ -420,10 +430,29 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: { root.lyricClicked(index); Services.PlayerService.seekTo(modelData.time) } }
                     }
-                    SiriusEmptyState { anchors.centerIn: parent
-                        glyph: "\uf001"
-                        text: I18n.tr("Sem letra disponível")
-                        visible: root.lyrics.length === 0 }
+                }
+                Flickable {
+                    anchors.fill: parent; clip: true
+                    visible: root.lyrics.length === 0
+                        && root.lyricsPlain !== ""
+                    contentWidth: width
+                    contentHeight: plainLabel.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    Label { id: plainLabel
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: root.lyricsPlain
+                        font.pixelSize: Design.textBodyLg
+                        color: Design.muted
+                        lineHeight: Design.lineHeightBody }
+                }
+                SiriusEmptyState { anchors.centerIn: parent
+                    glyph: "\uf001"
+                    text: root.lyricsLoading
+                        ? I18n.tr("Carregando…")
+                        : I18n.tr("Sem letra disponível")
+                    visible: root.lyrics.length === 0
+                        && root.lyricsPlain === "" }
                 }
             }
         }

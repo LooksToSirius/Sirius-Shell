@@ -100,7 +100,10 @@ PanelWindow {
     readonly property bool honest: Config.analyzerHonest
     readonly property color accent: Theme.primary
     property real energy: 0
-    property bool awake: true
+    // Nasce dormindo: so acorda com audio real (feedSpectrum/LUFS/
+    // demo). Antes nascia acordado e a correlacao mostrava 0.00
+    // sem audio nenhum.
+    property bool awake: false
     property real agc: 1
     property real lufs: -70
     property real lufsM: -70
@@ -150,10 +153,16 @@ PanelWindow {
     // Reinicio explicito sempre que fps/bandas/cortes mudam.
     property bool meterOn: false
     property bool spectrumHeld: false
-    readonly property bool meterWanted: Config.analyzerEnabled && !Config.analyzerDemo
-    readonly property bool cavaWanted: meterWanted && style !== "minimalista"
+    // Player aberto tambem quer o pipeline (espectro + medidores
+    // dele), mesmo com o analisador da barra desligado: sem isso
+    // a correlacao do player congelava no valor velho/0.
+    readonly property bool meterWanted: (Config.analyzerEnabled
+        || PlayerState.open) && !Config.analyzerDemo
+    readonly property bool cavaWanted: meterWanted
+        && (style !== "minimalista" || PlayerState.open)
     function syncProcs() {
         meterOn = meterWanted
+        if (!meterWanted && !Config.analyzerDemo) awake = false
         if (cavaWanted && !spectrumHeld) { Spectrum.acquire(); spectrumHeld = true }
         else if (!cavaWanted && spectrumHeld) { Spectrum.release(); spectrumHeld = false }
     }
@@ -176,7 +185,10 @@ PanelWindow {
         const mods = Config.analyzerModules("left")
             .concat(Config.analyzerModules("right"))
         const wave = root.style === "waveform" || root.style === "linha"
-        const corr = mods.indexOf("correlacao") >= 0
+        // O player sempre exibe correlacao: abrir ele liga o
+        // calculo, nao so o modulo da barra.
+        const corr = PlayerState.open
+            || mods.indexOf("correlacao") >= 0
             || mods.indexOf("pico-lr") >= 0 || mods.indexOf("rms") >= 0
         meterProc.write("needs " + (wave ? 1 : 0) + " " + (corr ? 1 : 0) + "\n")
     }
@@ -184,13 +196,26 @@ PanelWindow {
     Connections { target: Config
         function onAnalyzerModulesLeftChanged() { root.syncMeterNeeds() }
         function onAnalyzerModulesRightChanged() { root.syncMeterNeeds() } }
+    Connections { target: PlayerState
+        function onOpenChanged() { root.syncMeterNeeds() } }
     Connections { target: Spectrum
         function onFrame(parts) { root.feedSpectrum(parts) } }
     Component.onCompleted: syncProcs()
     Component.onDestruction: if (spectrumHeld) Spectrum.release()
     IpcHandler { target: "sirius-analyzer"
+        // toggle/show/hide mexem no mesmo Config.analyzerEnabled
+        // do atalho da barra e de Configuracoes > Analisador
+        // (persistido); retorno e o estado resultante, "on"/"off".
+        function toggle(): string {
+            Config.set("analyzerEnabled", !Config.analyzerEnabled)
+            return Config.analyzerEnabled ? "on" : "off" }
+        function show(): string {
+            Config.set("analyzerEnabled", true); return "on" }
+        function hide(): string {
+            Config.set("analyzerEnabled", false); return "off" }
         function status(): string {
-            return JSON.stringify({ style: root.style, fps: root.fps,
+            return JSON.stringify({ enabled: Config.analyzerEnabled,
+                style: root.style, fps: root.fps,
                 bands: root.bands, frames: root.frameCount,
                 waveFrames: root.waveCount, awake: root.awake,
                 minimalFallback: root.minimalFallback,
@@ -290,7 +315,7 @@ PanelWindow {
         const raw = root.rawBuf
         const release = Math.max(0.05, 1 - Config.analyzerSmoothing / 100)
         const gain = Config.analyzerGain / 100
-        let peakBand = 0, srcPeak = 0
+        let peakBand = 0, srcPeak = 0, peakHoldMax = 0
         const honest = Config.analyzerHonest
         // Visual aprovado tem maquiagem (reforco de pontas +
         // inclinacao); modo honesto mostra o cava como ele e.
@@ -321,6 +346,8 @@ PanelWindow {
             const bp = root.barPeak[i] || 0
             root.barPeak[i] = honest ? raw[i]
                 : raw[i] >= bp ? raw[i] : bp * 0.995
+            if (root.barPeak[i] > peakHoldMax)
+                peakHoldMax = root.barPeak[i]
         }
         // ping-pong: nunca escreve no array que e o quadro anterior
         if (root.bufA.length !== n) root.bufA = new Array(n)
@@ -355,6 +382,10 @@ PanelWindow {
             if (d > 0.0015) dirtyTop = Math.max(dirtyTop, nl, old)
             lv[i] = nl
         }
+        // Tique do peak hold pode estar acima da montanha: a
+        // faixa repintada tem que cobrir ele, senao sobra rastro.
+        if (Config.analyzerPeakHold && !honest)
+            dirtyTop = Math.max(dirtyTop, root.lvlOf(peakHoldMax))
         root.dirtyTop = dirtyTop
         // bandMax so serve ao status IPC: nao calcular todo quadro
         if (root.statsWanted)
@@ -600,7 +631,8 @@ PanelWindow {
             Item { anchors.fill: parent; visible: mod === "correlacao"
                 Text { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.topMargin: 5
-                    text: root.corr.toFixed(2); color: root.corr < 0 ? "#ff3b30" : Theme.textColor
+                    text: root.awake ? root.corr.toFixed(2) : "—"
+                    color: root.awake && root.corr < 0 ? "#ff3b30" : Theme.textColor
                     font.family: Config.fontFamily
                     font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Rectangle { anchors.horizontalCenter: parent.horizontalCenter
@@ -608,7 +640,8 @@ PanelWindow {
                     width: 56; height: 4; radius: 2; color: Design.trackBg
                     Rectangle { width: 2; height: 8; y: -2; color: Theme.textVariant
                         x: parent.width/2 - 1 }
-                    Rectangle { width: 6; height: 6; radius: 3; y: -1
+                    Rectangle { visible: root.awake
+                        width: 6; height: 6; radius: 3; y: -1
                         color: root.corr < 0 ? "#ff3b30" : "#30d158"
                         x: (root.corr + 1)/2 * (parent.width - 6) } }
                 Text { anchors.right: parent.right; anchors.rightMargin: 7
@@ -685,8 +718,11 @@ PanelWindow {
         onPositionChanged: mouse => {
             if (["waveform","linha","minimalista"].includes(root.style))
                 { root.hoverLabel = ""; return }
-            const cx0 = (root.width - root.centerW)/2 + 5
-            const cx1 = (root.width + root.centerW)/2 - 5
+            // Centro real do espectro: modulos assimetricos
+            // deslocam ele; assumir centrado errava a frequencia
+            // em ate ~2,6x com modulo "faixa" de um lado so.
+            const cx0 = surface.x + Config.analyzerSideWidth("left") + 5
+            const cx1 = cx0 + root.centerW - 10
             if (mouse.x < cx0 || mouse.x > cx1) { root.hoverLabel = ""; return }
             const t = (mouse.x - cx0) / (cx1 - cx0)
             const f = Config.analyzerLowFreq * Math.pow(Config.analyzerHighFreq / Config.analyzerLowFreq, t)

@@ -279,22 +279,38 @@ PanelWindow {
     function refresh() {
         // So o que a aba mostra: antes toda troca de aba spawnava
         // nmcli + bluetoothctl + brightnessctl + pgrep, mesmo
-        // abrindo o Calendario.
+        // abrindo o Calendario. Painel fechado nao coleta nada
+        // (timer de pos-acao e fim de conexao Wi-Fi podem chamar
+        // refresh() depois do fechamento).
+        if (!open) return
         if (tab === "home" || tab === "network") wifiStateProc.running = true
         if (tab === "home" || tab === "bluetooth") btStateProc.running = true
         if (tab === "home" || tab === "display") { briProc.running = true; nightProc.running = true }
         if (tab === "network") wifiScan(false)
         if (tab === "bluetooth") btProc.running = true
-
-        if (tab === "battery") batProc.running = true
-        if (tab === "clipboard") clipProc.running = true
+        // Coletores menus.py da aba aberta (MenusProc abaixo):
+        // sem isto as abas abriam vazias ou com dado velho, porque
+        // ninguem ligava os processos -- so botoes manuais de
+        // atualizar em Clima/Bateria/Privacidade disparavam alguns.
+        // btInfo ja nasce de onBtListChanged, apos o btProc acima.
+        if (tab === "audio") audioDevProc.running = true
+        if (tab === "network") { netDetailsProc.running = true; netSavedProc.running = true }
+        if (tab === "battery") { batProc.running = true; batDetailsProc.running = true }
+        if (tab === "privacy") privacyProc.running = true
+        if (tab === "calendar") remindersProc.running = true
+        if (tab === "clipboard") { clipProc.running = true; pinsProc.running = true }
         // Clima: aba Clima e card "Agora" da home reusam a MESMA
         // busca, uma vez, e so com cidade definida (sem cidade,
-        // sem linha de clima e sem requisicao).
+        // sem linha de clima e sem requisicao). A previsao
+        // (weatherFc, so a aba Clima mostra) segue a mesma regra:
+        // sem cidade, menus.py consultaria o wttr.in sem cidade e
+        // geolocalizaria por IP, fingindo escolha do usuario.
         if ((tab === "weather" || tab === "home")
                 && Config.weatherCity.trim() !== ""
                 && (weatherData === "" || weatherData === "erro"))
             weatherProc.running = true
+        if (tab === "weather" && Config.weatherCity.trim() !== "")
+            weatherFcProc.running = true
     }
     onTabChanged: {
         navMode = tab.startsWith("cfg:") ? "cfg" : "menu"
@@ -1664,7 +1680,7 @@ PanelWindow {
                                     SiriusCard { visible: root.notifItems().length === 0
                                         SiriusEmptyState { glyph: "\uf0f3"; text: I18n.tr("Nenhuma notificação")
                                             subtitle: Config.notificationsEnabled ? I18n.tr("Tudo limpo por aqui")
-                                                : I18n.tr("Servidor da Sirius desligado — notificações via Noctalia por enquanto")
+                                                : I18n.tr("As notificações da Sirius estão desligadas. Ligue em Configurações → Sistema para receber avisos aqui.")
                                             visible: root.notifItems().length === 0 }
                                     }
                                 }

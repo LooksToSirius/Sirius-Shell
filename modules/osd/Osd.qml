@@ -35,7 +35,7 @@ Item {
         trackText = artist ? title + " — " + artist : title
         show("track", 1, false)
     }
-    Connections { target: Player
+    Connections { target: PlayerService
         function onTrackChanged(title, artist) {
             if (root.ready && Config.playerTrackOsd && !PlayerState.open)
                 root.showTrack(title, artist) } }
