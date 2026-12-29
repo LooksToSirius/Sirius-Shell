@@ -1061,6 +1061,10 @@ Item {
                                     {id:"ligado",name:I18n.tr("Ligado")},
                                     {id:"desligado",name:I18n.tr("Desligado")}]
                             onSelected: id => Config.sysSet("sysKeyboardNumlock", id, ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Avisar Caps e Num Lock")
+                            sub: I18n.tr("Mostra um aviso na tela ao ativar ou desativar.")
+                            on: Config.lockOsdEnabled
+                            onTapped: Config.set("lockOsdEnabled", !Config.lockOsdEnabled) }
                         SiriusChoiceRow { title: I18n.tr("Atalhos pelo símbolo da tecla")
                             current: Config.sysKeyboardResolveBinds
                             model: [{id:"sistema",name:I18n.tr("Sistema")},

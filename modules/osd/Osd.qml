@@ -6,12 +6,13 @@ import QtQuick
 import "../../theme"
 import "../../config"
 import "../../components"
+import "../../services"
 
 // OSD discreto perto da base: volume (Pipewire) e brilho (brightnessctl).
 // Menu transparente, sem borda colorida, Geist, capsula preta translucida.
 Item {
     id: root
-    property string kind: "volume"   // volume | brightness
+    property string kind: "volume"   // volume | brightness | caps | num
     property real value: 0           // 0..1
     property bool muted: false
     property bool shown: false
@@ -28,6 +29,12 @@ Item {
         shown = true; hideTimer.restart()
     }
     function showVolume() { show("volume", volume, sinkMuted) }
+    function showLock(k, on) { show(k, on ? 1 : 0, !on) }
+    Connections {
+        target: Locks
+        function onCapsChangedTo(on) { if (root.ready) root.showLock("caps", on) }
+        function onNumChangedTo(on) { if (root.ready) root.showLock("num", on) }
+    }
     function showBrightness() { brightProc.running = true }
 
     // So reage a mudancas depois da inicializacao (nao pipoca no boot)
@@ -129,25 +136,34 @@ Item {
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                     Label {
                         anchors.centerIn: parent
-                        text: root.kind === "brightness" ? "\uf0eb"
+                        text: root.kind === "caps" ? "A"
+                            : root.kind === "num" ? "123"
+                            : root.kind === "brightness" ? "\uf0eb"
                             : root.muted ? "\uf026" : root.value < 0.34 ? "\uf027" : "\uf028"
-                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.iconXl
+                        font.family: (root.kind === "caps" || root.kind === "num") ? Config.fontFamily : "JetBrainsMono Nerd Font"
+                        font.pixelSize: root.kind === "num" ? Design.textBody : Design.iconXl
+                        font.weight: Design.weightStrong
                         color: root.muted ? Design.danger : Design.ink
                     }
                 }
                 // Medidor de 24 segmentos (L7): acesos = valor real
                 SiriusSegmentMeter {
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: root.kind !== "caps" && root.kind !== "num"
                     value: root.value; muted: root.muted
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 58
-                    text: root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
+                    width: (root.kind === "caps" || root.kind === "num") ? implicitWidth : 58
+                    text: root.kind === "caps"
+                            ? I18n.tr(root.value > 0 ? "Caps Lock ativado" : "Caps Lock desativado")
+                        : root.kind === "num"
+                            ? I18n.tr(root.value > 0 ? "Num Lock ativado" : "Num Lock desativado")
+                        : root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
                     font.family: Config.fontFamily
                     font.pixelSize: Design.textHeading
                     font.weight: Design.weightStrong; color: Design.ink
-                    tabular: true; horizontalAlignment: Text.AlignRight
+                    tabular: true; horizontalAlignment: (root.kind === "caps" || root.kind === "num") ? Text.AlignLeft : Text.AlignRight
                 }
             }
         }
