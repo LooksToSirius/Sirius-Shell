@@ -264,7 +264,7 @@ Item {
                 ? I18n.tr("Backup importado.")
                 : I18n.tr("Falhou: ") + I18n.tr("arquivo inválido") } } }
     readonly property var sections: [
-        { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema" },
+        { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock mac macos windows gnome ubuntu kde plank lateral pilula transparente rotulos estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones" },
         { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad" },
@@ -600,6 +600,28 @@ Item {
                             onSelected: id => { Config.set("mode", id)
                                 if (Config.themeSource === "wallpaper" && Wallpaper.current)
                                     Wallpaper.set(Wallpaper.current) } }
+                    }
+                    Card { // borda das janelas segue o tema da shell
+                        Label { text: I18n.tr("Borda das janelas"); font.pixelSize: 13; font.weight: Font.Medium }
+                        ChoiceRow { title: I18n.tr("Modo da borda"); current: Config.sysBorderMode
+                            model: [{id:"tema",name:I18n.tr("Do tema")},{id:"fixa",name:I18n.tr("Cor fixa")},
+                                    {id:"sem",name:I18n.tr("Sem borda")},{id:"sistema",name:I18n.tr("Do sistema")}]
+                            onSelected: id => Config.sysSet("sysBorderMode", id, ["apply-hypr"]) }
+                        Label { text: I18n.tr("Do tema: gradiente da cor primária ao acento, muda junto com wallpaper, preset e claro/escuro. Do sistema: a Sirius não mexe e vale o seu hyprland.lua.")
+                            font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SliderRow { title: I18n.tr("Espessura da borda"); min: 0; max: 4; step: 1; unit: " px"
+                            visible: Config.sysBorderMode === "tema" || Config.sysBorderMode === "fixa"
+                            value: Config.sysBorderSize
+                            onChanged: v => Config.sysSet("sysBorderSize", Math.round(v), ["apply-hypr"]) }
+                        ToggleRow { title: I18n.tr("Gradiente na borda ativa")
+                            sub: I18n.tr("Primária ao acento a 45°. Desligado: primária sólida.")
+                            visible: Config.sysBorderMode === "tema"
+                            on: Config.sysBorderGradient
+                            onTapped: Config.sysSet("sysBorderGradient", !Config.sysBorderGradient, ["apply-hypr"]) }
+                        ColorRow { title: I18n.tr("Cor da borda"); value: Config.sysBorderColor
+                            visible: Config.sysBorderMode === "fixa"
+                            onChanged: v => Config.sysSet("sysBorderColor", v, ["apply-hypr"]) }
                     }
                     Card { // wallpaper independe da fonte do tema
                         RowLayout { Layout.fillWidth: true

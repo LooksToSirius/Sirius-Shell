@@ -3,7 +3,7 @@
 # de primeira vez em ~/rice-backup/sirius-settings-20261229/.
 # Le as chaves sys* de config/settings.json e regenera arquivos
 # "managed" proprios, sem reescrever as configs do Rafael.
-import json, os, re, shutil, subprocess, sys
+import importlib.util, json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
 SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -118,6 +118,129 @@ def keyboard_input_lines(c):
         return []
     return ["  input = {"] + fields + ["  },"]
 
+# ---------- borda das janelas seguindo o tema ----------
+def _palette(c):
+    """Paleta efetiva (wallpaper/preset/custom) da fonte unica do
+    Spicetify, mais o tertiary que ela nao expoe."""
+    spec = importlib.util.spec_from_file_location(
+        "sirius_spicetify", os.path.join(SHELL_DIR, "scripts/spicetify.py"))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    mod.HOME = HOME
+    mod.COLORS = os.path.join(HOME, ".local/state/sirius-shell/colors.json")
+    if "themeSource" not in c:
+        # Instalacao nova sem settings: padrao do Config e preset,
+        # nao o fallback azul do wallpaper ausente.
+        c = {**c, "themeSource": "preset"}
+    pal = dict(mod.palette(c))
+    mode = c.get("mode", "dark"); source = c.get("themeSource", "wallpaper")
+    tertiary = None
+    if source == "custom":
+        tertiary = (c.get("customColors") or {}).get("accent")
+    elif source == "preset":
+        try:
+            src = open(os.path.join(SHELL_DIR, "theme/Theme.qml")).read()
+            pid = re.escape(str(c.get("themePreset", "sirius-noite")))
+            m = re.search(r'\{\s*id:\s*"' + pid + r'"(.*?)(?=\n        \{ id:|\n    \])',
+                          src, re.S)
+            block = m.group(1) if m else ""
+            if mode == "light" and "light:" in block:
+                block = block[block.index("light:"):]
+            t = re.search(r'\btertiary:\s*"(#[0-9a-fA-F]{6})"', block)
+            tertiary = t.group(1) if t else None
+        except Exception:
+            tertiary = None
+    else:
+        try:
+            colors = json.load(open(os.path.join(
+                HOME, ".local/state/sirius-shell/colors.json")))["colors"]
+            tertiary = (colors.get("tertiary") or {}).get(mode) \
+                or (colors.get("tertiary") or {}).get("dark")
+        except Exception:
+            tertiary = None
+    pal["tertiary"] = tertiary if _hex(tertiary) else pal.get("secondary", "#dbc58c")
+    return pal
+
+def _hex(v):
+    return isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v) is not None
+
+def _rgba(hexs, alpha):
+    return "rgba(%s%s)" % (hexs.lstrip("#").lower(), alpha)
+
+def border_values(c):
+    """(size, active_lua, inactive_lua) ou None se nao gerenciar.
+
+    Modos: tema (gradiente primary->tertiary 45deg, o angulo que o
+    Rafael ja tinha; solido se gradiente desligado), fixa (cor
+    escolhida solida), sem (border_size 0), sistema (None: bloco
+    some do gerenciado e vale o hyprland.lua do usuario, reversivel).
+    Inativa: outline do tema com alfa 66, discreta em qualquer modo.
+    """
+    mode = str(c.get("sysBorderMode", "tema"))
+    if mode not in ("tema", "fixa", "sem"):
+        return None
+    try:
+        size = max(0, min(4, int(c.get("sysBorderSize", 1))))
+    except Exception:
+        size = 1
+    if mode == "sem" or size == 0:
+        return (0, None, None)
+    pal = _palette(c)
+    inactive = '"%s"' % _rgba(pal["outline"] if _hex(pal.get("outline"))
+                              else "#938f99", "66")
+    if mode == "fixa":
+        color = c.get("sysBorderColor")
+        if not _hex(color):
+            color = pal["primary"] if _hex(pal.get("primary")) else "#ffb4aa"
+        return (size, '"%s"' % _rgba(color, "ee"), inactive)
+    primary = pal["primary"] if _hex(pal.get("primary")) else "#ffb4aa"
+    if c.get("sysBorderGradient", True) is False:
+        return (size, '"%s"' % _rgba(primary, "ee"), inactive)
+    tertiary = pal["tertiary"] if _hex(pal.get("tertiary")) else primary
+    active = ('{ colors = { "%s", "%s" }, angle = 45 }'
+              % (_rgba(primary, "ee"), _rgba(tertiary, "ee")))
+    return (size, active, inactive)
+
+def border_lines(c):
+    """Linhas general/group dentro do hl.config gerenciado."""
+    values = border_values(c)
+    tearing = str(bool(c.get("sysTearing", False))).lower()
+    if values is None:
+        return ["  general = { allow_tearing = %s }," % tearing]
+    size, active, inactive = values
+    if active is None:
+        return ["  general = { allow_tearing = %s, border_size = 0 }," % tearing]
+    return [
+        "  general = { allow_tearing = %s, border_size = %d," % (tearing, size),
+        "    col = { active_border = %s," % active,
+        "            inactive_border = %s," % inactive,
+        "            nogroup_border_active = %s," % active,
+        "            nogroup_border = %s } }," % inactive,
+        "  group = { col = { border_active = %s," % active,
+        "                      border_inactive = %s } }," % inactive,
+    ]
+
+def border_eval(c):
+    """Snippet hl.config pra aplicar ao vivo via hyprctl eval.
+
+    Garante a borda na sessao atual independente da ordem dos
+    require() no hyprland.lua pessoal (que a Sirius nao edita):
+    o eval roda depois do reload e o ultimo hl.config vence.
+    No modo sistema devolve None: o reload sozinho restaura.
+    """
+    values = border_values(c)
+    if values is None:
+        return None
+    size, active, inactive = values
+    if active is None:
+        return "hl.config({ general = { border_size = 0 } })"
+    return ("hl.config({ general = { border_size = %d, col = { "
+            "active_border = %s, inactive_border = %s, "
+            "nogroup_border_active = %s, nogroup_border = %s } }, "
+            "group = { col = { border_active = %s, "
+            "border_inactive = %s } } })"
+            % (size, active, inactive, active, inactive, active, inactive))
+
+
 def apply_hypr():
     c = cfg()
     managed = os.path.join(HYPR_DIR, "sirius-managed.lua")
@@ -135,19 +258,27 @@ def apply_hypr():
              f"    shadow = {{ enabled = {str(bool(c.get('sysShadows', True))).lower()} }},",
              "  },",
              f"  animations = {{ enabled = {str(bool(c.get('sysHyprAnimations', True))).lower()} }},",
-             f"  general = {{ allow_tearing = {str(bool(c.get('sysTearing', False))).lower()} }},",
-             ] + keyboard_input_lines(c) + ["})"]
+             ] + border_lines(c) + keyboard_input_lines(c) + ["})"]
     for cls, val in (c.get("sysAppOpacity") or {}).items():
         if float(val) < 0.999:
             lines.append('hl.window_rule({ name = "sirius-opacity-%s", '
                          'match = { class = "^%s$" }, opacity = "%s %s" })'
                          % (re.sub(r"\W", "-", cls), re.escape(cls), val, val))
+    os.makedirs(HYPR_DIR, exist_ok=True)
     open(managed, "w").write("\n".join(lines) + "\n")
     wr = os.path.join(HYPR_DIR, "windowrules.lua")
-    txt = open(wr).read()
+    txt = open(wr).read() if os.path.exists(wr) else ""
     if "sirius-managed" not in txt:
         open(wr, "a").write('\n-- Sirius Shell: configuracoes de sistema\nrequire("sirius-managed")\n')
-    print(run("hyprctl", "reload").stdout.strip())
+    try:
+        print(run("hyprctl", "reload").stdout.strip())
+        # Borda ao vivo por cima do reload: vence qualquer ordem de
+        # require no hyprland.lua pessoal sem editar o arquivo dele.
+        snippet = border_eval(c)
+        if snippet:
+            run("hyprctl", "eval", snippet)
+    except Exception:
+        print("hyprctl indisponivel; gerenciado so persistido")
 
 def apply_kitty():
     c = cfg()

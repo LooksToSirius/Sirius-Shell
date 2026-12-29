@@ -128,7 +128,22 @@ Singleton {
 
     // Firefox dinâmico: qualquer troca da paleta efetiva (wallpaper,
     // preset, modo claro/escuro, custom) sincroniza o pywalfox.
-    onPaletteChanged: if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
+    onPaletteChanged: {
+        if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
+        // Borda das janelas segue a mesma paleta: wallpaper, preset,
+        // custom e claro/escuro passam todos por aqui.
+        if (Config.sysBorderMode !== "sistema") borderSync.restart()
+    }
+    Timer {
+        id: borderSync
+        interval: 900
+        onTriggered: borderProc.running = true
+    }
+    Process {
+        id: borderProc
+        command: ["python3", Quickshell.shellDir + "/scripts/system.py",
+                  "apply-hypr"]
+    }
     Timer {
         id: pywalfoxSync
         interval: 900

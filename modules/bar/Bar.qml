@@ -270,24 +270,22 @@ PanelWindow {
     property var urgentWs: ({})
     Process {
         id: wsProc
-        command: ["sh", "-c", "hyprctl -j activeworkspace; hyprctl -j workspaces"]
-        stdout: StdioCollector {
-            onStreamFinished: {
+        running: true
+        command: ["python3", Quickshell.shellDir + "/scripts/ws-events.py"]
+        stdout: SplitParser {
+            onRead: line => {
                 try {
-                    const parts = text.split(/\n(?=\[)/)
-                    const act = JSON.parse(parts[0])
-                    root.focusedWsId = act.id || -1
+                    const d = JSON.parse(line)
+                    root.focusedWsId = d.active
                     const occ = {}
-                    for (const w of JSON.parse(parts[1] || "[]"))
-                        if (w.id > 0 && w.windows > 0) occ[w.id] = true
+                    for (const id of d.occupied) occ[id] = true
                     root.occupiedWs = occ
                 } catch (e) {}
             }
         }
+        onExited: wsRestart.restart()
     }
-    Timer { interval: 1000; running: true; repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!wsProc.running) wsProc.running = true }
+    Timer { id: wsRestart; interval: 2000; onTriggered: wsProc.running = true }
     Component.onCompleted: {
         applyWidgetOrder()
         Hyprland.refreshWorkspaces()
@@ -440,7 +438,8 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton
-                            onClicked: Config.launchCommand("hyprctl dispatch 'hl.dsp.focus({ workspace = " + parent.wsId + " })'") } } } } }
+                            onClicked: Quickshell.execDetached(["hyprctl", "dispatch",
+                                "hl.dsp.focus({ workspace = " + parent.wsId + " })"]) } } } } }
             Capsule { objectName: "appname"
                 visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
                 Label { font.pixelSize: 12; font.bold: Config.barStyle === "macos"
