@@ -8,7 +8,8 @@ Protocolo stdout (uma linha por evento):
   WAVE <48 buckets L R sinalizado...>
   STATUS ok <sink> | STATUS erro <motivo> | STATUS reiniciando <motivo>
 Silencio digital vira piso -70 (gate absoluto do R128), nunca congela.
-Comandos stdin: "reset" zera o integrated (reinicia o ffmpeg).
+Comandos stdin: "reset" zera o integrated; "fps N" troca o ritmo
+sem reiniciar (integrated preservado, tambem na troca de sink).
 
 Robustez (auditoria 2026-12-29):
   - pw-record --raw + s16le: sem supor cabecalho AU de 24 bytes, que
@@ -28,7 +29,10 @@ import threading
 import time
 
 FLOOR = -70.0
-NUM = r"(-?inf|-?[0-9]+(?:\.[0-9]+)?)"
+# ffmpeg escreve nan em M/S e -inf em FTPK no silencio digital:
+# sem aceitar os dois, a linha inteira e descartada e a leitura
+# congela no ultimo valor (revisao Claude, 2026-12-29).
+NUM = r"(-?inf|-?nan|-?[0-9]+(?:\.[0-9]+)?)"
 EBUR = re.compile(
     rb"M:\s*" + NUM.encode() + rb".*?S:\s*" + NUM.encode()
     + rb".*?I:\s*" + NUM.encode() + rb".*?LRA:\s*" + NUM.encode()
@@ -79,6 +83,14 @@ class Meter:
         self.lock = threading.Lock()
         self.stop = False
         self.reset_requested = False
+        # Integrated atravessa troca de sink: energia acumulada dos
+        # segmentos anteriores (z*tempo), combinada com o segmento
+        # atual. Aproximacao honesta: o gating R128 nao e reavaliado
+        # entre segmentos, mas nao zera sem avisar. LRA e do segmento.
+        self.prev_energy = 0.0
+        self.prev_time = 0.0
+        self.seg_start = 0.0
+        self.seg_integrated = FLOOR
 
     def emit(self, line):
         try:
@@ -91,7 +103,16 @@ class Meter:
     def status(self, *parts):
         self.emit("STATUS " + " ".join(str(x) for x in parts))
 
+    def _finalize_segment(self):
+        if self.seg_start and self.seg_integrated > FLOOR:
+            dur = max(0.0, time.time() - self.seg_start)
+            self.prev_energy += 10 ** ((self.seg_integrated + 0.691) / 10) * dur
+            self.prev_time += dur
+        self.seg_start = 0.0
+        self.seg_integrated = FLOOR
+
     def start_pipeline(self, sink):
+        self._finalize_segment()
         self.stop_pipeline()
         self.sink = sink
         args = ["pw-record", "--target=" + sink,
@@ -110,6 +131,7 @@ class Meter:
             stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         self.generation += 1
         gen = self.generation
+        self.seg_start = time.time()
         threading.Thread(target=self.read_ffmpeg, args=(self.ff, gen),
                          daemon=True).start()
         if not self.raw:
@@ -133,7 +155,20 @@ class Meter:
                     return
                 parsed = parse_ebur128(line)
                 if parsed:
-                    self.emit("LUFS %.1f %.1f %.1f %.1f %.1f" % parsed)
+                    short, tp, mom, integ, lra = parsed
+                    self.seg_integrated = integ
+                    if self.prev_time > 0:
+                        dur = max(0.0, time.time() - self.seg_start)
+                        energy = self.prev_energy
+                        total = self.prev_time
+                        if integ > FLOOR:
+                            energy += 10 ** ((integ + 0.691) / 10) * dur
+                            total += dur
+                        if total > 0 and energy > 0:
+                            integ = max(FLOOR,
+                                        -0.691 + 10 * math.log10(energy / total))
+                    self.emit("LUFS %.1f %.1f %.1f %.1f %.1f"
+                              % (short, tp, mom, integ, lra))
         except Exception:
             pass
 
@@ -154,9 +189,21 @@ class Meter:
             for line in sys.stdin:
                 cmd = line.strip()
                 if cmd == "reset":
+                    self.prev_energy = 0.0
+                    self.prev_time = 0.0
+                    self.seg_integrated = FLOOR
+                    self.seg_start = 0.0
                     self.reset_requested = True
                     if self.pw is not None and self.pw.poll() is None:
                         self.pw.terminate()  # forca reinicio do pipeline
+                elif cmd.startswith("fps "):
+                    # FPS so muda o ritmo de CORR/WAVE: trocar sem
+                    # reiniciar preserva o LUFS integrated.
+                    try:
+                        self.fps = max(10, min(120, int(cmd.split()[1])))
+                        self.chunk = max(400, 48000 // self.fps)
+                    except (ValueError, IndexError):
+                        pass
                 elif cmd == "quit":
                     self.stop = True
                     self.stop_pipeline()
@@ -220,22 +267,29 @@ class Meter:
                 while not self.stop:
                     pw, ff = self.pw, self.ff
                     if pw is None or ff is None:
-                        break  # sink trocou; pipeline novo ja subiu
+                        time.sleep(0.05)
+                        continue  # troca de sink em andamento
                     if ff.poll() is not None:
+                        if ff is not self.ff:
+                            continue  # pipeline novo ja subiu (sink)
                         self.status("reiniciando", "ffmpeg-morreu")
                         break
                     data = pw.stdout.read(self.chunk * 4)
                     if not data:
+                        if pw is not self.pw:
+                            continue  # adota o pipeline do sink novo
                         if self.reset_requested:
                             self.reset_requested = False
                             self.status("reiniciando", "reset")
-                        elif pw is self.pw:
+                        else:
                             self.status("reiniciando", "captura-morreu")
                         break
                     try:
                         ff.stdin.write(data)
                         ff.stdin.flush()
                     except (BrokenPipeError, OSError):
+                        if ff is not self.ff:
+                            continue
                         self.status("reiniciando", "ffmpeg-morreu")
                         break
                     self.emit_frame(data)

@@ -97,7 +97,9 @@ PanelWindow {
     Timer { id: restartTimer; interval: 80; onTriggered: root.syncProcs() }
     onMeterWantedChanged: syncProcs()
     onCavaWantedChanged: syncProcs()
-    onFpsChanged: restartMeter()
+    // FPS vai por stdin pro meter (sem reiniciar): reiniciar o
+    // processo zerava o LUFS integrated sem avisar.
+    onFpsChanged: if (meterProc.running) meterProc.write("fps " + root.fps + "\n")
     onBandsChanged: { spectrum = []; hold = []; barPeak = []; specHist = []
         bandMax = [] }
     Connections { target: Spectrum
