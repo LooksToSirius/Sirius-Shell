@@ -638,7 +638,7 @@ PanelWindow {
                                         state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
                                         onTapped: Config.set("dnd", !Config.dnd) }
                                     Toggle { glyph: "\uf028"; title: I18n.tr("Mudo"); on: !!(root.sink && root.sink.audio && root.sink.audio.muted)
-                                        state: on ? I18n.tr("Silenciado") : "Som ativo"
+                                        state: on ? I18n.tr("Silenciado") : I18n.tr("Som ativo")
                                         onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted }
                                     Toggle { glyph: "\uf001"; title: I18n.tr("Mídia"); on: !!(root.player && root.player.isPlaying)
                                         state: root.player ? (root.player.trackTitle || "Pausado") : I18n.tr("Nada tocando")

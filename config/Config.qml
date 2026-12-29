@@ -16,11 +16,13 @@ Singleton {
     property bool welcomeDone: false
     property string wallpaper: ""
     // Pasta de wallpapers (recursiva, subpastas incluidas) + recentes
-    property string wallpaperDir: Quickshell.env("HOME") + "/Imagens/Wallpapers"
+    property string wallpaperDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
     property var wallpaperRecentDirs: []
     property string scheme: "scheme-tonal-spot"
     property string mode: "dark"
-    property string themeSource: "wallpaper"
+    // Sem wallpaper escolhido a paleta nasce do preset; o wizard
+    // oferece wallpaper e ai themeSource vira "wallpaper".
+    property string themeSource: "preset"
     property string themePreset: "sirius-noite"
     property var customColors: ({ primary: "#ffb4a3", background: "#141013",
         surface: "#211a1e", text: "#f1e6e2", accent: "#dbc58c" })
@@ -387,7 +389,10 @@ Singleton {
         if (value >= 0.999) delete next[cls]; else next[cls] = value
         set("sysAppOpacity", next)
     }
-    // Desktop estilo Pentad: widgets em grade sobre o wallpaper
+    // Desktop estilo Pentad: widgets em grade sobre o wallpaper.
+    // Usuario novo nasce SEM widget (decisao de Rafael 2026-12-29);
+    // desktopDefaultWidgets e so o layout sugerido do "restaurar",
+    // adicionar continua pelo botao direito. Settings existente vence.
     property bool desktopEnabled: true
     property bool desktopGridShow: false
     property string desktopStyle: "vidro"
@@ -401,7 +406,7 @@ Singleton {
         { uid: "moon-1", type: "moon", col: 0, row: 4, w: 3, h: 1, style: "padrao", text: "" },
         { uid: "analyzer-1", type: "analyzer", col: 3, row: 4, w: 2, h: 1, style: "padrao", text: "" }
     ]
-    property var desktopWidgets: desktopDefaultWidgets
+    property var desktopWidgets: []
     property bool notificationsEnabled: false
     property string notifPosition: "top-right"
     property int notifTimeout: 6
@@ -409,8 +414,10 @@ Singleton {
     property bool clockShowDate: false
     property bool clockShowSeconds: false
     property bool dnd: false
-    // Cidade do clima (painel + widget); idioma segue Config.language
-    property string weatherCity: "Rio de Janeiro"
+    // Cidade do clima (painel + widget); idioma segue Config.language.
+    // Sem cidade fixa: vazio = estado honesto pedindo cidade,
+    // sem geolocalizacao inventada.
+    property string weatherCity: ""
     property string animationStyle: "suave"
     // Backend da Moon (scripts/moon.py): auto = API se configurada,
     // senao comando local, senao ponte por arquivo. A chave da API

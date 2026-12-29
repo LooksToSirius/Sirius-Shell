@@ -44,11 +44,13 @@ PanelWindow {
         const keep = ["firefox", "kitty", "spotify", "waveform", "ardour",
             "nautilus", "mpv", "discord", "steam", "pcsx2", "obsproject",
             "micro", "neovim", "noctalia", "kdeconnect.app"]
+        // Helper/daemon/indicador nunca entra, nem se o id casar com
+        // o keep (ex.: indicador do KDE Connect voltando ao launcher).
+        if (/(handler|daemon|indicator|indicador|url-launcher|url launcher)/.test(hay)) return false
         if (keep.some(k => id.includes(k))) return true
         if (hay.includes("plugin")) return false
         // Demos e testes gráficos.
         if (/(vulkan|vkcube|cube|demo|test utility|benchmark)/.test(hay)) return false
-        if (/(handler|daemon|indicator|url-launcher|url launcher)/.test(hay)) return false
         // Utilitários obscuros / duplicados do que a shell já faz.
         const hide = ["btop", "htop", "khal", "cmake", "cups", "system-config-printer",
             "qt6ct", "pwvucontrol", "pavucontrol", "kdeconnect.sms", "puredata",

@@ -223,7 +223,7 @@ Item {
             id: w
             property string temp: "--"
             property string feels: ""
-            property string cond: I18n.tr("Carregando…")
+            property string cond: Config.weatherCity ? I18n.tr("Carregando…") : I18n.tr("Sem dados")
             property string humidity: ""
             property string wind: ""
             property string glyph: "\uf0c2"
@@ -280,10 +280,12 @@ Item {
                 }
             }
             Timer { interval: 30 * 60 * 1000; running: true; repeat: true
-                    triggeredOnStart: true; onTriggered: proc.running = true }
+                    triggeredOnStart: true; onTriggered: if (Config.weatherCity) proc.running = true }
             Connections { target: Config
-                function onWeatherCityChanged() { proc.running = true }
-                function onLanguageChanged() { proc.running = true } }
+                function onWeatherCityChanged() {
+                    w.cond = Config.weatherCity ? I18n.tr("Carregando…") : I18n.tr("Sem dados")
+                    if (Config.weatherCity) proc.running = true }
+                function onLanguageChanged() { if (Config.weatherCity) proc.running = true } }
             // Halo de luz no canto superior direito
             Rectangle {
                 width: 190; height: 190; radius: 95
@@ -306,7 +308,7 @@ Item {
                 Row {
                     width: parent.width
                     Label {
-                        text: "RIO DE JANEIRO"
+                        text: Config.weatherCity ? Config.weatherCity.toUpperCase() : I18n.tr("Cidade").toUpperCase()
                         color: Design.muted
                         font.pixelSize: Design.textCaption
                         font.weight: Font.Bold; font.letterSpacing: 2
