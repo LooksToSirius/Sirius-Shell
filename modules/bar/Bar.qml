@@ -21,6 +21,7 @@ import "../overview"
 import "../welcome"
 import "../taskmanager"
 import "../capture"
+import "../wallpaper"
 // Barra NO TOPO em capsulas individuais (componente Capsule unico,
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
@@ -77,6 +78,7 @@ PanelWindow {
     Overview { id: overview }
     TaskManager { id: taskManager }
     Capture { id: capture }
+    WallpaperPicker { id: wallpaperPicker }
     Panel { id: panel; notifHistory: notifications.history
         onClearNotifications: notifications.history = []
         onWelcomeRequested: openOnly("welcome") }
@@ -93,6 +95,7 @@ PanelWindow {
         if (except !== "overview") overview.open = false
         if (except !== "welcome") welcome.open = false
         if (except !== "tasks") taskManager.open = false
+        if (except !== "wallpaper") wallpaperPicker.open = false
     }
     // Origem espacial (D7): centro da capsula clicada, consumido
     // uma vez; teclado/IPC abrem sem gatilho (centro-topo).
@@ -114,6 +117,7 @@ PanelWindow {
         case "notifications": notifications.toggleCenter(); break
         case "welcome": welcome.toggle(); break
         case "tasks": taskManager.toggle(); break
+        case "wallpaper": wallpaperPicker.toggle(); break
         default: panel.toggle(name); break
         }
     }
@@ -132,6 +136,7 @@ PanelWindow {
     GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
     GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
     GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
+    GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
     IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
         function moon() { openOnly("moon") }
@@ -140,6 +145,7 @@ PanelWindow {
         function powermenu() { openOnly("powermenu") }
         function overview() { openOnly("overview") }
         function tasks() { openOnly("tasks") }
+        function wallpaper() { openOnly("wallpaper") }
         function captureFull() { closeOthers(""); capture.full() }
         function captureRegion() { closeOthers(""); capture.region() }
         function captureWindow() { closeOthers(""); capture.window() }
@@ -190,6 +196,7 @@ PanelWindow {
         case "menu-clock": openOnly("calendar"); break
         case "overview": case "workspace": openOnly("overview"); break
         case "tasks": openOnly("tasks"); break
+        case "wallpaper": openOnly("wallpaper"); break
         case "capture-full": closeOthers(""); capture.full(); break
         case "capture-region": closeOthers(""); capture.region(); break
         case "capture-window": closeOthers(""); capture.window(); break

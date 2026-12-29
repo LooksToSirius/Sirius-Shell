@@ -471,7 +471,7 @@ Singleton {
         analyzer: "SUPER+SHIFT+A", tasks: "CTRL+SHIFT+ESCAPE",
         captureFull: "PRINT", captureRegion: "SUPER+CTRL+P",
         captureWindow: "SUPER+SHIFT+PRINT", captureAnnotate: "SUPER+SHIFT+P",
-        captureRecord: "SUPER+SHIFT+R" })
+        captureRecord: "SUPER+SHIFT+R", wallpaper: "SUPER+W" })
     property var keybindOverrides: ({})
     function setKeybind(id, combo) {
         const next = {}; for (const k in keybinds) next[k] = keybinds[k]

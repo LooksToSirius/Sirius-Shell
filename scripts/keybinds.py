@@ -46,6 +46,7 @@ ACTIONS = [
     ("captureWindow", "Captura: janela ativa", "SUPER+SHIFT+PRINT"),
     ("captureAnnotate", "Captura: anotar (satty)", "SUPER+SHIFT+P"),
     ("captureRecord", "Gravação de tela", "SUPER+SHIFT+R"),
+    ("wallpaper", "Seletor de wallpaper", "SUPER+W"),
 ]
 MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]
 ALIASES = {
