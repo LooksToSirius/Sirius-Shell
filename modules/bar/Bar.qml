@@ -19,6 +19,7 @@ import "../powermenu"
 import "../panel"
 import "../overview"
 import "../welcome"
+import "../taskmanager"
 // Barra NO TOPO em capsulas individuais (componente Capsule unico,
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
@@ -72,6 +73,7 @@ PanelWindow {
     Notifications { id: notifications }
     PowerMenu { id: powerMenu }
     Overview { id: overview }
+    TaskManager { id: taskManager }
     Panel { id: panel; notifHistory: notifications.history
         onClearNotifications: notifications.history = []
         onWelcomeRequested: openOnly("welcome") }
@@ -87,6 +89,7 @@ PanelWindow {
         if (except !== "panel") panel.open = false
         if (except !== "overview") overview.open = false
         if (except !== "welcome") welcome.open = false
+        if (except !== "tasks") taskManager.open = false
     }
     function openOnly(name) {
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","sistema","atalhos","idioma","teclado","moon"]
@@ -100,6 +103,7 @@ PanelWindow {
         case "atalhos": panel.toggle("atalhos"); break
         case "notifications": notifications.toggleCenter(); break
         case "welcome": welcome.toggle(); break
+        case "tasks": taskManager.toggle(); break
         default: panel.toggle(name); break
         }
     }
@@ -111,6 +115,7 @@ PanelWindow {
     GlobalShortcut { appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
     GlobalShortcut { appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
     GlobalShortcut { appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
+    GlobalShortcut { appid: "sirius"; name: "tasks"; description: "Sirius: gerenciador de tarefas"; onPressed: openOnly("tasks") }
     GlobalShortcut { appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
     IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
@@ -119,6 +124,7 @@ PanelWindow {
         function notifications() { openOnly("notifications") }
         function powermenu() { openOnly("powermenu") }
         function overview() { openOnly("overview") }
+        function tasks() { openOnly("tasks") }
         function settings() { openOnly("settings") }
         function welcome() { openOnly("welcome") }
         function welcomeStep(n: int) { closeOthers("welcome"); welcome.show(n) }
@@ -161,6 +167,7 @@ PanelWindow {
         case "menu-privacy": openOnly("privacy"); break
         case "menu-clock": openOnly("calendar"); break
         case "overview": case "workspace": openOnly("overview"); break
+        case "tasks": openOnly("tasks"); break
         case "play-pause": if (player) player.togglePlaying(); break
         case "next": if (player) player.next(); break
         case "previous": if (player) player.previous(); break
@@ -175,14 +182,29 @@ PanelWindow {
         runAction(Config.actionFor(widget, g))
     }
     property string networkName: ""
-    property string sysInfo: "--%"
+    property string cpuInfo: "--%"
+    property string ramInfo: "--%"
+    property string gpuInfo: ""
+    property real sysIdle: -1
+    property real sysTotal: -1
     property string batteryInfo: "--%"
     Process { id: netProc
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
         stdout: StdioCollector { onStreamFinished: root.networkName = text.trim() } }
     Process { id: sysProc
-        command: ["sh", "-c", "awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"%.0f%%\", (t-a)/t*100}' /proc/meminfo"]
-        stdout: StdioCollector { onStreamFinished: root.sysInfo = text.trim() } }
+        command: ["sh", "-c", "awk 'NR==1{print \"RAW\", $5+$6, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%%\\n\", (t-a)/t*100}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); [ -n \"$g\" ] && echo \"GPU $g%\""]
+        stdout: StdioCollector { onStreamFinished: {
+            for (const line of text.trim().split("\n")) {
+                const p = line.split(" ")
+                if (p[0] === "RAW") {
+                    const idle = Number(p[1]), total = Number(p[2])
+                    if (root.sysTotal >= 0 && total > root.sysTotal)
+                        root.cpuInfo = Math.round(100 * (1 - (idle - root.sysIdle) / (total - root.sysTotal))) + "%"
+                    root.sysIdle = idle; root.sysTotal = total
+                } else if (p[0] === "RAM") root.ramInfo = p[1]
+                else if (p[0] === "GPU") root.gpuInfo = p[1]
+            }
+        } } }
     // Bateria: varre UPower.devices (controle PS4 nao e o displayDevice)
     readonly property var batteryDevice: {
         const devs = UPower.devices ? UPower.devices.values : []
@@ -194,8 +216,8 @@ PanelWindow {
         stdout: StdioCollector { onStreamFinished: root.batteryInfo = text.trim() || "--%" } }
     Timer { interval: 15000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: netProc.running = true }
-    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: sysProc.running = true }
+    Timer { interval: 1000; running: Config.widgetVisible("system"); repeat: true; triggeredOnStart: true
+        onTriggered: if (!sysProc.running) sysProc.running = true }
     Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: batProc.running = true }
     readonly property var sink: Pipewire.defaultAudioSink
@@ -354,7 +376,11 @@ PanelWindow {
             Capsule { objectName: "system"; visible: Config.widgetVisible("system")
                 onClicked: mouse => root.act("system", mouse, this)
                 Icon { glyph: "\uf2db"; font.pixelSize: 12 }
-                Label { text: root.sysInfo; font.pixelSize: 11 } }
+                Label { text: root.cpuInfo; font.pixelSize: 11 }
+                Icon { glyph: "\uf1c0"; font.pixelSize: 11 }
+                Label { text: root.ramInfo; font.pixelSize: 11 }
+                Icon { glyph: "\uf26c"; font.pixelSize: 11; visible: root.gpuInfo !== "" }
+                Label { text: root.gpuInfo; font.pixelSize: 11; visible: root.gpuInfo !== "" } }
         }
         Capsule {
             objectName: "analyzer"; island: Config.barStyle === "ilhas"

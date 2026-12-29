@@ -40,6 +40,7 @@ ACTIONS = [
     ("caffeine", "Cafeína", "SUPER+SHIFT+C"),
     ("dock", "Mostrar/ocultar dock", "SUPER+SHIFT+D"),
     ("analyzer", "Mostrar/ocultar analisador", "SUPER+SHIFT+A"),
+    ("tasks", "Gerenciador de tarefas", "CTRL+SHIFT+ESCAPE"),
 ]
 MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]
 ALIASES = {

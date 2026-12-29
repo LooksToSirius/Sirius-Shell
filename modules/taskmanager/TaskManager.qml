@@ -1,0 +1,434 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+import "../../theme"
+import "../../config"
+import "../../components"
+// Gerenciador de tarefas estilo Windows: aplicativos com janela
+// primeiro, segundo plano depois, finalizar/forcar com protecao
+// aos criticos. Dados reais de /proc via scripts/tasks.py, 1 Hz
+// so com a janela aberta (processo morre ao fechar).
+PanelWindow {
+    id: root
+    property bool open: false
+    property bool enteredOnce: false
+    property string query: ""
+    property string sortKey: "cpu"      // cpu | mem | name
+    property bool sortDesc: true
+    property var snap: null
+    property var rows: []
+    property var selected: null
+    property var pendingKill: null      // {proc, force, restart}
+    property string notice: ""
+
+    function toggle() { open = !open }
+    onOpenChanged: {
+        if (open) { enteredOnce = true; query = ""; searchInput.text = ""
+            notice = ""; streamProc.running = true
+            searchInput.forceActiveFocus() }
+        else { streamProc.running = false; pendingKill = null }
+    }
+    visible: open || bg.opacity > 0.01
+    anchors.top: true; anchors.left: true
+    anchors.right: true; anchors.bottom: true
+    color: "transparent"; exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: Config.panelBlur ? "sirius:tasks" : "siriusnoblur:tasks"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive
+                                      : WlrKeyboardFocus.None
+    Shortcut { sequence: "Escape"; enabled: root.open
+        onActivated: root.pendingKill ? root.pendingKill = null
+                                      : root.open = false }
+
+    Process { id: streamProc
+        command: ["python3", Quickshell.shellDir + "/scripts/tasks.py",
+                  "stream"]
+        stdout: SplitParser { onRead: data => {
+            try { root.snap = JSON.parse(data); root.rebuild() }
+            catch (e) {} } } }
+    Process { id: killProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}; try { r = JSON.parse(text) } catch (e) {}
+            if (r.ok) root.notice = ""
+            else if (r.error === "permission")
+                root.notice = I18n.tr("Sem permissão para finalizar este processo.")
+            else if (r.error === "gone")
+                root.notice = I18n.tr("O processo já tinha terminado.")
+            else if (r.error === "blocked")
+                root.notice = I18n.tr("Este processo não pode ser finalizado.")
+            else if (r.error === "protected")
+                root.notice = I18n.tr("Processo crítico protegido.")
+            else root.notice = I18n.tr("Não consegui finalizar o processo.")
+        } } }
+
+    // Nome amigavel/icone/janela: casa exe e cmdline com os appIds
+    // abertos e com as entradas .desktop instaladas.
+    function decorate(p) {
+        const exeBase = (p.exe || "").split("/").pop().toLowerCase()
+        const tops = ToplevelManager.toplevels.values || []
+        let app = false, title = ""
+        for (const t of tops) {
+            const id = (t.appId || "").toLowerCase()
+            if (id && (id === exeBase || id.endsWith("." + exeBase)
+                    || exeBase === id.split(".").pop()
+                    || (p.cmd || "").toLowerCase().includes(id))) {
+                app = true; title = t.title || ""; break }
+        }
+        let entry = null
+        const apps = DesktopEntries.applications.values || []
+        for (const a of apps) {
+            const id = (a.id || "").replace(/\.desktop$/, "").toLowerCase()
+            if (id === exeBase || id.endsWith("." + exeBase)) {
+                entry = a; break }
+        }
+        return { pid: p.pid, ppid: p.ppid, name: p.name, exe: p.exe,
+            cmd: p.cmd, rss: p.rss, cpu: p.cpu, starttime: p.starttime,
+            protected: p.protected, app: app, title: title,
+            label: entry ? entry.name : p.name,
+            icon: entry ? entry.icon : "", entry: entry }
+    }
+    function rebuild() {
+        if (!snap) return
+        const q = query.toLowerCase()
+        let list = snap.procs.map(decorate).filter(p => q === ""
+            || (p.label + " " + p.name + " " + p.cmd + " " + p.pid)
+                .toLowerCase().includes(q))
+        const key = sortKey, desc = sortDesc ? -1 : 1
+        list.sort((a, b) => {
+            if (a.app !== b.app) return a.app ? -1 : 1
+            if (key === "name")
+                return desc * a.label.localeCompare(b.label)
+            const d = key === "mem" ? a.rss - b.rss : a.cpu - b.cpu
+            return desc * (d !== 0 ? d : a.label.localeCompare(b.label))
+        })
+        rows = list
+        if (selected) {
+            const still = list.find(p => p.pid === selected.pid
+                && p.starttime === selected.starttime)
+            selected = still || null
+        }
+    }
+    onQueryChanged: rebuild()
+    onSortKeyChanged: rebuild()
+    onSortDescChanged: rebuild()
+
+    function fmtMem(bytes) {
+        if (bytes >= 1073741824)
+            return (bytes / 1073741824).toFixed(1).replace(".", ",") + " GiB"
+        return Math.round(bytes / 1048576) + " MiB"
+    }
+    function askKill(proc, force, restart) {
+        pendingKill = { proc: proc, force: force, restart: restart }
+    }
+    function confirmKill() {
+        const k = pendingKill; pendingKill = null
+        if (!k) return
+        const cmd = ["python3", Quickshell.shellDir + "/scripts/tasks.py",
+            "kill", String(k.proc.pid), k.force ? "KILL" : "TERM",
+            "--starttime", String(k.proc.starttime)]
+        if (k.proc.protected) cmd.push("--confirmed")
+        killProc.command = cmd; killProc.running = true
+        if (k.restart && k.proc.entry) {
+            const entry = k.proc.entry
+            restartTimer.entry = entry; restartTimer.restart()
+        }
+        if (!k.force) { forceTimer.proc = k.proc; forceTimer.restart() }
+    }
+    Timer { id: restartTimer; interval: 1200; property var entry: null
+        onTriggered: if (entry) Config.launchApp(entry) }
+    // SIGTERM ignorado: oferece forcar, sem matar sozinho.
+    Timer { id: forceTimer; interval: 3000; property var proc: null
+        onTriggered: {
+            if (!root.open || !proc) return
+            const alive = root.rows.find(p => p.pid === proc.pid
+                && p.starttime === proc.starttime)
+            if (alive) root.askKill(alive, true, false)
+        } }
+
+    Rectangle {
+        id: bg
+        anchors.fill: parent; color: Theme.scrim
+        opacity: root.open ? 1 : 0
+        Behavior on opacity { NumberAnimation {
+            duration: root.open ? Motion.slow : Motion.exit
+            easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+        MouseArea { anchors.fill: parent; onClicked: root.open = false }
+
+        Rectangle {
+            id: card
+            width: Math.min(920, parent.width - 96)
+            height: Math.min(660, parent.height - 120)
+            anchors.centerIn: parent
+            radius: Config.panelRadius; color: Theme.panelColor
+            border.width: 1; border.color: Design.hairline
+            opacity: root.open ? 1 : 0
+            scale: root.open ? 1
+                : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
+            Behavior on opacity { NumberAnimation {
+                duration: root.open ? Motion.enter : Motion.exit
+                easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+            Behavior on scale { NumberAnimation {
+                duration: root.open ? Motion.enter : Motion.exit
+                easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+                easing.overshoot: root.open ? Motion.overshoot : 0 } }
+            MouseArea { anchors.fill: parent }  // nao fecha clicando no card
+            CloseButton { onTapped: root.open = false }
+
+            ColumnLayout {
+                anchors.fill: parent; anchors.margins: Design.panelPad
+                spacing: 12
+                RowLayout { Layout.fillWidth: true; spacing: 16
+                    Label { text: I18n.tr("Gerenciador de tarefas")
+                        font.pixelSize: Design.textHeading; font.bold: true }
+                    Rectangle { Layout.preferredWidth: 300; height: 40
+                        radius: 20; color: Design.inset
+                        RowLayout { anchors.fill: parent
+                            anchors.leftMargin: 14; anchors.rightMargin: 14
+                            spacing: 8
+                            Icon { glyph: "\uf002"; font.pixelSize: 12
+                                color: Design.muted }
+                            TextInput { id: searchInput; Layout.fillWidth: true
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Design.ink
+                                font.family: Config.fontFamily
+                                font.pixelSize: 13
+                                onTextChanged: root.query = text.trim()
+                                Label { anchors.verticalCenter: parent.verticalCenter
+                                    visible: searchInput.text === ""
+                                    text: I18n.tr("Buscar processo")
+                                    color: Design.muted; font.pixelSize: 13 } } } }
+                    Item { Layout.fillWidth: true } }
+                // Topo: numeros reais do snapshot, 1 Hz com a janela aberta
+                RowLayout { Layout.fillWidth: true; spacing: 12
+                    Repeater { model: [
+                        { label: "CPU", value: root.snap
+                            ? Math.round(root.snap.cpuTotal) + "%" : "—" },
+                        { label: I18n.tr("Memória"), value: root.snap
+                            ? root.fmtMem(root.snap.memUsed) + " / "
+                              + root.fmtMem(root.snap.memTotal) : "—" },
+                        { label: "GPU", value: root.snap
+                            && root.snap.gpu !== null && root.snap.gpu !== undefined
+                            ? root.snap.gpu + "%" : I18n.tr("indisponível") } ]
+                        Rectangle { required property var modelData
+                            Layout.fillWidth: true; height: 62
+                            radius: Design.radiusMd; color: Design.surface1
+                            border.width: 1; border.color: Design.hairline
+                            ColumnLayout { anchors.centerIn: parent; spacing: 2
+                                Label { text: modelData.label
+                                    font.pixelSize: Design.textCaption
+                                    color: Design.muted
+                                    Layout.alignment: Qt.AlignHCenter }
+                                Label { text: modelData.value
+                                    font.pixelSize: Design.textTitle
+                                    font.weight: Font.DemiBold
+                                    Layout.alignment: Qt.AlignHCenter } } } } }
+                // Cabecalho ordenavel
+                RowLayout { Layout.fillWidth: true; spacing: 12
+                    Layout.leftMargin: 12; Layout.rightMargin: 12
+                    Repeater { model: [
+                        { key: "name", label: I18n.tr("Nome"), w: 0 },
+                        { key: "cpu", label: "CPU", w: 90 },
+                        { key: "mem", label: I18n.tr("Memória"), w: 110 },
+                        { key: "pid", label: "PID", w: 70 } ]
+                        Item { required property var modelData
+                            Layout.fillWidth: modelData.w === 0
+                            Layout.preferredWidth: modelData.w; height: 24
+                            Label { text: modelData.label
+                                + (root.sortKey === modelData.key
+                                    ? (root.sortDesc ? " ▾" : " ▴") : "")
+                                font.pixelSize: Design.textCaption
+                                font.weight: Font.DemiBold
+                                color: Design.muted }
+                            MouseArea { anchors.fill: parent
+                                enabled: modelData.key !== "pid"
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.sortKey === modelData.key)
+                                        root.sortDesc = !root.sortDesc
+                                    else { root.sortKey = modelData.key
+                                        root.sortDesc = modelData.key !== "name" }
+                                } } } } }
+                ListView {
+                    id: list
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    clip: true; model: root.rows; spacing: 2
+                    section.property: "app"
+                    section.delegate: Label {
+                        required property bool section
+                        text: section ? I18n.tr("Aplicativos")
+                                      : I18n.tr("Processos em segundo plano")
+                        font.pixelSize: Design.textCaption
+                        font.weight: Font.DemiBold; color: Design.muted
+                        topPadding: 10; bottomPadding: 4; leftPadding: 12 }
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: list.width; height: 44
+                        radius: Design.radiusMd
+                        color: root.selected
+                            && root.selected.pid === modelData.pid
+                            ? Design.activeBg
+                            : rowHover.hovered ? Design.surface2
+                                               : "transparent"
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast
+                            easing.type: Motion.easeOut } }
+                        HoverHandler { id: rowHover }
+                        RowLayout { anchors.fill: parent; spacing: 12
+                            anchors.leftMargin: 12; anchors.rightMargin: 12
+                            Image { Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                sourceSize.width: 24; sourceSize.height: 24
+                                visible: modelData.icon !== ""
+                                source: modelData.icon !== ""
+                                    ? Quickshell.iconPath(modelData.icon,
+                                        "application-x-executable") : "" }
+                            Icon { visible: modelData.icon === ""
+                                glyph: modelData.app ? "\uf2d0" : "\uf013"
+                                color: Design.muted; font.pixelSize: 14
+                                Layout.preferredWidth: 24
+                                horizontalAlignment: Text.AlignHCenter }
+                            ColumnLayout { Layout.fillWidth: true; spacing: 0
+                                Label { text: modelData.label
+                                    + (modelData.protected
+                                        ? "  ·  " + I18n.tr("crítico") : "")
+                                    font.pixelSize: Design.textBody
+                                    font.weight: modelData.app
+                                        ? Font.DemiBold : Font.Normal
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true }
+                                Label { visible: modelData.title !== ""
+                                        || modelData.cmd !== ""
+                                    text: modelData.title !== ""
+                                        ? modelData.title : modelData.cmd
+                                    font.pixelSize: Design.textCaption
+                                    color: Design.muted
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true } }
+                            Label { Layout.preferredWidth: 90
+                                text: modelData.cpu.toFixed(1)
+                                    .replace(".", ",") + "%"
+                                font.pixelSize: Design.textBody }
+                            Label { Layout.preferredWidth: 110
+                                text: root.fmtMem(modelData.rss)
+                                font.pixelSize: Design.textBody }
+                            Label { Layout.preferredWidth: 70
+                                text: modelData.pid
+                                font.pixelSize: Design.textBody
+                                color: Design.muted } }
+                        MouseArea { anchors.fill: parent
+                            onClicked: root.selected = modelData } }
+                }
+                Label { visible: root.notice !== ""; text: root.notice
+                    color: Design.danger; font.pixelSize: Design.textSmall }
+                RowLayout { Layout.fillWidth: true; spacing: 10
+                    Repeater { model: [
+                        { id: "kill", label: I18n.tr("Finalizar tarefa"),
+                          danger: true },
+                        { id: "restart", label: I18n.tr("Reiniciar aplicativo"),
+                          danger: false },
+                        { id: "folder",
+                          label: I18n.tr("Abrir local do executável"),
+                          danger: false } ]
+                        Rectangle { required property var modelData
+                            readonly property bool usable: root.selected
+                                && (modelData.id === "kill"
+                                    || (modelData.id === "restart"
+                                        && root.selected.entry)
+                                    || (modelData.id === "folder"
+                                        && root.selected.exe !== ""))
+                            height: 42; radius: Design.radiusMd
+                            width: btnLabel.implicitWidth + 32
+                            opacity: usable ? 1 : 0.4
+                            color: modelData.danger ? Design.danger
+                                : Design.surface2
+                            Label { id: btnLabel; anchors.centerIn: parent
+                                text: modelData.label
+                                font.pixelSize: Design.textBody
+                                font.weight: Font.DemiBold
+                                color: modelData.danger
+                                    ? Theme.background : Design.ink }
+                            MouseArea { anchors.fill: parent
+                                enabled: parent.usable
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (modelData.id === "kill")
+                                        root.askKill(root.selected, false, false)
+                                    else if (modelData.id === "restart")
+                                        root.askKill(root.selected, false, true)
+                                    else Quickshell.execDetached(
+                                        ["xdg-open", root.selected.exe
+                                            .split("/").slice(0, -1).join("/")
+                                            || "/"])
+                                } } } }
+                    Item { Layout.fillWidth: true }
+                    Label { text: root.rows.length + " "
+                            + I18n.tr("processos")
+                        color: Design.muted
+                        font.pixelSize: Design.textCaption } }
+            }
+
+            // Confirmacao: sempre antes de matar; critico avisa o estrago
+            Rectangle {
+                anchors.fill: parent; radius: Config.panelRadius
+                color: Theme.scrim; visible: root.pendingKill !== null
+                MouseArea { anchors.fill: parent
+                    onClicked: root.pendingKill = null }
+                Rectangle { width: 440; height: confirmCol.implicitHeight + 40
+                    anchors.centerIn: parent; radius: Design.radiusLg
+                    color: Theme.panelColor
+                    border.width: 1; border.color: Design.hairline
+                    MouseArea { anchors.fill: parent }
+                    ColumnLayout { id: confirmCol
+                        anchors.fill: parent; anchors.margins: 20; spacing: 12
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            font.pixelSize: Design.textTitle
+                            font.weight: Font.DemiBold
+                            text: root.pendingKill
+                                ? (root.pendingKill.force
+                                    ? I18n.tr("Forçar o encerramento de")
+                                    : I18n.tr("Finalizar"))
+                                  + " " + root.pendingKill.proc.label
+                                  + " (PID " + root.pendingKill.proc.pid + ")?"
+                                : "" }
+                        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            font.pixelSize: Design.textSmall
+                            color: Design.muted
+                            text: root.pendingKill
+                                && root.pendingKill.proc.protected
+                                ? I18n.tr("Processo crítico: encerrar pode derrubar a sessão, o áudio ou a própria Sirius.")
+                                : root.pendingKill && root.pendingKill.force
+                                ? I18n.tr("O processo ignorou o pedido de encerramento. Forçar pode perder dados não salvos.")
+                                : I18n.tr("Trabalho não salvo neste processo pode ser perdido.") }
+                        RowLayout { Layout.fillWidth: true; spacing: 10
+                            Item { Layout.fillWidth: true }
+                            Rectangle { height: 40; radius: Design.radiusMd
+                                width: cancelLabel.implicitWidth + 28
+                                color: Design.surface2
+                                Label { id: cancelLabel
+                                    anchors.centerIn: parent
+                                    text: I18n.tr("Cancelar")
+                                    font.pixelSize: Design.textBody }
+                                MouseArea { anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.pendingKill = null } }
+                            Rectangle { height: 40; radius: Design.radiusMd
+                                width: okLabel.implicitWidth + 28
+                                color: Design.danger
+                                Label { id: okLabel
+                                    anchors.centerIn: parent
+                                    text: root.pendingKill
+                                        && root.pendingKill.force
+                                        ? I18n.tr("Forçar encerramento")
+                                        : I18n.tr("Finalizar tarefa")
+                                    font.pixelSize: Design.textBody
+                                    font.weight: Font.DemiBold
+                                    color: Theme.background }
+                                MouseArea { anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.confirmKill() } } } } }
+            }
+        }
+    }
+}

@@ -435,7 +435,7 @@ Singleton {
         panel: "SUPER+SHIFT+SPACE", notifications: "SUPER+SHIFT+N",
         settings: "SUPER+SHIFT+X", lock: "SUPER+L",
         caffeine: "SUPER+SHIFT+C", dock: "SUPER+SHIFT+D",
-        analyzer: "SUPER+SHIFT+A" })
+        analyzer: "SUPER+SHIFT+A", tasks: "CTRL+SHIFT+ESCAPE" })
     property var keybindOverrides: ({})
     function setKeybind(id, combo) {
         const next = {}; for (const k in keybinds) next[k] = keybinds[k]
