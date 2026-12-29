@@ -397,15 +397,17 @@ Item {
         Flow { Layout.fillWidth: true; spacing: 8
             Repeater { model: parent.parent.model
                 Rectangle { required property var modelData
+                    readonly property bool selected: parent.parent.current === modelData.id
                     width: chipLabel.implicitWidth + 24; height: 32; radius: 16
-                    color: parent.parent.current === modelData.id
-                        ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                        : Design.veil(0.06)
+                    color: selected ? Theme.primary
+                        : chipHover.hovered ? Design.veil(0.12) : Design.veil(0.06)
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                     scale: chipMa.pressed ? Motion.pressScale : chipHover.hovered ? Motion.hoverScale : 1
                     Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                     HoverHandler { id: chipHover }
-                    Label { id: chipLabel; anchors.centerIn: parent; text: modelData.name; font.pixelSize: 12 }
+                    Label { id: chipLabel; anchors.centerIn: parent; text: modelData.name; font.pixelSize: 12
+                        font.weight: parent.selected ? Font.Bold : Font.Normal
+                        color: parent.selected ? Theme.onPrimaryColor : Design.ink }
                     MouseArea { id: chipMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                         onClicked: parent.parent.parent.selected(modelData.id) } } } }
     }
@@ -562,14 +564,27 @@ Item {
                             font.pixelSize: 12; color: Theme.textVariant }
                         GridLayout { columns: 4; columnSpacing: 8; rowSpacing: 8; Layout.fillWidth: true
                             Repeater { model: root.wallpapers
-                                Image { required property string modelData
+                                Rectangle { required property string modelData
+                                    readonly property bool selected: Wallpaper.current === modelData
                                     Layout.fillWidth: true; Layout.preferredHeight: 62
-                                    fillMode: Image.PreserveAspectCrop; asynchronous: true
-                                    sourceSize.width: 360
-                                    source: "file://" + modelData
-                                    Rectangle { anchors.fill: parent; color: "transparent"; radius: 8
-                                        border.width: Wallpaper.current === modelData ? 3 : 0
-                                        border.color: Theme.primary }
+                                    radius: 10; clip: true; color: Design.inset
+                                    scale: wpMa.pressed ? Motion.pressScale
+                                        : wpMa.containsMouse ? Motion.hoverScale : 1
+                                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                    Image { anchors.fill: parent
+                                        fillMode: Image.PreserveAspectCrop; asynchronous: true
+                                        sourceSize.width: 360
+                                        source: "file://" + parent.modelData }
+                                    Rectangle { anchors.fill: parent; color: "transparent"; radius: 10
+                                        border.width: parent.selected ? 2 : 0
+                                        border.color: Design.ink }
+                                    Rectangle { visible: parent.selected
+                                        anchors.top: parent.top; anchors.right: parent.right
+                                        anchors.margins: 5; width: 20; height: 20; radius: 10
+                                        color: Theme.primary
+                                        Label { anchors.centerIn: parent; text: "\u2713"
+                                            font.pixelSize: 11; font.bold: true
+                                            color: Theme.onPrimaryColor } }
                                     Rectangle { visible: subLabel.text !== ""
                                         anchors.left: parent.left; anchors.bottom: parent.bottom
                                         anchors.margins: 4; radius: 6; color: Qt.rgba(0,0,0,0.55)
@@ -578,8 +593,9 @@ Item {
                                             text: { const rel = modelData.slice(Config.wallpaperDir.length + 1)
                                                 const i = rel.lastIndexOf("/")
                                                 return i > 0 ? rel.slice(0, i) : "" } } }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                                        onClicked: { Config.set("wallpaper", modelData); Wallpaper.set(modelData) } } } } }
+                                    MouseArea { id: wpMa; anchors.fill: parent; hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor; preventStealing: true
+                                        onClicked: { Config.set("wallpaper", parent.modelData); Wallpaper.set(parent.modelData) } } } } }
                     }
                     Card { visible: Config.themeSource === "preset"
                         Label { text: I18n.tr("Temas pré-programados"); font.pixelSize: 13; font.weight: Font.Medium }

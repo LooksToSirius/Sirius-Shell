@@ -13,7 +13,8 @@ Rectangle {
     // Estilo da barra: capsulas tem fundo proprio; nos outros estilos o
     // item e um segmento plano sobre a faixa/ilhas (so hover/press veu).
     property bool island: false // ilha central (analisador) tem fundo proprio
-    readonly property bool flat: Config.barStyle !== "capsulas" && !island
+    property bool grouped: false // segmento dentro de uma ilha da barra direita
+    readonly property bool flat: grouped || (Config.barStyle !== "capsulas" && !island)
     radius: Math.min(Config.barOpt("radius"), height / 2)
     Behavior on radius { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
     color: flat ? "transparent" : island ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g, Theme.capsuleColor.b, Config.barOpt("opacity")) : Theme.capsuleColor

@@ -176,13 +176,15 @@ PanelWindow {
     readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
     function applyWidgetOrder() {
         const order = Config.widgetOrder
-        const kids = []
-        for (let i = 0; i < rightRow.children.length; i++) kids.push(rightRow.children[i])
-        kids.sort((a, b) => {
-            const ia = order.indexOf(a.objectName); const ib = order.indexOf(b.objectName)
-            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
-        })
-        rightRow.children = kids
+        for (const row of [mediaRow, statusRow, clockRow]) {
+            const kids = []
+            for (let i = 0; i < row.children.length; i++) kids.push(row.children[i])
+            kids.sort((a, b) => {
+                const ia = order.indexOf(a.objectName); const ib = order.indexOf(b.objectName)
+                return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+            })
+            row.children = kids
+        }
     }
     Connections { target: Config; function onWidgetOrderChanged() { root.applyWidgetOrder() } }
     Component.onCompleted: applyWidgetOrder()
@@ -294,73 +296,115 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 text: I18n.tr("analisador"); color: Design.faint; font.family: Config.fontFamily; font.pixelSize: 12 }
         }
+        // Barra direita em 3 ilhas: midia | status | relogio/energia.
+        // Segmentos planos dentro da ilha; nos estilos de faixa as
+        // ilhas somem e os segmentos ficam sobre a faixa.
         Row {
             id: rightRow
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
-            Capsule { objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
-                onClicked: mouse => root.act("media", mouse, this)
-                Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
-                    color: Theme.primary; font.pixelSize: 12 }
-                Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: 12
-                    width: Math.min(implicitWidth, 120); elide: Text.ElideRight } }
-            Capsule { objectName: "tray"; visible: Config.widgetVisible("tray") && SystemTray.items.values.length > 0
-                Row { spacing: 6
-                    Repeater { model: SystemTray.items
-                        Image { required property var modelData
-                            width: 16; height: 16
-                            source: modelData.icon; fillMode: Image.PreserveAspectFit
-                            opacity: 0; scale: Motion.exitScale
-                            Component.onCompleted: { opacity = 1; scale = 1 }
-                            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                            Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-                            MouseArea { anchors.fill: parent
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onClicked: mouse => mouse.button === Qt.RightButton
-                                    ? modelData.secondaryActivate() : modelData.activate() } } } } }
-            Capsule { objectName: "privacy"; visible: Config.widgetVisible("privacy")
-                onClicked: mouse => root.act("privacy", mouse, this)
-                Icon { glyph: "\uf06e"; color: Design.muted } }
-            Capsule { objectName: "network"; visible: Config.widgetVisible("network")
-                onClicked: mouse => root.act("network", mouse, this)
-                Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } }
-            Capsule { objectName: "audio"; visible: Config.widgetVisible("audio")
-                onClicked: mouse => root.act("audio", mouse, this)
-                onWheel: wheel => { if (root.sink && root.sink.audio)
-                    root.sink.audio.volume = Math.max(0, Math.min(1,
-                        root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
-                Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } }
-            Capsule { objectName: "clipboard"; visible: Config.widgetVisible("clipboard")
-                onClicked: mouse => root.act("clipboard", mouse, this)
-                Icon { glyph: "\uf0ea" } }
-            Capsule { objectName: "battery"; visible: Config.widgetVisible("battery")
-                onClicked: mouse => root.act("battery", mouse, this)
-                Icon { glyph: "\uf240"; font.pixelSize: 12 }
-                Label { font.pixelSize: 11; font.bold: true
-                    text: root.batteryDevice
-                        ? Math.round(root.batteryDevice.percentage * 100) + "%"
-                        : root.batteryInfo } }
-            Capsule { objectName: "notifications"; visible: Config.widgetVisible("notifications")
-                onClicked: mouse => root.act("notifications", mouse, this)
-                Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
-                    color: notifications.history.length > 0 ? Theme.primary : Design.ink } }
-            Capsule { objectName: "moon"; visible: Config.widgetVisible("moon")
-                onClicked: mouse => root.act("moon", mouse, this)
-                Text { text: "☾"; color: Theme.primary; font.family: Config.fontFamily
-                    font.pixelSize: 14 } }
-            Capsule { objectName: "clock"; visible: Config.widgetVisible("clock")
-                onClicked: mouse => root.act("clock", mouse, this)
-                Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13; font.weight: Font.Medium
-                    text: Config.barStyle === "macos"
-                        ? I18n.dateString(clock.date, "ddd d MMM") + "  " + Qt.formatTime(clock.date, "HH:mm")
-                        : Qt.formatTime(clock.date, "HH:mm")
-                    SystemClock { id: clock; precision: SystemClock.Minutes } } }
-            Capsule { objectName: "caffeine"; visible: Config.widgetVisible("caffeine")
-                onClicked: mouse => root.act("caffeine", mouse, this)
-                Icon { glyph: "\uf0f4"
-                    color: Caffeine.active ? Theme.primary : Design.faint } }
-            Capsule { objectName: "session"; visible: Config.widgetVisible("session")
-                onClicked: mouse => root.act("session", mouse, this)
-                Icon { glyph: "\uf011" } }
+            Rectangle {
+                id: mediaIsland
+                visible: mediaCap.visible
+                height: Config.barCapsuleHeight()
+                width: mediaRow.implicitWidth + (Config.barStyle === "capsulas" ? 8 : 0)
+                radius: height / 2
+                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
+                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                Row { id: mediaRow; anchors.centerIn: parent
+                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
+                    Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
+                        onClicked: mouse => root.act("media", mouse, this)
+                        Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+                            color: Theme.primary; font.pixelSize: 12 }
+                        Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: 12
+                            width: Math.min(implicitWidth, 120); elide: Text.ElideRight } }
+                }
+            }
+            Rectangle {
+                id: statusIsland
+                visible: trayCap.visible || privacyCap.visible || networkCap.visible || audioCap.visible || clipboardCap.visible || batteryCap.visible || notifCap.visible
+                height: Config.barCapsuleHeight()
+                width: statusRow.implicitWidth + (Config.barStyle === "capsulas" ? 8 : 0)
+                radius: height / 2
+                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
+                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                Row { id: statusRow; anchors.centerIn: parent
+                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
+                    Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && SystemTray.items.values.length > 0
+                        Row { spacing: 6
+                            Repeater { model: SystemTray.items
+                                Image { required property var modelData
+                                    visible: !(root.player !== null && Config.widgetVisible("media")
+                                        && ((modelData.id || "") + (modelData.title || ""))
+                                            .toLowerCase().includes("spotify"))
+                                    width: 16; height: 16
+                                    source: modelData.icon; fillMode: Image.PreserveAspectFit
+                                    opacity: 0; scale: Motion.exitScale
+                                    Component.onCompleted: { opacity = 1; scale = 1 }
+                                    Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+                                    MouseArea { anchors.fill: parent
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        onClicked: mouse => mouse.button === Qt.RightButton
+                                            ? modelData.secondaryActivate() : modelData.activate() } } } } }
+                    Capsule { id: privacyCap; grouped: true; hPad: 10; objectName: "privacy"; visible: Config.widgetVisible("privacy")
+                        onClicked: mouse => root.act("privacy", mouse, this)
+                        Icon { glyph: "\uf06e"; color: Design.muted } }
+                    Capsule { id: networkCap; grouped: true; hPad: 10; objectName: "network"; visible: Config.widgetVisible("network")
+                        onClicked: mouse => root.act("network", mouse, this)
+                        Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } }
+                    Capsule { id: audioCap; grouped: true; hPad: 10; objectName: "audio"; visible: Config.widgetVisible("audio")
+                        onClicked: mouse => root.act("audio", mouse, this)
+                        onWheel: wheel => { if (root.sink && root.sink.audio)
+                            root.sink.audio.volume = Math.max(0, Math.min(1,
+                                root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
+                        Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } }
+                    Capsule { id: clipboardCap; grouped: true; hPad: 10; objectName: "clipboard"; visible: Config.widgetVisible("clipboard")
+                        onClicked: mouse => root.act("clipboard", mouse, this)
+                        Icon { glyph: "\uf0ea" } }
+                    Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"; visible: Config.widgetVisible("battery")
+                        onClicked: mouse => root.act("battery", mouse, this)
+                        Icon { glyph: "\uf11b"; font.pixelSize: 12 }
+                        Label { font.pixelSize: 11; font.bold: true
+                            text: root.batteryDevice
+                                ? Math.round(root.batteryDevice.percentage * 100) + "%"
+                                : root.batteryInfo } }
+                    Capsule { id: notifCap; grouped: true; hPad: 10; objectName: "notifications"; visible: Config.widgetVisible("notifications")
+                        onClicked: mouse => root.act("notifications", mouse, this)
+                        Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
+                            color: notifications.history.length > 0 ? Theme.primary : Design.ink } }
+                }
+            }
+            Rectangle {
+                id: clockIsland
+                visible: moonCap.visible || clockCap.visible || caffeineCap.visible || sessionCap.visible
+                height: Config.barCapsuleHeight()
+                width: clockRow.implicitWidth + (Config.barStyle === "capsulas" ? 8 : 0)
+                radius: height / 2
+                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
+                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                Row { id: clockRow; anchors.centerIn: parent
+                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
+                    Capsule { id: moonCap; grouped: true; hPad: 10; objectName: "moon"; visible: Config.widgetVisible("moon")
+                        onClicked: mouse => root.act("moon", mouse, this)
+                        Text { text: "☾"; color: Theme.primary; font.family: Config.fontFamily
+                            font.pixelSize: 14 } }
+                    Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
+                        onClicked: mouse => root.act("clock", mouse, this)
+                        Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13; font.weight: Font.Medium
+                            text: Config.barStyle === "macos"
+                                ? I18n.dateString(clock.date, "ddd d MMM") + "  " + Qt.formatTime(clock.date, "HH:mm")
+                                : Qt.formatTime(clock.date, "HH:mm")
+                            SystemClock { id: clock; precision: SystemClock.Minutes } } }
+                    Capsule { id: caffeineCap; grouped: true; hPad: 10; objectName: "caffeine"; visible: Config.widgetVisible("caffeine")
+                        onClicked: mouse => root.act("caffeine", mouse, this)
+                        Icon { glyph: "\uf0f4"
+                            color: Caffeine.active ? Theme.primary : Design.faint } }
+                    Capsule { id: sessionCap; grouped: true; hPad: 10; objectName: "session"; visible: Config.widgetVisible("session")
+                        onClicked: mouse => root.act("session", mouse, this)
+                        Icon { glyph: "\uf011" } }
+                }
+            }
         }
     }
 }

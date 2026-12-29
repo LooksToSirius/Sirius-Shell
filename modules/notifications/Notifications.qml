@@ -130,7 +130,9 @@ Item {
     PanelWindow {
         anchors.top: true; anchors.right: true
         margins.top: 64; margins.right: 10
-        implicitWidth: 400; implicitHeight: 520
+        implicitWidth: 400
+        implicitHeight: root.history.length === 0 && Config.notificationsEnabled ? 320 : 520
+        Behavior on implicitHeight { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
         visible: root.centerOpen || panel.opacity > 0.01
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
@@ -162,21 +164,52 @@ Item {
                 easing.overshoot: root.centerOpen ? Motion.overshoot : 0 } }
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: Design.panelPad; spacing: 12
-                RowLayout { Layout.rightMargin: 42
+                RowLayout { Layout.rightMargin: 42; spacing: 8
                     Label { text: I18n.tr("Notificações"); font.pixelSize: 16; font.bold: true; color: Design.ink }
+                    Rectangle { visible: root.history.length > 0
+                        width: countLabel.implicitWidth + 16; height: 22; radius: 11
+                        color: Design.activeBg
+                        Label { id: countLabel; anchors.centerIn: parent
+                            text: root.history.length; font.pixelSize: 11; font.bold: true
+                            color: Theme.primary } }
                     Item { Layout.fillWidth: true }
-                    Label { text: Config.dnd ? I18n.tr("não perturbe: ligado") : I18n.tr("não perturbe: desligado")
-                        color: Theme.primary; font.pixelSize: 12
-                        MouseArea { anchors.fill: parent; onClicked: Config.set("dnd", !Config.dnd) } }
+                    Rectangle { width: dndRow.implicitWidth + 24; height: 30; radius: 15
+                        color: Config.dnd ? Design.activeBgStrong : Design.surface2
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: dndMa.pressed ? Motion.pressScale : dndMa.containsMouse ? Motion.hoverScale : 1
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Row { id: dndRow; anchors.centerIn: parent; spacing: 6
+                            Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"; font.pixelSize: 11
+                                color: Config.dnd ? Theme.primary : Design.muted
+                                anchors.verticalCenter: parent.verticalCenter }
+                            Label { text: I18n.tr("Não perturbe"); font.pixelSize: 12
+                                color: Config.dnd ? Theme.primary : Design.muted
+                                font.weight: Config.dnd ? Font.Medium : Font.Normal
+                                anchors.verticalCenter: parent.verticalCenter } }
+                        MouseArea { id: dndMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Config.set("dnd", !Config.dnd) } }
                 }
                 Label {
                     visible: !Config.notificationsEnabled
                     text: I18n.tr("Servidor da Sirius desligado (notificationsEnabled: false) pra não conflitar com o Noctalia. Ligue no settings.json quando ela substituir.")
                     color: Design.muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 }
-                Label {
-                    visible: root.history.length === 0
-                    text: I18n.tr("Nenhuma notificação."); color: Design.muted; font.pixelSize: 13
+                ColumnLayout {
+                    visible: root.history.length === 0 && Config.notificationsEnabled
+                    Layout.fillWidth: true; Layout.fillHeight: true; spacing: 8
+                    Item { Layout.fillHeight: true }
+                    Rectangle { Layout.alignment: Qt.AlignHCenter
+                        width: 72; height: 72; radius: 36; color: Design.surface1
+                        Icon { anchors.centerIn: parent; glyph: "\uf0f3"
+                            font.pixelSize: 26; color: Design.faint } }
+                    Label { Layout.alignment: Qt.AlignHCenter
+                        text: I18n.tr("Tudo limpo por aqui")
+                        font.pixelSize: 15; font.weight: Font.Medium; color: Design.ink }
+                    Label { Layout.alignment: Qt.AlignHCenter
+                        text: I18n.tr("Novas notificações aparecem aqui.")
+                        font.pixelSize: 12; color: Design.muted }
+                    Item { Layout.fillHeight: true }
                 }
                 ListView {
                     Layout.fillWidth: true; Layout.fillHeight: true
@@ -243,8 +276,19 @@ Item {
                         }
                     }
                 }
-                Label { text: I18n.tr("Limpar tudo"); color: Theme.primary; font.pixelSize: 12
-                    MouseArea { anchors.fill: parent; onClicked: root.history = [] } }
+                RowLayout { visible: root.history.length > 0; Layout.fillWidth: true
+                    Item { Layout.fillWidth: true }
+                    Rectangle { width: clearLabel.implicitWidth + 28; height: 34; radius: 17
+                        color: clearMa.containsMouse ? Design.activeBgStrong : Design.activeBg
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: clearMa.pressed ? Motion.pressScale : clearMa.containsMouse ? Motion.hoverScale : 1
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Label { id: clearLabel; anchors.centerIn: parent
+                            text: I18n.tr("Limpar tudo"); color: Theme.primary
+                            font.pixelSize: 12; font.weight: Font.Medium }
+                        MouseArea { id: clearMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.history = [] } } }
             }
         }
     }

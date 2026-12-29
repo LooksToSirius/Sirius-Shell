@@ -14,7 +14,7 @@ PanelWindow {
     visible: open || panel.opacity > 0.01
     anchors.top: true; anchors.right: true
     margins.top: 64; margins.right: 10
-    implicitWidth: 240; implicitHeight: 300
+    implicitWidth: 264; implicitHeight: 392
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:powermenu" : "siriusnoblur:" + "sirius:powermenu".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -25,8 +25,12 @@ PanelWindow {
     component Entry: Rectangle {
         property string glyph: ""; property string title: ""; property var cmd: []
         property int entryIndex: 0
-        Layout.fillWidth: true; height: Design.rowH; radius: Design.radiusMd
-        color: hover.containsMouse ? Design.hoverBg : "transparent"
+        property bool danger: false
+        Layout.fillWidth: true; height: 52; radius: Design.radiusMd
+        color: hover.containsMouse
+            ? (danger ? Qt.rgba(Design.danger.r, Design.danger.g, Design.danger.b, 0.14)
+                      : Design.hoverBg)
+            : "transparent"
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         opacity: root.open ? 1 : 0
         scale: hover.pressed ? Motion.rowPressScale : 1
@@ -38,9 +42,19 @@ PanelWindow {
             PauseAnimation { duration: root.open ? entryIndex * Motion.stagger : 0 }
             NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-        Row { anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 12
-            Icon { glyph: parent.parent.glyph }
-            Label { text: parent.parent.title; font.pixelSize: 13 } }
+        Row { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 12
+            Rectangle { width: 36; height: 36; radius: 18
+                anchors.verticalCenter: parent.verticalCenter
+                color: parent.parent.danger
+                    ? Qt.rgba(Design.danger.r, Design.danger.g, Design.danger.b, 0.16)
+                    : Design.surface2
+                Icon { anchors.centerIn: parent; glyph: parent.parent.parent.glyph
+                    font.pixelSize: 15
+                    color: parent.parent.parent.danger ? Design.danger : Design.ink } }
+            Label { anchors.verticalCenter: parent.verticalCenter
+                text: parent.parent.title; font.pixelSize: 13
+                font.weight: parent.parent.danger ? Font.Medium : Font.Normal
+                color: parent.parent.danger ? Design.danger : Design.ink } }
         MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true
             onClicked: { root.open = false; Quickshell.execDetached(parent.cmd) } }
     }
@@ -57,12 +71,17 @@ PanelWindow {
         CloseButton { onTapped: root.open = false }
         
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: 14; anchors.rightMargin: 54; spacing: 6
+            anchors.fill: parent; anchors.margins: 14; spacing: 4
+            Label { text: I18n.tr("Sessão"); font.pixelSize: 15; font.bold: true
+                color: Design.ink; Layout.bottomMargin: 6; Layout.rightMargin: 42 }
             Entry { glyph: "\uf023"; entryIndex: 0; title: I18n.tr("Bloquear"); cmd: ["qs", "-c", "sirius-shell", "ipc", "call", "sirius-lock", "lock"] }
             Entry { glyph: "\uf186"; entryIndex: 1; title: I18n.tr("Suspender"); cmd: ["systemctl", "suspend"] }
-            Entry { glyph: "\uf08b"; entryIndex: 2; title: I18n.tr("Sair"); cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] }
-            Entry { glyph: "\uf021"; entryIndex: 3; title: I18n.tr("Reiniciar"); cmd: ["systemctl", "reboot"] }
-            Entry { glyph: "\uf011"; entryIndex: 4; title: I18n.tr("Desligar"); cmd: ["systemctl", "poweroff"] }
+            Rectangle { Layout.fillWidth: true; height: 1; color: Design.hairline
+                Layout.topMargin: 6; Layout.bottomMargin: 6
+                Layout.leftMargin: 12; Layout.rightMargin: 12 }
+            Entry { glyph: "\uf08b"; entryIndex: 2; danger: true; title: I18n.tr("Sair"); cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] }
+            Entry { glyph: "\uf021"; entryIndex: 3; danger: true; title: I18n.tr("Reiniciar"); cmd: ["systemctl", "reboot"] }
+            Entry { glyph: "\uf011"; entryIndex: 4; danger: true; title: I18n.tr("Desligar"); cmd: ["systemctl", "poweroff"] }
         }
     }
 }
