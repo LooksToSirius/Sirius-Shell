@@ -165,7 +165,7 @@ Singleton {
         "pier":    {iconSize:48,magnification:0.22,spacing:10,opacity:0.82,blur:true,radius:22,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true,lift:true},
         "prisma":  {iconSize:46,magnification:0.55,spacing:8,opacity:0.42,blur:true,radius:26,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true,rim:true},
         "veu":     {iconSize:50,magnification:0.68,spacing:6,opacity:0.42,blur:true,radius:20,position:"bottom",autohide:"intellihide",autohideDelay:550,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,pill:true},
-        "vidro":   {iconSize:34,magnification:0.45,spacing:4,opacity:0.28,blur:true,radius:18,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
+        "vidro":   {iconSize:44,magnification:0.45,spacing:4,opacity:0.28,blur:true,radius:18,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
         "sintonia":{iconSize:42,magnification:0.25,spacing:8,opacity:0.85,blur:true,radius:20,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,vu:true}
     })
 
