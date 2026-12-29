@@ -115,20 +115,22 @@ Singleton {
     property var pinned: []
     // Estilos de dock: cada estilo guarda as proprias opcoes em
     // dockStyleSettings[estilo]; dockOpt mescla com os padroes do estilo.
-    property string dockStyle: "orbita"
+    property string dockStyle: "capsula"
     property var dockStyleSettings: ({})
     // Nomes proprios, descritivos do comportamento (nada de outro
     // sistema): orbita=magnifica no vidro fixo, trilho=vertical de
     // altura total, tarefas=barra completa, prateleira=colada na
     // base empurrando vizinhos, nuvem=sem fundo, lista=rotulos largos.
     readonly property var dockStyles: [
-        {id:"orbita",name:I18n.tr("Órbita")},{id:"trilho",name:I18n.tr("Trilho")},
-        {id:"tarefas",name:I18n.tr("Barra de tarefas")},{id:"prateleira",name:I18n.tr("Prateleira")},
-        {id:"nuvem",name:I18n.tr("Nuvem")},{id:"lista",name:I18n.tr("Lista")}]
+        {id:"capsula",name:I18n.tr("Cápsula")},{id:"ilha",name:I18n.tr("Ilha")},
+        {id:"trilho",name:I18n.tr("Trilho")},{id:"notch",name:I18n.tr("Notch")},
+        {id:"grade",name:I18n.tr("Grade")},{id:"minima",name:I18n.tr("Mínima")}]
     readonly property var dockStyleMigration: ({
-        "mac":"orbita","minimalista":"orbita","esquerda":"trilho",
-        "direita":"trilho","windows":"tarefas","pilula":"prateleira",
-        "transparente":"nuvem","rotulos":"lista" })
+        "mac":"capsula","minimalista":"capsula","orbita":"capsula",
+        "prateleira":"capsula","esquerda":"trilho","direita":"trilho",
+        "windows":"ilha","tarefas":"ilha","pilula":"capsula",
+        "transparente":"minima","nuvem":"minima","rotulos":"grade",
+        "lista":"grade" })
     function migrateDockStyle() {
         const map = dockStyleMigration
         if (map[dockStyle]) set("dockStyle", map[dockStyle])
@@ -141,23 +143,24 @@ Singleton {
         if (changed) set("dockStyleSettings", all)
     }
     readonly property var dockStyleDefaults: ({
-        "orbita":      {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
-        "trilho":      {iconSize:40,magnification:0,spacing:8,opacity:0.92,blur:true,radius:0,position:"left",autohide:"intellihide",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false},
-        "tarefas":     {iconSize:28,magnification:0,spacing:4,opacity:0.78,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,winStart:true,winSearch:true,winTray:true,winClock:true,winPreview:true,winAlign:"center",winReserve:true,preview:true,trash:false},
-        "prateleira":  {iconSize:44,magnification:0.5,spacing:8,opacity:0.55,blur:true,radius:14,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
-        "nuvem":       {iconSize:46,magnification:0.4,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false},
-        "lista":       {iconSize:30,magnification:0,spacing:6,opacity:0.85,blur:true,radius:12,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false}
+        "capsula": {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
+        "ilha":    {iconSize:42,magnification:0.35,spacing:6,opacity:0.55,blur:true,radius:28,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
+        "trilho":  {iconSize:40,magnification:0,spacing:8,opacity:0.85,blur:true,radius:0,position:"left",autohide:"intellihide",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
+        "notch":   {iconSize:38,magnification:0,spacing:5,opacity:0.9,blur:true,radius:18,position:"bottom",autohide:"intellihide",autohideDelay:450,indicators:true,labels:false,pinned:false,showOpen:true,preview:true,trash:false},
+        "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"autohide",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
+        "minima":  {iconSize:44,magnification:0.35,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false}
     })
+
     function dockOpt(key) {
         const stored = (dockStyleSettings || {})[dockStyle] || {}
         if (stored[key] !== undefined) return stored[key]
         // compat: Orbita herda os valores legados ja configurados
-        if (dockStyle === "orbita") {
+        if (dockStyle === "capsula") {
             if (key === "iconSize") return dockIconSize
             if (key === "magnification") return dockMagnification
             if (key === "position") return dockPosition
         }
-        const d = dockStyleDefaults[dockStyle] || dockStyleDefaults["orbita"]
+        const d = dockStyleDefaults[dockStyle] || dockStyleDefaults["capsula"]
         if (d[key] !== undefined) return d[key]
         // chave de outro estilo (ex.: winStart fora do windows):
         // padrao daquele estilo, nunca undefined pra UI
@@ -172,7 +175,7 @@ Singleton {
         for (const k in prev) cur[k] = prev[k]
         cur[key] = value; all[dockStyle] = cur
         set("dockStyleSettings", all)
-        if (dockStyle === "orbita") { // mantem legado em sincronia
+        if (dockStyle === "capsula") { // mantem legado em sincronia
             if (key === "iconSize") set("dockIconSize", value)
             if (key === "magnification") set("dockMagnification", value)
             if (key === "position") set("dockPosition", value)

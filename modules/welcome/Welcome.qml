@@ -509,7 +509,7 @@ PanelWindow {
                                 model: Config.barStyles
                                 onSelected: id => Config.setBarStyle(id) }
                             Explain { visible: Config.dockEnabled && Config.dockStyle === "tarefas"
-                                text: I18n.tr("Com a Barra de tarefas, a barra de cima sai e tudo integra na barra de baixo.") } }
+                                text: I18n.tr("A Ilha mistura apps com relógio e Moon; o Notch só aparece quando chamado.") } }
                         SiriusCard {
                             SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                                 sub: I18n.tr("Espectro no centro da barra, com LUFS e true peak reais (EBU R128). Clique nele abre a aba de mídia.")
@@ -520,7 +520,7 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Na Barra de tarefas ela vira a barra completa e a de cima desaparece; nos outros estilos, convive com a barra.") }
+                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Cápsula magnifica, Ilha tem widgets, Trilho é vertical, Notch se esconde, Grade abre em duas fileiras e Mínima é só ícones.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")

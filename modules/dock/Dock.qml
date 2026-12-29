@@ -16,27 +16,31 @@ import "../../services"
 PanelWindow {
     id: root
     visible: Config.dockEnabled
-    readonly property string style: Config.dockStyle || "orbita"
+    readonly property string style: Config.dockStyle || "capsula"
     readonly property string pos: Config.dockOpt("position")
     readonly property bool vertical: pos === "left" || pos === "right"
-    readonly property bool fullBar: style === "tarefas"
+    readonly property bool fullBar: false
     // Estilo Barra de tarefas: taskbar largura total estilo Barra de tarefas (Iniciar,
     // busca, apps centralizados, bandeja + relogio a direita, previa
     // ao vivo no hover, menu de contexto no botao direito).
-    readonly property bool tarefasMode: style === "tarefas"
+    readonly property bool tarefasMode: false
     // Cada estilo tem comportamento proprio:
     // orbita=vidro fixo, icone magnifica dentro do slot, lixeira;
     // trilho=vertical altura total, grade de apps no rodape;
     // tarefas=barra completa com inicio/busca/bandeja/relogio;
     // prateleira=colada na base, zoom empurra vizinhos;
     // nuvem=sem fundo, so icones e sombra; lista=botoes com rotulo.
-    readonly property bool orbitaMode: style === "orbita"
-    readonly property bool dashMode: style === "orbita" && false
+    readonly property bool orbitaMode: style === "capsula" || style === "ilha"
+    readonly property bool ilhaMode: style === "ilha"
+    readonly property bool notchMode: style === "notch"
+    readonly property bool gradeMode: style === "grade"
+    readonly property bool minimaMode: style === "minima"
+    readonly property bool dashMode: false
     readonly property bool trilhoMode: style === "trilho"
     readonly property bool painelMode: style === "trilho" && false
-    readonly property bool prateleiraMode: style === "prateleira"
-    readonly property bool nuvemMode: style === "nuvem"
-    readonly property bool listaMode: style === "lista"
+    readonly property bool prateleiraMode: style === "notch"
+    readonly property bool nuvemMode: style === "minima"
+    readonly property bool listaMode: style === "grade"
     readonly property int iconSize: Math.max(24, Math.min(64, Config.dockOpt("iconSize") || 52))
     // Barra de tarefas: icone tem teto proprio. iconSize guardado de outro
     // estilo (ex.: 64 da Órbita) nao pode estourar a taskbar.
@@ -49,11 +53,11 @@ PanelWindow {
     readonly property string autohideMode: Config.dockOpt("autohide")
     readonly property int labelH: showLabels && !listaMode ? 15 : 0
     readonly property int itemW: tarefasMode ? winIconSize + 20
-        : listaMode ? iconSize + 104
+        : listaMode ? iconSize + 34
         : dashMode || trilhoMode || painelMode ? iconSize + 18
         : orbitaMode ? iconSize + 8 : iconSize + 12
     readonly property int itemH: tarefasMode ? winBarH - 8
-        : listaMode ? 48
+        : listaMode ? iconSize + 30
         : dashMode || trilhoMode || painelMode ? iconSize + 18
         : orbitaMode ? iconSize + 24 : iconSize + 16 + labelH
     readonly property int thickness: tarefasMode ? winBarH
@@ -388,13 +392,18 @@ PanelWindow {
             anchors.top: root.trilhoMode && root.vertical
                 ? parent.top : undefined
             anchors.topMargin: root.trilhoMode && root.vertical ? 14 : 0
-            columns: root.vertical ? 1 : 999
-            rows: root.vertical ? 999 : 1
+            columns: root.vertical ? 1 : root.gradeMode ? 6 : 999
+            rows: root.vertical ? 999 : root.gradeMode ? 2 : 1
             columnSpacing: root.spacing
             rowSpacing: root.spacing
 
             // Trilho: botao Kickoff (logo) no inicio do painel
             ExtraBtn { visible: root.painelMode; kind: "logo" }
+            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "moon" }
+            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "clock" }
+            Rectangle { visible: root.ilhaMode && Config.dockOpt("widgets")
+                Layout.preferredWidth: 1; Layout.preferredHeight: root.iconSize
+                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
             Repeater {
                 model: Config.dockOpt("pinned") ? Config.pinned : []
                 DockItem {
@@ -987,7 +996,18 @@ PanelWindow {
         Behavior on mag { SmoothedAnimation {
             velocity: Motion.magVelocity } }
         readonly property string tip: kind === "trash"
-            ? I18n.tr("Lixeira") : I18n.tr("Mostrar aplicativos")
+            ? I18n.tr("Lixeira") : kind === "moon" ? "Moon"
+            : kind === "clock" ? I18n.tr("Calendário")
+            : I18n.tr("Mostrar aplicativos")
+        SystemClock { id: extraClock; precision: SystemClock.Minutes }
+        Text { visible: extra.kind === "moon" || extra.kind === "clock"
+            anchors.centerIn: parent
+            text: extra.kind === "moon" ? "☾"
+                : Qt.formatDateTime(extraClock.date, "HH:mm")
+            color: extra.kind === "moon" ? Theme.primary : Theme.textColor
+            font.family: Config.fontFamily; font.letterSpacing: Design.tracking
+            font.pixelSize: extra.kind === "moon" ? 26 : 15
+            font.weight: Font.DemiBold }
         Rectangle {
             visible: root.dashMode || root.trilhoMode || root.painelMode
             anchors.fill: parent; anchors.margins: 2; radius: 14
@@ -995,7 +1015,7 @@ PanelWindow {
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         }
         Image {
-            visible: extra.kind !== "apps"
+            visible: extra.kind !== "apps" && extra.kind !== "moon" && extra.kind !== "clock"
                 && !(extra.kind === "trash" && root.trashSource === "")
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: root.orbitaMode
@@ -1093,6 +1113,8 @@ PanelWindow {
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: extra.kind === "trash"
                 ? Quickshell.execDetached(["gio", "open", "trash://"])
+                : extra.kind === "moon" ? root.ipc(["moon"])
+                : extra.kind === "clock" ? root.ipc(["panel", "calendar"])
                 : root.ipc(["launcher"]) }
     }
 
