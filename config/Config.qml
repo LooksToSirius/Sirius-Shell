@@ -200,7 +200,7 @@ Singleton {
     }
     function analyzerModuleWidth(m) {
         return m === "faixa" ? 170 : m === "mini" ? 120 : m === "tp" ? 76
-             : m === "correlacao" ? 84 : m === "lufs-i" ? 88 : 66
+             : m === "correlacao" ? 84 : (m === "lufs-i" || m === "lufs-m") ? 88 : 66
     }
     function analyzerSideWidth(side) {
         let w = 0

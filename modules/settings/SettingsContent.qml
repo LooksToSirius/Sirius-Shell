@@ -1161,7 +1161,7 @@ Item {
                         ToggleRow { title: "Peak hold"; on: Config.analyzerPeakHold
                             onTapped: Config.set("analyzerPeakHold", !Config.analyzerPeakHold) }
                         ToggleRow { title: I18n.tr("Modo honesto")
-                            sub: I18n.tr("Espectro sem maquiagem: sem reforço de pontas, inclinação, AGC ou sensibilidade inflada.")
+                            sub: I18n.tr("Espectro sem maquiagem: sem reforço de pontas, inclinação, AGC, sensibilidade inflada, suavização, hold ou piso artificial.")
                             on: Config.analyzerHonest
                             onTapped: Config.set("analyzerHonest", !Config.analyzerHonest) }
                         ToggleRow { title: I18n.tr("Zerar LUFS integrado")
@@ -1190,7 +1190,7 @@ Item {
                         Flow { Layout.fillWidth: true; spacing: 8
                             Repeater { model: [{id:"tp",name:"True Peak"},{id:"lufs",name:"LUFS"},
                                 {id:"correlacao",name:I18n.tr("Correlação φ")},{id:"pico-lr",name:"Pico L/R"},
-                                {id:"rms",name:"RMS"},{id:"lufs-i",name:I18n.tr("LUFS integrado")},{id:"faixa",name:I18n.tr("Faixa")},{id:"mini",name:I18n.tr("Espectro mini")}]
+                                {id:"rms",name:"RMS"},{id:"lufs-m",name:I18n.tr("LUFS momentâneo")},{id:"lufs-i",name:I18n.tr("LUFS integrado")},{id:"faixa",name:I18n.tr("Faixa")},{id:"mini",name:I18n.tr("Espectro mini")}]
                                 Rectangle { required property var modelData
                                     readonly property string side: Config.analyzerModulesLeft.includes(modelData.id)
                                         ? "esq" : Config.analyzerModulesRight.includes(modelData.id) ? "dir" : ""

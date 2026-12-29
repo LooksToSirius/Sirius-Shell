@@ -60,6 +60,7 @@ PanelWindow {
     property var specHist: []
     readonly property int bands: Math.max(16, Config.analyzerBands)
     readonly property int fps: Math.max(10, Math.min(120, Config.analyzerFps))
+    readonly property bool honest: Config.analyzerHonest
     readonly property color accent: Theme.primary
     property real energy: 0
     property bool awake: true
@@ -208,18 +209,23 @@ PanelWindow {
             const v = Math.max(0, srcVal(i) - 1) * tilt
                 * edge * (honest ? 1 : root.agc) * gain
             const old = prev[i] || 0
-            if (v >= old) { raw[i] = v; root.hold[i] = 3 }
+            if (honest) raw[i] = v  // sem hold nem suavizacao temporal
+            else if (v >= old) { raw[i] = v; root.hold[i] = 3 }
             else if ((root.hold[i] || 0) > 0) { root.hold[i]--; raw[i] = old * 0.996 }
             else raw[i] = old + (v - old) * release
             if (raw[i] > peakBand) peakBand = raw[i]
             const bp = root.barPeak[i] || 0
-            root.barPeak[i] = raw[i] >= bp ? raw[i] : bp * 0.995
+            root.barPeak[i] = honest ? raw[i]
+                : raw[i] >= bp ? raw[i] : bp * 0.995
         }
         const sm = new Array(n)
         const quarter = Math.floor(n / 4)
         for (let i = 0; i < n; i++) {
             const g = j => raw[Math.max(0, Math.min(n - 1, j))]
-            sm[i] = i < quarter ? (g(i-2)+2*g(i-1)+3*raw[i]+2*g(i+1)+g(i+2))/9 : raw[i]
+            // desfoque das bandas graves e maquiagem do visual
+            // aprovado; honesto mostra a banda como ela e.
+            sm[i] = !honest && i < quarter
+                ? (g(i-2)+2*g(i-1)+3*raw[i]+2*g(i+1)+g(i+2))/9 : raw[i]
         }
         root.spectrum = sm
         // bandMax so serve ao status IPC: nao calcular todo quadro
@@ -372,7 +378,7 @@ PanelWindow {
                     const xs = [], ys = []
                     for (let i = 0; i < spec.length; i++) {
                         xs.push(bandX + i*(width-2*bandX)/(spec.length-1))
-                        ys.push(base - Math.max(root.lvlOf(spec[i]||0), 0.09)*0.99*maxH)
+                        ys.push(base - Math.max(root.lvlOf(spec[i]||0), root.honest ? 0 : 0.09)*0.99*maxH)
                     }
                     ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(0, ys[0])
                     ctx.lineTo(xs[0], ys[0]); ctx.lineTo(xs[0], base); ctx.closePath()
@@ -393,7 +399,7 @@ PanelWindow {
                     const n = Math.min(64, spec.length), bw = (width - 24) / n
                     for (let i = 0; i < n; i++) {
                         const v = bucket(spec, i, n)
-                        const h = Math.max(root.lvlOf(v), 0.04) * (height - 8)
+                        const h = Math.max(root.lvlOf(v), root.honest ? 0 : 0.04) * (height - 8)
                         const x = 12 + i*bw
                         ctx.fillStyle = root.cmap(root.lvlOf(v))
                         ctx.fillRect(x + 1, height - 4 - h, bw - 2, h)
@@ -579,6 +585,16 @@ PanelWindow {
                         text: "LRA " + root.lra.toFixed(1)
                         color: Theme.textVariant
                         font.family: Config.fontFamily; font.pixelSize: 10 } } }
+            Item { anchors.fill: parent; visible: mod === "lufs-m"
+                Column { anchors.centerIn: parent; spacing: 1
+                    Text { anchors.horizontalCenter: parent.horizontalCenter
+                        text: "M " + root.lufsM.toFixed(1)
+                        color: root.meterStatus === "ok" ? Theme.textColor : "#ff3b30"
+                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter
+                        text: "S " + root.lufs.toFixed(1)
+                        color: Theme.textVariant
+                        font.family: Config.fontFamily; font.pixelSize: 10 } } }
             Item { anchors.fill: parent; visible: mod === "correlacao"
                 Text { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.topMargin: 5
@@ -638,8 +654,9 @@ PanelWindow {
                             mv = Math.max(mv, spec[j] || 0)
                         const v = root.lvlOf(mv)
                         ctx.fillStyle = root.cmap(v)
-                        ctx.fillRect(10 + i*bw + 0.5, height-5-Math.max(v,0.05)*(height-10),
-                            bw-1, Math.max(v,0.05)*(height-10))
+                        const hv = Math.max(v, root.honest ? 0 : 0.05)
+                        ctx.fillRect(10 + i*bw + 0.5, height-5-hv*(height-10),
+                            bw-1, hv*(height-10))
                     }
                 } }
         }
