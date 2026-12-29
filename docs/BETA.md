@@ -100,7 +100,7 @@ apague à mão se quiser zero resíduo.
 
 ## Como mandar feedback
 
-Mande para quem te convidou, com o máximo disto:
+Abra uma issue no repositório do GitHub (você recebeu acesso junto com o convite), com o máximo disto:
 
 1. O que você fez, o que esperava e o que aconteceu.
 2. Print ou vídeo curto da tela, se for visual.

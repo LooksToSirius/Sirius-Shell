@@ -1,5 +1,7 @@
 # Sirius Shell
 
+Autor: LooksToSirius.
+
 Shell em Quickshell/QML. Barra em cápsulas no topo, menu
 central único, launcher, dock, analisador, notificações, lock e painel Moon.
 
@@ -201,3 +203,7 @@ Desinstalar e restaurar o backup: `./install.sh --uninstall`.
 e **não é versionado** — a shell cria com os padrões na primeira
 execução. Segredos nunca entram aqui: a chave da Moon, se configurada,
 vem de variável de ambiente ou arquivo fora do repositório.
+
+## Licença
+
+GNU General Public License v3.0 — ver [`LICENSE`](LICENSE).
