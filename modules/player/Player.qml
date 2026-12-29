@@ -13,8 +13,8 @@ import "../../services" as Services
 // Sirius Player — o player que surge do analisador.
 //
 // Gesto central (briefing do Rafael): clicar no espectro da barra
-// expande a MESMA capsula; ela cresce pra baixo em coluna unica:
-// capa em cima, controles, analisador e letra nascem ao redor sem
+// expande a MESMA capsula; ela cresce pra baixo, o espectro
+// viaja pra direita da capa e letra/controles/medidores nascem ao redor sem
 // corte. Fechar encolhe de volta pra barra. O objeto nunca troca,
 // so muda de tamanho.
 //
@@ -75,29 +75,20 @@ PanelWindow {
     readonly property int capH: Config.barOpt("thickness")
     readonly property int capY: Config.barOpt("margin")
     // Retangulo expandido (destino da morfose).
-    readonly property int expW: Math.min(620,
+    readonly property int expW: Math.min(1140,
                                          screenW - Design.space24 * 2)
-    readonly property int expH: Math.min(920,
+    readonly property int expH: Math.min(740,
                                          screenH - Design.surfaceTop
                                          - Design.space24)
     readonly property int expY: Design.surfaceTop
     // Espectro IDENTICO ao da barra, so maior: mesma proporcao
     // (analyzerWidth x barCapsuleHeight, ~11:1). Esticar pra
     // painel alto deformava a montanha em pilares coloridos.
-    // Layout vertical (Rafael): capa em cima, controles,
-    // analisador, letra. Coluna unica centrada, sem buraco:
-    // a letra absorve o resto da altura.
-    readonly property int coverW: Math.max(280,
-        Math.min(400, expW - Design.panelPad * 2 - 80, expH - 520))
-    readonly property real stageX: Design.panelPad
-    readonly property real stageW: expW - Design.panelPad * 2
-    // Y do analisador = soma exata dos blocos acima dele na coluna
-    // (capa + meta 28/22/18 + progresso 40 + transporte 52 +
-    // volume 22, respiros space14/space8 entre eles).
-    readonly property real stageY: Design.panelPad + coverW
-        + Design.space14 + 28 + Design.space8 + 22 + Design.space8 + 18
-        + Design.space14 + 40 + Design.space8 + 52 + Design.space8 + 22
-        + Design.space14
+    // Capa grande: coluna esquerda larga, sem vao entre album e
+    // progresso (o filler some porque a capa ocupa o espaco).
+    readonly property int coverW: Math.max(320, Math.min(420, expH - 320))
+    readonly property real stageX: Design.panelPad + coverW + Design.space24
+    readonly property real stageW: expW - stageX - Design.panelPad
     readonly property real stageCanvasH: (stageW - Design.space10 * 2)
         * Config.barCapsuleHeight() / Math.max(1, Config.analyzerWidth)
     readonly property real stageH: stageCanvasH + Design.space10 + 44
@@ -169,10 +160,10 @@ PanelWindow {
             source: root.analyzerSource; lufsM: root.lufsM; lufsI: root.lufsI
             tp: root.tp; corr: root.corr; awake: root.awake
             onTapped: if (root.p > 0.9) root.close()
-            // Destino: abaixo dos controles, em cima da letra, na
-            // MESMA proporcao da capsula da barra, so maior.
+            // Destino: coluna direita, em cima da letra, na MESMA
+            // proporcao da capsula da barra, so maior.
             x: root.stageX * root.gp
-            y: root.stageY * root.gp
+            y: Design.panelPad * root.gp
             width: root.morphW * (1 - root.gp) + root.stageW * root.gp
             height: root.morphH * (1 - root.gp) + root.stageH * root.gp
             // Crossfade curto com o analisador da barra: este espectro
@@ -180,19 +171,25 @@ PanelWindow {
             opacity: Math.min(1, Math.max(0, (root.p - 0.02) / 0.08))
         }
 
-        ColumnLayout {
+        RowLayout {
             // Tamanho final fixo: o layout nao reflui durante a
-            // morfose, a superficie clipa a revelacao. Coluna
-            // unica: capa, meta, controles, analisador, letra.
+            // morfose, a superficie clipa a revelacao.
             x: Design.panelPad; y: Design.panelPad
             width: root.expW - Design.panelPad * 2
             height: root.expH - Design.panelPad * 2
-            spacing: 0
+            spacing: Design.space24
             opacity: root.born(root.p, 0.22)
             z: 10
             visible: opacity > 0.01
-            Rectangle {
-                    Layout.alignment: Qt.AlignHCenter
+            // Coluna esquerda: capa, meta, progresso, transporte.
+            ColumnLayout {
+                Layout.minimumWidth: root.coverW
+                Layout.preferredWidth: root.coverW
+                Layout.maximumWidth: root.coverW
+                Layout.fillWidth: false
+                Layout.fillHeight: true
+                spacing: Design.space10
+                Rectangle {
                     Layout.minimumWidth: root.coverW
                     Layout.preferredWidth: root.coverW
                     Layout.maximumWidth: root.coverW
@@ -211,32 +208,23 @@ PanelWindow {
                         color: Design.faint
                         visible: !root.player || !root.player.trackArtUrl }
                 }
-            Item { Layout.preferredHeight: Design.space14 }
-            Label { Layout.fillWidth: true; elide: Text.ElideRight
-                    Layout.preferredHeight: 28
-                    horizontalAlignment: Text.AlignHCenter
+                Label { Layout.fillWidth: true; elide: Text.ElideRight
                     text: root.player
                         ? (root.player.trackTitle || I18n.tr("Nada tocando"))
                         : I18n.tr("Nada tocando")
                     font.pixelSize: Design.textHeading
                     font.weight: Design.weightStrong; color: Design.ink }
-            Item { Layout.preferredHeight: Design.space8 }
-            Label { Layout.fillWidth: true; elide: Text.ElideRight
-                    Layout.preferredHeight: 22
-                    horizontalAlignment: Text.AlignHCenter
+                Label { Layout.fillWidth: true; elide: Text.ElideRight
                     text: root.player ? (root.player.trackArtist || "")
                         : I18n.tr("Iniciar reprodução em um app MPRIS")
                     font.pixelSize: Design.textBodyLg; color: Design.muted }
-            Item { Layout.preferredHeight: Design.space8 }
-            Label { Layout.fillWidth: true; elide: Text.ElideRight
-                    Layout.preferredHeight: 18
-                    horizontalAlignment: Text.AlignHCenter
+                Label { Layout.fillWidth: true; elide: Text.ElideRight
+                    visible: text !== ""
                     text: root.player ? (root.player.trackAlbum || "") : ""
                     font.pixelSize: Design.textSmall; color: Design.faint }
-            Item { Layout.preferredHeight: Design.space14 }
-            // Progresso com seek.
-            ColumnLayout { Layout.fillWidth: true
-                    Layout.preferredHeight: 40
+                Item { Layout.fillHeight: true }
+                // Progresso com seek.
+                ColumnLayout { Layout.fillWidth: true
                     spacing: Design.space4
                     Rectangle { Layout.fillWidth: true; height: 22
                         color: "transparent"
@@ -273,8 +261,7 @@ PanelWindow {
                             font.pixelSize: Design.textCaption
                             color: Design.muted } }
                 }
-            Item { Layout.preferredHeight: Design.space8 }
-            Item { Layout.fillWidth: true; Layout.preferredHeight: 52
+                Item { Layout.fillWidth: true; Layout.preferredHeight: 52
                     Row { anchors.right: playBtn.left; anchors.rightMargin: Design.space6
                         anchors.verticalCenter: parent.verticalCenter; spacing: Design.space6
                         PlayerButton { glyph: "\uf074"; size: 40
@@ -300,10 +287,8 @@ PanelWindow {
                             onTapped: { root.likeToggled(); Services.PlayerService.likeSpotify() } }
                     }
                 }
-            Item { Layout.preferredHeight: Design.space8 }
-            // Volume do player (MPRIS), sempre visivel.
-            RowLayout { Layout.fillWidth: true
-                    Layout.preferredHeight: 22
+                // Volume do player (MPRIS), sempre visivel.
+                RowLayout { Layout.fillWidth: true
                     spacing: Design.space8
                     Icon { glyph: root.player && root.player.volume > 0.01
                             ? "\uf028" : "\uf026"
@@ -333,12 +318,15 @@ PanelWindow {
                         font.pixelSize: Design.textCaption
                         color: Design.muted }
                 }
-            Item { Layout.preferredHeight: Design.space14 }
-            // Respiro do analisador (PlayerStage flutua aqui).
-            Item { Layout.preferredHeight: root.stageH }
-            Item { Layout.preferredHeight: Design.space14 }
-            // Letra sincronizada clicavel.
-            ListView {
+            }
+            // Coluna direita: respiro do espectro + letra.
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                spacing: Design.space14
+                Item { Layout.preferredHeight: root.stageH }
+                // Letra sincronizada clicavel.
+                ListView {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     clip: true; spacing: Design.space8
                     model: root.lyrics
@@ -367,6 +355,7 @@ PanelWindow {
                         text: I18n.tr("Sem letra disponível")
                         visible: root.lyrics.length === 0 }
                 }
+            }
         }
     }
 }
