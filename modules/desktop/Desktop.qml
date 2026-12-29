@@ -43,7 +43,8 @@ Scope {
         { type: "calendar", glyph: "\uf073", name: I18n.tr("Calendário"), w: 2, h: 2 },
         { type: "notes",    glyph: "\uf249", name: I18n.tr("Notas"),      w: 2, h: 2 },
         { type: "analyzer", glyph: "\uf080", name: I18n.tr("Analisador"), w: 2, h: 1 },
-        { type: "moon",     glyph: "\uf186", name: "Moon",                 w: 3, h: 1 }
+        { type: "moon",     glyph: "\uf186", name: "Moon",                 w: 3, h: 1 },
+        { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2 }
     ]
     readonly property var styles: [
         { id: "vidro",       name: I18n.tr("Vidro") },

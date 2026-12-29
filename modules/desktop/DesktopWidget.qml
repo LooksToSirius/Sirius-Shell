@@ -108,6 +108,7 @@ Item {
             case "notes": return notesComp
             case "analyzer": return analyzerComp
             case "moon": return moonComp
+            case "cmatrix": return cmatrixComp
             default: return clockComp
             }
         }
@@ -1233,5 +1234,11 @@ Item {
                 }
             }
         }
+    }
+
+    // ================= Cmatrix — chuva Matrix (componente proprio)
+    Component {
+        id: cmatrixComp
+        CmatrixWidget { anchors.fill: parent }
     }
 }
