@@ -3,8 +3,8 @@ import "../../theme"
 import "../../config"
 import "../../components"
 
-// Botao de transporte do Sirius Player: circulo neutro, primario
-// preenchido com a cor do tema. Sem borda colorida.
+// Botao de transporte do Sirius Player: tudo em branco. Primario e
+// ativo preenchidos de branco (glifo escuro); inativo, glifo branco.
 Rectangle {
     id: root
     property string glyph: ""
@@ -15,10 +15,9 @@ Rectangle {
     signal tapped()
     width: size; height: size; radius: size / 2
     opacity: enabledBtn ? 1 : Design.disabledOpacity
-    color: primary ? Theme.primary
-        : active ? Design.activeBgStrong
-        : ma.pressed ? Design.pressBg
-        : ma.containsMouse ? Design.hoverBg : "transparent"
+    color: (primary || active) ? "#ffffff"
+        : ma.pressed ? Qt.rgba(1, 1, 1, 0.22)
+        : ma.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
     scale: ma.pressed ? Motion.pressScale : ma.containsMouse ? Motion.hoverScale : 1
     Behavior on scale { NumberAnimation {
@@ -26,8 +25,11 @@ Rectangle {
         easing.type: Motion.easeSettle } }
     Icon { anchors.centerIn: parent; glyph: root.glyph
         font.pixelSize: root.primary ? Design.iconXl : Design.iconLg
-        color: root.primary ? Theme.onPrimaryColor
-            : root.active ? Theme.primary : Design.ink }
+        color: (root.primary || root.active) ? "#111111" : "#ffffff" }
+    Rectangle { visible: root.active && !root.primary
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 3
+        width: 4; height: 4; radius: 2; color: "#111111" }
     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
         enabled: root.enabledBtn; cursorShape: Qt.PointingHandCursor
         onClicked: root.tapped() }

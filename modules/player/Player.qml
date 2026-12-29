@@ -230,9 +230,9 @@ PanelWindow {
                         color: "transparent"
                         Rectangle { anchors.verticalCenter: parent.verticalCenter
                             width: parent.width; height: 7; radius: 3.5
-                            color: Design.surface3
+                            color: Qt.rgba(1, 1, 1, 0.25)
                             Rectangle { height: parent.height; radius: 3.5
-                                color: Theme.primary; width: parent.width
+                                color: "#ffffff"; width: parent.width
                                 transformOrigin: Item.Left
                                 scale: root.player && root.player.length > 0
                                     ? Math.min(1, root.player.position
@@ -253,13 +253,13 @@ PanelWindow {
                             text: root.fmtTime(root.player
                                 ? root.player.position : 0)
                             font.pixelSize: Design.textCaption
-                            color: Design.muted }
+                            color: "#ffffff" }
                         Item { Layout.fillWidth: true }
                         Label { tabular: true
                             text: root.fmtTime(root.player
                                 ? root.player.length : 0)
                             font.pixelSize: Design.textCaption
-                            color: Design.muted } }
+                            color: "#ffffff" } }
                 }
                 Item { Layout.fillWidth: true; Layout.preferredHeight: 52
                     Row { anchors.right: playBtn.left; anchors.rightMargin: Design.space6
@@ -293,14 +293,14 @@ PanelWindow {
                     Icon { glyph: root.player && root.player.volume > 0.01
                             ? "\uf028" : "\uf026"
                         font.pixelSize: Design.iconMd
-                        color: Design.muted }
+                        color: "#ffffff" }
                     Rectangle { Layout.fillWidth: true; height: 22
                         color: "transparent"
                         Rectangle { anchors.verticalCenter: parent.verticalCenter
                             width: parent.width; height: 7; radius: 3.5
-                            color: Design.surface3
+                            color: Qt.rgba(1, 1, 1, 0.25)
                             Rectangle { height: parent.height; radius: 3.5
-                                color: Theme.primary; width: parent.width
+                                color: "#ffffff"; width: parent.width
                                 transformOrigin: Item.Left
                                 scale: root.player
                                     ? Math.max(0, Math.min(1, root.player.volume || 0)) : 0 } }
@@ -316,7 +316,7 @@ PanelWindow {
                         text: Math.round((root.player
                             ? (root.player.volume || 0) : 0) * 100) + "%"
                         font.pixelSize: Design.textCaption
-                        color: Design.muted }
+                        color: "#ffffff" }
                 }
             }
             // Coluna direita: respiro do espectro + letra.
