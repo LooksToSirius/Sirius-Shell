@@ -346,6 +346,7 @@ PanelWindow {
     // maquina (sem destaque nenhum na barra), entao a barra le
     // direto do compositor, como o resto da shell faz com /proc.
     property int focusedWsId: -1
+    property double lastWsAt: 0
     property var occupiedWs: ({})
     property var urgentWs: ({})
     Process {
@@ -356,6 +357,7 @@ PanelWindow {
             onRead: line => {
                 try {
                     const d = JSON.parse(line)
+                    root.lastWsAt = Date.now()
                     root.focusedWsId = d.active
                     const occ = {}
                     for (const id of d.occupied) occ[id] = true
@@ -366,6 +368,19 @@ PanelWindow {
         onExited: wsRestart.restart()
     }
     Timer { id: wsRestart; interval: 2000; onTriggered: if (!root.barHidden) wsProc.running = true }
+    // Vigia do ws-events: heartbeat a cada 5s; se passar 12s sem
+    // linha com a barra visivel, o processo travou/morreu sem sair
+    // (socket velho) — mata e religa, ele redescobre a assinatura.
+    Timer { interval: 4000; running: !root.barHidden; repeat: true
+        onTriggered: {
+            if (root.lastWsAt > 0 && Date.now() - root.lastWsAt > 12000
+                    && wsProc.running) {
+                console.warn("[sirius:bar] ws-events sem heartbeat, religando")
+                root.lastWsAt = Date.now()
+                wsProc.running = false
+                wsRestart.restart()
+            }
+        } }
     Component.onCompleted: {
         applyWidgetOrder()
         Hyprland.refreshWorkspaces()
@@ -535,8 +550,14 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton
-                            onClicked: Quickshell.execDetached(["hyprctl", "dispatch",
-                                "hl.dsp.focus({ workspace = " + parent.wsId + " })"]) } } } } }
+                            // Via scripts/hypr.py: descobre a assinatura
+                            // do Hyprland na hora. hyprctl direto morre
+                            // em silencio se a shell subiu sem
+                            // HYPRLAND_INSTANCE_SIGNATURE (bug recorrente:
+                            // clicar workspace nao mudava de desktop).
+                            onClicked: Quickshell.execDetached(["python3",
+                                Quickshell.shellDir + "/scripts/hypr.py",
+                                "workspace", String(parent.wsId)]) } } } } }
             Capsule { objectName: "appname"
                 visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
                 Label { font.pixelSize: Design.textSmall; font.weight: Config.barStyle === "macos" ? Design.weightStrong : Design.weightBody

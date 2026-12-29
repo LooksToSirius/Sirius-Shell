@@ -518,7 +518,7 @@ PanelWindow {
                     visible: Config.dockOpt("winStart")
                     width: root.itemW; height: root.itemH
                     Rectangle { anchors.fill: parent; anchors.margins: 2
-                        radius: Design.radiusXs
+                        radius: 8
                         color: Qt.rgba(1,1,1, startMa.containsMouse ? 0.13 : 0)
                         Behavior on color { ColorAnimation {
                             duration: Motion.fast; easing.type: Motion.easeOut } } }
@@ -560,11 +560,11 @@ PanelWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.top
                         width: startTip.implicitWidth + 16; height: 24
-                        radius: Design.radiusXs; color: Qt.rgba(0,0,0,0.85)
+                        radius: 8; color: Qt.rgba(0,0,0,0.85)
                         Text { id: startTip; anchors.centerIn: parent
                             text: I18n.tr("Iniciar"); color: Theme.textColor
                             font.family: Config.fontFamily
-                            font.pixelSize: Design.textCaption } }
+                            font.pixelSize: 11 } }
                     MouseArea { id: startMa; anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -587,13 +587,13 @@ PanelWindow {
                             spacing: 8
                             Text { text: "\uf002"; color: Theme.textColor
                                 font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: Design.textBody
+                                font.pixelSize: 13
                                 anchors.verticalCenter: parent.verticalCenter }
                             Text { text: I18n.tr("Pesquisar")
                                 color: Qt.rgba(Theme.textColor.r,
                                     Theme.textColor.g, Theme.textColor.b, 0.75)
                                 font.family: Config.fontFamily
-                                font.pixelSize: Design.textBody
+                                font.pixelSize: 13
                                 anchors.verticalCenter: parent.verticalCenter } } }
                     MouseArea { id: searchMa; anchors.fill: parent
                         hoverEnabled: true
@@ -654,7 +654,7 @@ PanelWindow {
                         width: active ? 40 : occupied ? 28 : 22; height: 24
                         anchors.verticalCenter: parent.verticalCenter
                         Behavior on width { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-                        Rectangle { anchors.fill: parent; radius: Design.radiusMd
+                        Rectangle { anchors.fill: parent; radius: 12
                             color: parent.active ? Theme.primary
                                 : parent.occupied ? Design.activeBgStrong
                                 : Design.surface2
@@ -669,9 +669,9 @@ PanelWindow {
                                 ? Design.weightStrong : Design.weightBody }
                         MouseArea { anchors.fill: parent; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(["hyprctl",
-                                "dispatch", "hl.dsp.focus({ workspace = "
-                                + parent.wsId + " })"]) } } } }
+                            onClicked: Quickshell.execDetached(["python3",
+                                Quickshell.shellDir + "/scripts/hypr.py",
+                                "workspace", String(parent.wsId)]) } } } }
             // Direita: status + bandeja + relogio/data + desktop
             Row {
                 anchors.right: parent.right; anchors.rightMargin: 6
@@ -727,7 +727,7 @@ PanelWindow {
                     visible: Config.dockOpt("winClock")
                     width: 76; height: root.itemH
                     Rectangle { anchors.fill: parent; anchors.margins: 2
-                        radius: Design.radiusXs
+                        radius: 8
                         color: Qt.rgba(1,1,1,
                             clockMa.containsMouse ? 0.13 : 0)
                         Behavior on color { ColorAnimation {
@@ -737,14 +737,14 @@ PanelWindow {
                             text: Qt.formatDateTime(winClockObj.date, "HH:mm")
                             color: Theme.textColor
                             font.family: Config.fontFamily
-                            font.pixelSize: Design.textBody }
+                            font.pixelSize: 13 }
                         Text { anchors.horizontalCenter: parent.horizontalCenter
                             text: Qt.formatDateTime(winClockObj.date,
                                 "dd/MM/yyyy")
                             color: Qt.rgba(Theme.textColor.r,
                                 Theme.textColor.g, Theme.textColor.b, 0.8)
                             font.family: Config.fontFamily
-                            font.pixelSize: Design.textCaption } }
+                            font.pixelSize: 11 } }
                     MouseArea { id: clockMa; anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -831,7 +831,7 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent; anchors.margins: 2
-            radius: Design.radiusMd
+            radius: 12
             color: Qt.rgba(1, 1, 1, item.itemHovered ? 0.16
                 : item.activated ? 0.12 : 0)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -907,10 +907,10 @@ PanelWindow {
             anchors.right: parent.right; anchors.top: parent.top
             anchors.rightMargin: 1; anchors.topMargin: 1
             width: Math.max(16, badgeText.implicitWidth + 7); height: 16
-            radius: Design.radiusXs; color: Theme.primary; z: 5
+            radius: 8; color: Theme.primary; z: 5
             Text { id: badgeText; anchors.centerIn: parent
                 text: item.windowCount; color: Theme.onPrimaryColor
-                font.family: Config.fontFamily; font.pixelSize: Design.textMicro
+                font.family: Config.fontFamily; font.pixelSize: 10
                 font.weight: Font.Bold }
         }
         // Tooltip no hover (a previa ao vivo substitui em app aberto)
@@ -939,7 +939,7 @@ PanelWindow {
                 text: root.prettyName(item.appId)
                 color: Theme.textColor
                 font.family: Config.fontFamily
-                font.pixelSize: Design.textCaption }
+                font.pixelSize: 11 }
         }
         MouseArea {
             id: itemMa
@@ -1036,7 +1036,7 @@ PanelWindow {
             font.weight: Font.DemiBold }
         Rectangle {
             anchors.fill: parent; anchors.margins: 2
-            radius: Design.radiusMd
+            radius: 12
             color: Qt.rgba(1, 1, 1, extraMa.containsMouse ? 0.16 : 0)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         }
@@ -1079,13 +1079,13 @@ PanelWindow {
             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.top
-            width: extraTip.implicitWidth + 16; height: 24; radius: Design.radiusMd
+            width: extraTip.implicitWidth + 16; height: 24; radius: 12
             color: Theme.panelColor
             Text { id: extraTip; anchors.centerIn: parent
                 text: I18n.tr("Lixeira")
                 color: Theme.textColor
                 font.family: Config.fontFamily
-                font.pixelSize: Design.textCaption }
+                font.pixelSize: 11 }
         }
         MouseArea { id: extraMa; anchors.fill: parent
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1099,7 +1099,7 @@ PanelWindow {
         width: parent.width; height: 38
         scale: ctxMa.pressed ? Motion.rowPressScale : 1
         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
-        Rectangle { anchors.fill: parent; radius: Design.radiusXs
+        Rectangle { anchors.fill: parent; radius: 8
             color: Qt.rgba(1,1,1,
                 ctxMa.containsMouse ? 0.12 : 0)
             Behavior on color { ColorAnimation {
@@ -1109,11 +1109,11 @@ PanelWindow {
             spacing: 10
             Text { text: glyph; color: Theme.textColor
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: Design.textBodyLg
+                font.pixelSize: 14
                 anchors.verticalCenter: parent.verticalCenter }
             Text { text: label; color: Theme.textColor
                 font.family: Config.fontFamily
-                font.pixelSize: Design.textBody
+                font.pixelSize: 13
                 anchors.verticalCenter: parent.verticalCenter } }
         MouseArea { id: ctxMa; anchors.fill: parent
             hoverEnabled: true
@@ -1138,7 +1138,7 @@ PanelWindow {
             ? "sirius:dockpreview" : "siriusnoblur:dockpreview"
         Rectangle {
             id: previewCard
-            anchors.fill: parent; radius: Design.radiusMd
+            anchors.fill: parent; radius: 12
             color: Qt.rgba(3/255, 3/255, 8/255, 0.82)
             opacity: previewWin.shown ? 1 : 0
             scale: previewWin.shown ? 1 : Motion.exitScale
@@ -1167,8 +1167,8 @@ PanelWindow {
                                || root.prettyName(root.previewAppId)) : ""
                         color: Theme.textColor
                         font.family: Config.fontFamily
-                    font.pixelSize: Design.textSmall } }
-                Rectangle { width: parent.width; height: 142; radius: Design.radiusXs
+                    font.pixelSize: 12 } }
+                Rectangle { width: parent.width; height: 142; radius: 8
                     color: Qt.rgba(1,1,1,0.05); clip: true
                     ScreencopyView { anchors.fill: parent
                         captureSource: root.previewTop
@@ -1204,7 +1204,7 @@ PanelWindow {
             onActivated: root.ctxAppId = "" }
         Rectangle {
             id: ctxCard
-            anchors.fill: parent; radius: Design.radiusMd
+            anchors.fill: parent; radius: 12
             color: Qt.rgba(3/255, 3/255, 8/255, 0.86)
             opacity: ctxWin.shown ? 1 : 0
             scale: ctxWin.shown ? 1 : Motion.exitScale

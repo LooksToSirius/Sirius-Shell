@@ -307,7 +307,7 @@ PanelWindow {
                             font.pixelSize: Design.textSmall; color: Design.faint }
                         MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + parent.modelData + " })"); root.open = false } } } }
+                            onClicked: { Quickshell.execDetached(["python3", Quickshell.shellDir + "/scripts/hypr.py", "workspace", String(parent.modelData)]); root.open = false } } } }
             }
         }
         Keys.onEscapePressed: root.open = false
