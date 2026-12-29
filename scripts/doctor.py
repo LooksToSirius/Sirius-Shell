@@ -20,9 +20,10 @@ STATE_DIR = os.path.join(
     "sirius-shell")
 
 REQUIRED = ["Hyprland", "qs", "matugen", "cava", "ffmpeg", "pw-record",
-            "python3"]
+            "python3", "grim"]
 OPTIONAL = ["nmcli", "brightnessctl", "hyprsunset", "zenity", "curl",
-            "pywalfox", "spicetify", "bluetoothctl", "wl-copy", "kitty"]
+            "pywalfox", "spicetify", "bluetoothctl", "wl-copy", "kitty",
+            "satty", "wf-recorder"]
 FONTS = ["Geist", "JetBrainsMono Nerd Font", "Material Symbols",
          "Noto Sans CJK"]
 

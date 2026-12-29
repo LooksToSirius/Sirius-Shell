@@ -17,6 +17,7 @@ compatibilidade que ninguém testou.
 | PipeWire + `pw-record` | Arch atual | sem mínimo garantido | captura de áudio do analisador/LUFS |
 | cava | Arch atual | sem mínimo garantido | espectro do analisador |
 | ffmpeg | Arch atual | com filtro `ebur128` | LUFS e true peak reais |
+| grim | Arch atual | sem mínimo garantido | captura de tela (tela cheia, região, janela); sem ele a captura avisa o que falta |
 
 ### Aviso Qt/Quickshell (auditoria 2026-12-29, item 4)
 
@@ -49,7 +50,9 @@ O `scripts/doctor.py` imprime as versões encontradas para conferir.
 | `pywalfox` (+ extensão no navegador) | tema dinâmico do Firefox/Zen |
 | `spicetify` | tema Sirius Editorial do Spotify |
 | `bluetoothctl` (BlueZ) | aba Bluetooth |
-| `wl-copy`/`wl-paste` | histórico de clipboard |
+| `wl-copy`/`wl-paste` | histórico de clipboard e copiar a captura ao capturar |
+| `satty` | anotação da captura; sem ele o botão vira Instalar |
+| `wf-recorder` | gravação de tela; sem ele só a gravação não funciona |
 | `gsettings`, `xdg-mime`, `xdg-settings` | temas GTK e apps padrão |
 | `systemd-inhibit` | modo cafeína |
 | `pactl` | informações de sink de áudio |
@@ -58,7 +61,7 @@ O `scripts/doctor.py` imprime as versões encontradas para conferir.
 ## Instalação no Arch (referência, confira os nomes atuais)
 
 ```sh
-sudo pacman -S hyprland quickshell matugen cava ffmpeg pipewire \
+sudo pacman -S hyprland quickshell matugen cava ffmpeg pipewire grim wl-clipboard \
   networkmanager brightnessctl hyprsunset zenity curl \
   ttf-jetbrains-mono-nerd noto-fonts-cjk python
 ```

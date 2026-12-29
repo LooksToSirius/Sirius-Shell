@@ -20,6 +20,7 @@ import "../panel"
 import "../overview"
 import "../welcome"
 import "../taskmanager"
+import "../capture"
 // Barra NO TOPO em capsulas individuais (componente Capsule unico,
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
@@ -74,6 +75,7 @@ PanelWindow {
     PowerMenu { id: powerMenu }
     Overview { id: overview }
     TaskManager { id: taskManager }
+    Capture { id: capture }
     Panel { id: panel; notifHistory: notifications.history
         onClearNotifications: notifications.history = []
         onWelcomeRequested: openOnly("welcome") }
@@ -92,7 +94,7 @@ PanelWindow {
         if (except !== "tasks") taskManager.open = false
     }
     function openOnly(name) {
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","sistema","atalhos","idioma","teclado","moon"]
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado","moon"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
         case "launcher": launcher.toggle(); break
@@ -117,6 +119,11 @@ PanelWindow {
     GlobalShortcut { appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
     GlobalShortcut { appid: "sirius"; name: "tasks"; description: "Sirius: gerenciador de tarefas"; onPressed: openOnly("tasks") }
     GlobalShortcut { appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
+    GlobalShortcut { appid: "sirius"; name: "captureFull"; description: "Sirius: captura tela cheia"; onPressed: { closeOthers(""); capture.full() } }
+    GlobalShortcut { appid: "sirius"; name: "captureRegion"; description: "Sirius: captura região"; onPressed: { closeOthers(""); capture.region() } }
+    GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
+    GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
+    GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
     IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
         function moon() { openOnly("moon") }
@@ -125,6 +132,12 @@ PanelWindow {
         function powermenu() { openOnly("powermenu") }
         function overview() { openOnly("overview") }
         function tasks() { openOnly("tasks") }
+        function captureFull() { closeOthers(""); capture.full() }
+        function captureRegion() { closeOthers(""); capture.region() }
+        function captureWindow() { closeOthers(""); capture.window() }
+        function captureAnnotate() { closeOthers(""); capture.annotateFull() }
+        function captureRecord() { closeOthers(""); capture.recordToggle() }
+        function captureRecordRegion() { closeOthers(""); capture.recordRegion() }
         function settings() { openOnly("settings") }
         function welcome() { openOnly("welcome") }
         function welcomeStep(n: int) { closeOthers("welcome"); welcome.show(n) }
@@ -168,6 +181,11 @@ PanelWindow {
         case "menu-clock": openOnly("calendar"); break
         case "overview": case "workspace": openOnly("overview"); break
         case "tasks": openOnly("tasks"); break
+        case "capture-full": closeOthers(""); capture.full(); break
+        case "capture-region": closeOthers(""); capture.region(); break
+        case "capture-window": closeOthers(""); capture.window(); break
+        case "capture-annotate": closeOthers(""); capture.annotateFull(); break
+        case "capture-record": closeOthers(""); capture.recordToggle(); break
         case "play-pause": if (player) player.togglePlaying(); break
         case "next": if (player) player.next(); break
         case "previous": if (player) player.previous(); break
@@ -517,6 +535,17 @@ PanelWindow {
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                                         onClicked: mouse => mouse.button === Qt.RightButton
                                             ? modelData.secondaryActivate() : modelData.activate() } } } } }
+                    Capsule { id: recordCap; grouped: true; hPad: 10; objectName: "recording"; visible: capture.recording
+                        onClicked: capture.recordToggle()
+                        Rectangle { width: 9; height: 9; radius: 5
+                            color: Theme.error
+                            SequentialAnimation on opacity {
+                                running: capture.recording; loops: Animation.Infinite
+                                NumberAnimation { to: 0.25; duration: 600 }
+                                NumberAnimation { to: 1; duration: 600 } } }
+                        Label { font.pixelSize: 11; font.bold: true
+                            text: Math.floor(capture.recordSeconds / 60) + ":"
+                                + String(capture.recordSeconds % 60).padStart(2, "0") } }
                     Capsule { id: privacyCap; grouped: true; hPad: 10; objectName: "privacy"; visible: Config.widgetVisible("privacy")
                         onClicked: mouse => root.act("privacy", mouse, this)
                         Icon { glyph: "\uf06e"; color: Design.muted } }

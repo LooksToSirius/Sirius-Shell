@@ -41,6 +41,11 @@ ACTIONS = [
     ("dock", "Mostrar/ocultar dock", "SUPER+SHIFT+D"),
     ("analyzer", "Mostrar/ocultar analisador", "SUPER+SHIFT+A"),
     ("tasks", "Gerenciador de tarefas", "CTRL+SHIFT+ESCAPE"),
+    ("captureFull", "Captura: tela cheia", "PRINT"),
+    ("captureRegion", "Captura: região", "SUPER+CTRL+P"),
+    ("captureWindow", "Captura: janela ativa", "SUPER+SHIFT+PRINT"),
+    ("captureAnnotate", "Captura: anotar (satty)", "SUPER+SHIFT+P"),
+    ("captureRecord", "Gravação de tela", "SUPER+SHIFT+R"),
 ]
 MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]
 ALIASES = {

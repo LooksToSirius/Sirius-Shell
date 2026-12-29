@@ -16,7 +16,29 @@ Item {
     property bool open: false
     signal closeRequested()
     signal welcomeRequested()
-    function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true }
+    function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true; captureStatusProc.running = true }
+    property var captureTools: ({})
+    property string captureResolvedDir: ""
+    Process { id: captureStatusProc
+        command: ["python3", Quickshell.shellDir + "/scripts/capture.py",
+            "status", "--dir", Config.captureDir]
+        stdout: StdioCollector { onStreamFinished: {
+            try { const r = JSON.parse(text)
+                root.captureTools = r.tools || {}
+                root.captureResolvedDir = r.dir || "" } catch(e) {} } } }
+    Process { id: captureInstallProc
+        stdout: StdioCollector { onStreamFinished: captureStatusProc.running = true } }
+    function captureInstall(tool) {
+        captureInstallProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/capture.py",
+            "install", "--tool", tool]
+        captureInstallProc.running = true
+    }
+    function captureTest(action) {
+        root.closeRequested()
+        Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc",
+            "call", "sirius", action])
+    }
     property string section: "tema"
     property string query: ""
     function toggle() { open = !open; if (open) { listProc.running = true; infoProc.running = true } }
@@ -281,7 +303,8 @@ Item {
         { id: "musica", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
         { id: "otimizacoes", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
-        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador hyprland conflito" },
+        { id: "captura", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
+        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print hyprland conflito" },
         { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" },
         { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" }
     ]
@@ -309,7 +332,13 @@ Item {
         {id:"lock",title:I18n.tr("Bloquear"),sub:I18n.tr("Lockscreen da Sirius")},
         {id:"caffeine",title:I18n.tr("Cafeína"),sub:I18n.tr("Segura idle e suspensão")},
         {id:"dock",title:"Dock",sub:I18n.tr("Mostrar ou ocultar a dock")},
-        {id:"analyzer",title:I18n.tr("Analisador"),sub:I18n.tr("Mostrar ou ocultar o analisador")}]
+        {id:"analyzer",title:I18n.tr("Analisador"),sub:I18n.tr("Mostrar ou ocultar o analisador")},
+        {id:"tasks",title:I18n.tr("Gerenciador de tarefas"),sub:I18n.tr("Processos estilo Windows")},
+        {id:"captureFull",title:I18n.tr("Captura: tela cheia"),sub:I18n.tr("Salva e copia a tela inteira")},
+        {id:"captureRegion",title:I18n.tr("Captura: região"),sub:I18n.tr("Arraste para selecionar")},
+        {id:"captureWindow",title:I18n.tr("Captura: janela ativa"),sub:I18n.tr("Só a janela focada")},
+        {id:"captureAnnotate",title:I18n.tr("Captura: anotar"),sub:I18n.tr("Captura e abre no satty")},
+        {id:"captureRecord",title:I18n.tr("Gravação de tela"),sub:I18n.tr("Inicia ou para a gravação")}]
     Process { id: keybindProc
         command: ["python3", Quickshell.shellDir + "/scripts/keybinds.py", "status"]
         stdout: StdioCollector { onStreamFinished: {
@@ -383,6 +412,7 @@ Item {
             musica: I18n.tr("DAW, PipeWire e plugins."),
             otimizacoes: I18n.tr("Performance versus qualidade visual."),
             tela: I18n.tr("Resolução, escala e luz noturna do monitor."),
+            captura: I18n.tr("Print, região, janela, anotação e gravação — sem slurp."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
             moon: I18n.tr("Moon (Muse) pela ponte, ou outra IA por API/comando."),
             sistema: I18n.tr("Notificações, cafeína e restauração.")
@@ -2159,6 +2189,95 @@ Item {
                     }
                 }
 
+
+
+                Section { sid: "captura"; title: I18n.tr("Captura")
+                    Card {
+                        Label { text: I18n.tr("Pasta de destino")
+                            font.pixelSize: 13; font.weight: Font.Medium }
+                        Label { text: I18n.tr("Vazia usa a pasta de imagens do sistema (XDG) + Screenshots. Preenchida é a pasta exata.")
+                            font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        RowLayout { Layout.fillWidth: true; spacing: 8
+                            Rectangle { Layout.fillWidth: true; height: 34; radius: 10; color: Design.inset
+                                TextInput { id: captureDirInput; anchors.fill: parent
+                                    anchors.leftMargin: 10; anchors.rightMargin: 10
+                                    verticalAlignment: TextInput.AlignVCenter; clip: true
+                                    color: Theme.textColor; font.pixelSize: 12
+                                    text: Config.captureDir
+                                    onActiveFocusChanged: if (activeFocus) selectAll()
+                                    onAccepted: { Config.set("captureDir", text.trim()); captureStatusProc.running = true; focus = false } } }
+                            SiriusButton { text: I18n.tr("Aplicar")
+                                onTapped: { Config.set("captureDir", captureDirInput.text.trim()); captureStatusProc.running = true } }
+                            SiriusButton { text: I18n.tr("Padrão do sistema")
+                                onTapped: { Config.set("captureDir", ""); captureDirInput.text = ""; captureStatusProc.running = true } }
+                        }
+                        Label { text: I18n.tr("Salvando em: ") + root.captureResolvedDir
+                            visible: root.captureResolvedDir !== ""
+                            font.pixelSize: 11; color: Theme.textVariant
+                            elide: Text.ElideMiddle; Layout.fillWidth: true }
+                        ChoiceRow { title: I18n.tr("Formato da imagem"); current: Config.captureFormat
+                            model: [{id:"png",name:"PNG"},{id:"jpeg",name:"JPEG"},{id:"ppm",name:"PPM"}]
+                            onSelected: id => Config.set("captureFormat", id) }
+                        ToggleRow { title: I18n.tr("Copiar ao capturar")
+                            sub: I18n.tr("A imagem vai pra área de transferência junto com o arquivo.")
+                            on: Config.captureCopy
+                            onTapped: Config.set("captureCopy", !Config.captureCopy) }
+                        ToggleRow { title: I18n.tr("Anotar direto no satty")
+                            sub: I18n.tr("Toda captura abre no satty pra anotar.")
+                            on: Config.captureAnnotate
+                            onTapped: Config.set("captureAnnotate", !Config.captureAnnotate) }
+                        ToggleRow { title: I18n.tr("Flash ao capturar")
+                            on: Config.captureFlash
+                            onTapped: Config.set("captureFlash", !Config.captureFlash) }
+                        ToggleRow { title: I18n.tr("Som ao capturar")
+                            on: Config.captureSound
+                            onTapped: Config.set("captureSound", !Config.captureSound) }
+                        ToggleRow { title: I18n.tr("Gravar com áudio")
+                            sub: I18n.tr("A gravação de tela inclui o áudio do sistema.")
+                            on: Config.captureRecordAudio
+                            onTapped: Config.set("captureRecordAudio", !Config.captureRecordAudio) }
+                    }
+                    Card {
+                        Label { text: I18n.tr("Testar agora")
+                            font.pixelSize: 13; font.weight: Font.Medium }
+                        Flow { Layout.fillWidth: true; spacing: 8
+                            SiriusButton { text: I18n.tr("Tela cheia")
+                                onTapped: root.captureTest("captureFull") }
+                            SiriusButton { text: I18n.tr("Região")
+                                onTapped: root.captureTest("captureRegion") }
+                            SiriusButton { text: I18n.tr("Janela ativa")
+                                onTapped: root.captureTest("captureWindow") }
+                            SiriusButton { text: I18n.tr("Gravar / parar")
+                                onTapped: root.captureTest("captureRecord") }
+                        }
+                        Label { text: I18n.tr("Atalhos editáveis em Configurações → Atalhos.")
+                            font.pixelSize: 11; color: Theme.textVariant }
+                    }
+                    Card {
+                        Label { text: I18n.tr("Ferramentas")
+                            font.pixelSize: 13; font.weight: Font.Medium }
+                        Repeater { model: [
+                                {id:"grim", sub:I18n.tr("Captura a imagem (obrigatório)")},
+                                {id:"wl-copy", sub:I18n.tr("Copia pra área de transferência")},
+                                {id:"satty", sub:I18n.tr("Anotação da captura")},
+                                {id:"wf-recorder", sub:I18n.tr("Gravação de tela")}]
+                            RowLayout { required property var modelData
+                                Layout.fillWidth: true; spacing: 10
+                                ColumnLayout { Layout.fillWidth: true; spacing: 1
+                                    Label { text: modelData.id; font.pixelSize: 13
+                                        font.weight: Font.Medium }
+                                    Label { text: modelData.sub; font.pixelSize: 11
+                                        color: Theme.textVariant } }
+                                Label { text: root.captureTools[modelData.id]
+                                        ? I18n.tr("Instalado") : I18n.tr("Não instalado")
+                                    font.pixelSize: 11; color: Theme.textVariant }
+                                SiriusButton { text: I18n.tr("Instalar")
+                                    visible: !root.captureTools[modelData.id]
+                                    onTapped: root.captureInstall(modelData.id) }
+                            } }
+                    }
+                }
 
                 Section { sid: "atalhos"; title: I18n.tr("Atalhos")
                     Card {

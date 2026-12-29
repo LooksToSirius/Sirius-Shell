@@ -1,0 +1,398 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+import "../../theme"
+import "../../config"
+import "../../components"
+
+// Captura de tela da Sirius: tela cheia, regiao com seletor proprio
+// (sem slurp), janela ativa, anotacao no satty e gravacao com
+// wf-recorder. O trabalho pesado e scripts/capture.py; aqui vive a
+// interacao: overlay de selecao, flash, toast com miniatura e acoes.
+Item {
+    id: root
+    property bool selecting: false
+    property bool annotateAfter: false
+    property bool recordAfterSelect: false
+    property var tools: ({})
+    property string resolvedDir: ""
+    property var toast: null
+    property bool recording: false
+    property string recordPath: ""
+    property int recordSeconds: 0
+    readonly property string script: Quickshell.shellDir + "/scripts/capture.py"
+
+    function refreshStatus() {
+        statusProc.command = ["python3", script, "status",
+            "--dir", Config.captureDir]
+        statusProc.running = true
+    }
+    Component.onCompleted: refreshStatus()
+
+    function showToast(data) {
+        toast = data
+        toastTimer.restart()
+    }
+    function hideToast() { toast = null; toastTimer.stop() }
+    Timer { id: toastTimer; interval: 9000; onTriggered: root.hideToast() }
+
+    function flashAndSound() {
+        if (Config.captureFlash) {
+            flash.opacity = 0.55
+            flashFade.restart()
+        }
+        if (Config.captureSound)
+            Quickshell.execDetached(["sh", "-c",
+                "f=/usr/share/sounds/freedesktop/stereo/camera-shutter.oga; "
+                + "[ -f \"$f\" ] && pw-play \"$f\" >/dev/null 2>&1"])
+    }
+
+    function runShot(mode, geometry, annotate) {
+        if (shotProc.running) return
+        shotProc.command = ["python3", script, "shot", "--mode", mode,
+            "--geometry", geometry || "", "--dir", Config.captureDir,
+            "--format", Config.captureFormat,
+            Config.captureCopy ? "--copy" : "--no-copy"]
+            .concat(annotate || Config.captureAnnotate ? ["--annotate"] : [])
+        // Espera o painel/overlay sair da frente antes do grim.
+        shotDelay.restart()
+    }
+    Timer { id: shotDelay; interval: 220
+        onTriggered: shotProc.running = true }
+    Process { id: shotProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}; try { r = JSON.parse(text) } catch (e) {}
+            root.refreshStatus()
+            if (r.ok) {
+                root.flashAndSound()
+                root.showToast({ ok: true, path: r.path,
+                    copied: r.copied === true,
+                    annotateMissing: r.annotateMissing || "",
+                    title: I18n.tr("Captura salva") })
+            } else {
+                root.showToast({ ok: false, path: "",
+                    missing: (r.missing || [])[0] || "",
+                    title: I18n.tr("Captura falhou"),
+                    body: r.error || I18n.tr("erro desconhecido") })
+            }
+        } } }
+    Process { id: statusProc
+        stdout: StdioCollector { onStreamFinished: {
+            try {
+                const r = JSON.parse(text)
+                root.tools = r.tools || {}
+                root.resolvedDir = r.dir || ""
+            } catch (e) {}
+        } } }
+    Process { id: actionProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}; try { r = JSON.parse(text) } catch (e) {}
+            root.refreshStatus()
+            if (!r.ok)
+                root.showToast({ ok: false, path: "",
+                    missing: (r.missing || [])[0] || "",
+                    title: I18n.tr("Captura falhou"),
+                    body: r.error || I18n.tr("erro desconhecido") })
+        } } }
+    function runAction(args) {
+        actionProc.command = ["python3", script].concat(args)
+        actionProc.running = true
+    }
+
+    function full() { runShot("full", "", false) }
+    function window() { runShot("window", "", false) }
+    function annotateFull() { runShot("full", "", true) }
+    function region() {
+        annotateAfter = false; recordAfterSelect = false
+        selecting = true
+    }
+    function recordRegion() {
+        annotateAfter = false; recordAfterSelect = true
+        selecting = true
+    }
+    function cancelSelect() { selecting = false }
+
+    function recordToggle() {
+        if (recording) {
+            recordProc.signal(2)
+            return
+        }
+        startRecord("")
+    }
+    function startRecord(geometry) {
+        if (recordProc.running) return
+        recordSeconds = 0
+        recordProc.command = ["python3", script, "record",
+            "--dir", Config.captureDir, "--geometry", geometry || ""]
+            .concat(Config.captureRecordAudio ? ["--audio"] : [])
+        recordProc.running = true
+    }
+    Timer { interval: 1000; running: root.recording; repeat: true
+        onTriggered: root.recordSeconds++ }
+    Process { id: recordProc
+        stdout: SplitParser { onRead: line => {
+            let r = {}; try { r = JSON.parse(line) } catch (e) { return }
+            if (r.recording) {
+                root.recording = true
+                root.recordPath = r.path || ""
+            } else {
+                root.recording = false
+                root.refreshStatus()
+                if (r.ok)
+                    root.showToast({ ok: true, path: r.path, video: true,
+                        copied: false, annotateMissing: "",
+                        title: I18n.tr("Gravação salva") })
+                else
+                    root.showToast({ ok: false, path: "",
+                        missing: (r.missing || [])[0] || "",
+                        title: I18n.tr("Gravação falhou"),
+                        body: r.error || I18n.tr("erro desconhecido") })
+            }
+        } }
+        onExited: root.recording = false
+    }
+
+    // ---- Seletor de regiao (overlay proprio, sem slurp) ----
+    PanelWindow {
+        id: overlay
+        visible: root.selecting
+        anchors.top: true; anchors.left: true
+        anchors.right: true; anchors.bottom: true
+        color: "transparent"; exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "sirius:capture"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.selecting
+            ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        Shortcut { sequence: "Escape"; enabled: root.selecting
+            onActivated: root.cancelSelect() }
+        Item {
+            id: sel
+            anchors.fill: parent
+            property real x0: 0; property real y0: 0
+            property real x1: 0; property real y1: 0
+            property bool dragging: false
+            readonly property real sx: Math.min(x0, x1)
+            readonly property real sy: Math.min(y0, y1)
+            readonly property real sw: Math.abs(x1 - x0)
+            readonly property real sh: Math.abs(y1 - y0)
+            readonly property bool hasSel: dragging && sw >= 2 && sh >= 2
+            // Escurece tudo menos a selecao (quatro retangulos).
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right
+                anchors.top: parent.top
+                height: sel.hasSel ? sel.sy : parent.height
+                color: Qt.rgba(0, 0, 0, 0.45) }
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right
+                y: sel.sy + sel.sh
+                height: sel.hasSel ? parent.height - y : 0
+                color: Qt.rgba(0, 0, 0, 0.45) }
+            Rectangle { anchors.left: parent.left; y: sel.sy
+                width: sel.hasSel ? sel.sx : 0; height: sel.sh
+                color: Qt.rgba(0, 0, 0, 0.45) }
+            Rectangle { x: sel.sx + sel.sw; y: sel.sy
+                width: sel.hasSel ? parent.width - x : 0; height: sel.sh
+                color: Qt.rgba(0, 0, 0, 0.45) }
+            Rectangle { visible: sel.hasSel
+                x: sel.sx; y: sel.sy; width: sel.sw; height: sel.sh
+                color: "transparent"
+                border.width: 1; border.color: Theme.primary }
+            Rectangle {
+                visible: sel.hasSel
+                x: Math.max(8, Math.min(sel.sx, parent.width - width - 8))
+                y: sel.sy > 44 ? sel.sy - 40 : sel.sy + sel.sh + 8
+                width: dimLabel.implicitWidth + 24; height: 32; radius: 16
+                color: Theme.panelColor
+                Label { id: dimLabel; anchors.centerIn: parent
+                    text: Math.round(sel.sw) + " × " + Math.round(sel.sh)
+                    font.pixelSize: 12; font.weight: Font.Medium }
+            }
+            Rectangle {
+                visible: !sel.dragging
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 72; width: hintLabel.implicitWidth + 32; height: 40
+                radius: 20; color: Theme.panelColor
+                Label { id: hintLabel; anchors.centerIn: parent
+                    text: I18n.tr("Arraste para selecionar · Esc cancela")
+                    font.pixelSize: 13 }
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.CrossCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onPressed: mouse => {
+                    if (mouse.button === Qt.RightButton) {
+                        root.cancelSelect(); return
+                    }
+                    sel.x0 = mouse.x; sel.y0 = mouse.y
+                    sel.x1 = mouse.x; sel.y1 = mouse.y
+                    sel.dragging = true
+                }
+                onPositionChanged: mouse => {
+                    if (!sel.dragging) return
+                    sel.x1 = mouse.x; sel.y1 = mouse.y
+                }
+                onReleased: mouse => {
+                    if (!sel.dragging) return
+                    sel.dragging = false
+                    if (sel.sw < 4 || sel.sh < 4) return
+                    const ox = overlay.screen ? overlay.screen.x : 0
+                    const oy = overlay.screen ? overlay.screen.y : 0
+                    const geom = Math.round(ox + sel.sx) + ","
+                        + Math.round(oy + sel.sy) + " "
+                        + Math.round(sel.sw) + "x" + Math.round(sel.sh)
+                    root.selecting = false
+                    if (root.recordAfterSelect) root.startRecord(geom)
+                    else root.runShot("region", geom, root.annotateAfter)
+                }
+            }
+        }
+    }
+
+    // ---- Flash de captura ----
+    PanelWindow {
+        visible: flash.opacity > 0.01
+        anchors.top: true; anchors.left: true
+        anchors.right: true; anchors.bottom: true
+        color: "transparent"; exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "sirius:capture-flash"
+        WlrLayershell.layer: WlrLayer.Overlay
+        Rectangle { id: flash; anchors.fill: parent; color: "#ffffff"
+            opacity: 0 }
+        NumberAnimation { id: flashFade; target: flash; property: "opacity"
+            to: 0; duration: Motion.slow; easing.type: Motion.easeOut }
+    }
+
+    // ---- Toast com miniatura e acoes ----
+    PanelWindow {
+        visible: root.toast !== null
+        anchors.top: true; anchors.right: true
+        margins.top: Config.barPosition === "bottom" ? 16
+            : Config.barOpt("thickness") + Config.barOpt("margin") + 12
+        margins.right: 12
+        implicitWidth: 380
+        implicitHeight: toastCard.implicitHeight
+        color: "transparent"; exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: Config.panelBlur
+            ? "sirius:capture-toast" : "siriusnoblur:capture-toast"
+        WlrLayershell.layer: WlrLayer.Overlay
+        Rectangle {
+            id: toastCard
+            anchors.fill: parent
+            radius: Design.radiusLg; color: Theme.panelColor
+            implicitHeight: toastCol.implicitHeight + 28
+            ColumnLayout {
+                id: toastCol
+                anchors.fill: parent; anchors.margins: 14; spacing: 10
+                RowLayout { Layout.fillWidth: true; spacing: 12
+                    Rectangle {
+                        Layout.preferredWidth: 96; Layout.preferredHeight: 60
+                        radius: Design.radiusSm; color: Design.inset
+                        clip: true
+                        visible: root.toast && root.toast.ok
+                            && !root.toast.video
+                        Image {
+                            anchors.fill: parent
+                            source: root.toast && root.toast.path
+                                ? "file://" + root.toast.path : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true; cache: false
+                        }
+                    }
+                    ColumnLayout { Layout.fillWidth: true; spacing: 2
+                        Label { text: root.toast ? root.toast.title : ""
+                            font.pixelSize: 14; font.weight: Font.Medium
+                            elide: Text.ElideRight; Layout.fillWidth: true }
+                        Label {
+                            text: root.toast && root.toast.ok
+                                ? (root.toast.path || "")
+                                : (root.toast ? (root.toast.body || "") : "")
+                            color: Design.muted; font.pixelSize: 11
+                            elide: Text.ElideMiddle; Layout.fillWidth: true }
+                        Label {
+                            visible: root.toast && root.toast.copied
+                            text: I18n.tr("Copiada para a área de transferência")
+                            color: Design.muted; font.pixelSize: 11 }
+                    }
+                    Rectangle { width: 28; height: 28; radius: 14
+                        color: closeMa.containsMouse ? Design.surface3
+                            : Design.inset
+                        Label { anchors.centerIn: parent; text: "×"
+                            font.pixelSize: 14 }
+                        MouseArea { id: closeMa; anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.hideToast() }
+                    }
+                }
+                RowLayout { Layout.fillWidth: true; spacing: 8
+                    visible: root.toast && (root.toast.ok
+                        || root.toast.missing)
+                    Rectangle {
+                        visible: root.toast && root.toast.ok
+                        Layout.fillWidth: true; height: 36
+                        radius: Design.radiusMd; color: Design.surface2
+                        Label { anchors.centerIn: parent
+                            text: I18n.tr("Abrir"); font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.runAction(["open", "--file",
+                                    root.toast.path])
+                                root.hideToast()
+                            } }
+                    }
+                    Rectangle {
+                        visible: root.toast && root.toast.ok
+                            && !root.toast.video
+                            && root.tools["satty"] === true
+                        Layout.fillWidth: true; height: 36
+                        radius: Design.radiusMd; color: Design.activeBg
+                        Label { anchors.centerIn: parent
+                            text: I18n.tr("Anotar"); font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.runAction(["annotate", "--file",
+                                    root.toast.path])
+                                root.hideToast()
+                            } }
+                    }
+                    Rectangle {
+                        visible: root.toast && root.toast.ok
+                            && !root.toast.video
+                            && root.tools["satty"] !== true
+                        Layout.fillWidth: true; height: 36
+                        radius: Design.radiusMd; color: Design.surface2
+                        Label { anchors.centerIn: parent
+                            text: I18n.tr("Instalar satty")
+                            font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.runAction(["install", "--tool", "satty"])
+                                root.hideToast()
+                            } }
+                    }
+                    Rectangle {
+                        visible: root.toast && !root.toast.ok
+                            && root.toast.missing
+                        Layout.fillWidth: true; height: 36
+                        radius: Design.radiusMd; color: Design.activeBg
+                        Label { anchors.centerIn: parent
+                            text: I18n.tr("Instalar") + " "
+                                + (root.toast ? root.toast.missing : "")
+                            font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.runAction(["install", "--tool",
+                                    root.toast.missing])
+                                root.hideToast()
+                            } }
+                    }
+                }
+            }
+        }
+    }
+}
