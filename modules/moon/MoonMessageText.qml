@@ -30,7 +30,11 @@ TextEdit {
     readOnly: true
     selectByMouse: true
     textFormat: TextEdit.RichText
-    wrapMode: TextEdit.Wrap
+    // WrapAnywhere: palavra longa (URL, caminho) quebra em vez de
+    // estourar a bolha; palavra normal continua quebrando no espaco.
+    // Sem lineHeight — TextEdit nao tem essa propriedade (so Text) e
+    // declarar quebra o carregamento da shell inteira.
+    wrapMode: TextEdit.WrapAnywhere
     color: Design.ink
     selectionColor: Theme.primary
     selectedTextColor: Theme.onPrimaryColor

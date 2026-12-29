@@ -249,9 +249,16 @@ PanelWindow {
                     Rectangle { anchors.centerIn: parent
                         width: 36; height: 36; radius: Design.radiusPill
                         color: Design.activeBg }
-                    Text { anchors.centerIn: parent; text: "☾"
-                        color: Theme.primary; font.family: Config.fontFamily
-                        font.pixelSize: Design.textDisplay }
+                    // Avatar da Moon: lua crescente da Nerd Font
+                    // embutida. O ☾ na fonte da interface sumia
+                    // (Lexend nao tem o glifo) e o circulo ficava vazio.
+                    Text { anchors.centerIn: parent; text: "\uf186"
+                        width: 36; height: 36
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.primary
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: Design.iconDisplay }
                     Rectangle { width: 11; height: 11; radius: 5.5
                         anchors.right: parent.right; anchors.bottom: parent.bottom
                         color: !root.ready ? Theme.error : Theme.primary
@@ -297,16 +304,22 @@ PanelWindow {
 
                     Rectangle {
                         Layout.fillWidth: true; Layout.fillHeight: true
-                        radius: Design.radiusLg; color: Design.inset; clip: true
+                        radius: Design.radiusLg; clip: true
+                        // Mais opaco que Design.inset: com a
+                        // transparencia do painel, o que esta atras
+                        // (avatar/janela) vazava borrado gigante
+                        // dentro da conversa.
+                        color: Theme.light ? Qt.rgba(1, 1, 1, 0.55)
+                                           : Qt.rgba(0, 0, 0, 0.55)
 
                         ColumnLayout {
                             anchors.centerIn: parent
                             width: parent.width - 56; spacing: Design.space12
                             visible: root.messages.length === 0
                             Text { Layout.alignment: Qt.AlignHCenter
-                                text: "☾"; color: Theme.primary
-                                font.family: Config.fontFamily
-                    font.pixelSize: Design.textDisplayLg }
+                                text: "\uf186"; color: Theme.primary
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: Design.textDisplayLg }
                             Label { Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap; lineHeight: 1.3
@@ -349,6 +362,20 @@ PanelWindow {
                                 }
                                 width: list.width
                                 height: msgCol.height
+                                // Largura da bolha medida ANTES da
+                                // quebra, num Text oculto sem wrap.
+                                // Medir pelo contentWidth do TextEdit
+                                // ja quebrado e circular: nasce
+                                // estreito, quebra 1 letra por linha e
+                                // nunca alarga (coluna vertical).
+                                readonly property real bubbleWidth: Math.min(
+                                    list.width * 0.78,
+                                    Math.max(56, measure.implicitWidth + 36))
+                                Text { id: measure; visible: false
+                                    text: Markdown.toPlainText(msgItem.modelData.text)
+                                    font.family: Config.fontFamily
+                                    font.pixelSize: Design.textTitle
+                                    wrapMode: Text.NoWrap }
                                 HoverHandler { id: msgHover }
                                 ColumnLayout {
                                     id: msgCol
@@ -358,7 +385,7 @@ PanelWindow {
                                     // (texto dela e o documento). Usuario:
                                     // bolha a direita, max 78%.
                                     width: msgItem.mine
-                                        ? Math.min(implicitWidth, list.width * 0.78)
+                                        ? Math.max(msgItem.bubbleWidth, 88)
                                         : list.width
                                     height: implicitHeight
                                     spacing: Design.space3
@@ -366,8 +393,8 @@ PanelWindow {
                                         Layout.alignment: Qt.AlignLeft
                                         spacing: Design.space6
                                         visible: !msgItem.mine
-                                        Text { text: "☾"; color: Theme.primary
-                                            font.family: Config.fontFamily
+                                        Text { text: "\uf186"; color: Theme.primary
+                                            font.family: "JetBrainsMono Nerd Font"
                                             font.pixelSize: Design.textBody }
                                         Label { text: "Moon"; font.pixelSize: Design.textCaption
                                             font.weight: Design.weightStrong
@@ -392,15 +419,15 @@ PanelWindow {
                                     Rectangle {
                                         visible: msgItem.mine
                                         Layout.alignment: Qt.AlignRight
-                                        implicitWidth: Math.min(
-                                            bubbleText.contentWidth + 28,
-                                            list.width * 0.78)
+                                        Layout.preferredWidth: msgItem.bubbleWidth
+                                        Layout.maximumWidth: list.width * 0.78
+                                        implicitWidth: msgItem.bubbleWidth
                                         implicitHeight: bubbleText.contentHeight + 22
                                         radius: Design.radiusLg
                                         color: Design.activeBgStrong
                                         MoonMessageText { id: bubbleText
                                             x: 14; y: 11
-                                            width: parent.implicitWidth - 28
+                                            width: msgItem.bubbleWidth - 28
                                             markdown: msgItem.modelData.text }
                                     }
                                     RowLayout {
@@ -515,7 +542,9 @@ PanelWindow {
                         Layout.fillWidth: true
                         implicitHeight: Math.max(54,
                             Math.min(112, input.contentHeight + 28))
-                        radius: Math.min(27, height / 2); color: Design.inset
+                        radius: Math.min(27, height / 2)
+                        color: Theme.light ? Qt.rgba(1, 1, 1, 0.55)
+                                           : Qt.rgba(0, 0, 0, 0.55)
                         border.width: 1; border.color: Design.hairline
                         Flickable { id: inputFlick
                             anchors.fill: parent
