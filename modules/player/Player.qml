@@ -155,33 +155,42 @@ PanelWindow {
             // Destino: painel alto na coluna direita, em cima da
             // letra (porte Moonboy), nao faixinha no topo.
             readonly property real tx: Design.panelPad + 320 + Design.space24
-            readonly property real tw: parent.width - tx
+            readonly property real tw: root.expW - tx
                 - Design.panelPad
-            x: 0 + (tx - 0) * root.gp
+            x: tx * root.gp
             y: Design.panelPad * root.gp
-            width: parent.width + (tw - parent.width) * root.gp
-            height: parent.height
-                + (420 - parent.height) * root.gp
+            width: root.morphW * (1 - root.gp) + tw * root.gp
+            height: root.morphH * (1 - root.gp) + 420 * root.gp
             // Crossfade curto com o analisador da barra: este espectro
             // so legivel quando o central ja migrou (p > 0.02).
             opacity: Math.min(1, Math.max(0, (root.p - 0.02) / 0.08))
         }
 
         RowLayout {
-            anchors.fill: parent
-            anchors.margins: Design.panelPad
+            // Tamanho final fixo: o layout nao reflui durante a
+            // morfose, a superficie clipa a revelacao.
+            x: Design.panelPad; y: Design.panelPad
+            width: root.expW - Design.panelPad * 2
+            height: root.expH - Design.panelPad * 2
             spacing: Design.space24
             opacity: root.born(root.p, 0.22)
             z: 10
             visible: opacity > 0.01
             // Coluna esquerda: capa, meta, progresso, transporte.
             ColumnLayout {
+                Layout.minimumWidth: 320
                 Layout.preferredWidth: 320
+                Layout.maximumWidth: 320
+                Layout.fillWidth: false
                 Layout.fillHeight: true
                 spacing: Design.space10
                 Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(width, 238)
+                    Layout.minimumWidth: 320
+                    Layout.preferredWidth: 320
+                    Layout.maximumWidth: 320
+                    Layout.minimumHeight: 320
+                    Layout.preferredHeight: 320
+                    Layout.maximumHeight: 320
                     radius: Design.radiusLg; clip: true
                     color: Design.inset
                     Image { anchors.fill: parent
@@ -314,6 +323,7 @@ PanelWindow {
             // Coluna direita: respiro do espectro + letra/fila.
             ColumnLayout {
                 Layout.fillWidth: true; Layout.fillHeight: true
+                Layout.minimumWidth: 0
                 spacing: Design.space14
                 Item { Layout.preferredHeight: 420 }
                 RowLayout { spacing: Design.space8
