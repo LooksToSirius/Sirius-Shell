@@ -445,6 +445,20 @@ Singleton {
     property var data: ({})
     property bool loaded: false
     property var lastSaved: null
+    property string saveError: ""
+    readonly property var knownKeys: ["language","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
+                    "customColors","barPosition","barThickness","barMargin","barSideMargin",
+                    "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
+                    "logoColorMode","logoColor","logoRandomColor",
+                    "widgetVisibility","widgetOrder","dockEnabled","dockPosition",
+                    "dockIconSize","dockMagnification","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
+                    "panelBlur","fontFamily","fontScale","analyzerEnabled",
+                    "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
+                    "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
+                    "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
+                    "analyzerGain","analyzerAgc","analyzerBackground","analyzerBgOpacity",
+                    "analyzerLowFreq","analyzerHighFreq",
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {
@@ -507,17 +521,40 @@ Singleton {
     }
     Timer {
         id: saveTimer; interval: 250
-        onTriggered: {
-            root.lastSaved = JSON.parse(JSON.stringify(root.data))
-            // percent-encoding: sem Qt.btoa (deprecated e corrompe nao-ASCII)
-            const payload = encodeURIComponent(JSON.stringify(root.data))
-            const path = Quickshell.shellDir + "/config/settings.json"
-            const py = "import json,sys,os,urllib.parse\np=sys.argv[1]\n"
-                + "c=json.load(open(p)) if os.path.exists(p) else {}\n"
-                + "c.update(json.loads(urllib.parse.unquote(sys.argv[2])))\n"
-                + "json.dump(c,open(p+'.tmp','w'),indent=2,ensure_ascii=False)\n"
-                + "os.replace(p+'.tmp',p)\n"
-            Quickshell.execDetached(["python3", "-c", py, path, payload])
+        onTriggered: root.flushSave()
+    }
+    // Gravacao serializada: um processo so (scripts/config-save.py,
+    // lock + tmp unico + replace atomico + backup). Mudanca durante
+    // a gravacao marca saveAgain e regrava o estado mais novo.
+    property bool saveAgain: false
+    function flushSave() {
+        if (saveProc.running) { saveAgain = true; return }
+        root.lastSaved = JSON.parse(JSON.stringify(root.data))
+        saveProc.pendingPayload = JSON.stringify(root.data)
+        saveProc.running = true
+    }
+    Process {
+        id: saveProc
+        property string pendingPayload: ""
+        command: ["python3", Quickshell.shellDir + "/scripts/config-save.py"]
+        stdinEnabled: true
+        onStarted: { write(pendingPayload); pendingPayload = ""
+            stdinEnabled = false }
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}
+            try { r = JSON.parse(text) } catch (e) {}
+            if (r.recovered) {
+                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e recriei um novo. O antigo ficou guardado ao lado.")
+                Quickshell.execDetached(["notify-send", "Sirius Shell", root.saveError])
+            } else if (r.ok) root.saveError = ""
+        } }
+        onExited: (code, status) => {
+            stdinEnabled = true
+            if (code !== 0) {
+                root.saveError = I18n.tr("Não consegui salvar a configuração.")
+                Quickshell.execDetached(["notify-send", "Sirius Shell", root.saveError])
+            }
+            if (root.saveAgain) { root.saveAgain = false; root.flushSave() }
         }
     }
     FileView {
@@ -525,21 +562,16 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
+            const raw = text()
+            if (!raw || raw.trim() === "") {
+                // Arquivo ainda nao existe/vazio (primeira execucao):
+                // loaded=true pra mudanca direta nao se perder.
+                if (!root.loaded) { root.data = {}; root.loaded = true }
+                return
+            }
             try {
-                const c = JSON.parse(text())
-                const keys = ["language","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
-                    "customColors","barPosition","barThickness","barMargin","barSideMargin",
-                    "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
-                    "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","dockEnabled","dockPosition",
-                    "dockIconSize","dockMagnification","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
-                    "panelBlur","fontFamily","fontScale","analyzerEnabled",
-                    "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
-                    "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
-                    "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
-                    "analyzerGain","analyzerAgc","analyzerBackground","analyzerBgOpacity",
-                    "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose"]
+                const c = JSON.parse(raw)
+                const keys = root.knownKeys
                 if (!root.loaded) {
                     root.data = c
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]
@@ -559,7 +591,18 @@ Singleton {
                     }
                     root.data = next
                 }
-            } catch(e) { console.warn("Config:", e) }
+            } catch(e) {
+                // Corrompido: avisa, segue com o que tem em memoria e
+                // forca gravacao -- config-save.py isola o arquivo
+                // ruim e recria um novo em vez de falhar pra sempre.
+                console.warn("Config:", e)
+                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e recriei um novo. O antigo ficou guardado ao lado.")
+                if (!root.loaded) { root.data = {}; root.loaded = true }
+                saveTimer.restart()
+            }
+        }
+        onLoadFailed: error => {
+            if (!root.loaded) { root.data = {}; root.loaded = true }
         }
     }
 }

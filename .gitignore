@@ -8,3 +8,6 @@ __pycache__/
 # segredos locais, se um dia existirem
 .env
 *.key
+config/settings.json.lock
+config/settings.json.corrupt-*
+config/settings.json.tmp-*
