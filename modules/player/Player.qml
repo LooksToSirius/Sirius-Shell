@@ -63,9 +63,15 @@ PanelWindow {
         const m = Math.floor(sec / 60), s = Math.floor(sec % 60)
         return m + ":" + (s < 10 ? "0" : "") + s
     }
-    // Nascimento por limiar: conteudo surge em faixas do progresso.
-    function born(p, at) {
-        return Math.max(0, Math.min(1, (p - at) / 0.22))
+    // Nascimento por limiar com smoothstep: sem pop nem salto de
+    // derivada nas bordas da faixa. Minimalista/desligada: o fade
+    // da superficie governa tudo (reveal = 1, sem atraso em cascata).
+    function born(p, at, width) {
+        const t = Math.max(0, Math.min(1, (p - at) / (width || 0.22)))
+        return t * t * (3 - 2 * t)
+    }
+    function reveal(at, width) {
+        return Motion.continuous ? born(p, at, width) : 1
     }
 
     readonly property int screenW: root.screen ? root.screen.width : 1920
@@ -94,20 +100,45 @@ PanelWindow {
     readonly property real stageH: stageCanvasH + Design.space10 + 44
 
     property real p: 0
+    // Entrada assenta com overshoot (Motion.slow); saida e o reverso
+    // exato do caminho, mais curta e SEM overshoot (nada de p
+    // negativo encolhendo abaixo da capsula): proporcao exit/enter
+    // da tabela Motion. Duracao proporcional a distancia restante:
+    // interromper no meio inverte do ponto atual sem rastejar.
+    property real animMs: 0
     Behavior on p { NumberAnimation {
-        duration: Motion.style === "minimalista" ? Motion.enter
-            : Motion.slow
-        easing.type: Motion.easeReveal
-        easing.overshoot: Motion.overshoot } }
-    onOpenChanged: p = open ? 1 : 0
+        duration: root.animMs
+        easing.type: root.open ? Motion.easeReveal : Motion.easeInOut
+        easing.overshoot: root.open ? Motion.overshoot : 0 } }
+    onOpenChanged: {
+        const target = open ? 1 : 0
+        const base = Motion.style === "minimalista"
+            ? (open ? Motion.enter : Motion.exit)
+            : Motion.slow * (open ? 1
+                : Motion.exit / Math.max(1, Motion.enter))
+        animMs = base * Math.min(1, Math.abs(target - p))
+        p = target
+    }
     onPChanged: Services.PlayerState.morph = p
+    // gp limitado a 0..1 pro conteudo/espectro/raio assentarem;
+    // so a superficie usa o overshoot da entrada (p > 1) e respira.
     // Minimalista: sem morfose de geometria, so fade do conjunto.
-    readonly property real gp: Motion.continuous ? p : (open ? 1 : 0)
-    readonly property real morphW: capW + (expW - capW) * gp
-    readonly property real morphH: capH + (expH - capH) * gp
-    readonly property real morphY: capY + (expY - capY) * gp
+    readonly property real gp: Motion.continuous
+        ? Math.max(0, Math.min(1, p))
+        : (open || p > 0.001 ? 1 : 0)  // minimalista: geometria fixa, so fade
+    readonly property real gSurface: Motion.continuous
+        ? Math.max(0, p) : gp
+    readonly property real morphW: capW + (expW - capW) * gSurface
+    readonly property real morphH: capH + (expH - capH) * gSurface
+    readonly property real morphY: capY + (expY - capY) * gSurface
+    // Raio da capsula (metade da espessura) pro raio do painel,
+    // em smoothstep: nada de pill ate o ultimo instante.
+    readonly property real morphRadius: {
+        const capR = Math.min(Config.barOpt("radius"), capH / 2)
+        return capR + (Design.radiusXl - capR) * born(gp, 0, 1)
+    }
 
-    visible: open || p > 0.01
+    visible: open || p > 0.001
     anchors.top: true; anchors.left: true; anchors.right: true
     implicitHeight: expY + expH + Design.space24
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
@@ -132,8 +163,17 @@ PanelWindow {
         id: surface
         width: root.morphW; height: root.morphH
         x: (parent.width - width) / 2; y: root.morphY
-        radius: Design.radiusPill
-            + (Design.radiusXl - Design.radiusPill) * root.gp
+        radius: root.morphRadius
+        // Cor nasce a da capsula e vira a do painel: sem troca seca.
+        color: Qt.rgba(
+            Theme.capsuleColor.r + (Theme.panelColor.r
+                - Theme.capsuleColor.r) * root.gp,
+            Theme.capsuleColor.g + (Theme.panelColor.g
+                - Theme.capsuleColor.g) * root.gp,
+            Theme.capsuleColor.b + (Theme.panelColor.b
+                - Theme.capsuleColor.b) * root.gp,
+            Theme.capsuleColor.a + (Theme.panelColor.a
+                - Theme.capsuleColor.a) * root.gp)
         clip: true
         opacity: Motion.continuous ? 1 : root.p
         // Fundo: capa desfocada dela mesma, veu do painel por cima
@@ -145,13 +185,13 @@ PanelWindow {
             fillMode: Image.PreserveAspectCrop
             source: root.player ? (root.player.trackArtUrl || "") : ""
             visible: source !== "" && opacity > 0.01
-            opacity: 0.55 * root.born(root.p, 0.30)
-            layer.enabled: true
+            opacity: 0.55 * root.reveal(0.18, 0.34)
+            layer.enabled: opacity > 0.01
             layer.effect: MultiEffect { blurEnabled: true
                 blur: 1.0; blurMax: 64; saturation: 0.35 }
         }
         Rectangle { anchors.fill: parent; color: Theme.panelColor
-            opacity: 0.72 }
+            opacity: 0.72 * root.reveal(0.18, 0.34) }
 
         // Espectro: nasce ocupando a capsula inteira (e o
         // analisador) e assenta no topo da coluna direita.
@@ -162,13 +202,31 @@ PanelWindow {
             onTapped: if (root.p > 0.9) root.close()
             // Destino: coluna direita, em cima da letra, na MESMA
             // proporcao da capsula da barra, so maior.
+            // Tamanho final fixo + escala: o canvas nao realoca nem
+            // redesenha por resize a cada quadro (Liverpool); e o
+            // mesmo objeto encolhido na capsula, crescendo ate o
+            // destino. Origem no canto: x/y sao o canto visual.
             x: root.stageX * root.gp
             y: Design.panelPad * root.gp
-            width: root.morphW * (1 - root.gp) + root.stageW * root.gp
-            height: root.morphH * (1 - root.gp) + root.stageH * root.gp
-            // Crossfade curto com o analisador da barra: este espectro
-            // so legivel quando o central ja migrou (p > 0.02).
-            opacity: Math.min(1, Math.max(0, (root.p - 0.02) / 0.08))
+            width: root.stageW; height: root.stageH
+            transformOrigin: Item.TopLeft
+            transform: Scale {
+                xScale: root.capW / Math.max(1, root.stageW)
+                    + (1 - root.capW / Math.max(1, root.stageW)) * root.gp
+                // yScale pela altura do canvas (sem medidores):
+                // no inicio o espectro enche a capsula, medidores
+                // ficam clipados abaixo ate nascerem.
+                yScale: root.capH / Math.max(1, root.stageCanvasH)
+                    + (1 - root.capH / Math.max(1, root.stageCanvasH))
+                    * root.gp
+            }
+            reveal: root.reveal(0.35, 0.25)
+            // Crossfade com o analisador da barra: comeca ja no p=0
+            // (retangulos alinhados, le como um so) e o central some
+            // em p > 0.02, quando este ja esta legivel. Na saida, o
+            // reverso: central volta so no fim, alinhado de novo.
+            opacity: Motion.continuous ? root.born(root.p, 0, 0.06)
+                : root.born(root.p, 0.02, 0.10)
         }
 
         RowLayout {
@@ -178,11 +236,13 @@ PanelWindow {
             width: root.expW - Design.panelPad * 2
             height: root.expH - Design.panelPad * 2
             spacing: Design.space24
-            opacity: root.born(root.p, 0.22)
             z: 10
-            visible: opacity > 0.01
             // Coluna esquerda: capa, meta, progresso, transporte.
             ColumnLayout {
+                opacity: root.reveal(0.16, 0.30)
+                enabled: root.open && root.p > 0.85
+                transform: Translate {
+                    y: (1 - root.reveal(0.16, 0.30)) * Motion.itemShift }
                 Layout.minimumWidth: root.coverW
                 Layout.preferredWidth: root.coverW
                 Layout.maximumWidth: root.coverW
@@ -321,6 +381,10 @@ PanelWindow {
             }
             // Coluna direita: respiro do espectro + letra.
             ColumnLayout {
+                opacity: root.reveal(0.30, 0.30)
+                enabled: root.open && root.p > 0.85
+                transform: Translate {
+                    y: (1 - root.reveal(0.30, 0.30)) * Motion.itemShift }
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Layout.minimumWidth: 0
                 spacing: Design.space14

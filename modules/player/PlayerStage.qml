@@ -18,6 +18,9 @@ Item {
     property real tp: -60
     property real corr: 0
     property bool awake: true
+    // Medidores nascem por limiar da morfose (0..1, dirigido pelo
+    // Player): o espectro viaja sozinho, numeros chegam depois.
+    property real reveal: 1
     signal tapped()
     function fmt(v, floor, digits) {
         return v <= floor ? "—" : v.toFixed(digits)
@@ -88,6 +91,9 @@ Item {
         anchors.margins: Design.space14
         anchors.bottomMargin: Design.space10
         spacing: Design.space24
+        opacity: root.reveal
+        transform: Translate {
+            y: (1 - root.reveal) * Motion.itemShift }
         Repeater {
             model: [
                 { label: "LUFS-M", value: root.fmt(root.lufsM, -69.9, 1) },
