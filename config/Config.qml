@@ -1,0 +1,503 @@
+pragma Singleton
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+// Configuracao central da Sirius. Tudo que a UI de Configuracoes expoe
+// vive aqui, aplica na hora (bindings) e persiste em settings.json
+// com merge (chaves desconhecidas de outros modulos sao preservadas).
+Singleton {
+    id: root
+    property string language: "pt-BR"
+    property string wallpaper: ""
+    // Pasta de wallpapers (recursiva, subpastas incluidas) + recentes
+    property string wallpaperDir: Quickshell.env("HOME") + "/Imagens/Wallpapers"
+    property var wallpaperRecentDirs: []
+    property string scheme: "scheme-tonal-spot"
+    property string mode: "dark"
+    property string themeSource: "wallpaper"
+    property string themePreset: "sirius-noite"
+    property var customColors: ({ primary: "#ffb4a3", background: "#141013",
+        surface: "#211a1e", text: "#f1e6e2", accent: "#dbc58c" })
+    property string barPosition: "top"
+    property int barThickness: 46
+    property int barMargin: 8
+    property int barSideMargin: 10
+    property int barSpacing: 8
+    property int capsuleRadius: 17
+    property real capsuleOpacity: 1.0
+    // Estilos de barra superior: cada estilo guarda as proprias opcoes
+    // em barStyleSettings[estilo]; barOpt mescla com os padroes.
+    // capsulas = atual dele; solida/flutuante/minimalista/macos/gnome/
+    // ilhas/transparente fiéis as referencias pesquisadas.
+    property string barStyle: "capsulas"
+    property var barStyleSettings: ({})
+    readonly property var barStyles: [
+        {id:"capsulas",name:I18n.tr("Cápsulas")},{id:"solida",name:I18n.tr("Sólida")},
+        {id:"flutuante",name:I18n.tr("Flutuante")},{id:"minimalista",name:I18n.tr("Minimalista")},
+        {id:"macos",name:"Menu bar (macOS)"},{id:"gnome",name:"GNOME"},
+        {id:"ilhas",name:I18n.tr("Ilhas")},{id:"transparente",name:I18n.tr("Transparente")}]
+    readonly property var barStyleDefaults: ({
+        "capsulas":    {thickness:46,margin:8,sideMargin:10,spacing:8,radius:17,opacity:1.0},
+        "solida":      {thickness:40,margin:0,sideMargin:0,spacing:2,radius:8,opacity:0.94},
+        "flutuante":   {thickness:52,margin:10,sideMargin:120,spacing:6,radius:26,opacity:0.80},
+        "minimalista": {thickness:32,margin:4,sideMargin:14,spacing:10,radius:10,opacity:0.0},
+        "macos":       {thickness:30,margin:0,sideMargin:0,spacing:4,radius:6,opacity:0.55},
+        "gnome":       {thickness:36,margin:0,sideMargin:0,spacing:4,radius:12,opacity:0.88},
+        "ilhas":       {thickness:50,margin:10,sideMargin:10,spacing:4,radius:25,opacity:0.82},
+        "transparente":{thickness:44,margin:6,sideMargin:12,spacing:10,radius:14,opacity:0.0}
+    })
+    function barOpt(key) {
+        const stored = (barStyleSettings || {})[barStyle] || {}
+        if (stored[key] !== undefined) return stored[key]
+        if (barStyle === "capsulas") { // herda valores legados ja configurados
+            if (key === "thickness") return barThickness
+            if (key === "margin") return barMargin
+            if (key === "sideMargin") return barSideMargin
+            if (key === "spacing") return barSpacing
+            if (key === "radius") return capsuleRadius
+            if (key === "opacity") return capsuleOpacity
+        }
+        const d = barStyleDefaults[barStyle] || barStyleDefaults["capsulas"]
+        if (d[key] !== undefined) return d[key]
+        for (const s in barStyleDefaults)
+            if (barStyleDefaults[s][key] !== undefined)
+                return barStyleDefaults[s][key]
+        return undefined
+    }
+    function setBarOpt(key, value) {
+        const all = {}; for (const k in barStyleSettings) all[k] = barStyleSettings[k]
+        const cur = {}; const prev = all[barStyle] || {}
+        for (const k in prev) cur[k] = prev[k]
+        cur[key] = value; all[barStyle] = cur
+        set("barStyleSettings", all)
+        if (barStyle === "capsulas") { // mantem legado em sincronia
+            if (key === "thickness") set("barThickness", value)
+            if (key === "margin") set("barMargin", value)
+            if (key === "sideMargin") set("barSideMargin", value)
+            if (key === "spacing") set("barSpacing", value)
+            if (key === "radius") set("capsuleRadius", value)
+            if (key === "opacity") set("capsuleOpacity", value)
+        }
+    }
+    function setBarStyle(id) { set("barStyle", id) }
+    function resetBarStyle() {
+        const all = {}; for (const k in barStyleSettings) all[k] = barStyleSettings[k]
+        delete all[barStyle]; set("barStyleSettings", all)
+    }
+    // Altura util dos itens da barra conforme o estilo (capsula/segmento)
+    function barCapsuleHeight() {
+        const t = barOpt("thickness")
+        if (barStyle === "capsulas") return t - 12
+        if (barStyle === "ilhas" || barStyle === "flutuante") return t - 16
+        return Math.max(22, t - 8)
+    }
+    property string logoPath: "/usr/share/pixmaps/archlinux-logo.png"
+    property string logoDistro: "archlinux"
+    // Cor da logo: "original" | "tema" | "escolhida" | "aleatoria"
+    property string logoColorMode: "original"
+    property string logoColor: "#7ee7e0"
+    property string logoRandomColor: "#cba6f7"
+    property var widgetVisibility: ({})
+    property var widgetOrder: ["media","tray","privacy","network","audio",
+        "clipboard","battery","notifications","moon","clock","caffeine","session"]
+    property bool dockEnabled: true
+    property string dockPosition: "bottom"
+    property int dockIconSize: 38
+    property real dockMagnification: 0.55
+    property var pinned: []
+    // Estilos de dock: cada estilo guarda as proprias opcoes em
+    // dockStyleSettings[estilo]; dockOpt mescla com os padroes do estilo.
+    property string dockStyle: "mac"
+    property var dockStyleSettings: ({})
+    readonly property var dockStyles: [
+        {id:"mac",name:"macOS"},{id:"minimalista",name:"GNOME"},
+        {id:"windows",name:"Windows"},{id:"esquerda",name:"Ubuntu"},
+        {id:"direita",name:"KDE Plasma"},{id:"pilula",name:"Plank"},
+        {id:"transparente",name:I18n.tr("Flutuante")},{id:"rotulos",name:I18n.tr("Clássica")}]
+    readonly property var dockStyleDefaults: ({
+        "mac":         {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true},
+        "minimalista": {iconSize:40,magnification:0,spacing:6,opacity:0.88,blur:true,radius:20,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true},
+        "windows":     {iconSize:28,magnification:0,spacing:4,opacity:0.78,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,winStart:true,winSearch:true,winTray:true,winClock:true,winPreview:true,winAlign:"center",winReserve:true},
+        "esquerda":    {iconSize:40,magnification:0,spacing:8,opacity:0.92,blur:true,radius:0,position:"left",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true},
+        "direita":     {iconSize:38,magnification:0.18,spacing:6,opacity:0.78,blur:true,radius:18,position:"right",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true},
+        "pilula":      {iconSize:44,magnification:0.5,spacing:8,opacity:0.55,blur:true,radius:14,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true},
+        "transparente":{iconSize:46,magnification:0.4,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true},
+        "rotulos":     {iconSize:30,magnification:0,spacing:6,opacity:0.85,blur:true,radius:12,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:true,pinned:true,showOpen:true}
+    })
+    function dockOpt(key) {
+        const stored = (dockStyleSettings || {})[dockStyle] || {}
+        if (stored[key] !== undefined) return stored[key]
+        // compat: estilo Mac herda os valores legados ja configurados
+        if (dockStyle === "mac") {
+            if (key === "iconSize") return dockIconSize
+            if (key === "magnification") return dockMagnification
+            if (key === "position") return dockPosition
+        }
+        const d = dockStyleDefaults[dockStyle] || dockStyleDefaults["mac"]
+        if (d[key] !== undefined) return d[key]
+        // chave de outro estilo (ex.: winStart fora do windows):
+        // padrao daquele estilo, nunca undefined pra UI
+        for (const s in dockStyleDefaults)
+            if (dockStyleDefaults[s][key] !== undefined)
+                return dockStyleDefaults[s][key]
+        return undefined
+    }
+    function setDockOpt(key, value) {
+        const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
+        const cur = {}; const prev = all[dockStyle] || {}
+        for (const k in prev) cur[k] = prev[k]
+        cur[key] = value; all[dockStyle] = cur
+        set("dockStyleSettings", all)
+        if (dockStyle === "mac") { // mantem legado em sincronia
+            if (key === "iconSize") set("dockIconSize", value)
+            if (key === "magnification") set("dockMagnification", value)
+            if (key === "position") set("dockPosition", value)
+        }
+    }
+    function setDockStyle(id) { set("dockStyle", id) }
+    function resetDockStyle() {
+        const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
+        delete all[dockStyle]; set("dockStyleSettings", all)
+    }
+    property real panelOpacity: 0.72
+    property int panelRadius: 24
+    property bool panelBlur: true
+    property string fontFamily: "Geist"
+    property real fontScale: 1.0
+    property bool analyzerEnabled: false
+    property string analyzerColorMode: "minimeters"
+    property var analyzerColors: ({ low: "#00d5ff", mid: "#6a00ff", high: "#ff5a00" })
+    property int analyzerWidth: 380
+    property bool analyzerMeters: true
+    property string analyzerStyle: "espectro"
+    property var analyzerModulesLeft: ["tp"]
+    property var analyzerModulesRight: ["lufs"]
+    property bool analyzerDemo: false
+    // Personalizacao do analisador (padroes = espectro aprovado)
+    property int analyzerFps: 60
+    property int analyzerBands: 96
+    property int analyzerSmoothing: 55
+    property bool analyzerPeakHold: true
+    property string analyzerScale: "db42"
+    property int analyzerGain: 100
+    property bool analyzerAgc: true
+    property string analyzerBackground: "preto"
+    property int analyzerBgOpacity: 100
+    property int analyzerLowFreq: 20
+    property int analyzerHighFreq: 20000
+    // Modulos laterais efetivos: analyzerMeters desligado esconde
+    // tp/lufs sem apagar a escolha guardada nos dois lados.
+    function analyzerModules(side) {
+        const list = side === "left" ? analyzerModulesLeft : analyzerModulesRight
+        return analyzerMeters ? list : list.filter(m => m !== "tp" && m !== "lufs")
+    }
+    function analyzerModuleWidth(m) {
+        return m === "faixa" ? 170 : m === "mini" ? 120 : m === "tp" ? 76
+             : m === "correlacao" ? 84 : 66
+    }
+    function analyzerSideWidth(side) {
+        let w = 0
+        for (const m of analyzerModules(side)) w += analyzerModuleWidth(m) + 8
+        return w
+    }
+    // Largura total do analisador (capsula da barra e janela dele
+    // usam a mesma conta, senao desalinham do centro).
+    function analyzerTotalWidth(winMode) {
+        const center = analyzerStyle === "minimalista" ? 0
+            : winMode ? Math.min(analyzerWidth, 240) : analyzerWidth
+        return Math.max(120, analyzerSideWidth("left") + center
+            + analyzerSideWidth("right")
+            + (analyzerStyle === "minimalista" ? 8 : 16))
+    }
+    readonly property var logoDistros: [
+        {id:"archlinux",name:I18n.tr("Arch")},{id:"debian",name:I18n.tr("Debian")},{id:"ubuntu",name:I18n.tr("Ubuntu")},
+        {id:"fedora",name:I18n.tr("Fedora")},{id:"mint",name:I18n.tr("Mint")},{id:"opensuse",name:"openSUSE"},
+        {id:"nixos",name:I18n.tr("NixOS")},{id:"gentoo",name:I18n.tr("Gentoo")},{id:"manjaro",name:I18n.tr("Manjaro")},
+        {id:"popos",name:I18n.tr("Pop!_OS")},{id:"endeavouros",name:I18n.tr("EndeavourOS")},{id:"kali",name:I18n.tr("Kali")},
+        {id:"alpine",name:I18n.tr("Alpine")},{id:"void",name:I18n.tr("Void")},{id:"slackware",name:I18n.tr("Slackware")},
+        {id:"elementary",name:"elementary"},{id:"zorin",name:I18n.tr("Zorin")},{id:"garuda",name:I18n.tr("Garuda")},
+        {id:"cachyos",name:I18n.tr("CachyOS")},{id:"artix",name:I18n.tr("Artix")},{id:"rhel",name:I18n.tr("RHEL")},
+        {id:"solus",name:I18n.tr("Solus")},{id:"deepin",name:I18n.tr("Deepin")},{id:"mx",name:I18n.tr("MX Linux")}]
+    function logoSource(id) { return "file://" + Quickshell.shellDir + "/assets/logos/" + id + ".svg" }
+    function randomLogoColor() {
+        // Cor viva aleatoria (HSL: saturacao/luz fixas pra nao sair apagada)
+        const h = Math.random(), s = 0.72, l = 0.62
+        const c = Qt.hsla(h, s, l, 1)
+        const hex = v => Math.round(v * 255).toString(16).padStart(2, "0")
+        set("logoRandomColor", "#" + hex(c.r) + hex(c.g) + hex(c.b))
+        set("logoColorMode", "aleatoria")
+    }
+    function setLogo(id) {
+        set("logoDistro", id)
+        set("logoPath", Quickshell.shellDir + "/assets/logos/" + id + ".svg")
+    }
+    // Lancamento de apps com ambiente de sessao garantido.
+    // entry.execute() herda o ambiente da shell; se ela subiu fora da
+    // sessao grafica (SSH/nohup, sem DISPLAY), apps X11/Electron
+    // (Spotify, Discord, Steam) morrem em silencio. systemd-run --user
+    // usa o ambiente do gerenciador do usuario, que o Hyprland alimenta
+    // com DISPLAY/WAYLAND_DISPLAY/XDG_CURRENT_DESKTOP corretos.
+    function launchCommand(cmd) {
+        const clean = (cmd || []).filter(a => a !== "" && !/^%[a-zA-Z]$/.test(a)
+            && !/^--[^=]+=$/.test(a))
+        if (clean.length === 0) return
+        Quickshell.execDetached(["systemd-run", "--user", "--collect",
+            "--quiet", "--"].concat(clean))
+    }
+    function launchApp(entry) {
+        if (!entry) return
+        let cmd = entry.command || []
+        if (cmd.length === 0) { entry.execute(); return }
+        if (entry.runInTerminal) cmd = ["kitty", "-e"].concat(cmd)
+        launchCommand(cmd)
+    }
+    // Sistema (scripts/system.py aplica de verdade)
+    property real sysAppsOpacity: 1.0
+    property real sysAppsOpacityInactive: 1.0
+    property bool sysBlurEnabled: true
+    property int sysBlurSize: 2
+    property int sysBlurPasses: 2
+    property bool sysShadows: true
+    property var sysAppOpacity: ({})
+    property string sysTermShell: "/usr/bin/zsh"
+    property string sysTermFont: "JetBrainsMono Nerd Font Mono"
+    property real sysTermFontSize: 12
+    property real sysTermOpacity: 0.35
+    property int sysTermBlur: 0
+    property string sysTermCursor: "block"
+    property int sysTermPadding: 0
+    property bool sysZshAutosuggestions: true
+    property bool sysZshSyntax: true
+    property bool sysZshStarship: true
+    property bool sysZshFzf: true
+    // Terminal (scripts/terminal.py: temas, presets, plugins, shells)
+    property string sysTermTheme: "atual"
+    property bool sysTermLigatures: true
+    property int sysTermCursorTrail: 3
+    property bool sysTermCursorBlink: true
+    property int sysTermLineHeight: 100
+    property string sysTermTabBar: "hidden"
+    property bool sysTermDecorations: false
+    property int sysTermScrollback: 2000
+    property bool sysTermBell: false
+    property bool sysTermCopySelect: false
+    property string sysStarshipPreset: "original"
+    property var sysZshPlugins: []
+    property var sysFishPlugins: []
+    property string sysTermEmulator: "kitty"
+    property string sysGtkTheme: "adw-gtk3-dark"
+    property string sysIconTheme: "Papirus-Dark"
+    property string sysCursorTheme: "Bibata-Modern-Classic"
+    property bool sysFirefoxDynamic: true
+    property string sysSpicetifyScheme: "Dark"
+    property string sysDefaultBrowser: "firefox.desktop"
+    property string sysDefaultTerminal: "kitty.desktop"
+    property string sysDefaultFiles: "org.gnome.Nautilus.desktop"
+    property string sysDefaultEditor: "micro.desktop"
+    property string sysDefaultPlayer: "mpv.desktop"
+    property string sysDefaultImage: "imv.desktop"
+    property string sysMonoFont: "JetBrainsMono Nerd Font"
+    property bool sysNvimTransparent: false
+    property string sysDaw: "waveform14.desktop"
+    property int sysSampleRate: 48000
+    property int sysQuantum: 1024
+    property bool sysHyprAnimations: true
+    property bool sysTearing: false
+    property string sysPerfProfile: "equilibrado"
+    property string sysMonitorMode: "1920x1080@60"
+    property real sysMonitorScale: 1.0
+    property int sysMonitorTransform: 0
+    property bool sysNightLight: false
+    property int sysNightTemp: 4000
+    function sysSet(key, value, cmd) { set(key, value); if (cmd) sysRun(cmd) }
+    property var sysPending: ({})
+    Timer { id: sysTimer; interval: 650
+        onTriggered: {
+            const p = root.sysPending; root.sysPending = ({})
+            for (const k in p) Quickshell.execDetached(["python3",
+                Quickshell.shellDir + "/scripts/system.py"].concat(p[k]))
+        } }
+    function sysRun(args) {
+        // Coalesce rajadas (arrastar slider disparava um hyprctl reload
+        // por passo): so a ultima chamada de cada comando roda, 650ms
+        // apos a ultima mudanca, com settings.json ja gravado (250ms).
+        const next = {}; for (const k in sysPending) next[k] = sysPending[k]
+        next[args[0]] = args; sysPending = next; sysTimer.restart()
+    }
+    function setAppOpacity(cls, value) {
+        const next = {}; for (const k in sysAppOpacity) next[k] = sysAppOpacity[k]
+        if (value >= 0.999) delete next[cls]; else next[cls] = value
+        set("sysAppOpacity", next)
+    }
+    // Desktop estilo Pentad: widgets em grade sobre o wallpaper
+    property bool desktopEnabled: true
+    property bool desktopGridShow: false
+    property string desktopStyle: "vidro"
+    readonly property var desktopDefaultWidgets: [
+        { uid: "clock-1", type: "clock", col: 0, row: 0, w: 3, h: 2, style: "padrao", text: "" },
+        { uid: "weather-1", type: "weather", col: 3, row: 0, w: 2, h: 2, style: "padrao", text: "" },
+        { uid: "calendar-1", type: "calendar", col: 11, row: 0, w: 2, h: 2, style: "padrao", text: "" },
+        { uid: "media-1", type: "media", col: 0, row: 2, w: 3, h: 2, style: "padrao", text: "" },
+        { uid: "system-1", type: "system", col: 3, row: 2, w: 2, h: 2, style: "padrao", text: "" },
+        { uid: "notes-1", type: "notes", col: 11, row: 2, w: 2, h: 2, style: "padrao", text: "" },
+        { uid: "moon-1", type: "moon", col: 0, row: 4, w: 3, h: 1, style: "padrao", text: "" },
+        { uid: "analyzer-1", type: "analyzer", col: 3, row: 4, w: 2, h: 1, style: "padrao", text: "" }
+    ]
+    property var desktopWidgets: desktopDefaultWidgets
+    property bool notificationsEnabled: false
+    property bool dnd: false
+    property string animationStyle: "suave"
+    // Atalhos globais da Sirius (scripts/keybinds.py gera o arquivo
+    // do Hyprland; conflito nao e aplicado, salvo substituicao
+    // confirmada em keybindOverrides: unbind reversivel da antiga).
+    property var keybinds: ({ launcher: "SUPER+SPACE", overview: "SUPER+TAB",
+        panel: "SUPER+SHIFT+SPACE", notifications: "SUPER+SHIFT+N",
+        settings: "SUPER+SHIFT+X", lock: "SUPER+L",
+        caffeine: "SUPER+SHIFT+C", dock: "SUPER+SHIFT+D",
+        analyzer: "SUPER+SHIFT+A" })
+    property var keybindOverrides: ({})
+    function setKeybind(id, combo) {
+        const next = {}; for (const k in keybinds) next[k] = keybinds[k]
+        next[id] = combo; set("keybinds", next); keybindApplyTimer.restart()
+        // Trocar o combo apos substituir restaura a antiga sozinho:
+        // override velho nao pode reativar num combo diferente.
+        const ov = (keybindOverrides || {})[id]
+        if (ov && ov.combo !== combo) clearKeybindOverride(id)
+    }
+    function setKeybindOverride(id, combo, oldAction) {
+        const next = {}; for (const k in keybindOverrides) next[k] = keybindOverrides[k]
+        next[id] = { combo: combo, old: oldAction }
+        set("keybindOverrides", next); keybindApplyTimer.restart()
+    }
+    function clearKeybindOverride(id) {
+        if (!(keybindOverrides || {})[id]) return
+        const next = {}; for (const k in keybindOverrides) next[k] = keybindOverrides[k]
+        delete next[id]; set("keybindOverrides", next)
+        keybindApplyTimer.restart()
+    }
+    Timer { id: keybindApplyTimer; interval: 550
+        onTriggered: Quickshell.execDetached(["python3",
+            Quickshell.shellDir + "/scripts/keybinds.py", "apply"]) }
+    property var widgets: ({})
+    property var data: ({})
+    property bool loaded: false
+    property var lastSaved: null
+    // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
+    // Panel/Bar) tambem persistem, nao so Config.set.
+    function persistDirect(key, value) {
+        if (!loaded) return
+        if (JSON.stringify(data[key]) === JSON.stringify(value)) return
+        const next = {}; for (const k in data) next[k] = data[k]
+        next[key] = value; data = next; saveTimer.restart()
+    }
+    onDndChanged: persistDirect("dnd", dnd)
+    onNotificationsEnabledChanged: persistDirect("notificationsEnabled", notificationsEnabled)
+    onDockEnabledChanged: persistDirect("dockEnabled", dockEnabled)
+    onAnalyzerEnabledChanged: persistDirect("analyzerEnabled", analyzerEnabled)
+    onLogoDistroChanged: persistDirect("logoDistro", logoDistro)
+    onLogoPathChanged: persistDirect("logoPath", logoPath)
+
+    function actionFor(widget, gesture) {
+        const w = widgets[widget]
+        const a = (w && w.actions && w.actions[gesture]) || ""
+        if (a !== "") return a
+        // Padroes: gesto ausente/vazio no settings.json nao e clique morto
+        const d = {
+            logo: { left: "launcher", right: "settings" },
+            workspaces: { left: "overview" },
+            system: { left: "menu-system" },
+            analyzer: { left: "controlcenter-media" },
+            media: { left: "controlcenter-media", middle: "play-pause", right: "next" },
+            privacy: { left: "menu-privacy" },
+            network: { left: "menu-network", right: "toggle-wifi" },
+            audio: { left: "menu-audio", right: "mute", middle: "mute" },
+            clipboard: { left: "menu-clipboard", right: "clipboard" },
+            battery: { left: "menu-battery" },
+            notifications: { left: "notifications", right: "dnd" },
+            moon: { left: "moon" }, clock: { left: "menu-clock" },
+            caffeine: { left: "caffeine" }, session: { left: "powermenu" } }
+        return (d[widget] && d[widget][gesture]) || ""
+    }
+    function widgetVisible(name) { return widgetVisibility[name] !== false }
+    function setWidgetVisible(name, on) {
+        const next = {}; for (const k in widgetVisibility) next[k] = widgetVisibility[k]
+        next[name] = on; set("widgetVisibility", next)
+    }
+    function moveWidget(name, dir) {
+        const order = widgetOrder.slice(); const i = order.indexOf(name); const j = i + dir
+        if (i < 0 || j < 0 || j >= order.length) return
+        const tmp = order[i]; order[i] = order[j]; order[j] = tmp
+        set("widgetOrder", order)
+    }
+    function setCustomColor(key, value) {
+        const next = {}; for (const k in customColors) next[k] = customColors[k]
+        next[key] = value; set("customColors", next)
+    }
+    function setAnalyzerColor(key, value) {
+        const next = {}; for (const k in analyzerColors) next[k] = analyzerColors[k]
+        next[key] = value; set("analyzerColors", next)
+    }
+    function set(key, value) {
+        if (root[key] !== undefined) root[key] = value
+        const next = {}; for (const k in data) next[k] = data[k]
+        next[key] = value; data = next; saveTimer.restart()
+    }
+    Timer {
+        id: saveTimer; interval: 250
+        onTriggered: {
+            root.lastSaved = JSON.parse(JSON.stringify(root.data))
+            // percent-encoding: sem Qt.btoa (deprecated e corrompe nao-ASCII)
+            const payload = encodeURIComponent(JSON.stringify(root.data))
+            const path = Quickshell.shellDir + "/config/settings.json"
+            const py = "import json,sys,os,urllib.parse\np=sys.argv[1]\n"
+                + "c=json.load(open(p)) if os.path.exists(p) else {}\n"
+                + "c.update(json.loads(urllib.parse.unquote(sys.argv[2])))\n"
+                + "json.dump(c,open(p+'.tmp','w'),indent=2,ensure_ascii=False)\n"
+                + "os.replace(p+'.tmp',p)\n"
+            Quickshell.execDetached(["python3", "-c", py, path, payload])
+        }
+    }
+    FileView {
+        path: Quickshell.shellDir + "/config/settings.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const c = JSON.parse(text())
+                const keys = ["language","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
+                    "customColors","barPosition","barThickness","barMargin","barSideMargin",
+                    "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
+                    "logoColorMode","logoColor","logoRandomColor",
+                    "widgetVisibility","widgetOrder","dockEnabled","dockPosition",
+                    "dockIconSize","dockMagnification","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
+                    "panelBlur","fontFamily","fontScale","analyzerEnabled",
+                    "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
+                    "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
+                    "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
+                    "analyzerGain","analyzerAgc","analyzerBackground","analyzerBgOpacity",
+                    "analyzerLowFreq","analyzerHighFreq",
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","dnd","animationStyle","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp"]
+                if (!root.loaded) {
+                    root.data = c
+                    for (const k of keys) if (c[k] !== undefined) root[k] = c[k]
+                    root.loaded = true
+                } else {
+                    // watchChanges dispara na propria gravacao: nao
+                    // atropelar mudanca local ainda nao gravada (slider
+                    // voltava pro valor antigo). So aplica edicao externa
+                    // em chave sem mudanca local pendente.
+                    const base = root.lastSaved || root.data
+                    const next = {}; for (const k in root.data) next[k] = root.data[k]
+                    for (const k of keys) {
+                        if (c[k] === undefined) continue
+                        const external = JSON.stringify(c[k]) !== JSON.stringify(base[k])
+                        const pending = JSON.stringify(root.data[k]) !== JSON.stringify(base[k])
+                        if (external && !pending) { root[k] = c[k]; next[k] = c[k] }
+                    }
+                    root.data = next
+                }
+            } catch(e) { console.warn("Config:", e) }
+        }
+    }
+}

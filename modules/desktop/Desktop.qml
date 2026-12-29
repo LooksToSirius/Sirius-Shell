@@ -1,0 +1,621 @@
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import QtQuick
+import "../../theme"
+import "../../config"
+import "../../components"
+import "../../services"
+
+// Desktop estilo Pentad: widgets sobre o wallpaper em grade com encaixe,
+// arrastar/redimensionar, menu de botao direito e estilos por widget.
+// Camada Background: fica atras das janelas, nunca rouba clique de app.
+Scope {
+    id: root
+
+    // ---- grade ----
+    readonly property int marginX: 28
+    readonly property int topY: 76
+    readonly property int cellW: 124
+    readonly property int cellH: 104
+    readonly property int gap: 14
+    readonly property int pitchX: cellW + gap
+    readonly property int pitchY: cellH + gap
+    function cols(screenW) { return Math.max(4, Math.floor((screenW - marginX * 2 + gap) / pitchX)) }
+    function rows(screenH) { return Math.max(3, Math.floor((screenH - topY - marginX + gap) / pitchY)) }
+    function cellX(col) { return marginX + col * pitchX }
+    function cellY(row) { return topY + row * pitchY }
+    function spanW(w) { return w * cellW + (w - 1) * gap }
+    function spanH(h) { return h * cellH + (h - 1) * gap }
+
+    property bool editMode: false
+    property string dragUid: ""
+    property string removingUid: ""
+    // UIDs ja vistos: widget novo entra animado; salvar/mover/organizar
+    // recria delegates sem reanimar os existentes (sem pulo coletivo).
+    property var seenWidgetUids: ({})
+
+    readonly property var catalog: [
+        { type: "clock",    glyph: "\uf017", name: I18n.tr("Relógio"),    w: 3, h: 2 },
+        { type: "weather",  glyph: "\uf0c2", name: I18n.tr("Clima"),      w: 2, h: 2 },
+        { type: "media",    glyph: "\uf001", name: I18n.tr("Mídia"),      w: 3, h: 2 },
+        { type: "system",   glyph: "\uf0e4", name: I18n.tr("Sistema"),    w: 2, h: 2 },
+        { type: "calendar", glyph: "\uf073", name: I18n.tr("Calendário"), w: 2, h: 2 },
+        { type: "notes",    glyph: "\uf249", name: I18n.tr("Notas"),      w: 2, h: 2 },
+        { type: "analyzer", glyph: "\uf080", name: I18n.tr("Analisador"), w: 2, h: 1 },
+        { type: "moon",     glyph: "\uf186", name: "Moon",                 w: 3, h: 1 }
+    ]
+    readonly property var styles: [
+        { id: "vidro",       name: I18n.tr("Vidro") },
+        { id: "solido",      name: I18n.tr("Sólido") },
+        { id: "minimalista", name: I18n.tr("Minimalista") },
+        { id: "contorno",    name: I18n.tr("Contorno") },
+        { id: "colorido",    name: I18n.tr("Colorido") }
+    ]
+
+    function clone(list) { return JSON.parse(JSON.stringify(list || [])) }
+    function save(list) { Config.set("desktopWidgets", list) }
+    function overlaps(list, uid, col, row, w, h) {
+        for (const it of list) {
+            if (it.uid === uid) continue
+            if (col < it.col + it.w && col + w > it.col
+                    && row < it.row + it.h && row + h > it.row) return true
+        }
+        return false
+    }
+    function findSpot(list, w, h, screenW, screenH) {
+        for (let r = 0; r <= rows(screenH) - h; r++)
+            for (let c = 0; c <= cols(screenW) - w; c++)
+                if (!overlaps(list, "", c, r, w, h)) return { col: c, row: r }
+        return null
+    }
+    function addWidget(type, screenW, screenH) {
+        const cat = catalog.find(c => c.type === type)
+        if (!cat) return
+        const list = clone(Config.desktopWidgets)
+        const spot = findSpot(list, cat.w, cat.h, screenW, screenH)
+        if (!spot) return
+        list.push({ uid: type + "-" + Date.now(), type: type,
+                    col: spot.col, row: spot.row, w: cat.w, h: cat.h,
+                    style: "padrao", text: "" })
+        save(list)
+    }
+    function removeWidget(uid) {
+        save(clone(Config.desktopWidgets).filter(w => w.uid !== uid))
+    }
+    function updateWidget(uid, patch) {
+        const list = clone(Config.desktopWidgets)
+        const it = list.find(w => w.uid === uid)
+        if (!it) return false
+        for (const k in patch) it[k] = patch[k]
+        save(list)
+        return true
+    }
+    function tryPlace(uid, col, row, w, h, screenW, screenH) {
+        col = Math.max(0, Math.min(cols(screenW) - w, col))
+        row = Math.max(0, Math.min(rows(screenH) - h, row))
+        if (overlaps(Config.desktopWidgets, uid, col, row, w, h)) return false
+        return updateWidget(uid, { col: col, row: row, w: w, h: h })
+    }
+    function organize(screenW, screenH) {
+        const list = clone(Config.desktopWidgets)
+            .sort((a, b) => (a.row - b.row) || (a.col - b.col))
+        const placed = []
+        for (const it of list) {
+            const spot = findSpot(placed, it.w, it.h, screenW, screenH)
+            if (spot) { it.col = spot.col; it.row = spot.row }
+            placed.push(it)
+        }
+        save(list)
+    }
+    function resetLayout() { save(clone(Config.desktopDefaultWidgets)) }
+
+    // Persiste o layout padrao na primeira vez
+    Connections {
+        target: Config
+        function onLoadedChanged() {
+            if (Config.loaded && Config.data.desktopWidgets === undefined)
+                root.save(root.clone(Config.desktopWidgets))
+        }
+    }
+
+    IpcHandler {
+        target: "sirius-desktop"
+        function toggle() { Config.set("desktopEnabled", !Config.desktopEnabled) }
+        function edit() { root.editMode = !root.editMode }
+        function menu() { root.openMenu(960, 420, "") }
+        function add(type: string) { root.addWidget(type, 1920, 1080) }
+        function organize() { root.organize(1920, 1080) }
+        function style(id: string) { Config.set("desktopStyle", id) }
+        function reset() { root.resetLayout() }
+        function remove(uid: string) { root.removeWidget(uid) }
+        function closemenu() { root.menuOpen = false }
+    }
+
+    // ---- menu de contexto ----
+    property bool menuOpen: false
+    property real menuX: 0
+    property real menuY: 0
+    property string menuSection: "root"
+    property string menuUid: ""
+    function openMenu(x, y, uid) {
+        menuX = x; menuY = y; menuUid = uid || ""
+        menuSection = uid ? "widget" : "root"
+        menuOpen = true
+    }
+    function menuItems() {
+        const items = []
+        if (menuSection === "root") {
+            items.push({ label: I18n.tr("Adicionar widget"), glyph: "\uf067", action: "go-add" })
+            items.push({ label: I18n.tr("Estilo dos widgets"), glyph: "\uf042", action: "go-style" })
+            items.push({ label: editMode ? I18n.tr("Concluir edição")
+                                         : I18n.tr("Editar widgets"),
+                         glyph: "\uf044", action: "edit" })
+            items.push({ label: I18n.tr("Organizar widgets"), glyph: "\uf00a", action: "organize" })
+            items.push({ label: I18n.tr("Mostrar grade"), glyph: "\uf00a",
+                         action: "grid", check: Config.desktopGridShow })
+            items.push({ label: I18n.tr("Wallpaper aleatório"), glyph: "\uf074", action: "wallpaper-random" })
+            items.push({ label: I18n.tr("Trocar wallpaper…"), glyph: "\uf03e", action: "wallpaper-settings" })
+            items.push({ label: I18n.tr("Abrir terminal"), glyph: "\uf120", action: "terminal" })
+            items.push({ label: I18n.tr("Configurações"), glyph: "\uf013", action: "settings" })
+            items.push({ label: I18n.tr("Ocultar widgets"), glyph: "\uf070", action: "hide" })
+        } else if (menuSection === "add") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
+            for (const c of catalog)
+                items.push({ label: c.name, glyph: c.glyph, action: "add:" + c.type })
+        } else if (menuSection === "style") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
+            for (const s of styles)
+                items.push({ label: s.name, glyph: "\uf042", action: "style:" + s.id,
+                             check: Config.desktopStyle === s.id })
+        } else if (menuSection === "widget") {
+            items.push({ label: I18n.tr("Estilo deste widget"), glyph: "\uf042", action: "go-widget-style" })
+            items.push({ label: I18n.tr("Tamanho"), glyph: "\uf065", action: "go-widget-size" })
+            items.push({ label: I18n.tr("Duplicar"), glyph: "\uf0c5", action: "duplicate" })
+            items.push({ label: I18n.tr("Remover widget"), glyph: "\uf1f8", action: "remove" })
+        } else if (menuSection === "widget-style") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-widget" })
+            const cur = (Config.desktopWidgets.find(w => w.uid === menuUid) || {}).style
+            items.push({ label: I18n.tr("Padrão"), glyph: "\uf042",
+                         action: "wstyle:padrao", check: cur === "padrao" })
+            for (const s of styles)
+                items.push({ label: s.name, glyph: "\uf042", action: "wstyle:" + s.id,
+                             check: cur === s.id })
+        } else if (menuSection === "widget-size") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-widget" })
+            const sizes = [[2,1],[2,2],[3,1],[3,2],[3,3],[4,2],[4,3]]
+            const cur = Config.desktopWidgets.find(w => w.uid === menuUid)
+            for (const sz of sizes)
+                items.push({ label: sz[0] + " × " + sz[1], glyph: "\uf065",
+                             action: "wsize:" + sz[0] + "x" + sz[1],
+                             check: cur && cur.w === sz[0] && cur.h === sz[1] })
+        }
+        return items
+    }
+    function menuAction(action, screenW, screenH) {
+        if (action === "go-add") { menuSection = "add"; return }
+        if (action === "go-style") { menuSection = "style"; return }
+        if (action === "go-root") { menuSection = "root"; return }
+        if (action === "go-widget") { menuSection = "widget"; return }
+        if (action === "go-widget-style") { menuSection = "widget-style"; return }
+        if (action === "go-widget-size") { menuSection = "widget-size"; return }
+        menuOpen = false
+        if (action.startsWith("add:")) addWidget(action.slice(4), screenW, screenH)
+        else if (action.startsWith("style:")) Config.set("desktopStyle", action.slice(6))
+        else if (action.startsWith("wstyle:"))
+            updateWidget(menuUid, { style: action.slice(7) })
+        else if (action.startsWith("wsize:")) {
+            const p = action.slice(6).split("x").map(Number)
+            const cur = Config.desktopWidgets.find(w => w.uid === menuUid)
+            if (cur) tryPlace(menuUid, cur.col, cur.row, p[0], p[1], screenW, screenH)
+        }
+        else if (action === "edit") editMode = !editMode
+        else if (action === "organize") organize(screenW, screenH)
+        else if (action === "grid")
+            Config.set("desktopGridShow", !Config.desktopGridShow)
+        else if (action === "wallpaper-random") wallpaperRandom.running = true
+        else if (action === "wallpaper-settings")
+            Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc",
+                                     "call", "sirius", "panel", "tema"])
+        else if (action === "terminal") Quickshell.execDetached(
+            ["gio", "launch", Config.sysDefaultTerminal])
+        else if (action === "settings")
+            Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc",
+                                     "call", "sirius", "settings"])
+        else if (action === "hide") Config.set("desktopEnabled", false)
+        else if (action === "remove") {
+            removingUid = menuUid; removeMenuTimer.start()
+        }
+        else if (action === "duplicate") {
+            const cur = Config.desktopWidgets.find(w => w.uid === menuUid)
+            if (cur) {
+                const list = clone(Config.desktopWidgets)
+                const spot = findSpot(list, cur.w, cur.h, screenW, screenH)
+                if (spot) {
+                    const copy = clone([cur])[0]
+                    copy.uid = cur.type + "-" + Date.now()
+                    copy.col = spot.col; copy.row = spot.row
+                    list.push(copy); save(list)
+                }
+            }
+        }
+    }
+    Timer { id: removeMenuTimer; interval: Math.max(1, Motion.exit)
+        onTriggered: { root.removeWidget(root.removingUid); root.removingUid = "" } }
+    Process {
+        id: wallpaperRandom
+        command: ["sh", "-c",
+            "find \"$1\" -type f "
+            + "\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) "
+            + "| shuf -n 1", "sh", Config.wallpaperDir]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim()
+                if (p) { Config.set("wallpaper", p); Wallpaper.set(p) }
+            }
+        }
+    }
+
+    // ================= camada dos widgets =================
+    PanelWindow {
+        id: deskWin
+        visible: Config.desktopEnabled || desk.opacity > 0.01
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Background
+        WlrLayershell.namespace: Config.panelBlur ? "sirius:desktop"
+                                                  : "desktop-noblur"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        color: "transparent"
+
+        Item {
+            id: desk
+            anchors.fill: parent
+            enabled: Config.desktopEnabled
+            opacity: Config.desktopEnabled ? 1 : 0
+            transform: Translate { y: Config.desktopEnabled ? 0 : Motion.itemShift
+                Behavior on y { NumberAnimation {
+                    duration: Config.desktopEnabled ? Motion.enter : Motion.exit
+                    easing.type: Config.desktopEnabled ? Motion.easeSettle : Motion.easeExit } } }
+            Behavior on opacity { NumberAnimation {
+                duration: Config.desktopEnabled ? Motion.enter : Motion.exit
+                easing.type: Config.desktopEnabled ? Motion.easeOut : Motion.easeExit } }
+
+            // Clique no vazio: direito abre menu, esquerdo sai da edicao
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton)
+                        root.openMenu(mouse.x, mouse.y, "")
+                    else if (root.editMode) root.editMode = false
+                }
+            }
+
+            // Grade (pontos nos encaixes) ao editar/arrastar
+            Canvas {
+                id: gridCanvas
+                anchors.fill: parent
+                opacity: (root.editMode || root.dragUid !== ""
+                          || Config.desktopGridShow) ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.clearRect(0, 0, width, height)
+                    ctx.fillStyle = Qt.rgba(1, 1, 1, 0.22)
+                    const cs = root.cols(width), rs = root.rows(height)
+                    for (let c = 0; c <= cs; c++)
+                        for (let r = 0; r <= rs; r++) {
+                            ctx.beginPath()
+                            ctx.arc(root.marginX + c * root.pitchX - root.gap / 2,
+                                    root.topY + r * root.pitchY - root.gap / 2,
+                                    2, 0, Math.PI * 2)
+                            ctx.fill()
+                        }
+                }
+            }
+
+            Repeater {
+                model: Config.desktopWidgets
+                delegate: Item {
+                    id: holder
+                    required property var modelData
+                    required property int index
+                    property bool dragging: false
+                    property bool entered: root.seenWidgetUids[modelData.uid] === true
+                    property int entranceDelay: entered ? 0
+                        : Math.min(index, 8) * Motion.stagger
+                    Timer { interval: holder.entranceDelay + Motion.content + 50
+                        running: holder.entranceDelay > 0
+                        onTriggered: holder.entranceDelay = 0 }
+                    property bool placed: false
+                    property bool localRemoving: false
+                    readonly property bool removing: localRemoving || root.removingUid === modelData.uid
+                    property bool resizing: false
+                    property real pressGX: 0
+                    property real pressGY: 0
+                    property real origX: 0
+                    property real origY: 0
+                    property int origW: modelData.w
+                    property int origH: modelData.h
+                    z: dragging || resizing ? 10 : 1
+                    scale: removing ? Motion.exitScale
+                        : !entered ? Motion.revealScale
+                        : dragging ? Motion.cardHoverScale : 1
+                    Behavior on scale { SequentialAnimation {
+                        PauseAnimation { duration: holder.removing || holder.dragging
+                            ? 0 : holder.entranceDelay }
+                        NumberAnimation { duration: holder.removing ? Motion.exit : Motion.content
+                            easing.type: holder.removing ? Motion.easeExit : Motion.easeSettle } } }
+                    transform: Translate { y: holder.entered && !holder.removing ? 0 : Motion.itemShift
+                        Behavior on y { SequentialAnimation {
+                            PauseAnimation { duration: holder.removing
+                                ? 0 : holder.entranceDelay }
+                            NumberAnimation { duration: holder.removing ? Motion.exit : Motion.content
+                                easing.type: holder.removing ? Motion.easeExit : Motion.easeSettle } } } }
+                    Behavior on x { enabled: holder.placed && !holder.dragging
+                        NumberAnimation { duration: Motion.content
+                            easing.type: Motion.easeSettle } }
+                    Behavior on y { enabled: holder.placed && !holder.dragging
+                        NumberAnimation { duration: Motion.content
+                            easing.type: Motion.easeSettle } }
+                    Behavior on width { enabled: holder.placed && !holder.resizing
+                        NumberAnimation { duration: Motion.content
+                            easing.type: Motion.easeSettle } }
+                    Behavior on height { enabled: holder.placed && !holder.resizing
+                        NumberAnimation { duration: Motion.content
+                            easing.type: Motion.easeSettle } }
+                    function sync() {
+                        x = root.cellX(modelData.col)
+                        y = root.cellY(modelData.row)
+                        width = root.spanW(modelData.w)
+                        height = root.spanH(modelData.h)
+                    }
+                    Component.onCompleted: {
+                        sync()
+                        root.seenWidgetUids[modelData.uid] = true
+                        entered = true
+                        Qt.callLater(() => holder.placed = true)
+                    }
+                    // Remocao suave: so este widget anima a saida; os
+                    // outros nem se mexem (sem reflow, sem salto).
+                    opacity: removing || !entered ? 0 : 1
+                    Behavior on opacity { SequentialAnimation {
+                        PauseAnimation { duration: holder.removing
+                            ? 0 : holder.entranceDelay }
+                        NumberAnimation { duration: holder.removing ? Motion.exit : Motion.content
+                            easing.type: holder.removing ? Motion.easeExit : Motion.easeOut } } }
+                    Timer { id: removeTimer; interval: Math.max(1, Motion.exit)
+                        onTriggered: root.removeWidget(holder.modelData.uid) }
+
+                    DesktopWidget {
+                        anchors.fill: parent
+                        uid: holder.modelData.uid
+                        type: holder.modelData.type
+                        editMode: root.editMode
+                        noteText: holder.modelData.text || ""
+                        styleId: holder.modelData.style
+                                 && holder.modelData.style !== "padrao"
+                            ? holder.modelData.style : Config.desktopStyle
+                        onNoteEdited: text => {
+                            if (text !== (holder.modelData.text || ""))
+                                root.updateWidget(holder.modelData.uid,
+                                                  { text: text })
+                        }
+                        onContextMenu: (mx, my) => {
+                            const p = mapToItem(desk, mx, my)
+                            root.openMenu(p.x, p.y, holder.modelData.uid)
+                        }
+                        onDragPressed: (mx, my) => {
+                            const p = mapToItem(desk, mx, my)
+                            holder.pressGX = p.x; holder.pressGY = p.y
+                            holder.origX = holder.x; holder.origY = holder.y
+                        }
+                        onDragMoved: (mx, my) => {
+                            const p = mapToItem(desk, mx, my)
+                            const dx = p.x - holder.pressGX
+                            const dy = p.y - holder.pressGY
+                            if (!holder.dragging
+                                    && Math.abs(dx) + Math.abs(dy) < 7) return
+                            holder.dragging = true
+                            root.dragUid = holder.modelData.uid
+                            holder.x = holder.origX + dx
+                            holder.y = holder.origY + dy
+                        }
+                        onDragReleased: {
+                            if (!holder.dragging) return
+                            holder.dragging = false
+                            root.dragUid = ""
+                            const col = Math.round(
+                                (holder.x - root.marginX) / root.pitchX)
+                            const row = Math.round(
+                                (holder.y - root.topY) / root.pitchY)
+                            if (!root.tryPlace(holder.modelData.uid, col, row,
+                                    holder.modelData.w, holder.modelData.h,
+                                    desk.width, desk.height))
+                                holder.sync()
+                        }
+                    }
+
+                    // Remover (modo edicao)
+                    Rectangle {
+                        visible: opacity > 0.01
+                        opacity: root.editMode ? 1 : 0
+                        scale: removeMa.pressed ? Motion.pressScale
+                            : root.editMode ? 1 : Motion.exitScale
+                        Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        width: 24; height: 24; radius: 12; z: 20
+                        anchors.right: parent.right; anchors.top: parent.top
+                        anchors.rightMargin: -8; anchors.topMargin: -8
+                        color: Design.danger
+                        Icon { glyph: "\uf00d"; anchors.centerIn: parent
+                               color: "#ffffff"; font.pixelSize: 11 }
+                        MouseArea { id: removeMa; anchors.fill: parent
+                            enabled: root.editMode
+                            onClicked: { holder.localRemoving = true; removeTimer.start() } }
+                    }
+                    // Redimensionar (canto inferior direito)
+                    Item {
+                        width: 30; height: 30; z: 20
+                        anchors.right: parent.right; anchors.bottom: parent.bottom
+                        opacity: root.editMode || resizeArea.containsMouse ? 1 : 0
+                        scale: resizeArea.pressed ? Motion.pressScale
+                            : root.editMode || resizeArea.containsMouse ? 1 : Motion.exitScale
+                        Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Icon { glyph: "\uf065"; anchors.centerIn: parent
+                               color: Design.muted; font.pixelSize: 12
+                               rotation: 90 }
+                        MouseArea {
+                            id: resizeArea
+                            anchors.fill: parent; hoverEnabled: true
+                            property real startGX: 0
+                            property real startGY: 0
+                            onPressed: mouse => {
+                                const p = mapToItem(desk, mouse.x, mouse.y)
+                                startGX = p.x; startGY = p.y
+                                holder.origW = holder.modelData.w
+                                holder.origH = holder.modelData.h
+                                holder.resizing = true
+                                root.dragUid = holder.modelData.uid
+                            }
+                            onPositionChanged: mouse => {
+                                if (!holder.resizing) return
+                                const p = mapToItem(desk, mouse.x, mouse.y)
+                                const w = Math.max(1, Math.min(6,
+                                    holder.origW + Math.round(
+                                        (p.x - startGX) / root.pitchX)))
+                                const h = Math.max(1, Math.min(4,
+                                    holder.origH + Math.round(
+                                        (p.y - startGY) / root.pitchY)))
+                                holder.width = root.spanW(w)
+                                holder.height = root.spanH(h)
+                                holder.origW = w; holder.origH = h
+                                startGX = p.x; startGY = p.y
+                            }
+                            onReleased: {
+                                holder.resizing = false
+                                root.dragUid = ""
+                                if (!root.tryPlace(holder.modelData.uid,
+                                        holder.modelData.col,
+                                        holder.modelData.row,
+                                        holder.origW, holder.origH,
+                                        desk.width, desk.height))
+                                    holder.sync()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= menu de contexto =================
+    PanelWindow {
+        id: menuWin
+        visible: root.menuOpen || menuCard.opacity > 0.01
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: Config.panelBlur ? "sirius:desktop-menu"
+                                                  : "desktop-menu-noblur"
+        WlrLayershell.keyboardFocus: root.menuOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        color: "transparent"
+        Shortcut { sequence: "Escape"; enabled: root.menuOpen; onActivated: root.menuOpen = false }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: root.menuOpen = false
+        }
+        Rectangle {
+            id: menuCard
+            width: 268
+            height: menuCol.height + Design.space2 * 2
+            Behavior on height { NumberAnimation { duration: Motion.content
+                easing.type: Motion.easeSettle } }
+            radius: Design.radiusLg
+            color: Theme.panelColor
+            x: Math.max(8, Math.min(root.menuX, menuWin.width - width - 8))
+            y: Math.max(8, Math.min(root.menuY, menuWin.height - height - 8))
+            opacity: root.menuOpen ? 1 : 0
+            scale: root.menuOpen ? 1 : Motion.exitScale
+            transformOrigin: Item.TopLeft
+            transform: Translate { y: root.menuOpen ? 0 : Motion.exitShift
+                Behavior on y { NumberAnimation {
+                    duration: root.menuOpen ? Motion.enter : Motion.exit
+                    easing.type: root.menuOpen ? Motion.easeReveal : Motion.easeExit
+                    easing.overshoot: root.menuOpen ? Motion.overshoot : 0 } } }
+            Behavior on opacity { NumberAnimation {
+                duration: root.menuOpen ? Motion.enter : Motion.exit
+                easing.type: root.menuOpen ? Motion.easeOut : Motion.easeExit } }
+            Behavior on scale { NumberAnimation {
+                duration: root.menuOpen ? Motion.enter : Motion.exit
+                easing.type: root.menuOpen ? Motion.easeReveal : Motion.easeExit
+                easing.overshoot: root.menuOpen ? Motion.overshoot : 0 } }
+            MouseArea { anchors.fill: parent } // engole clique dentro
+            Column {
+                id: menuCol
+                anchors.left: parent.left; anchors.right: parent.right
+                anchors.top: parent.top; anchors.margins: Design.space2
+                spacing: 2
+                Repeater {
+                    model: root.menuItems()
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: menuCol.width; height: 38
+                        radius: Design.radiusSm
+                        color: itemArea.containsMouse ? Design.hoverBg
+                                                     : "transparent"
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        property bool entered: false
+                        Component.onCompleted: entered = true
+                        opacity: entered && root.menuOpen ? 1 : 0
+                        scale: itemArea.pressed ? Motion.rowPressScale : 1
+                        transform: Translate { x: entered && root.menuOpen ? 0 : -Motion.itemShift
+                            Behavior on x { SequentialAnimation {
+                                PauseAnimation { duration: entered && root.menuOpen
+                                    ? Math.min(index, 10) * Motion.stagger : 0 }
+                                NumberAnimation { duration: Motion.content
+                                    easing.type: Motion.easeSettle } } } }
+                        Behavior on opacity { SequentialAnimation {
+                            PauseAnimation { duration: entered && root.menuOpen
+                                ? Math.min(index, 10) * Motion.stagger : 0 }
+                            NumberAnimation { duration: Motion.content
+                                easing.type: Motion.easeOut } } }
+                        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: Design.space3
+                            anchors.rightMargin: Design.space3
+                            spacing: Design.space3
+                            Icon { glyph: modelData.glyph; color: Design.muted
+                                   anchors.verticalCenter: parent.verticalCenter }
+                            Label {
+                                text: modelData.label
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 64
+                                elide: Text.ElideRight
+                            }
+                            Icon {
+                                glyph: "\uf00c"; color: Design.accent
+                                visible: modelData.check === true
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+                        MouseArea {
+                            id: itemArea; anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.menuAction(modelData.action,
+                                                       menuWin.width,
+                                                       menuWin.height)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

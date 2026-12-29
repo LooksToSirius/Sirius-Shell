@@ -1,0 +1,118 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import QtQuick
+import QtQuick.Layouts
+import "../../theme"
+import "../../config"
+import "../../components"
+// Overview: miniaturas ao vivo (ScreencopyView) agrupadas, clique foca.
+// Menu transparente, sem bordas coloridas, Geist.
+PanelWindow {
+    id: root
+    property bool open: false
+    property bool enteredOnce: false
+    onOpenChanged: if (open) enteredOnce = true
+    visible: open || bg.opacity > 0.01
+    anchors.top: true; anchors.left: true; anchors.right: true; anchors.bottom: true
+    color: "transparent"; exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: Config.panelBlur ? "sirius:overview" : "siriusnoblur:overview"
+    WlrLayershell.layer: WlrLayer.Overlay
+    Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    function toggle() { open = !open }
+    Rectangle {
+        id: bg
+        anchors.fill: parent; color: "#99030308"
+        opacity: root.open ? 1 : 0
+        Behavior on opacity { NumberAnimation {
+            duration: root.open ? Motion.slow : Motion.exit
+            easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+        MouseArea { anchors.fill: parent; onClicked: root.open = false }
+        CloseButton { onTapped: root.open = false }
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 48; spacing: 18
+            scale: root.open ? 1
+                : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
+            transform: Translate {
+                y: root.open ? 0
+                    : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+                Behavior on y { NumberAnimation {
+                    duration: root.open ? Motion.slow : Motion.exit
+                    easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+                    easing.overshoot: root.open ? Motion.overshoot : 0 } } }
+            Behavior on scale { NumberAnimation {
+                duration: root.open ? Motion.slow : Motion.exit
+                easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+                easing.overshoot: root.open ? Motion.overshoot : 0 } }
+            Label { text: "Overview"; font.pixelSize: 20; font.bold: true; color: Design.ink }
+            Row { spacing: 8
+                Repeater { model: 10
+                    Rectangle { required property int index
+                        width: 40; height: 30; radius: 15
+                        color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1
+                            ? Design.ink : wsMa.containsMouse ? Design.surface3 : Design.inset
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: wsMa.pressed ? Motion.pressScale
+                            : wsMa.containsMouse ? Motion.hoverScale : 1
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        opacity: root.open ? 1 : 0
+                        transform: Translate { y: root.open ? 0 : Motion.itemShift
+                            Behavior on y { SequentialAnimation {
+                                PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
+                                NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                        Behavior on opacity { SequentialAnimation {
+                            PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
+                            NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+                        Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: 12
+                            color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? "#030308" : Design.ink }
+                        MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
+                            onClicked: { Hyprland.dispatch("workspace " + (index + 1)); root.open = false } } } } }
+            GridLayout {
+                columns: 4; columnSpacing: 16; rowSpacing: 16
+                Layout.fillWidth: true; Layout.fillHeight: true
+                Repeater {
+                    model: ToplevelManager.toplevels
+                    Rectangle {
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        radius: Design.radiusLg; color: Theme.panelColor; clip: true
+                        opacity: root.open ? 1 : 0
+                        scale: cardMa.pressed ? Motion.cardPressScale
+                            : cardMa.containsMouse ? Motion.cardHoverScale : 1
+                        transform: Translate { y: root.open ? 0 : Motion.itemShift
+                            Behavior on y { SequentialAnimation {
+                                PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
+                                NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                        Behavior on opacity { SequentialAnimation {
+                            PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
+                            NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        ScreencopyView {
+                            anchors.fill: parent; anchors.margins: 8
+                            captureSource: parent.modelData
+                            live: root.open
+                        }
+                        Rectangle {
+                            anchors.left: parent.left; anchors.bottom: parent.bottom
+                            anchors.margins: 12; radius: 12; color: "#cc030308"
+                            width: title.implicitWidth + 20; height: 26
+                            Label { id: title; anchors.centerIn: parent
+                                text: parent.parent.modelData.title || parent.parent.modelData.appId || I18n.tr("Janela")
+                                font.pixelSize: 11; elide: Text.ElideRight }
+                        }
+                        MouseArea { id: cardMa; anchors.fill: parent; hoverEnabled: true
+                            onClicked: { parent.modelData.activate(); root.open = false } }
+                    }
+                }
+            }
+            Label { visible: opacity > 0.01
+                opacity: ToplevelManager.toplevels.values.length === 0 ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                text: I18n.tr("Nenhuma janela aberta"); color: Design.muted; font.pixelSize: 13 }
+        }
+        Keys.onEscapePressed: root.open = false
+        focus: root.open
+    }
+}

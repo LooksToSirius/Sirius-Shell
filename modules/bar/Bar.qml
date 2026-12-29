@@ -1,0 +1,366 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import Quickshell.Services.SystemTray
+import Quickshell.Services.Mpris
+import QtQuick
+import QtQuick.Effects
+import "../../theme"
+import "../../config"
+import "../../components"
+import "../../services"
+import "../launcher"
+import "../moon"
+import "../notifications"
+import "../powermenu"
+import "../panel"
+import "../overview"
+// Barra NO TOPO em capsulas individuais (componente Capsule unico,
+// altura derivada da thickness). Acoes por gesto vem do settings.json.
+PanelWindow {
+    id: root
+    anchors.top: Config.barPosition !== "bottom"
+    anchors.bottom: Config.barPosition === "bottom"
+    anchors.left: true; anchors.right: true
+    margins.top: Config.barOpt("margin"); margins.bottom: Config.barOpt("margin")
+    margins.left: Config.barOpt("sideMargin"); margins.right: Config.barOpt("sideMargin")
+    // Estilo Windows: a barra de cima sai e tudo integra na taskbar
+    // de baixo (Dock). Conteudo some; IPC e paineis continuam vivos.
+    readonly property bool winMode: Config.dockEnabled
+        && Config.dockStyle === "windows"
+    // Ao entrar no Windows, primeiro fade/slide da barra; so depois a
+    // janela encolhe. Ao voltar, expande e o conteudo entra animado.
+    property bool barCollapsed: false
+    onWinModeChanged: {
+        if (winMode) collapseTimer.restart()
+        else { collapseTimer.stop(); barCollapsed = false }
+    }
+    Timer { id: collapseTimer; interval: Math.max(1, Motion.exit)
+        onTriggered: if (root.winMode) root.barCollapsed = true }
+    implicitHeight: barCollapsed ? 1 : Config.barOpt("thickness")
+    // Espaco exclusivo: janelas nao ficam embaixo da barra, em
+    // qualquer estilo. O compositor soma a margem ao exclusiveZone,
+    // entao aqui vai so a espessura. No modo Windows a barra sai e
+    // quem reserva e a taskbar da dock.
+    exclusiveZone: winMode ? 0 : Config.barOpt("thickness")
+    color: "transparent"
+    WlrLayershell.namespace: "sirius:bar"
+    IdleInhibitor { window: root; enabled: Caffeine.active }
+    Launcher { id: launcher }
+    MoonPanel { id: moonPanel }
+    Notifications { id: notifications }
+    PowerMenu { id: powerMenu }
+    Overview { id: overview }
+    Panel { id: panel; notifHistory: notifications.history
+        onClearNotifications: notifications.history = [] }
+    // Um painel aberto por vez: abrir qualquer menu fecha os outros
+    // (open=false dispara a animacao de saida de cada um).
+    function closeOthers(except) {
+        if (except !== "launcher") launcher.open = false
+        if (except !== "moon") moonPanel.open = false
+        if (except !== "notifications") notifications.centerOpen = false
+        if (except !== "powermenu") powerMenu.open = false
+        if (except !== "panel") panel.open = false
+        if (except !== "overview") overview.open = false
+    }
+    function openOnly(name) {
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","sistema","atalhos"]
+        closeOthers(panelTabs.includes(name) ? "panel" : name)
+        switch (name) {
+        case "launcher": launcher.toggle(); break
+        case "moon": moonPanel.toggle(); break
+        case "powermenu": powerMenu.toggle(); break
+        case "overview": overview.toggle(); break
+        case "settings": panel.toggle("settings"); break
+        case "atalhos": panel.toggle("atalhos"); break
+        case "notifications": notifications.toggleCenter(); break
+        default: panel.toggle(name); break
+        }
+    }
+    GlobalShortcut { appid: "sirius"; name: "launcher"; description: "Sirius: launcher"; onPressed: openOnly("launcher") }
+    GlobalShortcut { appid: "sirius"; name: "overview"; description: "Sirius: overview"; onPressed: openOnly("overview") }
+    GlobalShortcut { appid: "sirius"; name: "panel"; description: "Sirius: menu central"; onPressed: openOnly("home") }
+    GlobalShortcut { appid: "sirius"; name: "notifications"; description: "Sirius: notificações"; onPressed: openOnly("notifications") }
+    GlobalShortcut { appid: "sirius"; name: "settings"; description: "Sirius: configurações"; onPressed: openOnly("settings") }
+    GlobalShortcut { appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
+    GlobalShortcut { appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
+    GlobalShortcut { appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
+    GlobalShortcut { appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
+    IpcHandler { target: "sirius"
+        function launcher() { openOnly("launcher") }
+        function moon() { openOnly("moon") }
+        function controlcenter() { openOnly("home") }
+        function notifications() { openOnly("notifications") }
+        function powermenu() { openOnly("powermenu") }
+        function overview() { openOnly("overview") }
+        function settings() { openOnly("settings") }
+        function atalhos() { openOnly("atalhos") }
+        function keybinds() { openOnly("atalhos") }
+        function caffeine() { Caffeine.toggle() }
+        function dock() { Config.set("dockEnabled", !Config.dockEnabled) }
+        function analyzer() { Config.set("analyzerEnabled", !Config.analyzerEnabled) }
+        function lock() { runAction("lock") }
+        function keybind(action: string, combo: string) { Config.setKeybind(action, combo) }
+        function menu(name: string) { openOnly(name) }
+        function panel(name: string) { openOnly(name) }
+        function section(name: string) { openOnly(name) }
+        function barStyle(id: string) { Config.setBarStyle(id) } }
+    function runAction(action) {
+        switch (action) {
+        case "launcher": openOnly("launcher"); break
+        case "controlcenter": openOnly("home"); break
+        case "controlcenter-media": openOnly("media"); break
+        case "notifications": openOnly("notifications"); break
+        case "dnd": Config.set("dnd", !Config.dnd); break
+        case "caffeine": Caffeine.toggle(); break
+        case "moon": openOnly("moon"); break
+        case "powermenu": openOnly("powermenu"); break
+        case "settings": openOnly("settings"); break
+        case "atalhos": case "keybinds": openOnly("atalhos"); break
+        case "dock": Config.set("dockEnabled", !Config.dockEnabled); break
+        case "analyzer": Config.set("analyzerEnabled", !Config.analyzerEnabled); break
+        case "lock": Quickshell.execDetached(["qs", "-c", "sirius-shell",
+            "ipc", "call", "sirius-lock", "lock"]); break
+        case "mute": if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; break
+        case "toggle-wifi": Quickshell.execDetached(["sh", "-c",
+            "nmcli radio wifi | grep -q enabled && nmcli radio wifi off || nmcli radio wifi on"]); break
+        case "menu-network": openOnly("network"); break
+        case "menu-audio": openOnly("audio"); break
+        case "menu-battery": openOnly("battery"); break
+        case "menu-system": openOnly("system"); break
+        case "menu-clipboard": openOnly("clipboard"); break
+        case "menu-privacy": openOnly("privacy"); break
+        case "menu-clock": openOnly("calendar"); break
+        case "overview": case "workspace": openOnly("overview"); break
+        case "play-pause": if (player) player.togglePlaying(); break
+        case "next": if (player) player.next(); break
+        case "previous": if (player) player.previous(); break
+        case "clipboard": Quickshell.execDetached(["sh", "-c", "cliphist list | head -1 | cliphist decode | wl-copy"]); break
+        }
+    }
+    property var lastCapsule: null
+    function act(widget, mouse, item) {
+        const g = mouse.button === Qt.RightButton ? "right"
+            : mouse.button === Qt.MiddleButton ? "middle" : "left"
+        lastCapsule = item || null
+        runAction(Config.actionFor(widget, g))
+    }
+    property string networkName: ""
+    property string sysInfo: "--%"
+    property string batteryInfo: "--%"
+    Process { id: netProc
+        command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
+        stdout: StdioCollector { onStreamFinished: root.networkName = text.trim() } }
+    Process { id: sysProc
+        command: ["sh", "-c", "awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"%.0f%%\", (t-a)/t*100}' /proc/meminfo"]
+        stdout: StdioCollector { onStreamFinished: root.sysInfo = text.trim() } }
+    // Bateria: varre UPower.devices (controle PS4 nao e o displayDevice)
+    readonly property var batteryDevice: {
+        const devs = UPower.devices ? UPower.devices.values : []
+        for (const d of devs) if (d && d.isPresent && d.percentage > 0) return d
+        return null
+    }
+    Process { id: batProc
+        command: ["sh", "-c", "upower -d | awk '/percentage:/{print $2; exit}'"]
+        stdout: StdioCollector { onStreamFinished: root.batteryInfo = text.trim() || "--%" } }
+    Timer { interval: 15000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: netProc.running = true }
+    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: sysProc.running = true }
+    Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: batProc.running = true }
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+    function applyWidgetOrder() {
+        const order = Config.widgetOrder
+        const kids = []
+        for (let i = 0; i < rightRow.children.length; i++) kids.push(rightRow.children[i])
+        kids.sort((a, b) => {
+            const ia = order.indexOf(a.objectName); const ib = order.indexOf(b.objectName)
+            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+        })
+        rightRow.children = kids
+    }
+    Connections { target: Config; function onWidgetOrderChanged() { root.applyWidgetOrder() } }
+    Component.onCompleted: applyWidgetOrder()
+    Item {
+        id: barContent
+        anchors.fill: parent
+        visible: !root.winMode || opacity > 0.01
+        opacity: root.winMode ? 0 : 1
+        transform: Translate { y: root.winMode ? Motion.exitShift : 0
+            Behavior on y { NumberAnimation {
+                duration: root.winMode ? Motion.exit : Motion.enter
+                easing.type: root.winMode ? Motion.easeExit : Motion.easeReveal
+                easing.overshoot: root.winMode ? 0 : Motion.overshoot } } }
+        Behavior on opacity { NumberAnimation {
+            duration: root.winMode ? Motion.exit : Motion.enter
+            easing.type: root.winMode ? Motion.easeExit : Motion.easeOut } }
+        // Fundo do estilo: faixa continua (solida/macos/gnome), pilula
+        // flutuante unica, ou tres ilhas (esquerda/centro/direita).
+        readonly property color barBg: Qt.rgba(Theme.capsuleColor.r,
+            Theme.capsuleColor.g, Theme.capsuleColor.b, Config.barOpt("opacity"))
+        Rectangle { anchors.fill: parent; z: -1
+            visible: opacity > 0.01
+            opacity: ["solida","macos","gnome","flutuante"].includes(Config.barStyle) ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+            radius: Config.barStyle === "flutuante" ? Config.barOpt("radius") : 0
+            Behavior on radius { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+            color: parent.barBg
+            Behavior on color { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right
+                anchors.bottom: parent.bottom; height: 1; color: Design.hairline
+                visible: opacity > 0.01
+                opacity: Config.barStyle !== "flutuante" ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } } }
+        Rectangle { z: -1; visible: opacity > 0.01
+            opacity: Config.barStyle === "ilhas" ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+            anchors.fill: leftRow; anchors.margins: -7
+            radius: Config.barOpt("radius"); color: parent.barBg
+            Behavior on color { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } }
+        Rectangle { z: -1; visible: opacity > 0.01
+            opacity: Config.barStyle === "ilhas" ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+            anchors.fill: rightRow; anchors.margins: -7
+            radius: Config.barOpt("radius"); color: parent.barBg
+            Behavior on color { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } }
+        Row {
+            id: leftRow
+            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
+            Capsule { objectName: "logo"; visible: Config.widgetVisible("logo")
+                onClicked: mouse => root.act("logo", mouse, this)
+                Item {
+                    width: 18; height: 18
+                    readonly property bool tinted: Config.logoColorMode !== "original"
+                    readonly property color tint: Config.logoColorMode === "tema" ? Theme.primary
+                        : Config.logoColorMode === "aleatoria" ? Config.logoRandomColor
+                        : Config.logoColor
+                    Image { id: logoImg; anchors.fill: parent
+                        source: Config.logoSource(Config.logoDistro)
+                        sourceSize.width: 36; sourceSize.height: 36
+                        fillMode: Image.PreserveAspectFit
+                        visible: opacity > 0.01; opacity: parent.tinted ? 0 : 1
+                        Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+                    MultiEffect { anchors.fill: parent; source: logoImg
+                        visible: opacity > 0.01; opacity: parent.tinted ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                        colorization: 1.0
+                        colorizationColor: parent.tint
+                        Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } } } }
+            Capsule { objectName: "workspaces"; visible: Config.widgetVisible("workspaces")
+                onClicked: mouse => root.act("workspaces", mouse, this)
+                Row { spacing: 4
+                Repeater { model: 10
+                    Item { required property int index
+                        readonly property int wsId: index + 1
+                        readonly property bool active: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === wsId
+                        width: 30; height: 20
+                        Rectangle { anchors.fill: parent; radius: 10
+                            color: parent.active ? Theme.primary : Design.surface2
+                            scale: parent.active ? 1 : 0.67
+                            Behavior on scale { NumberAnimation { duration: Motion.content
+                                easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
+                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+                        Text { anchors.centerIn: parent; text: wsId === 10 ? "0" : wsId
+                            color: active ? Theme.onPrimaryColor : Design.muted
+                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                            font.family: Config.fontFamily; font.pixelSize: 11; font.bold: active }
+                        MouseArea { anchors.fill: parent; onClicked: Hyprland.dispatch("workspace " + wsId) } } } } }
+            Capsule { objectName: "appname"
+                visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
+                Label { font.pixelSize: 12; font.bold: Config.barStyle === "macos"
+                    width: Math.min(implicitWidth, 180); elide: Text.ElideRight
+                    text: { const tops = ToplevelManager.toplevels.values || []
+                        for (const t of tops) if (t.activated) return t.title || ""
+                        return "Sirius" } } }
+            Capsule { objectName: "system"; visible: Config.widgetVisible("system")
+                onClicked: mouse => root.act("system", mouse, this)
+                Icon { glyph: "\uf2db"; font.pixelSize: 12 }
+                Label { text: root.sysInfo; font.pixelSize: 11 } }
+        }
+        Capsule {
+            objectName: "analyzer"; island: Config.barStyle === "ilhas"
+            visible: Config.widgetVisible("analyzer")
+            width: Config.analyzerTotalWidth(false)
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            onClicked: mouse => root.act("analyzer", mouse, this)
+            Text { visible: opacity > 0.01
+                opacity: Config.analyzerEnabled ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                text: I18n.tr("analisador"); color: Design.faint; font.family: Config.fontFamily; font.pixelSize: 12 }
+        }
+        Row {
+            id: rightRow
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
+            Capsule { objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
+                onClicked: mouse => root.act("media", mouse, this)
+                Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+                    color: Theme.primary; font.pixelSize: 12 }
+                Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: 12
+                    width: Math.min(implicitWidth, 120); elide: Text.ElideRight } }
+            Capsule { objectName: "tray"; visible: Config.widgetVisible("tray") && SystemTray.items.values.length > 0
+                Row { spacing: 6
+                    Repeater { model: SystemTray.items
+                        Image { required property var modelData
+                            width: 16; height: 16
+                            source: modelData.icon; fillMode: Image.PreserveAspectFit
+                            opacity: 0; scale: Motion.exitScale
+                            Component.onCompleted: { opacity = 1; scale = 1 }
+                            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                            Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+                            MouseArea { anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: mouse => mouse.button === Qt.RightButton
+                                    ? modelData.secondaryActivate() : modelData.activate() } } } } }
+            Capsule { objectName: "privacy"; visible: Config.widgetVisible("privacy")
+                onClicked: mouse => root.act("privacy", mouse, this)
+                Icon { glyph: "\uf06e"; color: Design.muted } }
+            Capsule { objectName: "network"; visible: Config.widgetVisible("network")
+                onClicked: mouse => root.act("network", mouse, this)
+                Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } }
+            Capsule { objectName: "audio"; visible: Config.widgetVisible("audio")
+                onClicked: mouse => root.act("audio", mouse, this)
+                onWheel: wheel => { if (root.sink && root.sink.audio)
+                    root.sink.audio.volume = Math.max(0, Math.min(1,
+                        root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
+                Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } }
+            Capsule { objectName: "clipboard"; visible: Config.widgetVisible("clipboard")
+                onClicked: mouse => root.act("clipboard", mouse, this)
+                Icon { glyph: "\uf0ea" } }
+            Capsule { objectName: "battery"; visible: Config.widgetVisible("battery")
+                onClicked: mouse => root.act("battery", mouse, this)
+                Icon { glyph: "\uf240"; font.pixelSize: 12 }
+                Label { font.pixelSize: 11; font.bold: true
+                    text: root.batteryDevice
+                        ? Math.round(root.batteryDevice.percentage * 100) + "%"
+                        : root.batteryInfo } }
+            Capsule { objectName: "notifications"; visible: Config.widgetVisible("notifications")
+                onClicked: mouse => root.act("notifications", mouse, this)
+                Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
+                    color: notifications.history.length > 0 ? Theme.primary : Design.ink } }
+            Capsule { objectName: "moon"; visible: Config.widgetVisible("moon")
+                onClicked: mouse => root.act("moon", mouse, this)
+                Text { text: "☾"; color: Theme.primary; font.family: Config.fontFamily
+                    font.pixelSize: 14 } }
+            Capsule { objectName: "clock"; visible: Config.widgetVisible("clock")
+                onClicked: mouse => root.act("clock", mouse, this)
+                Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13; font.weight: Font.Medium
+                    text: Config.barStyle === "macos"
+                        ? I18n.dateString(clock.date, "ddd d MMM") + "  " + Qt.formatTime(clock.date, "HH:mm")
+                        : Qt.formatTime(clock.date, "HH:mm")
+                    SystemClock { id: clock; precision: SystemClock.Minutes } } }
+            Capsule { objectName: "caffeine"; visible: Config.widgetVisible("caffeine")
+                onClicked: mouse => root.act("caffeine", mouse, this)
+                Icon { glyph: "\uf0f4"
+                    color: Caffeine.active ? Theme.primary : Design.faint } }
+            Capsule { objectName: "session"; visible: Config.widgetVisible("session")
+                onClicked: mouse => root.act("session", mouse, this)
+                Icon { glyph: "\uf011" } }
+        }
+    }
+}

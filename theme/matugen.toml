@@ -1,0 +1,4 @@
+[config]
+[templates.sirius]
+input_path = "~/.config/quickshell/sirius-shell/theme/colors.json.tmpl"
+output_path = "~/.local/state/sirius-shell/colors.json"

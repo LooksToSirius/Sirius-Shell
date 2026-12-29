@@ -1,0 +1,3 @@
+module desktop
+Desktop 1.0 Desktop.qml
+DesktopWidget 1.0 DesktopWidget.qml

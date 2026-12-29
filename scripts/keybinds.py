@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+# Sirius Shell - atalhos globais.
+# Le Config.keybinds de settings.json, detecta conflito com os binds
+# atuais do Hyprland (~/.dotfiles/hypr/keybinds.lua) e gera
+# ~/.dotfiles/hypr/sirius-keybinds.lua com os combos livres.
+# Combo em conflito NAO e aplicado por padrao. Se o Rafael confirmar
+# "Substituir" (settings.json: keybindOverrides), o arquivo gerenciado
+# desativa a bind antiga com hl.unbind + marcador -- sirius-substituido
+# ANTES de registrar a da Sirius. keybinds.lua nunca e tocado: a antiga
+# continua la e "Restaurar antiga" remove o unbind, ela volta no reload.
+# Backup com timestamp em ~/rice-backup/sirius-keybinds-20261229/.
+import json, os, re, shutil, subprocess, sys, time
+
+HOME = os.path.expanduser("~")
+SHELL_DIR = os.path.join(HOME, ".config/quickshell/sirius-shell")
+SETTINGS = os.path.join(SHELL_DIR, "config/settings.json")
+HYPR_DIR = os.path.join(HOME, ".dotfiles/hypr")
+KEYBINDS = os.path.join(HYPR_DIR, "keybinds.lua")
+MANAGED = os.path.join(HYPR_DIR, "sirius-keybinds.lua")
+BACKUP = os.path.join(HOME, "rice-backup/sirius-keybinds-20261229")
+
+ACTIONS = [
+    ("launcher", "Launcher", "SUPER+SPACE"),
+    ("overview", "Overview", "SUPER+TAB"),
+    ("panel", "Menu central", "SUPER+SHIFT+SPACE"),
+    ("notifications", "Notificações", "SUPER+SHIFT+N"),
+    ("settings", "Configurações", "SUPER+SHIFT+X"),
+    ("lock", "Bloquear (Sirius)", "SUPER+L"),
+    ("caffeine", "Cafeína", "SUPER+SHIFT+C"),
+    ("dock", "Mostrar/ocultar dock", "SUPER+SHIFT+D"),
+    ("analyzer", "Mostrar/ocultar analisador", "SUPER+SHIFT+A"),
+]
+MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]
+ALIASES = {
+    "CONTROL": "CTRL", "META": "SUPER", "WIN": "SUPER", "WINDOWS": "SUPER",
+    "ESC": "ESCAPE", "RETURN": "RETURN", "ENTER": "RETURN",
+    "PRTSCR": "PRINT", "PRINTSCREEN": "PRINT", "SPACEBAR": "SPACE",
+}
+
+def normalize(combo):
+    if not combo:
+        return ""
+    parts = [p.strip().upper() for p in str(combo).replace("-", "+").split("+") if p.strip()]
+    parts = [ALIASES.get(p, p) for p in parts]
+    if not parts:
+        return ""
+    key = parts[-1]
+    mods = [m for m in MODS if m in parts[:-1]]
+    # modificadores desconhecidos entram antes da tecla, sem duplicar
+    extra = [p for p in parts[:-1] if p not in MODS]
+    return "+".join(mods + extra + [key])
+
+def cfg():
+    try:
+        return json.load(open(SETTINGS))
+    except Exception:
+        return {}
+
+def shell_binds():
+    stored = cfg().get("keybinds") or {}
+    out = []
+    for action_id, title, default in ACTIONS:
+        combo = normalize(stored.get(action_id, default))
+        out.append({"id": action_id, "title": title, "combo": combo,
+                    "default": default})
+    return out
+
+def clean_action(snippet, variables):
+    m = re.search(r'exec_cmd\(\s*"([^"]*)"', snippet)
+    if m:
+        return m.group(1)
+    m = re.search(r'exec_cmd\(\s*([A-Za-z_][\w]*)', snippet)
+    if m and m.group(1) in variables:
+        return variables[m.group(1)]
+    m = re.search(r'exec_cmd\(\s*os\.getenv\("HOME"\)\s*\.\.\s*"([^"]*)"', snippet)
+    if m:
+        return "~" + m.group(1)
+    m = re.search(r'hl\.dsp\.([a-z_.]+)\(([^)]*)\)', snippet)
+    if m:
+        arg = re.sub(r'\s+', ' ', m.group(2)).strip()
+        return m.group(1) + (" " + arg if arg else "")
+    return "ação do Hyprland"
+
+def hypr_binds():
+    try:
+        text = open(KEYBINDS).read()
+    except Exception:
+        return []
+    # comentarios fora: um bind comentado nao pode virar conflito
+    text = "\n".join(l for l in text.splitlines()
+                     if not l.lstrip().startswith("--"))
+    variables = dict(re.findall(r'local\s+([A-Za-z_]\w*)\s*=\s*"([^"]*)"', text))
+    main_mod = variables.get("mainMod", "SUPER").upper()
+    binds, seen = [], set()
+    # loops de workspace: mainMod .. " + " .. i / " + SHIFT + " .. i
+    for m in re.finditer(r'hl\.bind\(\s*mainMod\s*\.\.\s*"([^"]*)"\s*\.\.\s*i\s*,\s*(hl\.dsp\.[^\n]*)', text):
+        for i in range(1, 10):
+            combo = normalize(main_mod + m.group(1) + str(i))
+            if combo not in seen:
+                seen.add(combo)
+                binds.append({"combo": combo,
+                              "action": clean_action(m.group(2), variables).replace("workspace = i", "workspace = " + str(i)),
+                              "source": "keybinds.lua"})
+    pattern = re.compile(
+        r'hl\.bind\(\s*(?:(mainMod)\s*\.\.\s*)?"([^"]*)"\s*,\s*(.{0,420}?)(?=hl\.bind\(|\nfor\s|\Z)',
+        re.S)
+    for m in pattern.finditer(text):
+        raw = (main_mod if m.group(1) else "") + m.group(2)
+        combo = normalize(raw)
+        if not combo or combo in seen:
+            continue
+        seen.add(combo)
+        binds.append({"combo": combo,
+                      "action": clean_action(m.group(3), variables),
+                      "source": "keybinds.lua"})
+    binds.sort(key=lambda b: b["combo"])
+    return binds
+
+def overrides():
+    o = cfg().get("keybindOverrides") or {}
+    return o if isinstance(o, dict) else {}
+
+def status():
+    hypr = hypr_binds()
+    hypr_map = {b["combo"]: b for b in hypr}
+    shell = shell_binds()
+    ov = overrides()
+    counts = {}
+    for b in shell:
+        if b["combo"]:
+            counts[b["combo"]] = counts.get(b["combo"], 0) + 1
+    for b in shell:
+        conflict = ""
+        conflict_action = ""
+        overridden = False
+        replaced = ""
+        if b["combo"] and counts.get(b["combo"], 0) > 1:
+            conflict = "duplicado na Sirius"
+        elif b["combo"] in hypr_map:
+            old = hypr_map[b["combo"]]["action"]
+            entry = ov.get(b["id"]) or {}
+            if normalize(entry.get("combo", "")) == b["combo"]:
+                overridden = True
+                replaced = entry.get("old") or old
+            else:
+                conflict = "já usado no Hyprland: " + old
+                conflict_action = old
+        b["conflict"] = conflict
+        b["conflictAction"] = conflict_action
+        b["overridden"] = overridden
+        b["replacedAction"] = replaced
+        b["applied"] = bool(b["combo"] and not conflict)
+    disabled = {b["combo"] for b in shell if b["overridden"]}
+    for h in hypr:
+        h["disabled"] = h["combo"] in disabled
+    return {"shell": shell, "hypr": hypr}
+
+def run_hypr(*args):
+    env = dict(os.environ)
+    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    env.setdefault("WAYLAND_DISPLAY", "wayland-1")
+    hypr = os.path.join(env["XDG_RUNTIME_DIR"], "hypr")
+    if os.path.isdir(hypr) and os.listdir(hypr):
+        env.setdefault("HYPRLAND_INSTANCE_SIGNATURE", sorted(os.listdir(hypr))[0])
+    return subprocess.run(args, capture_output=True, text=True, env=env, timeout=20)
+
+def apply():
+    st = status()
+    os.makedirs(BACKUP, exist_ok=True)
+    for path in (KEYBINDS, MANAGED):
+        if os.path.exists(path):
+            dst = os.path.join(BACKUP, os.path.basename(path))
+            if not os.path.exists(dst):
+                shutil.copy2(path, dst)
+    # Backup com timestamp sempre que uma substituicao entra ou sai,
+    # pra existir caminho de volta fora da UI tambem.
+    managed_now = open(MANAGED).read() if os.path.exists(MANAGED) else ""
+    if any(b["overridden"] for b in st["shell"]) or "sirius-substituido" in managed_now:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        for path in (KEYBINDS, MANAGED):
+            if os.path.exists(path):
+                shutil.copy2(path, os.path.join(
+                    BACKUP, os.path.basename(path) + ".bak-override-" + stamp))
+    lines = ["-- Gerado pela Sirius Shell (Configuracoes > Atalhos). Nao editar a mao.",
+             "-- Conflito sem substituicao confirmada NAO entra aqui.",
+             "-- Substituicao: unbind desativa a antiga so neste arquivo",
+             "-- (keybinds.lua intacto); restaurar remove o unbind."]
+    for b in st["shell"]:
+        if b["applied"]:
+            keys = " + ".join(b["combo"].split("+"))
+            if b["overridden"]:
+                old = str(b["replacedAction"]).replace("\n", " ")
+                lines.append('-- sirius-substituido: %s era "%s" em keybinds.lua'
+                             ' (intacto); restaurar em Configuracoes > Atalhos'
+                             % (b["combo"], old))
+                lines.append('hl.unbind("%s")' % keys)
+            lines.append('hl.bind("%s", hl.dsp.global("sirius:%s"), { description = "Sirius: %s" })'
+                         % (keys, b["id"], b["title"]))
+        elif b["combo"]:
+            lines.append('-- conflito, nao aplicado: %s -> sirius:%s (%s)'
+                         % (b["combo"], b["id"], b["conflict"]))
+    open(MANAGED, "w").write("\n".join(lines) + "\n")
+    text = open(KEYBINDS).read()
+    if "sirius-keybinds" not in text:
+        with open(KEYBINDS, "a") as f:
+            f.write('\n-- Sirius Shell: atalhos globais (gerado, reversivel)\nrequire("sirius-keybinds")\n')
+    out = run_hypr("hyprctl", "reload")
+    errors = run_hypr("hyprctl", "configerrors").stdout.strip()
+    st["reload"] = (out.stdout or out.stderr).strip()
+    st["configErrors"] = errors
+    print(json.dumps(st, ensure_ascii=False))
+
+def set_override(action_id, on):
+    """Substituir/restaurar pela CLI (a UI faz via Config + apply)."""
+    st = status()
+    target = next((b for b in st["shell"] if b["id"] == action_id), None)
+    if target is None:
+        print(json.dumps({"error": "ação desconhecida: " + action_id},
+                         ensure_ascii=False))
+        return 1
+    data = cfg()
+    ov = dict(overrides())
+    if on:
+        if target["overridden"]:
+            pass
+        elif not target["conflictAction"]:
+            print(json.dumps({"error": "sem conflito pra substituir: "
+                              + action_id}, ensure_ascii=False))
+            return 1
+        else:
+            ov[action_id] = {"combo": target["combo"],
+                             "old": target["conflictAction"]}
+    else:
+        ov.pop(action_id, None)
+    data["keybindOverrides"] = ov
+    tmp = SETTINGS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, SETTINGS)
+    apply()
+    return 0
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    if cmd == "apply":
+        apply()
+    elif cmd in ("override", "restore") and len(sys.argv) > 2:
+        sys.exit(set_override(sys.argv[2], cmd == "override"))
+    else:
+        print(json.dumps(status(), ensure_ascii=False))

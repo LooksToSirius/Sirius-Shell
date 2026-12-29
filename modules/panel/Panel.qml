@@ -1,0 +1,1163 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import Quickshell.Services.Mpris
+import QtQuick
+import QtQuick.Layouts
+import "../../theme"
+import "../../config"
+import "../../components"
+import "../settings"
+// Rede de menus estilo Noctalia: painel principal com sidebar de icones,
+// conteudo trocando por aba. Transparente com blur, sem bordas coloridas,
+// Geist, cantos arredondados, animacoes Motion. Tudo interativo de verdade.
+// Acabamento: cards agrupados, linhas densas, hierarquia tipografica,
+// estados hover/press/ativo consistentes em todas as abas.
+PanelWindow {
+    id: root
+    property bool open: false
+    property bool enteredOnce: false
+    onOpenChanged: if (open) enteredOnce = true
+    property string tab: "home"
+    property int tabDir: 1
+    property string prevTab: "home"
+    property var notifHistory: []
+    signal clearNotifications()
+    visible: open || panel.opacity > 0.01
+    anchors.top: true; anchors.left: true
+    margins.top: 64; margins.left: 470
+    implicitWidth: 980; implicitHeight: 800
+    color: "transparent"; exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: Config.panelBlur ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
+    WlrLayershell.layer: WlrLayer.Overlay
+    OutsideCatcher { active: root.open; onClicked: root.open = false }
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    Shortcut { sequence: "Escape"; enabled: root.open && !settingsContent.capturing; onActivated: root.open = false }
+
+    // ---- tokens visuais (sem bordas coloridas; superficies neutras) ----
+    readonly property color ink: Design.ink
+    readonly property color muted: Design.muted
+    readonly property color faint: Design.faint
+    readonly property color cardBg: Design.surface1
+    readonly property color cardHover: Design.surface2
+    readonly property color insetBg: Design.inset
+    readonly property color activeBg: Design.activeBg
+    readonly property color activeBgStrong: Design.activeBgStrong
+
+    readonly property var tabs: [
+        { id: "home", glyph: "\uf015", title: I18n.tr("Início"), sub: I18n.tr("Acesso rápido") },
+        { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora") },
+        { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps") },
+        { id: "display", glyph: "\uf108", title: I18n.tr("Tela"), sub: I18n.tr("Brilho e modo noturno") },
+        { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos") },
+        { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões") },
+        { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados") },
+        { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"), sub: "Rio de Janeiro" },
+        { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual") },
+        { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe") },
+        { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias") },
+        { id: "battery", glyph: "\uf240", title: I18n.tr("Bateria"), sub: I18n.tr("Dispositivos e carga") },
+        { id: "privacy", glyph: "\uf06e", title: I18n.tr("Privacidade"), sub: I18n.tr("Microfone e alertas") },
+    ]
+    readonly property bool isCfg: tab.startsWith("cfg:")
+    function titleFor(id) {
+        if (id.startsWith("cfg:")) {
+            const sec = settingsContent.sections.find(x => x.id === id.slice(4))
+            return sec ? sec.title : I18n.tr("Configurações")
+        }
+        for (const t of tabs) if (t.id === id) return t.title; return id }
+    function subFor(id) {
+        if (id.startsWith("cfg:")) return I18n.tr("Configurações da Sirius")
+        for (const t of tabs) if (t.id === id) return t.sub; return "" }
+    function normalize(name) {
+        const map = { "clock": "calendar", "controlcenter": "home", "controlcenter-media": "media",
+                      "settings": "cfg:tema", "settings-tab": "cfg:tema" }
+        if (map[name]) return map[name]
+        if (settingsContent.sections.some(x => x.id === name)) return "cfg:" + name
+        return name || "home"
+    }
+    function show(name) {
+        tab = normalize(name)
+        open = true; refresh(); contentFade.restart()
+        if (isCfg) settingsContent.refreshInfo()
+    }
+    function toggle(name) {
+        const target = normalize(name)
+        if (open && tab === target) { open = false; return }
+        show(target)
+    }
+    function close() { open = false }
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+    // Sem tracker, audio.volume/muted (sink, source e streams) nao atualizam
+    PwObjectTracker { objects: {
+        const o = []
+        if (root.sink) o.push(root.sink)
+        if (root.source) o.push(root.source)
+        for (const n of Pipewire.nodes.values) if (n.isStream && n.audio) o.push(n)
+        return o } }
+    property string wifiState: "?"; property string wifiList: ""
+    property string btState: "?"; property string btList: ""
+    property string sysData: ""; property string batData: ""; property string clipData: ""
+    property string weatherData: ""; property int brightness: -1; property bool night: false
+    property int calOffset: 0
+    function refresh() {
+        wifiStateProc.running = true; btStateProc.running = true; briProc.running = true; nightProc.running = true
+        if (tab === "network") wifiProc.running = true
+        if (tab === "bluetooth") btProc.running = true
+        if (tab === "system") sysProc.running = true
+        if (tab === "battery") batProc.running = true
+        if (tab === "clipboard") clipProc.running = true
+        if (tab === "weather" && weatherData === "") weatherProc.running = true
+    }
+    onTabChanged: {
+        const ids = tabs.map(t => t.id).concat(
+            settingsContent.sections.map(x => "cfg:" + x.id))
+        tabDir = ids.indexOf(tab) >= ids.indexOf(prevTab) ? 1 : -1
+        prevTab = tab
+        if (open) { refresh(); contentFade.restart() }
+    }
+    Process { id: wifiStateProc; command: ["nmcli", "radio", "wifi"]
+        stdout: StdioCollector { onStreamFinished: root.wifiState = text.trim() } }
+    Process { id: wifiProc
+        command: ["sh", "-c", "nmcli device wifi rescan 2>/dev/null; sleep 1; nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list | head -24"]
+        stdout: StdioCollector { onStreamFinished: root.wifiList = text.trim() } }
+    Process { id: btStateProc; command: ["sh", "-c", "bluetoothctl show | awk '/Powered/{print $2}'"]
+        stdout: StdioCollector { onStreamFinished: root.btState = text.trim() } }
+    Process { id: btProc
+        command: ["sh", "-c", "bluetoothctl devices Paired; echo ---; bluetoothctl devices Connected; echo ---; bluetoothctl devices"]
+        stdout: StdioCollector { onStreamFinished: root.btList = text.trim() } }
+    Process { id: sysProc
+        command: ["sh", "-c", "a=$(awk 'NR==1{print $2+$4, $2+$3+$4+$5+$6+$7+$8}' /proc/stat); sleep 0.25; b=$(awk 'NR==1{print $2+$4, $2+$3+$4+$5+$6+$7+$8}' /proc/stat); set -- $a; u1=$1; t1=$2; set -- $b; awk -v du=$(($1-u1)) -v dt=$(($2-t1)) 'BEGIN{printf \"CPU %.0f%%\\n\", (dt>0?du/dt*100:0)}'; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%% (%.1f/%.1f GiB)\\n\",(t-a)/t*100,(t-a)/1048576,t/1048576}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); echo \"GPU ${g:-n/d}%\"; uptime -p; uname -sr"]
+        stdout: StdioCollector { onStreamFinished: root.sysData = text.trim() } }
+    Process { id: batProc
+        command: ["sh", "-c", "upower -d | grep -E 'model:|percentage:|state:|time to' | head -14"]
+        stdout: StdioCollector { onStreamFinished: root.batData = text.trim() } }
+    Process { id: clipProc
+        command: ["sh", "-c", "pgrep -f 'wl-paste.*cliphist' >/dev/null || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &); cliphist list 2>/dev/null | head -16"]
+        stdout: StdioCollector { onStreamFinished: root.clipData = text.trim() } }
+    // -c backlight: sem isso o brightnessctl le/mexe nos LEDs do PS4 (TV sem DDC)
+    Process { id: briProc; command: ["sh", "-c", "brightnessctl -c backlight -m 2>/dev/null | cut -d, -f4 | tr -d %"]
+        stdout: StdioCollector { onStreamFinished: { const v = parseInt(text.trim())
+            root.brightness = isNaN(v) ? -1 : v } } }
+    Process { id: nightProc; command: ["sh", "-c", "pgrep -x hyprsunset"]
+        stdout: StdioCollector { onStreamFinished: root.night = text.trim() !== "" } }
+    Process { id: weatherProc
+        command: ["sh", "-c", "curl -s --max-time 6 'wttr.in/Rio+de+Janeiro?format=%C+%t+umidade+%h+vento+%w&lang=pt' || echo 'sem dados'"]
+        stdout: StdioCollector { onStreamFinished: root.weatherData = text.trim() } }
+    Timer { id: refreshTimer; interval: 900; onTriggered: root.refresh() }
+    Timer { id: scanTimer; interval: 8500; onTriggered: btProc.running = true }
+    Timer { interval: 1000; running: root.open && root.tab === "media"; repeat: true
+        onTriggered: if (root.player) root.player.positionChanged() }
+
+    // ================= componentes =================
+    component SectionLabel: Label {
+        font.pixelSize: 11; font.weight: Font.DemiBold; color: root.muted
+        font.letterSpacing: 1.2; Layout.fillWidth: true; Layout.topMargin: 2
+    }
+    component Card: Rectangle {
+        default property alias items: cardCol.data
+        property int pad: 16
+        Layout.fillWidth: true; radius: Design.radiusLg; color: root.cardBg
+        implicitHeight: cardCol.implicitHeight + pad * 2
+        ColumnLayout { id: cardCol
+            anchors.fill: parent; anchors.margins: parent.pad; spacing: 12 }
+    }
+    component ListCard: Rectangle {
+        default property alias items: listCol.data
+        Layout.fillWidth: true; radius: Design.radiusLg; color: root.cardBg
+        implicitHeight: listCol.implicitHeight + 12
+        ColumnLayout { id: listCol
+            anchors.fill: parent; anchors.margins: 6; spacing: 2 }
+    }
+    component Divider: Rectangle {
+        Layout.fillWidth: true; height: 1; color: Design.hairline
+    }
+    component IconBadge: Rectangle {
+        property string glyph: ""; property bool active: false; property int size: 38
+        width: size; height: size; radius: size * 0.34
+        color: active ? Theme.primary : Design.surface2
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        Icon { anchors.centerIn: parent; glyph: parent.glyph; font.pixelSize: 15
+            color: parent.active ? Theme.onPrimaryColor : root.ink }
+    }
+    component SwitchPill: Rectangle {
+        property bool on: false
+        width: 46; height: 26; radius: 13
+        color: on ? Theme.primary : Design.trackBg
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        Rectangle { width: 20; height: 20; radius: 10
+            anchors.verticalCenter: parent.verticalCenter
+            x: 3
+            transform: Translate { x: parent.parent.on ? 20 : 0
+                Behavior on x { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
+            color: parent.on ? Theme.onPrimaryColor : Design.ink
+            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+    }
+    component SignalBars: Row {
+        id: signalRoot
+        property int signal: 0
+        spacing: 2.5
+        Repeater { model: 4
+            Rectangle { required property int index
+                width: 3.5; radius: 1.75
+                height: 4 + index * 3
+                y: 13 - height
+                color: signalRoot.signal > index * 25 ? Theme.primary : Qt.rgba(1, 1, 1, 0.18)
+                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } } }
+    }
+    // Linha de lista densa: icone, titulo, subtitulo, trailing (check/chevron/sinal)
+    component RowBtn: Rectangle {
+        property string glyph: ""; property string text: ""; property string subtitle: ""
+        property string trailing: ""; property string trailingGlyph: ""
+        property bool active: false; property bool chevron: false; property bool check: false
+        property int signal: -1; property bool badgeActive: false
+        signal tapped()
+        Layout.fillWidth: true; height: subtitle !== "" ? 56 : Design.rowH; radius: Design.radiusMd
+        color: active ? root.activeBg : hover.hovered ? root.cardHover : "transparent"
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        scale: ma.pressed ? Motion.rowPressScale : 1
+        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+        HoverHandler { id: hover }
+        RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 14; spacing: 12
+            IconBadge { glyph: parent.parent.glyph; visible: parent.parent.glyph !== ""
+                active: parent.parent.badgeActive || parent.parent.active }
+            ColumnLayout { Layout.fillWidth: true; spacing: 1
+                Label { text: parent.parent.parent.text; font.pixelSize: 13
+                    font.weight: Font.Medium; color: root.ink
+                    elide: Text.ElideRight; Layout.fillWidth: true }
+                Label { text: parent.parent.parent.subtitle; visible: text !== ""
+                    font.pixelSize: 11; color: root.muted
+                    elide: Text.ElideRight; Layout.fillWidth: true } }
+            Label { text: parent.parent.trailing; visible: text !== ""
+                font.pixelSize: 12; color: root.muted }
+            SignalBars { signal: parent.parent.signal; visible: parent.parent.signal >= 0
+                Layout.alignment: Qt.AlignVCenter }
+            Icon { glyph: "\uf00c"; visible: parent.parent.check
+                color: Theme.primary; font.pixelSize: 13 }
+            Icon { glyph: parent.parent.trailingGlyph; visible: parent.parent.trailingGlyph !== ""
+                color: root.faint; font.pixelSize: 12 }
+            Icon { glyph: "\uf054"; visible: parent.parent.chevron
+                color: root.faint; font.pixelSize: 11 }
+        }
+        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            onClicked: parent.tapped() }
+    }
+    // Linha com switch (liga/desliga) — clique em qualquer lugar alterna
+    component SwitchRow: Rectangle {
+        property string glyph: ""; property string text: ""; property string subtitle: ""
+        property bool on: false
+        signal tapped()
+        Layout.fillWidth: true; height: subtitle !== "" ? 60 : 52; radius: Design.radiusMd
+        color: hover.hovered ? root.cardHover : "transparent"
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        scale: ma.pressed ? Motion.rowPressScale : 1
+        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+        HoverHandler { id: hover }
+        RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 14; spacing: 12
+            IconBadge { glyph: parent.parent.glyph; visible: parent.parent.glyph !== ""
+                active: parent.parent.on }
+            ColumnLayout { Layout.fillWidth: true; spacing: 1
+                Label { text: parent.parent.parent.text; font.pixelSize: 13
+                    font.weight: Font.Medium; color: root.ink
+                    elide: Text.ElideRight; Layout.fillWidth: true }
+                Label { text: parent.parent.parent.subtitle; visible: text !== ""
+                    font.pixelSize: 11; color: root.muted
+                    elide: Text.ElideRight; Layout.fillWidth: true } }
+            SwitchPill { on: parent.parent.on }
+        }
+        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            onClicked: parent.tapped() }
+    }
+    // Tile de acesso rapido (grade do Inicio)
+    component Toggle: Rectangle {
+        property string glyph: ""; property string title: ""; property string state: ""
+        property bool on: false
+        signal tapped()
+        Layout.fillWidth: true; height: 92; radius: Design.radiusLg
+        color: on ? root.activeBgStrong : hover.hovered ? root.cardHover : root.cardBg
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        scale: ma.pressed ? Motion.cardPressScale : hover.hovered ? Motion.cardHoverScale : 1
+        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        HoverHandler { id: hover }
+        ColumnLayout { anchors.fill: parent; anchors.margins: 14; spacing: 0
+            IconBadge { glyph: parent.parent.glyph; active: parent.parent.on }
+            Item { Layout.fillHeight: true }
+            Label { text: parent.parent.title; font.pixelSize: 13
+                font.weight: Font.DemiBold; color: root.ink }
+            Label { text: parent.parent.state; font.pixelSize: 11
+                color: parent.parent.on ? Theme.primary : root.muted
+                elide: Text.ElideRight; Layout.fillWidth: true }
+        }
+        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            onClicked: parent.tapped() }
+    }
+    // Slider arrastavel: icone, nome + valor, trilho grosso com thumb
+    component SliderRow: RowLayout {
+        id: sliderRoot
+        property string glyph: ""; property string name: ""; property real value: 0
+        signal moved(real v)
+        spacing: 12
+        IconBadge { glyph: sliderRoot.glyph; visible: sliderRoot.glyph !== "" }
+        ColumnLayout { Layout.fillWidth: true; spacing: 5
+            RowLayout { Layout.fillWidth: true
+                Label { text: sliderRoot.name; font.pixelSize: 13
+                    font.weight: Font.Medium; color: root.ink
+                    elide: Text.ElideRight; Layout.fillWidth: true }
+                Label { text: Math.round(sliderRoot.value * 100) + "%"
+                    font.pixelSize: 12; color: root.muted } }
+            Rectangle { id: track; Layout.fillWidth: true; height: 20; color: "transparent"
+                Rectangle { anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width; height: 8; radius: 4; color: Qt.rgba(1, 1, 1, 0.09)
+                    Rectangle { height: parent.height; radius: 4; color: Theme.primary
+                        width: parent.width; transformOrigin: Item.Left
+                        scale: Math.max(0, Math.min(1, sliderRoot.value))
+                        Behavior on scale { NumberAnimation { duration: dragArea.pressed ? 0 : Motion.hover
+                            easing.type: Motion.easeSettle } } } }
+                Rectangle { width: 16; height: 16; radius: 8; color: Design.ink
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.max(0, Math.min(parent.width - 16,
+                        parent.width * Math.max(0, Math.min(1, sliderRoot.value)) - 8))
+                    scale: dragArea.pressed ? 1 + (1 - Motion.pressScale) * 3 : dragArea.containsMouse ? Motion.hoverScale : 1
+                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
+                MouseArea { id: dragArea; anchors.fill: parent; hoverEnabled: true; preventStealing: true
+                    cursorShape: Qt.PointingHandCursor
+                    function setFromX(x) { sliderRoot.moved(Math.max(0, Math.min(1, x / width))) }
+                    onPressed: mouse => setFromX(mouse.x)
+                    onPositionChanged: mouse => { if (pressed) setFromX(mouse.x) } } } }
+    }
+    component TransportBtn: Rectangle {
+        property string glyph: ""; property bool primary: false; property bool active: false
+        signal tapped()
+        width: primary ? 58 : 44; height: primary ? 58 : 44; radius: primary ? 19 : 14
+        color: primary ? root.ink : active ? root.activeBgStrong
+             : hover.hovered ? root.cardHover : "transparent"
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
+        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        HoverHandler { id: hover }
+        Icon { anchors.centerIn: parent; glyph: parent.glyph
+            color: parent.primary ? Theme.onPrimaryColor : parent.active ? Theme.primary : Design.ink
+            font.pixelSize: parent.primary ? 20 : 15 }
+        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            onClicked: parent.tapped() }
+    }
+    component EmptyState: ColumnLayout {
+        property string glyph: ""; property string text: ""; property string subtitle: ""
+        Layout.fillWidth: true; spacing: 8
+        Item { height: 10 }
+        IconBadge { glyph: parent.glyph; size: 48; Layout.alignment: Qt.AlignHCenter }
+        Label { text: parent.text; font.pixelSize: 13; font.weight: Font.Medium
+            color: root.ink; Layout.alignment: Qt.AlignHCenter }
+        Label { text: parent.subtitle; visible: text !== ""; font.pixelSize: 11
+            color: root.muted; Layout.alignment: Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            Layout.fillWidth: true }
+        Item { height: 10 }
+    }
+    component StatTile: Rectangle {
+        property string glyph: ""; property string label: ""; property string value: ""
+        property real pct: -1
+        Layout.fillWidth: true; height: 96; radius: Design.radiusLg; color: root.cardBg
+        ColumnLayout { anchors.fill: parent; anchors.margins: 14; spacing: 4
+            RowLayout { spacing: 7
+                Icon { glyph: parent.parent.parent.glyph; font.pixelSize: 12; color: root.muted }
+                Label { text: parent.parent.parent.label; font.pixelSize: 11
+                    font.weight: Font.DemiBold; color: root.muted; font.letterSpacing: 1 } }
+            Label { text: parent.parent.value; font.pixelSize: 24
+                font.weight: Font.DemiBold; color: root.ink
+                elide: Text.ElideRight; Layout.fillWidth: true }
+            Item { Layout.fillHeight: true }
+            Rectangle { Layout.fillWidth: true; height: 5; radius: 2.5
+                color: Qt.rgba(1, 1, 1, 0.09); visible: parent.parent.pct >= 0
+                Rectangle { height: parent.height; radius: 2.5; color: Theme.primary
+                    width: parent.width; transformOrigin: Item.Left
+                    scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100))
+                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+        }
+    }
+    component InfoRow: RowLayout {
+        property string label: ""; property string value: ""
+        Layout.fillWidth: true; spacing: 12
+        Label { text: parent.label; font.pixelSize: 13; color: root.muted
+            Layout.preferredWidth: 130 }
+        Label { text: parent.value; font.pixelSize: 13; font.weight: Font.Medium
+            color: root.ink; elide: Text.ElideRight; Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight }
+    }
+    component IconBtn: Rectangle {
+        property string glyph: ""
+        signal tapped()
+        width: 34; height: 34; radius: 11
+        color: hover.hovered ? root.cardHover : root.cardBg
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
+        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        HoverHandler { id: hover }
+        Icon { anchors.centerIn: parent; glyph: parent.glyph; font.pixelSize: 13; color: root.ink }
+        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            onClicked: parent.tapped() }
+    }
+
+    Rectangle {
+        id: panel
+        anchors.fill: parent; radius: Config.panelRadius; color: Theme.panelColor
+        opacity: root.open ? 1 : 0
+        scale: root.open ? 1 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
+        transformOrigin: Item.Top
+        transform: Translate { y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+            Behavior on y { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } } }
+        Behavior on opacity { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+        Behavior on scale { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
+
+        RowLayout {
+            anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space5
+            // NAVEGACAO unica no estilo das configuracoes completas:
+            // busca + lista texto com icone, grupos Menu e Configuracoes
+            ColumnLayout {
+                Layout.preferredWidth: 214; Layout.maximumWidth: 214
+                Layout.fillHeight: true; spacing: 6
+                RowLayout { spacing: Design.space2
+                    Icon { glyph: "\uf005"; font.pixelSize: 15; color: Theme.primary }
+                    Label { text: "Sirius"; font.pixelSize: 18; font.weight: Font.DemiBold; color: root.ink } }
+                Rectangle { Layout.fillWidth: true; height: 38; radius: Design.radiusMd; color: Design.inset
+                    Icon { glyph: "\uf002"; font.pixelSize: 12; color: root.faint
+                        anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter }
+                    TextInput { id: navSearch; anchors.fill: parent; anchors.leftMargin: 34; anchors.rightMargin: 10
+                        verticalAlignment: TextInput.AlignVCenter; color: root.ink
+                        font.family: Config.fontFamily; font.pixelSize: 13
+                        onTextChanged: settingsContent.query = text.trim()
+                        Label { anchors.verticalCenter: parent.verticalCenter
+                            visible: opacity > 0.01; opacity: navSearch.text === "" ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                            text: I18n.tr("Buscar…"); color: root.muted } } }
+                Flickable { Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                    contentHeight: navCol.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+                    ColumnLayout { id: navCol; width: parent.width; spacing: 2
+                        Label { text: "MENU"; font.pixelSize: 10; font.weight: Font.DemiBold
+                            color: root.faint; font.letterSpacing: 1.2; Layout.topMargin: 6; Layout.bottomMargin: 2 }
+                        Repeater { model: root.tabs
+                            Rectangle { required property var modelData
+                                required property int index
+                                Layout.fillWidth: true; height: 40; radius: 13
+                                readonly property bool active: root.tab === modelData.id
+                                color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
+                                     : navHover.hovered ? Qt.rgba(1,1,1,0.07) : "transparent"
+                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                scale: navMa.pressed ? Motion.rowPressScale : 1
+                                Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                                opacity: root.open ? 1 : 0
+                                transform: Translate { x: root.open ? 0 : -Motion.itemShift
+                                    Behavior on x { SequentialAnimation {
+                                        PauseAnimation { duration: root.open ? Math.min(index, 10) * Motion.stagger : 0 }
+                                        NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                            easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
+                                Behavior on opacity { SequentialAnimation {
+                                    PauseAnimation { duration: root.open ? Math.min(index, 10) * Motion.stagger : 0 }
+                                    NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                        easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
+                                HoverHandler { id: navHover }
+                                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; spacing: 10
+                                    Icon { glyph: modelData.glyph; font.pixelSize: 14; color: active ? Theme.primary : root.muted }
+                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
+                                MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
+                        Label { text: I18n.tr("CONFIGURAÇÕES"); font.pixelSize: 10; font.weight: Font.DemiBold
+                            color: root.faint; font.letterSpacing: 1.2; Layout.topMargin: 12; Layout.bottomMargin: 2 }
+                        Repeater { model: settingsContent.sections
+                            Rectangle { required property var modelData
+                                required property int index
+                                Layout.fillWidth: true; height: 40; radius: 13
+                                visible: settingsContent.query === "" || settingsContent.sectionVisible(modelData)
+                                readonly property bool active: root.tab === "cfg:" + modelData.id
+                                color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
+                                     : cfgHover.hovered ? Qt.rgba(1,1,1,0.07) : "transparent"
+                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                scale: cfgMa.pressed ? Motion.rowPressScale : 1
+                                Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                                opacity: root.open ? 1 : 0
+                                transform: Translate { x: root.open ? 0 : -Motion.itemShift
+                                    Behavior on x { SequentialAnimation {
+                                        PauseAnimation { duration: root.open ? Math.min(index + 6, 12) * Motion.stagger : 0 }
+                                        NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                            easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
+                                Behavior on opacity { SequentialAnimation {
+                                    PauseAnimation { duration: root.open ? Math.min(index + 6, 12) * Motion.stagger : 0 }
+                                    NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                        easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
+                                HoverHandler { id: cfgHover }
+                                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; spacing: 10
+                                    Icon { glyph: modelData.glyph; font.pixelSize: 14; color: active ? Theme.primary : root.muted }
+                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
+                                MouseArea { id: cfgMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
+                    } }
+                Label { text: "Sirius Shell"; font.pixelSize: Design.textCaption; color: root.faint }
+            }
+            Rectangle { Layout.fillHeight: true; width: 1; color: Design.hairline }
+            // CONTEUDO
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.fillHeight: true; spacing: 14
+                RowLayout { Layout.fillWidth: true; spacing: 12
+                    ColumnLayout { id: headerCol; spacing: 1
+                        transform: Translate { id: headerShift }
+                        Label { text: root.titleFor(root.tab); font.pixelSize: Design.textHeading
+                            font.weight: Font.DemiBold; color: root.ink }
+                        Label { text: root.subFor(root.tab); font.pixelSize: Design.textSmall; color: root.muted } }
+                    Item { Layout.fillWidth: true }
+                    IconBtn { glyph: "\uf00d"; onTapped: root.close() }
+                }
+                Item {
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    Flickable {
+                        id: flick
+                        visible: !root.isCfg
+                        anchors.fill: parent; anchors.rightMargin: 10
+                        contentHeight: content.implicitHeight; clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        opacity: 1
+                        transform: Translate { id: contentShift }
+                        ParallelAnimation { id: contentFade
+                            NumberAnimation { target: flick; property: "opacity"
+                                from: 0; to: 1; duration: Motion.content; easing.type: Motion.easeOut }
+                            NumberAnimation { target: contentShift; property: "y"
+                                from: Motion.tabShift * root.tabDir; to: 0
+                                duration: Motion.content; easing.type: Motion.easeSettle }
+                            NumberAnimation { target: settingsContent; property: "opacity"
+                                from: 0; to: 1; duration: Motion.content; easing.type: Motion.easeOut }
+                            NumberAnimation { target: settingsShift; property: "y"
+                                from: Motion.tabShift * root.tabDir; to: 0
+                                duration: Motion.content; easing.type: Motion.easeSettle }
+                            NumberAnimation { target: headerCol; property: "opacity"
+                                from: 0; to: 1; duration: Motion.content; easing.type: Motion.easeOut }
+                            NumberAnimation { target: headerShift; property: "y"
+                                from: Motion.itemShift * root.tabDir; to: 0
+                                duration: Motion.content; easing.type: Motion.easeSettle } }
+                        ColumnLayout {
+                            id: content
+                            width: flick.width; spacing: 14
+
+                            // INICIO
+                            ColumnLayout { visible: root.tab === "home"; spacing: 14; Layout.fillWidth: true
+                                SectionLabel { text: I18n.tr("ACESSO RÁPIDO") }
+                                GridLayout { columns: 3; columnSpacing: 10; rowSpacing: 10; Layout.fillWidth: true
+                                    Toggle { glyph: "\uf1eb"; title: "Wi-Fi"; on: root.wifiState === "enabled"
+                                        state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
+                                        onTapped: { Quickshell.execDetached(["nmcli", "radio", "wifi", on ? "off" : "on"]); refreshTimer.restart() } }
+                                    Toggle { glyph: "\uf294"; title: "Bluetooth"; on: root.btState === "yes"
+                                        state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
+                                        onTapped: { Quickshell.execDetached(["bluetoothctl", "power", on ? "off" : "on"]); refreshTimer.restart() } }
+                                    Toggle { glyph: "\uf186"; title: I18n.tr("Noturno"); on: root.night
+                                        state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
+                                        onTapped: { root.night = !root.night
+                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", "3500"])
+                                            else Quickshell.execDetached(["pkill", "-x", "hyprsunset"]) } }
+                                    Toggle { glyph: "\uf1f6"; title: I18n.tr("Não perturbe"); on: Config.dnd
+                                        state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
+                                        onTapped: Config.set("dnd", !Config.dnd) }
+                                    Toggle { glyph: "\uf028"; title: I18n.tr("Mudo"); on: !!(root.sink && root.sink.audio && root.sink.audio.muted)
+                                        state: on ? I18n.tr("Silenciado") : "Som ativo"
+                                        onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted }
+                                    Toggle { glyph: "\uf001"; title: I18n.tr("Mídia"); on: !!(root.player && root.player.isPlaying)
+                                        state: root.player ? (root.player.trackTitle || "Pausado") : I18n.tr("Nada tocando")
+                                        onTapped: root.tab = "media" }
+                                }
+                                SectionLabel { text: I18n.tr("SOM E TELA") }
+                                Card {
+                                    SliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
+                                        value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
+                                        onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
+                                    Divider {}
+                                    SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
+                                        value: root.brightness >= 0 ? root.brightness / 100 : 0
+                                        onMoved: v => { root.brightness = Math.round(v * 100)
+                                            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
+                                }
+                                ListCard {
+                                    RowBtn { glyph: "\uf013"; text: I18n.tr("Configurações completas")
+                                        subtitle: I18n.tr("Wallpaper, temas e aparência"); chevron: true
+                                        onTapped: root.tab = "cfg:tema" }
+                                }
+                            }
+                            // MIDIA
+                            ColumnLayout { visible: root.tab === "media"; spacing: 14; Layout.fillWidth: true
+                                Card { pad: 18
+                                    RowLayout { spacing: 18; Layout.fillWidth: true
+                                        Rectangle { width: 128; height: 128; radius: 18
+                                            color: root.insetBg; clip: true
+                                            Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+                                                source: root.player ? (root.player.trackArtUrl || "") : ""
+                                                visible: source !== "" }
+                                            Icon { anchors.centerIn: parent; glyph: "\uf001"
+                                                font.pixelSize: 34; color: root.faint
+                                                visible: !root.player || !root.player.trackArtUrl } }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: 5
+                                            Rectangle { radius: 8; color: root.activeBg
+                                                implicitWidth: appLabel.implicitWidth + 16; implicitHeight: 22
+                                                visible: !!(root.player && root.player.identity)
+                                                Label { id: appLabel; anchors.centerIn: parent
+                                                    text: root.player ? (root.player.identity || "") : ""
+                                                    font.pixelSize: 11; font.weight: Font.DemiBold
+                                                    color: Theme.primary } }
+                                            Label { text: root.player ? (root.player.trackTitle || I18n.tr("Nada Reproduzindo")) : I18n.tr("Nada Reproduzindo")
+                                                font.pixelSize: 19; font.weight: Font.DemiBold; color: root.ink
+                                                elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Label { text: root.player ? (root.player.trackArtist || "") : I18n.tr("Iniciar reprodução em um app MPRIS")
+                                                font.pixelSize: 13; color: root.muted
+                                                elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Label { text: root.player ? (root.player.trackAlbum || "") : ""
+                                                visible: text !== ""; font.pixelSize: 12; color: root.faint
+                                                elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Item { Layout.fillHeight: true }
+                                            Label { font.pixelSize: 12; color: root.muted
+                                                text: root.player && root.player.isPlaying ? I18n.tr("Tocando agora") : I18n.tr("Pausado") }
+                                        }
+                                    }
+                                    ColumnLayout { spacing: 4; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 22; color: "transparent"
+                                            Rectangle { anchors.verticalCenter: parent.verticalCenter
+                                                width: parent.width; height: 7; radius: 3.5
+                                                color: Qt.rgba(1, 1, 1, 0.09)
+                                                Rectangle { height: parent.height; radius: 3.5; color: Theme.primary
+                                                    width: parent.width; transformOrigin: Item.Left
+                                                    scale: root.player && root.player.length > 0
+                                                        ? Math.min(1, root.player.position / root.player.length) : 0
+                                                    Behavior on scale { NumberAnimation { duration: seekArea.pressed ? 0 : Motion.hover
+                                                        easing.type: Motion.easeSettle } } } }
+                                            Rectangle { width: 14; height: 14; radius: 7; color: root.ink
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                visible: !!(root.player && root.player.length > 0)
+                                                x: Math.max(0, Math.min(parent.width - 14,
+                                                    parent.width * (root.player && root.player.length > 0
+                                                        ? root.player.position / root.player.length : 0) - 7))
+                                                scale: seekArea.pressed ? 1 + (1 - Motion.pressScale) * 3 : seekArea.containsMouse ? Motion.hoverScale : 1
+                                                Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
+                                            MouseArea { id: seekArea; anchors.fill: parent; hoverEnabled: true; preventStealing: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                function seek(x) { if (root.player && root.player.canSeek)
+                                                    root.player.position = Math.max(0, Math.min(1, x / width)) * root.player.length }
+                                                onPressed: mouse => seek(mouse.x)
+                                                onPositionChanged: mouse => { if (pressed) seek(mouse.x) } } }
+                                        RowLayout { Layout.fillWidth: true
+                                            Label { text: root.fmtTime(root.player ? root.player.position : 0)
+                                                font.pixelSize: 11; color: root.muted }
+                                            Item { Layout.fillWidth: true }
+                                            Label { text: root.fmtTime(root.player ? root.player.length : 0)
+                                                font.pixelSize: 11; color: root.muted } }
+                                    }
+                                    RowLayout { Layout.alignment: Qt.AlignHCenter; spacing: 10
+                                        TransportBtn { glyph: "\uf074"
+                                            active: !!(root.player && root.player.shuffle)
+                                            onTapped: if (root.player && root.player.shuffleSupported)
+                                                root.player.shuffle = !root.player.shuffle }
+                                        TransportBtn { glyph: "\uf048"
+                                            onTapped: if (root.player) root.player.previous() }
+                                        TransportBtn { primary: true
+                                            glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+                                            onTapped: if (root.player) root.player.togglePlaying() }
+                                        TransportBtn { glyph: "\uf051"
+                                            onTapped: if (root.player) root.player.next() }
+                                        TransportBtn { glyph: "\uf01e"
+                                            active: !!(root.player && root.player.loopState !== 0)
+                                            onTapped: if (root.player && root.player.loopSupported)
+                                                root.player.loopState = root.player.loopState === 0 ? 2 : 0 }
+                                    }
+                                }
+                                Card {
+                                    SliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
+                                        value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
+                                        onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
+                                }
+                            }
+                            // AUDIO
+                            ColumnLayout { visible: root.tab === "audio"; spacing: 14; Layout.fillWidth: true
+                                SectionLabel { text: I18n.tr("SAÍDA") }
+                                Card {
+                                    RowLayout { spacing: 12; Layout.fillWidth: true
+                                        IconBadge { glyph: "\uf028"
+                                            active: !!(root.sink && root.sink.audio && !root.sink.audio.muted) }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: 1
+                                            Label { text: root.sink ? (root.sink.description || root.sink.name || "") : I18n.tr("Sem dispositivo")
+                                                font.pixelSize: 13; font.weight: Font.Medium; color: root.ink
+                                                elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Label { text: I18n.tr("Saída padrão"); font.pixelSize: 11; color: root.muted } }
+                                    }
+                                    SliderRow { glyph: ""; name: I18n.tr("Volume"); Layout.fillWidth: true
+                                        value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
+                                        onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
+                                    Divider {}
+                                    SwitchRow { glyph: "\uf026"; text: I18n.tr("Mutar saída")
+                                        subtitle: root.sink && root.sink.audio && root.sink.audio.muted ? I18n.tr("Som silenciado") : I18n.tr("Som ativo")
+                                        on: !!(root.sink && root.sink.audio && root.sink.audio.muted)
+                                        onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted }
+                                }
+                                SectionLabel { text: I18n.tr("ENTRADA") }
+                                Card {
+                                    SwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
+                                        subtitle: root.source ? (root.source.description || root.source.name || I18n.tr("Microfone padrão")) : I18n.tr("Sem microfone")
+                                        on: !!(root.source && root.source.audio && root.source.audio.muted)
+                                        onTapped: if (root.source && root.source.audio) root.source.audio.muted = !root.source.audio.muted }
+                                }
+                                SectionLabel { text: I18n.tr("APPS TOCANDO") }
+                                Card {
+                                    Repeater { model: Pipewire.nodes.values.filter(n => n.isStream && n.audio)
+                                        SliderRow { required property var modelData; glyph: "\uf001"; Layout.fillWidth: true
+                                            name: modelData.description || modelData.name || "stream"
+                                            value: modelData.audio ? modelData.audio.volume : 0
+                                            onMoved: v => { if (modelData.audio) modelData.audio.volume = v } } }
+                                    EmptyState { glyph: "\uf001"; text: I18n.tr("Nenhum app tocando")
+                                        subtitle: I18n.tr("Streams de áudio aparecem aqui")
+                                        visible: Pipewire.nodes.values.filter(n => n.isStream && n.audio).length === 0 }
+                                }
+                            }
+                            // TELA
+                            ColumnLayout { visible: root.tab === "display"; spacing: 14; Layout.fillWidth: true
+                                SectionLabel { text: I18n.tr("BRILHO") }
+                                Card {
+                                    SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
+                                        value: root.brightness >= 0 ? root.brightness / 100 : 0
+                                        onMoved: v => { root.brightness = Math.round(v * 100)
+                                            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
+                                    Label { visible: root.brightness < 0
+                                        text: I18n.tr("A TV não expõe controle de brilho (DDC indisponível)")
+                                        font.pixelSize: 11; color: root.muted; Layout.fillWidth: true }
+                                }
+                                SectionLabel { text: I18n.tr("APARÊNCIA") }
+                                ListCard {
+                                    SwitchRow { glyph: "\uf186"; text: I18n.tr("Modo noturno")
+                                        subtitle: I18n.tr("Temperatura quente (3500K)")
+                                        on: root.night
+                                        onTapped: { root.night = !root.night
+                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", "3500"])
+                                            else Quickshell.execDetached(["pkill", "-x", "hyprsunset"]) } }
+                                    RowBtn { glyph: "\uf03e"; text: I18n.tr("Wallpaper e temas")
+                                        subtitle: I18n.tr("Trocar papel de parede e esquema de cores"); chevron: true
+                                        onTapped: root.tab = "cfg:tema" }
+                                }
+                            }
+                            // SISTEMA
+                            ColumnLayout { visible: root.tab === "system"; spacing: 14; Layout.fillWidth: true
+                                RowLayout { spacing: 10; Layout.fillWidth: true
+                                    StatTile { glyph: "\uf2db"; label: "CPU"
+                                        value: root.sysPct("CPU") >= 0 ? root.sysPct("CPU") + "%" : "—"
+                                        pct: root.sysPct("CPU") }
+                                    StatTile { glyph: "\uf1c0"; label: "RAM"
+                                        value: root.sysPct("RAM") >= 0 ? root.sysPct("RAM") + "%" : "—"
+                                        pct: root.sysPct("RAM") }
+                                    StatTile { glyph: "\uf108"; label: "GPU"
+                                        value: root.sysPct("GPU") >= 0 ? root.sysPct("GPU") + "%" : "n/d"
+                                        pct: root.sysPct("GPU") }
+                                }
+                                SectionLabel { text: I18n.tr("DETALHES") }
+                                Card {
+                                    InfoRow { label: I18n.tr("Memória"); value: root.sysDetail("RAM") }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Tempo ligado"); value: root.sysLine(3) }
+                                    Divider {}
+                                    InfoRow { label: I18n.tr("Kernel"); value: root.sysLine(4) }
+                                }
+                                ListCard {
+                                    RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar")
+                                        onTapped: sysProc.running = true }
+                                }
+                            }
+                            // REDE
+                            ColumnLayout { visible: root.tab === "network"; spacing: 14; Layout.fillWidth: true
+                                ListCard {
+                                    SwitchRow { glyph: "\uf1eb"; text: "Wi-Fi"
+                                        subtitle: root.wifiState === "enabled"
+                                            ? (root.connectedSsid() !== "" ? I18n.tr("Conectado a ") + root.connectedSsid() : I18n.tr("Ligado, sem conexão"))
+                                            : I18n.tr("Desligado")
+                                        on: root.wifiState === "enabled"
+                                        onTapped: { Quickshell.execDetached(["nmcli", "radio", "wifi", root.wifiState === "enabled" ? "off" : "on"]); refreshTimer.restart() } }
+                                }
+                                RowLayout { Layout.fillWidth: true
+                                    SectionLabel { text: I18n.tr("REDES DISPONÍVEIS") }
+                                    IconBtn { glyph: "\uf021"; onTapped: wifiProc.running = true } }
+                                ListCard {
+                                    Repeater { model: root.wifiNetworks()
+                                        RowBtn { required property var modelData
+                                            glyph: "\uf1eb"; text: modelData.ssid
+                                            subtitle: modelData.connected
+                                                ? I18n.tr("Conectada") + (modelData.security !== "" ? " • " + modelData.security : "")
+                                                : (modelData.security !== "" ? modelData.security : I18n.tr("Aberta"))
+                                            signal: modelData.signal
+                                            trailing: modelData.signal + "%"
+                                            check: modelData.connected
+                                            active: modelData.connected
+                                            onTapped: { Quickshell.execDetached(["nmcli", "device", "wifi", "connect", modelData.ssid]); refreshTimer.restart() } } }
+                                    EmptyState { glyph: "\uf1eb"; text: I18n.tr("Nenhuma rede encontrada")
+                                        subtitle: root.wifiState === "enabled" ? I18n.tr("Toque em atualizar pra reescanear") : I18n.tr("Ligue o Wi-Fi pra ver redes")
+                                        visible: root.wifiNetworks().length === 0 }
+                                }
+                            }
+                            // BLUETOOTH
+                            ColumnLayout { visible: root.tab === "bluetooth"; spacing: 14; Layout.fillWidth: true
+                                ListCard {
+                                    SwitchRow { glyph: "\uf294"; text: "Bluetooth"
+                                        subtitle: root.btState === "yes" ? I18n.tr("Ligado") : I18n.tr("Desligado")
+                                        on: root.btState === "yes"
+                                        onTapped: { Quickshell.execDetached(["bluetoothctl", "power", root.btState === "yes" ? "off" : "on"]); refreshTimer.restart() } }
+                                }
+                                SectionLabel { text: I18n.tr("DISPOSITIVOS PAREADOS") }
+                                ListCard {
+                                    Repeater { model: root.btDevices()
+                                        RowBtn { required property var modelData
+                                            glyph: "\uf294"; text: modelData.name
+                                            subtitle: modelData.connected ? I18n.tr("Conectado") : modelData.paired ? I18n.tr("Pareado") : I18n.tr("Disponível — toque pra parear")
+                                            check: modelData.connected
+                                            active: modelData.connected
+                                            onTapped: { if (modelData.paired)
+                                                    Quickshell.execDetached(["bluetoothctl",
+                                                        modelData.connected ? "disconnect" : "connect", modelData.mac])
+                                                else Quickshell.execDetached(["sh", "-c",
+                                                    "bluetoothctl pair \"$1\" && bluetoothctl trust \"$1\"; bluetoothctl connect \"$1\"",
+                                                    "sh", modelData.mac])
+                                                refreshTimer.restart() } } }
+                                    EmptyState { glyph: "\uf294"; text: I18n.tr("Nenhum dispositivo pareado")
+                                        subtitle: I18n.tr("Busque dispositivos pra parear")
+                                        visible: root.btDevices().length === 0 }
+                                }
+                                ListCard {
+                                    RowBtn { glyph: "\uf002"; text: I18n.tr("Buscar dispositivos")
+                                        subtitle: I18n.tr("Scan de 8 segundos"); chevron: true
+                                        onTapped: { Quickshell.execDetached(["sh", "-c", "bluetoothctl --timeout 8 scan on"]); scanTimer.restart() } }
+                                }
+                            }
+                            // CLIMA
+                            ColumnLayout { visible: root.tab === "weather"; spacing: 14; Layout.fillWidth: true
+                                Card { pad: 20
+                                    RowLayout { spacing: 18; Layout.fillWidth: true
+                                        IconBadge { glyph: "\uf0c2"; size: 64; active: true }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: 2
+                                            Label { text: root.weatherTemp()
+                                                font.pixelSize: 38; font.weight: Font.DemiBold; color: root.ink }
+                                            Label { text: root.weatherCond(); font.pixelSize: 13
+                                                color: root.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                            Label { text: "Rio de Janeiro"; font.pixelSize: 12; color: root.faint } }
+                                    }
+                                    RowLayout { spacing: 10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
+                                            ColumnLayout { anchors.centerIn: parent; spacing: 1
+                                                Label { text: I18n.tr("UMIDADE"); font.pixelSize: 10; font.weight: Font.DemiBold
+                                                    color: root.muted; font.letterSpacing: 1
+                                                    Layout.alignment: Qt.AlignHCenter }
+                                                Label { text: root.weatherPart(I18n.tr("umidade")); font.pixelSize: 14
+                                                    font.weight: Font.DemiBold; color: root.ink
+                                                    Layout.alignment: Qt.AlignHCenter } } }
+                                        Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
+                                            ColumnLayout { anchors.centerIn: parent; spacing: 1
+                                                Label { text: I18n.tr("VENTO"); font.pixelSize: 10; font.weight: Font.DemiBold
+                                                    color: root.muted; font.letterSpacing: 1
+                                                    Layout.alignment: Qt.AlignHCenter }
+                                                Label { text: root.weatherPart(I18n.tr("vento")); font.pixelSize: 14
+                                                    font.weight: Font.DemiBold; color: root.ink
+                                                    Layout.alignment: Qt.AlignHCenter } } }
+                                    }
+                                }
+                                ListCard {
+                                    RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
+                                        onTapped: { root.weatherData = ""; weatherProc.running = true } }
+                                }
+                            }
+                            // CALENDARIO
+                            ColumnLayout { visible: root.tab === "calendar"; spacing: 14; Layout.fillWidth: true
+                                Card { pad: 18
+                                    RowLayout { Layout.fillWidth: true; spacing: 10
+                                        IconBtn { glyph: "\uf053"; onTapped: root.calOffset-- }
+                                        Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                                            font.pixelSize: 16; font.weight: Font.DemiBold; color: root.ink
+                                            text: root.calTitle() }
+                                        IconBtn { glyph: "\uf054"; onTapped: root.calOffset++ }
+                                    }
+                                    GridLayout { columns: 7; columnSpacing: 4; rowSpacing: 4; Layout.fillWidth: true
+                                        Repeater { model: ["D","S","T","Q","Q","S","S"]
+                                            Label { required property string modelData; required property int index
+                                                text: modelData; font.pixelSize: 11
+                                                font.weight: Font.DemiBold; font.letterSpacing: 1
+                                                color: index === 0 || index === 6 ? root.faint : root.muted
+                                                Layout.alignment: Qt.AlignHCenter } }
+                                        Repeater { model: root.calendarCells()
+                                            Rectangle { required property var modelData; required property int index
+                                                Layout.fillWidth: true; height: 44; radius: 14
+                                                color: modelData.today ? Theme.primary
+                                                     : dayHover.hovered && modelData.day !== "" ? root.cardHover : "transparent"
+                                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                                scale: dayMa.pressed && modelData.day !== "" ? Motion.pressScale : 1
+                                                Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                                HoverHandler { id: dayHover }
+                                                Label { anchors.centerIn: parent; text: modelData.day || ""
+                                                    font.pixelSize: 13
+                                                    font.weight: modelData.today ? Font.DemiBold : Font.Normal
+                                                    color: modelData.today ? Theme.onPrimaryColor
+                                                         : index % 7 === 0 || index % 7 === 6 ? root.muted : root.ink }
+                                                MouseArea { id: dayMa; anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: if (modelData.day !== "") root.calOffset = 0 } } } }
+                                }
+                                ListCard { visible: root.calOffset !== 0
+                                    RowBtn { glyph: "\uf073"
+                                        text: I18n.tr("Voltar pra hoje"); onTapped: root.calOffset = 0 }
+                                }
+                            }
+                            // NOTIFICACOES
+                            ColumnLayout { visible: root.tab === "notifications"; spacing: 14; Layout.fillWidth: true
+                                ListCard {
+                                    SwitchRow { glyph: "\uf1f6"; text: I18n.tr("Não perturbe")
+                                        subtitle: Config.dnd ? I18n.tr("Alertas silenciados") : I18n.tr("Alertas ativos")
+                                        on: Config.dnd; onTapped: Config.set("dnd", !Config.dnd) }
+                                }
+                                SectionLabel { text: I18n.tr("HISTÓRICO") }
+                                ColumnLayout { spacing: 8; Layout.fillWidth: true
+                                    Repeater { model: root.notifHistory
+                                        Rectangle { required property var modelData
+                                            Layout.fillWidth: true; radius: 16; color: root.cardBg
+                                            implicitHeight: notifRow.implicitHeight + 24
+                                            RowLayout { id: notifRow; spacing: 12
+                                                anchors.fill: parent; anchors.margins: 12
+                                                IconBadge { glyph: "\uf0f3" }
+                                                ColumnLayout { Layout.fillWidth: true; spacing: 2
+                                                    Label { text: modelData.app || I18n.tr("App")
+                                                        font.pixelSize: 11; font.weight: Font.DemiBold
+                                                        color: root.muted; font.letterSpacing: 0.8
+                                                        elide: Text.ElideRight; Layout.fillWidth: true }
+                                                    Label { text: modelData.summary || ""
+                                                        font.pixelSize: 13; font.weight: Font.Medium; color: root.ink
+                                                        wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                                    Label { text: modelData.body || ""; visible: text !== ""
+                                                        font.pixelSize: 12; color: root.muted
+                                                        wrapMode: Text.WordWrap; Layout.fillWidth: true } } } } }
+                                    Card { visible: root.notifHistory.length === 0
+                                        EmptyState { glyph: "\uf0f3"; text: I18n.tr("Nenhuma notificação")
+                                            subtitle: Config.notificationsEnabled ? I18n.tr("Tudo limpo por aqui")
+                                                : I18n.tr("Servidor da Sirius desligado — notificações via Noctalia por enquanto")
+                                            visible: root.notifHistory.length === 0 }
+                                    }
+                                }
+                                ListCard { visible: root.notifHistory.length > 0
+                                    RowBtn { glyph: "\uf1f8"
+                                        text: I18n.tr("Limpar tudo"); onTapped: root.clearNotifications() }
+                                }
+                            }
+                            // CLIPBOARD
+                            ColumnLayout { visible: root.tab === "clipboard"; spacing: 14; Layout.fillWidth: true
+                                RowLayout { Layout.fillWidth: true
+                                    SectionLabel { text: I18n.tr("HISTÓRICO DE CÓPIAS") }
+                                    IconBtn { glyph: "\uf021"; onTapped: clipProc.running = true } }
+                                ListCard {
+                                    Repeater { model: root.clipData === "" ? [] : root.clipData.split("\n")
+                                        RowBtn { required property string modelData
+                                            glyph: "\uf0ea"
+                                            text: modelData.replace(/^\d+\t/, "")
+                                            trailingGlyph: "\uf0c5"
+                                            onTapped: { Quickshell.execDetached(["sh", "-c",
+                                                "printf %s \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() } } }
+                                    EmptyState { glyph: "\uf0ea"; text: I18n.tr("Histórico vazio")
+                                        subtitle: I18n.tr("Copie algo e ele aparece aqui")
+                                        visible: root.clipData === "" }
+                                }
+                            }
+                            // BATERIA
+                            ColumnLayout { visible: root.tab === "battery"; spacing: 14; Layout.fillWidth: true
+                                Card { pad: 20
+                                    RowLayout { spacing: 18; Layout.fillWidth: true
+                                        IconBadge { glyph: "\uf240"; size: 64
+                                            active: root.batPercent() >= 0 }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: 6
+                                            Label { text: root.batPercent() >= 0 ? root.batPercent() + "%" : "—"
+                                                font.pixelSize: 36; font.weight: Font.DemiBold; color: root.ink }
+                                            Rectangle { Layout.fillWidth: true; height: 8; radius: 4
+                                                color: Qt.rgba(1, 1, 1, 0.09)
+                                                Rectangle { height: parent.height; radius: 4; color: Theme.primary
+                                                    width: parent.width; transformOrigin: Item.Left
+                                                    scale: Math.max(0, Math.min(1, root.batPercent() / 100))
+                                                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                                            Label { text: root.batModel(); font.pixelSize: 12; color: root.muted
+                                                elide: Text.ElideRight; Layout.fillWidth: true } }
+                                    }
+                                }
+                                SectionLabel { text: I18n.tr("DETALHES") }
+                                Card {
+                                    Repeater { model: root.batRows()
+                                        InfoRow { required property var modelData
+                                            label: modelData.label; value: modelData.value } }
+                                    EmptyState { glyph: "\uf240"; text: I18n.tr("Nenhum dispositivo")
+                                        subtitle: I18n.tr("Controle ou bateria aparecem aqui")
+                                        visible: root.batRows().length === 0 }
+                                }
+                                ListCard {
+                                    RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar")
+                                        onTapped: batProc.running = true }
+                                }
+                            }
+                            // PRIVACIDADE
+                            ColumnLayout { visible: root.tab === "privacy"; spacing: 14; Layout.fillWidth: true
+                                SectionLabel { text: I18n.tr("MICROFONE") }
+                                ListCard {
+                                    SwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
+                                        subtitle: root.source && root.source.audio && root.source.audio.muted
+                                            ? I18n.tr("Ninguém te ouve agora") : I18n.tr("Microfone ativo")
+                                        on: !!(root.source && root.source.audio && root.source.audio.muted)
+                                        onTapped: if (root.source && root.source.audio) root.source.audio.muted = !root.source.audio.muted }
+                                }
+                                SectionLabel { text: I18n.tr("ALERTAS") }
+                                ListCard {
+                                    SwitchRow { glyph: "\uf1f6"; text: I18n.tr("Não perturbe")
+                                        subtitle: Config.dnd ? I18n.tr("Alertas silenciados") : I18n.tr("Alertas ativos")
+                                        on: Config.dnd; onTapped: Config.set("dnd", !Config.dnd) }
+                                    SwitchRow { glyph: "\uf0f3"; text: I18n.tr("Servidor da Sirius")
+                                        subtitle: Config.notificationsEnabled
+                                            ? I18n.tr("Sirius recebe as notificações")
+                                            : I18n.tr("Servidor da Sirius desligado")
+                                        on: Config.notificationsEnabled
+                                        onTapped: Config.set("notificationsEnabled", !Config.notificationsEnabled) }
+                                }
+                            }
+                            Item { height: 2 }
+                        }
+                    }
+                    SettingsContent {
+                        id: settingsContent
+                        anchors.fill: parent
+                        transform: Translate { id: settingsShift }
+                        visible: root.isCfg
+                        open: root.open && root.isCfg
+                        section: root.isCfg ? root.tab.slice(4) : "tema"
+                        onCloseRequested: root.open = false
+                    }
+                    // indicador de rolagem discreto
+                    Rectangle { anchors.right: parent.right; anchors.top: parent.top
+                        anchors.bottom: parent.bottom; width: 4; radius: 2
+                        color: Qt.rgba(1, 1, 1, 0.05)
+                        visible: opacity > 0.01
+                        opacity: !root.isCfg && flick.contentHeight > flick.height ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                        Rectangle { width: parent.width; radius: 2
+                            color: Qt.rgba(1, 1, 1, 0.22)
+                            height: parent.height * flick.visibleArea.heightRatio
+                            y: parent.height * flick.visibleArea.yPosition } }
+                }
+            }
+        }
+    }
+    function fmtTime(sec) {
+        if (!sec || sec <= 0) return "0:00"
+        const s = Math.floor(sec)
+        return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2)
+    }
+    function wifiNetworks() {
+        if (wifiList === "") return []
+        const seen = {}
+        let nets = []
+        for (const line of wifiList.split("\n")) {
+            const p = line.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"))
+            const ssid = (p[1] || "").trim()
+            if (ssid === "") continue
+            const net = { ssid: ssid, signal: parseInt(p[2]) || 0,
+                          security: (p[3] || "").trim(), connected: p[0] === "*" }
+            if (seen[ssid] !== undefined) {
+                const prev = nets[seen[ssid]]
+                if (net.connected || net.signal > prev.signal) nets[seen[ssid]] = net
+            } else { seen[ssid] = nets.length; nets.push(net) }
+        }
+        nets.sort((a, b) => (b.connected - a.connected) || (b.signal - a.signal))
+        return nets.slice(0, 10)
+    }
+    function connectedSsid() {
+        const nets = wifiNetworks()
+        for (const n of nets) if (n.connected) return n.ssid
+        return ""
+    }
+    function btDevices() {
+        if (btList === "") return []
+        const parts = btList.split("---")
+        const parse = t => (t || "").trim().split("\n").filter(l => l.startsWith("Device "))
+            .map(l => l.match(/^Device (\S+) (.*)$/)).filter(m => m)
+            .map(m => ({ mac: m[1], name: m[2] }))
+        const paired = parse(parts[0]); const connected = parts[1] || ""
+        const out = paired.map(d => ({ mac: d.mac, name: d.name, paired: true,
+                                       connected: connected.includes(d.mac) }))
+        for (const d of parse(parts[2]))
+            if (!out.some(x => x.mac === d.mac) && !/^[0-9A-F-]{17}$/.test(d.name))
+                out.push({ mac: d.mac, name: d.name, paired: false,
+                           connected: connected.includes(d.mac) })
+        return out
+    }
+    function sysLine(i) {
+        if (sysData === "") return "—"
+        const lines = sysData.split("\n")
+        return lines[i] || "—"
+    }
+    function sysPct(prefix) {
+        if (sysData === "") return -1
+        for (const line of sysData.split("\n")) {
+            if (line.startsWith(prefix)) {
+                const m = line.match(/(\d+)%/)
+                return m ? parseInt(m[1]) : -1
+            }
+        }
+        return -1
+    }
+    function sysDetail(prefix) {
+        if (sysData === "") return "—"
+        for (const line of sysData.split("\n")) {
+            if (line.startsWith(prefix)) {
+                const m = line.match(/\((.*)\)/)
+                return m ? m[1] : line
+            }
+        }
+        return "—"
+    }
+    function weatherTemp() {
+        const m = weatherData.match(/([+-]?\d+°C)/)
+        return m ? m[1] : (weatherData === "" ? "…" : "—")
+    }
+    function weatherCond() {
+        if (weatherData === "") return I18n.tr("Carregando…")
+        return weatherData.replace(/[+-]?\d+°C.*$/, "").trim() || weatherData
+    }
+    function weatherPart(label) {
+        const m = weatherData.match(new RegExp(label + " (\\S+)"))
+        return m ? m[1] : "—"
+    }
+    function batPercent() {
+        const m = batData.match(/percentage:\s*(\d+)%/)
+        return m ? parseInt(m[1]) : -1
+    }
+    function batModel() {
+        const m = batData.match(/model:\s*(.+)/)
+        return m ? m[1].trim() : I18n.tr("Nenhum dispositivo")
+    }
+    function batRows() {
+        if (batData === "") return []
+        const labels = { "model": I18n.tr("Modelo"), "percentage": I18n.tr("Carga"), "state": I18n.tr("Estado") }
+        let rows = []
+        for (const line of batData.split("\n")) {
+            const m = line.trim().match(/^([^:]+):\s*(.+)$/)
+            if (!m) continue
+            const key = m[1].trim()
+            const label = labels[key] || key
+            if (rows.some(r => r.label === label)) continue
+            rows.push({ label: label, value: m[2].trim() })
+        }
+        return rows
+    }
+    function calDate() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + calOffset, 1) }
+    function calTitle() {
+        const d = calDate()
+        return [I18n.tr("janeiro"),I18n.tr("fevereiro"),I18n.tr("março"),I18n.tr("abril"),I18n.tr("maio"),I18n.tr("junho"),I18n.tr("julho"),I18n.tr("agosto"),I18n.tr("setembro"),I18n.tr("outubro"),I18n.tr("novembro"),I18n.tr("dezembro")][d.getMonth()]
+            + " de " + d.getFullYear()
+    }
+    function calendarCells() {
+        const base = calDate(); const y = base.getFullYear(), m = base.getMonth()
+        const first = new Date(y, m, 1).getDay(); const days = new Date(y, m + 1, 0).getDate()
+        const now = new Date()
+        let cells = []
+        for (let i = 0; i < first; i++) cells.push({ day: "", today: false })
+        for (let d = 1; d <= days; d++)
+            cells.push({ day: d, today: calOffset === 0 && d === now.getDate() })
+        return cells
+    }
+}

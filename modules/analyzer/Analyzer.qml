@@ -1,0 +1,619 @@
+// Analisador da Sirius Shell — estilos selecionaveis + modulos laterais.
+// Estilos: espectro (MiniMeters Color Bars, cor por volume, padrao
+// fiel ao aprovado), fft (linha+preenchimento), barras, espelhado,
+// pontos, ondas, espectrograma, waveform (estereo real via meter.py),
+// linha (osciloscopio real), circular (radial), minimalista.
+// FPS/bandas/escala/ganho/suavizacao/fundo: Config.analyzer*.
+// Modulos ao redor (Config.analyzerModulesLeft/Right, ordem persistida):
+// tp, lufs, correlacao, pico-lr, rms, faixa, mini.
+// Processos cava/meter so com Config.analyzerEnabled (nao duplicar o atual).
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Services.Mpris
+import QtQuick
+import "../../theme"
+import "../../config"
+PanelWindow {
+    id: root
+    signal tapped()
+    visible: Config.analyzerEnabled || Config.analyzerDemo
+    // Estilo Windows: analisador integrado a taskbar de baixo, a esquerda
+    readonly property bool winMode: Config.dockEnabled
+        && Config.dockStyle === "windows"
+    anchors.top: !winMode && Config.barPosition !== "bottom"
+    anchors.bottom: winMode || Config.barPosition === "bottom"
+    anchors.left: winMode
+    margins.top: Config.barOpt("margin")
+    margins.bottom: winMode ? 0 : Config.barOpt("margin")
+    margins.left: winMode ? 12 : 0
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "sirius:analyzer"
+    readonly property string style: Config.analyzerStyle
+    readonly property bool minimal: style === "minimalista"
+    // Minimalista = so modulos; se nao ha modulo visivel (medidores
+    // desligados/removidos) mostra LUFS/TP compacto em vez de sumir.
+    readonly property bool minimalFallback: minimal
+        && Config.analyzerModules("left").length === 0
+        && Config.analyzerModules("right").length === 0
+    readonly property int centerW: minimal ? (minimalFallback ? 150 : 0)
+        : winMode ? Math.min(Config.analyzerWidth, 240)
+        : Config.analyzerWidth
+    implicitWidth: minimalFallback ? 166 : Config.analyzerTotalWidth(winMode)
+    implicitHeight: winMode ? Config.dockOpt("iconSize") + 28
+        : Config.barOpt("thickness")
+    property var spectrum: []
+    property var hold: []
+    property var barPeak: []
+    property var waveHist: []
+    property var waveLine: []
+    property var specHist: []
+    readonly property int bands: Math.max(16, Config.analyzerBands)
+    readonly property int fps: Math.max(10, Math.min(120, Config.analyzerFps))
+    readonly property color accent: Theme.primary
+    property real energy: 0
+    property bool awake: true
+    property real agc: 1
+    property real lufs: -30
+    property real peak: -30
+    property real shown: -30
+    property real corr: 0
+    property real tp: -60
+    property real peakL: -60
+    property real peakR: -60
+    property real rms: -60
+    property string hoverLabel: ""
+    property int frameCount: 0
+    property int waveCount: 0
+    property var bandMax: []
+    // Processos: trocar comando de um Process rodando NAO reinicia
+    // no Quickshell -- era por isso que FPS/bandas nao pegavam.
+    // Reinicio explicito sempre que fps/bandas/cortes mudam.
+    property bool meterOn: false
+    property bool cavaOn: false
+    readonly property bool meterWanted: Config.analyzerEnabled && !Config.analyzerDemo
+    readonly property bool cavaWanted: meterWanted && style !== "minimalista"
+    function syncProcs() { meterOn = meterWanted; cavaOn = cavaWanted }
+    function restartProcs() { meterOn = false; cavaOn = false; restartTimer.restart() }
+    Timer { id: restartTimer; interval: 80; onTriggered: root.syncProcs() }
+    onMeterWantedChanged: syncProcs()
+    onCavaWantedChanged: syncProcs()
+    onFpsChanged: restartProcs()
+    onBandsChanged: { spectrum = []; hold = []; barPeak = []; specHist = []
+        bandMax = []; restartProcs() }
+    Connections { target: Config
+        function onAnalyzerLowFreqChanged() { root.restartProcs() }
+        function onAnalyzerHighFreqChanged() { root.restartProcs() } }
+    Component.onCompleted: syncProcs()
+    IpcHandler { target: "sirius-analyzer"
+        function status(): string {
+            return JSON.stringify({ style: root.style, fps: root.fps,
+                bands: root.bands, frames: root.frameCount,
+                waveFrames: root.waveCount, awake: root.awake,
+                minimalFallback: root.minimalFallback,
+                lufs: Math.round(root.lufs * 10) / 10,
+                tp: Math.round(root.tp * 10) / 10,
+                bandMax: root.bandMax.map(v => Math.round((v || 0) * 100) / 100) }) }
+        function resetStats(): string {
+            root.frameCount = 0; root.waveCount = 0; root.bandMax = []
+            return "ok" } }
+    Behavior on shown { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+    readonly property var player: Mpris.players.values.length > 0
+        ? Mpris.players.values[0] : null
+    Process {
+        command: ["python3", Quickshell.shellDir + "/modules/analyzer/meter.py", String(root.fps)]
+        running: root.meterOn
+        stdout: SplitParser { onRead: data => {
+            const a = data.trim().split(" ")
+            if (a[0] === "LUFS") { const v = parseFloat(a[1])
+                if (!isNaN(v) && v > -70) { root.lufs = v; root.shown = v
+                    if (v > root.peak) root.peak = v
+                    if (v > -45) { root.awake = true; sleepTimer.restart() } }
+                root.tp = parseFloat(a[2]) }
+            else if (a[0] === "CORR") { root.corr = parseFloat(a[1])
+                if (a.length >= 6) { root.peakL = parseFloat(a[2])
+                    root.peakR = parseFloat(a[3]); root.rms = parseFloat(a[4]) } }
+            else if (a[0] === "WAVE") {
+                root.waveCount++
+                const vals = a.slice(1).map(Number)
+                let l = 0, r = 0
+                const signed = []
+                for (let i = 0; i + 2 < vals.length; i += 3) {
+                    l = Math.max(l, vals[i]); r = Math.max(r, vals[i+1] || 0)
+                    signed.push(vals[i+2]) }
+                root.waveLine = signed
+                const h = root.waveHist.slice(-119); h.push({l: l, r: r})
+                root.waveHist = h
+                if (root.style === "waveform" || root.style === "linha")
+                    canvas.requestPaint()
+            } } }
+    }
+    Timer { id: sleepTimer; interval: 2500; onTriggered: root.awake = false }
+    Timer { interval: 3000; running: true; repeat: true
+        onTriggered: root.peak = root.lufs }
+    Process {
+        // config gerada: FPS/bandas/cortes vem das configuracoes
+        command: ["sh", "-c",
+            "f=/tmp/sirius-cava-$$.conf; printf '[general]\nbars=%s\nframerate=%s\nautosens=0\nsensitivity=500\nlower_cutoff_freq=%s\nhigher_cutoff_freq=%s\n[input]\nmethod=pulse\nsource=auto\n[output]\nmethod=raw\nraw_target=/dev/stdout\ndata_format=ascii\nascii_max_range=100\nchannels=mono\nmono_option=average\n[smoothing]\nnoise_reduction=5\nmonstercat=0\nwaves=0\n' \"$1\" \"$2\" \"$3\" \"$4\" > $f; exec cava -p $f",
+            "sirius-cava", String(root.bands), String(root.fps),
+            String(Config.analyzerLowFreq), String(Config.analyzerHighFreq)]
+        running: root.cavaOn
+        stdout: SplitParser { onRead: data => root.feedSpectrum(
+            data.trim().split(";").filter(x => x.length > 0).map(Number)) } }
+    function feedSpectrum(parts) {
+        const n = root.bands
+        if (!parts || parts.length === 0) return
+        root.frameCount++
+        // Nunca descartar/truncar: se o cava entregar outra contagem
+        // (troca de bandas em voo), reamostra -- max-pool descendo,
+        // interpolacao subindo. Todas as bandas contribuem.
+        const srcVal = i => {
+            if (parts.length === n) return parts[i] || 0
+            if (parts.length > n) {
+                const lo = Math.floor(i * parts.length / n)
+                const hi = Math.max(lo + 1, Math.ceil((i + 1) * parts.length / n))
+                let m = 0
+                for (let j = lo; j < hi; j++) m = Math.max(m, parts[j] || 0)
+                return m
+            }
+            const x = i * (parts.length - 1) / Math.max(1, n - 1)
+            const lo = Math.floor(x), hi = Math.min(parts.length - 1, lo + 1)
+            return (parts[lo] || 0) + ((parts[hi] || 0) - (parts[lo] || 0)) * (x - lo)
+        }
+        const prev = root.spectrum
+        const raw = new Array(n)
+        const release = Math.max(0.05, 1 - Config.analyzerSmoothing / 100)
+        const gain = Config.analyzerGain / 100
+        let peakBand = 0
+        for (let i = 0; i < n; i++) {
+            const edge = 1 + 0.7 * Math.exp(-i / 2.5)
+                + 1.1 * Math.exp(-(n - 1 - i) / 3)
+            const v = Math.max(0, srcVal(i) - 1) * Math.exp(-0.48 * i / n)
+                * edge * root.agc * gain
+            const old = prev[i] || 0
+            if (v >= old) { raw[i] = v; root.hold[i] = 3 }
+            else if ((root.hold[i] || 0) > 0) { root.hold[i]--; raw[i] = old * 0.996 }
+            else raw[i] = old + (v - old) * release
+            if (raw[i] > peakBand) peakBand = raw[i]
+            const bp = root.barPeak[i] || 0
+            root.barPeak[i] = raw[i] >= bp ? raw[i] : bp * 0.995
+        }
+        const sm = new Array(n)
+        const quarter = Math.floor(n / 4)
+        for (let i = 0; i < n; i++) {
+            const g = j => raw[Math.max(0, Math.min(n - 1, j))]
+            sm[i] = i < quarter ? (g(i-2)+2*g(i-1)+3*raw[i]+2*g(i+1)+g(i+2))/9 : raw[i]
+        }
+        root.spectrum = sm
+        for (let i = 0; i < n; i++)
+            root.bandMax[i] = Math.max(root.bandMax[i] || 0, root.lvlOf(sm[i]))
+        root.energy = peakBand
+        if (root.style === "espectrograma") {
+            const h = root.specHist.slice(-89)
+            h.push(sm.map(v => root.lvlOf(v))); root.specHist = h
+        }
+        if (peakBand > 1) {
+            root.awake = true; sleepTimer.restart()
+            if (Config.analyzerAgc) {
+                const desired = Math.max(0.5, Math.min(4, 95 / Math.max(peakBand / root.agc, 1)))
+                root.agc += (desired - root.agc) * (desired < root.agc ? 0.15 : 0.02)
+            } else root.agc = 1
+        }
+        canvas.requestPaint()
+    }
+    Timer { interval: Math.round(1000 / root.fps); repeat: true; running: Config.analyzerDemo
+        property real t: 0
+        onTriggered: {
+            t += 0.016
+            const beat = Math.pow(Math.max(0, Math.sin(t * 4.2)), 3)
+            const parts = []
+            for (let i = 0; i < root.bands; i++) {
+                const bass = 95 * beat * Math.exp(-i / 14)
+                const mid = 42 * Math.exp(-Math.pow(i - 42 - 12*Math.sin(t*0.9), 2) / 180)
+                const high = 26 * Math.exp(-(root.bands - 1 - i) / 20) * (0.6 + 0.4*Math.sin(t*13 + i))
+                parts.push(Math.max(1, bass + mid + high + Math.random() * 9))
+            }
+            root.feedSpectrum(parts)
+            root.lufs = -9 - 3 * (1 - beat); root.shown = root.lufs
+            root.peak = Math.max(root.peak * 0.999, root.lufs)
+            root.tp = -1.2 + beat; root.corr = 0.72 + 0.2*Math.sin(t)
+            root.peakL = -3 + 2*beat; root.peakR = -4 + 2*beat
+            root.rms = -12 + 3*beat
+            const h = root.waveHist.slice(-119)
+            h.push({l: 0.25 + 0.7*beat, r: 0.2 + 0.65*beat}); root.waveHist = h
+            const wl = []
+            for (let i = 0; i < 48; i++) wl.push(Math.sin(i/4 + t*9) * (0.3+0.7*beat))
+            root.waveLine = wl
+            root.awake = true
+            canvas.requestPaint()
+        } }
+    function lvlOf(v) {
+        if (Config.analyzerScale === "linear")
+            return Math.max(0, Math.min(1, v / 100))
+        const range = Config.analyzerScale === "db30" ? 30
+            : Config.analyzerScale === "db60" ? 60 : 42
+        return Math.max(0, Math.min(1, (20*Math.log10(Math.max(v,0.001)/100)+range)/range))
+    }
+    readonly property var cmapStops: Config.analyzerColorMode === "tema"
+        ? [[0,Theme.secondary.toString()],[0.5,Theme.primary.toString()],[1,Theme.tertiary.toString()]]
+        : Config.analyzerColorMode === "custom"
+        ? [[0,Config.analyzerColors.low],[0.5,Config.analyzerColors.mid],[1,Config.analyzerColors.high]]
+        : [[0,"#00e68a"],[0.25,"#00d5ff"],[0.45,"#1e3cff"],[0.62,"#6a00ff"],[0.78,"#ff00c8"],[0.9,"#ff1a1a"],[1,"#ff5a00"]]
+    // LUT de 256 cores: parse de hex uma vez, nao por coluna/frame
+    readonly property var cmapLut: {
+        const rgb = h => [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]
+        const out = []
+        for (let i = 0; i < 256; i++) {
+            const t = i / 255
+            for (let k = 1; k < cmapStops.length; k++) if (t <= cmapStops[k][0]) {
+                const a = cmapStops[k-1], b = cmapStops[k], f = (t-a[0])/(b[0]-a[0])
+                const ca = rgb(a[1]), cb = rgb(b[1])
+                out.push("rgb(" + ca.map((v,j)=>Math.round(v+(cb[j]-v)*f)).join(",") + ")")
+                break
+            }
+            if (out.length === i) out.push(cmapStops[cmapStops.length-1][1])
+        }
+        return out
+    }
+    function cmap(t) {
+        return cmapLut[Math.max(0, Math.min(255, Math.round(t * 255)))]
+    }
+    Row {
+        anchors.centerIn: parent
+        spacing: 8
+        opacity: root.minimal || root.awake || Config.analyzerDemo ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } }
+        Repeater { model: Config.analyzerModules("left")
+            Loader { required property string modelData
+                sourceComponent: moduleComp; property string mod: modelData } }
+        Item {
+            visible: !root.minimal || root.minimalFallback
+            width: root.centerW; height: Config.barCapsuleHeight()
+            Rectangle { anchors.fill: parent; radius: Math.min(Config.barOpt("radius"), height/2)
+                // fundo proprio so em capsulas/ilhas; nos outros estilos
+                // a faixa/pilula da barra ja esta atras
+                // fundo preto #030308 do aprovado (configuravel)
+                color: Config.analyzerBackground === "transparente" ? "transparent"
+                    : Config.analyzerBackground === "tema"
+                    ? ((Config.barStyle === "capsulas" || Config.barStyle === "ilhas")
+                        ? Theme.capsuleColor : "transparent")
+                    : "#030308"
+                opacity: Config.analyzerBgOpacity / 100 }
+            Text { anchors.centerIn: parent; visible: root.minimalFallback
+                text: "LUFS " + root.lufs.toFixed(0) + "  ·  TP " + root.tp.toFixed(1)
+                color: "#f1dedd"; font.family: Config.fontFamily
+                font.pixelSize: 13; font.bold: true }
+            Canvas {
+                id: canvas; anchors.fill: parent; visible: !root.minimalFallback
+                renderStrategy: Canvas.Threaded
+                onPaint: {
+                    const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)
+                    const spec = root.spectrum
+                    ctx.save()
+                    ctx.beginPath()
+                    const cr = 21
+                    ctx.moveTo(2+cr, 2); ctx.lineTo(width-2-cr, 2)
+                    ctx.arc(width-2-cr, 2+cr, cr, -Math.PI/2, 0)
+                    ctx.lineTo(width-2, height-2-cr)
+                    ctx.arc(width-2-cr, height-2-cr, cr, 0, Math.PI/2)
+                    ctx.lineTo(2+cr, height-2)
+                    ctx.arc(2+cr, height-2-cr, cr, Math.PI/2, Math.PI)
+                    ctx.lineTo(2, 2+cr)
+                    ctx.arc(2+cr, 2+cr, cr, Math.PI, Math.PI*1.5)
+                    ctx.closePath(); ctx.clip()
+                    if (root.style === "waveform") paintWaveform(ctx)
+                    else if (root.style === "linha") paintLine(ctx)
+                    else if (root.style === "espectrograma") paintSpectrogram(ctx)
+                    else if (spec && spec.length >= root.bands) {
+                        if (root.style === "barras") paintBars(ctx, spec)
+                        else if (root.style === "espelhado") paintMirrored(ctx, spec)
+                        else if (root.style === "pontos") paintDots(ctx, spec)
+                        else if (root.style === "fft") paintFft(ctx, spec)
+                        else if (root.style === "ondas") paintWaves(ctx, spec)
+                        else if (root.style === "circular") paintCircular(ctx, spec)
+                        else paintSpectrum(ctx, spec)
+                    }
+                    ctx.restore()
+                }
+                // Agrega TODAS as bandas no bucket (max), sem pular
+                // bandas como a amostragem j=floor(i*len/n) fazia.
+                function bucket(arr, i, n) {
+                    const lo = Math.floor(i * arr.length / n)
+                    const hi = Math.max(lo + 1, Math.ceil((i + 1) * arr.length / n))
+                    let m = 0
+                    for (let j = lo; j < hi && j < arr.length; j++)
+                        m = Math.max(m, arr[j] || 0)
+                    return m
+                }
+                function paintSpectrum(ctx, spec) {
+                    const insetY = 3, bandX = 5
+                    const base = height - insetY, maxH = height - 2*insetY
+                    const xs = [], ys = []
+                    for (let i = 0; i < spec.length; i++) {
+                        xs.push(bandX + i*(width-2*bandX)/(spec.length-1))
+                        ys.push(base - Math.max(root.lvlOf(spec[i]||0), 0.09)*0.99*maxH)
+                    }
+                    ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(0, ys[0])
+                    ctx.lineTo(xs[0], ys[0]); ctx.lineTo(xs[0], base); ctx.closePath()
+                    ctx.fillStyle = root.cmap(root.lvlOf(spec[0]||0)); ctx.fill()
+                    for (let i = 0; i < spec.length - 1; i++) {
+                        ctx.beginPath()
+                        ctx.moveTo(xs[i], base); ctx.lineTo(xs[i], ys[i])
+                        ctx.lineTo(xs[i+1], ys[i+1]); ctx.lineTo(xs[i+1], base)
+                        ctx.closePath()
+                        ctx.fillStyle = root.cmap((root.lvlOf(spec[i]||0)
+                            + root.lvlOf(spec[i+1]||0))/2); ctx.fill()
+                    }
+                    ctx.beginPath(); ctx.moveTo(xs[spec.length-1], base); ctx.lineTo(xs[spec.length-1], ys[spec.length-1])
+                    ctx.lineTo(width, ys[spec.length-1]); ctx.lineTo(width, base); ctx.closePath()
+                    ctx.fillStyle = root.cmap(root.lvlOf(spec[spec.length-1]||0)); ctx.fill()
+                }
+                function paintBars(ctx, spec) {
+                    const n = Math.min(64, spec.length), bw = (width - 24) / n
+                    for (let i = 0; i < n; i++) {
+                        const v = bucket(spec, i, n)
+                        const h = Math.max(root.lvlOf(v), 0.04) * (height - 8)
+                        const x = 12 + i*bw
+                        ctx.fillStyle = root.cmap(root.lvlOf(v))
+                        ctx.fillRect(x + 1, height - 4 - h, bw - 2, h)
+                        if (Config.analyzerPeakHold) {
+                            const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (height - 8)
+                            ctx.fillStyle = "#f1dedd"
+                            ctx.fillRect(x + 1, height - 6 - pk, bw - 2, 2)
+                        }
+                    }
+                }
+                function paintCircular(ctx, spec) {
+                    const cx = width/2, cy = height/2
+                    const n = 64
+                    for (let i = 0; i < n; i++) {
+                        const v = root.lvlOf(bucket(spec, i, n))
+                        const ang = i/n * Math.PI * 2 - Math.PI/2
+                        const rx0 = width * 0.30, ry0 = 7
+                        const rx1 = rx0 + v * width * 0.16, ry1 = ry0 + v * 9
+                        ctx.strokeStyle = root.cmap(v); ctx.lineWidth = 2.6
+                        ctx.beginPath()
+                        ctx.moveTo(cx + Math.cos(ang)*rx0, cy + Math.sin(ang)*ry0)
+                        ctx.lineTo(cx + Math.cos(ang)*rx1, cy + Math.sin(ang)*ry1)
+                        ctx.stroke()
+                    }
+                    ctx.fillStyle = "#f1dedd"
+                    ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, Math.PI*2); ctx.fill()
+                }
+                function paintFft(ctx, spec) {
+                    const base = height - 3, maxH = height - 6
+                    ctx.beginPath()
+                    for (let i = 0; i < spec.length; i++) {
+                        const x = 5 + i*(width-10)/(spec.length-1)
+                        const y = base - Math.max(root.lvlOf(spec[i]||0), 0.03)*maxH
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                    }
+                    ctx.strokeStyle = root.accent; ctx.lineWidth = 1.8; ctx.stroke()
+                    ctx.lineTo(width-5, base); ctx.lineTo(5, base); ctx.closePath()
+                    ctx.globalAlpha = 0.28; ctx.fillStyle = root.accent; ctx.fill()
+                    ctx.globalAlpha = 1
+                }
+                function paintMirrored(ctx, spec) {
+                    const n = Math.min(64, spec.length), bw = (width - 24) / n
+                    const mid = height / 2
+                    for (let i = 0; i < n; i++) {
+                        const v = root.lvlOf(bucket(spec, i, n))
+                        const h = Math.max(v, 0.04) * (mid - 4)
+                        ctx.fillStyle = root.cmap(v)
+                        ctx.fillRect(12 + i*bw + 1, mid - h, bw - 2, h * 2)
+                        if (Config.analyzerPeakHold) {
+                            const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (mid - 4)
+                            ctx.fillStyle = "#f1dedd"
+                            ctx.fillRect(12 + i*bw + 1, mid - pk - 2, bw - 2, 2)
+                            ctx.fillRect(12 + i*bw + 1, mid + pk, bw - 2, 2)
+                        }
+                    }
+                }
+                function paintDots(ctx, spec) {
+                    const n = Math.min(48, spec.length), rows = 8
+                    const cw = (width - 24) / n, ch = (height - 10) / rows
+                    for (let i = 0; i < n; i++) {
+                        const v = root.lvlOf(bucket(spec, i, n))
+                        const lit = v > 0.02 ? Math.max(1, Math.round(v * rows)) : 0
+                        for (let r2 = 0; r2 < rows; r2++) {
+                            const on = r2 < lit
+                            ctx.fillStyle = on ? root.cmap((r2 + 1) / rows) : "rgba(255,255,255,0.16)"
+                            ctx.beginPath()
+                            ctx.arc(12 + i*cw + cw/2, height - 5 - r2*ch - ch/2,
+                                Math.min(cw * 0.38, ch * 0.48), 0, Math.PI*2)
+                            ctx.fill()
+                        }
+                    }
+                }
+                function paintWaves(ctx, spec) {
+                    const base = height - 3, maxH = height - 6
+                    const pts = []
+                    for (let i = 0; i < spec.length; i++)
+                        pts.push([5 + i*(width-10)/(spec.length-1),
+                            base - Math.max(root.lvlOf(spec[i]||0), 0.05)*maxH])
+                    ctx.beginPath(); ctx.moveTo(pts[0][0], base)
+                    ctx.lineTo(pts[0][0], pts[0][1])
+                    for (let i = 1; i < pts.length - 1; i++) {
+                        const mx = (pts[i][0] + pts[i+1][0]) / 2
+                        const my = (pts[i][1] + pts[i+1][1]) / 2
+                        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my)
+                    }
+                    ctx.lineTo(width-5, base); ctx.closePath()
+                    const grad = ctx.createLinearGradient(0, 0, 0, height)
+                    grad.addColorStop(0, root.cmap(0.95))
+                    grad.addColorStop(0.55, root.cmap(0.55))
+                    grad.addColorStop(1, root.cmap(0.08))
+                    ctx.fillStyle = grad; ctx.fill()
+                }
+                function paintSpectrogram(ctx) {
+                    const h = root.specHist
+                    if (h.length < 2) return
+                    const cols = 90, cw = (width - 16) / cols
+                    const rows = 24, ch = (height - 8) / rows
+                    for (let c = 0; c < h.length; c++) {
+                        const col = h[c], x = 8 + (cols - h.length + c) * cw
+                        for (let r2 = 0; r2 < rows; r2++) {
+                            const v = bucket(col, r2, rows)
+                            ctx.globalAlpha = 0.06 + 0.94 * v
+                            ctx.fillStyle = root.cmap(v)
+                            ctx.fillRect(x, height - 4 - (r2+1)*ch, cw + 0.5, ch + 0.5)
+                        }
+                    }
+                    ctx.globalAlpha = 1
+                }
+                function paintWaveform(ctx) {
+                    const h = root.waveHist, mid = height/2
+                    if (h.length < 2) return
+                    const step = (width - 20) / 119
+                    for (let i = 0; i < h.length; i++) {
+                        const x = 10 + i*step, c = h[i]
+                        ctx.strokeStyle = root.cmap(Math.min(1, Math.max(c.l, c.r)))
+                        ctx.lineWidth = Math.max(1.4, step - 0.8)
+                        ctx.beginPath()
+                        ctx.moveTo(x, mid - c.l*(mid-3))
+                        ctx.lineTo(x, mid + c.r*(mid-3))
+                        ctx.stroke()
+                    }
+                }
+                function paintLine(ctx) {
+                    const wl = root.waveLine, mid = height/2
+                    ctx.strokeStyle = root.accent; ctx.lineWidth = 2
+                    ctx.shadowColor = root.accent; ctx.shadowBlur = 6
+                    ctx.beginPath()
+                    const n = Math.max(wl.length, 2)
+                    for (let i = 0; i < n; i++) {
+                        const x = 8 + i/(n-1)*(width-16)
+                        const v = Math.max(-1, Math.min(1, (wl[i] || 0) * 1.8))
+                        const y = mid - v*(mid-4)
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                    }
+                    ctx.stroke(); ctx.shadowBlur = 0
+                }
+            }
+        }
+        Repeater { model: Config.analyzerModules("right")
+            Loader { required property string modelData
+                sourceComponent: moduleComp; property string mod: modelData } }
+    }
+    Component {
+        id: moduleComp
+        Item {
+            width: Config.analyzerModuleWidth(mod); height: Config.barCapsuleHeight()
+            Rectangle { anchors.fill: parent; radius: Math.min(Config.barOpt("radius"), height/2)
+                // fundo proprio so em capsulas/ilhas; nos outros estilos
+                // a faixa/pilula da barra ja esta atras
+                color: (Config.barStyle === "capsulas" || Config.barStyle === "ilhas")
+                    ? Theme.capsuleColor : "transparent" }
+            Item { anchors.fill: parent; visible: mod === "tp"
+                Text { anchors.centerIn: parent; text: root.tp.toFixed(1)
+                    color: root.tp > -1 ? "#ff3b30" : "#f1dedd"
+                    font.family: Config.fontFamily; font.pixelSize: 16; font.bold: true }
+                Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "TP"; color: root.accent; font.family: Config.fontFamily
+                    font.pixelSize: 8; font.bold: true } }
+            Item { anchors.fill: parent; visible: mod === "lufs"
+                Column { anchors.left: parent.left; anchors.leftMargin: 12
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 4; spacing: 0.8
+                    Repeater { model: 15
+                        Rectangle { width: 13; height: 1.4
+                            readonly property real lvl: -3 - index * 1.9
+                            color: root.shown >= lvl
+                                ? (lvl > -9 ? "#ff3b30" : lvl > -18 ? "#ffd60a" : "#30d158")
+                                : "#2a2a2a" } } }
+                Rectangle { anchors.left: parent.left; anchors.leftMargin: 11
+                    width: 8; height: 2; radius: 1; color: "#f1dedd"
+                    y: parent.height - 4 - Math.max(2, Math.min(38, (root.peak+30)/30*38)) }
+                Text { anchors.right: parent.right; anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.lufs.toFixed(0); color: "#f1dedd"
+                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true } }
+            Item { anchors.fill: parent; visible: mod === "correlacao"
+                Text { anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top; anchors.topMargin: 5
+                    text: root.corr.toFixed(2); color: root.corr < 0 ? "#ff3b30" : "#f1dedd"
+                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 9
+                    width: 56; height: 4; radius: 2; color: "#26262f"
+                    Rectangle { width: 2; height: 8; y: -2; color: "#8f8a94"
+                        x: parent.width/2 - 1 }
+                    Rectangle { width: 6; height: 6; radius: 3; y: -1
+                        color: root.corr < 0 ? "#ff3b30" : "#30d158"
+                        x: (root.corr + 1)/2 * (parent.width - 6) } }
+                Text { anchors.right: parent.right; anchors.rightMargin: 7
+                    anchors.top: parent.top; anchors.topMargin: 7
+                    text: "φ"; color: root.accent; font.family: Config.fontFamily; font.pixelSize: 9 } }
+            Item { anchors.fill: parent; visible: mod === "pico-lr"
+                Column { anchors.centerIn: parent; spacing: 3
+                    Repeater { model: [root.peakL, root.peakR]
+                        Row { required property real modelData
+                            required property int index; spacing: 4
+                            Text { text: index === 0 ? I18n.tr("L") : I18n.tr("R"); color: "#8f8a94"
+                                font.family: Config.fontFamily; font.pixelSize: 9; font.bold: true }
+                            Rectangle { width: 34; height: 5; radius: 2; color: "#26262f"
+                                anchors.verticalCenter: parent.verticalCenter
+                                Rectangle { height: parent.height; radius: 2
+                                    width: Math.max(0, Math.min(1, (modelData+40)/40)) * parent.width
+                                    color: modelData > -3 ? "#ff3b30"
+                                         : modelData > -12 ? "#ffd60a" : "#30d158" } } } } } }
+            Item { anchors.fill: parent; visible: mod === "rms"
+                Text { anchors.centerIn: parent; text: root.rms.toFixed(0)
+                    color: "#f1dedd"; font.family: Config.fontFamily; font.pixelSize: 15; font.bold: true }
+                Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "RMS"; color: root.accent; font.family: Config.fontFamily
+                    font.pixelSize: 7; font.bold: true } }
+            Item { anchors.fill: parent; visible: mod === "faixa"
+                Text { anchors.centerIn: parent; width: parent.width - 28
+                    horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                    text: root.player ? (root.player.trackTitle || "—") : I18n.tr("nada tocando")
+                    color: "#f1dedd"; font.family: Config.fontFamily; font.pixelSize: 12 } }
+            Canvas { anchors.fill: parent; visible: mod === "mini"
+                renderStrategy: Canvas.Threaded
+                Timer { interval: Math.round(1000 / root.fps); repeat: true; running: parent.visible
+                    onTriggered: parent.requestPaint() }
+                onPaint: {
+                    const ctx = getContext("2d"); ctx.clearRect(0,0,width,height)
+                    const spec = root.spectrum
+                    if (!spec || spec.length < 16) return
+                    const n = 32, bw = (width-20)/n
+                    for (let i = 0; i < n; i++) {
+                        const lo = Math.floor(i * spec.length / n)
+                        const hi = Math.max(lo + 1, Math.ceil((i + 1) * spec.length / n))
+                        let mv = 0
+                        for (let j = lo; j < hi && j < spec.length; j++)
+                            mv = Math.max(mv, spec[j] || 0)
+                        const v = root.lvlOf(mv)
+                        ctx.fillStyle = root.cmap(v)
+                        ctx.fillRect(10 + i*bw + 0.5, height-5-Math.max(v,0.05)*(height-10),
+                            bw-1, Math.max(v,0.05)*(height-10))
+                    }
+                } }
+        }
+    }
+    Rectangle { anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top; anchors.topMargin: 2
+        width: hoverText.implicitWidth + 14; height: 16; radius: 8; color: "#cc030308"
+        visible: root.hoverLabel !== ""
+        Text { id: hoverText; anchors.centerIn: parent; text: root.hoverLabel
+            color: "#ffffff"; font.family: Config.fontFamily; font.pixelSize: 10; font.bold: true } }
+    MouseArea { anchors.fill: parent; hoverEnabled: true
+        onExited: root.hoverLabel = ""
+        onPositionChanged: mouse => {
+            if (["waveform","linha","minimalista"].includes(root.style))
+                { root.hoverLabel = ""; return }
+            const cx0 = (root.width - root.centerW)/2 + 5
+            const cx1 = (root.width + root.centerW)/2 - 5
+            if (mouse.x < cx0 || mouse.x > cx1) { root.hoverLabel = ""; return }
+            const t = (mouse.x - cx0) / (cx1 - cx0)
+            const f = Config.analyzerLowFreq * Math.pow(Config.analyzerHighFreq / Config.analyzerLowFreq, t)
+            const notes = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"]
+            const midi = Math.round(69 + 12 * Math.log2(f / 440))
+            const note = notes[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1)
+            root.hoverLabel = (f < 1000 ? Math.round(f) + " Hz"
+                : (f/1000).toFixed(2) + " kHz") + "  " + note
+        }
+        onClicked: root.tapped() }
+}
