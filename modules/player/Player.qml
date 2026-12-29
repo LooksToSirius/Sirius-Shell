@@ -13,8 +13,8 @@ import "../../services" as Services
 // Sirius Player — o player que surge do analisador.
 //
 // Gesto central (briefing do Rafael): clicar no espectro da barra
-// expande a MESMA capsula; ela cresce pra baixo, o espectro vira
-// palco e capa/letra/controles/medidores nascem ao redor sem
+// expande a MESMA capsula; ela cresce pra baixo, o espectro
+// viaja pra direita da capa e letra/controles/medidores nascem ao redor sem
 // corte. Fechar encolhe de volta pra barra. O objeto nunca troca,
 // so muda de tamanho.
 //
@@ -37,9 +37,7 @@ import "../../services" as Services
 // likeToggled. Controles basicos chamam o MPRIS direto.
 PanelWindow {
     id: root
-    signal menuRequested()
     readonly property bool open: Services.PlayerState.open
-    readonly property bool stageMode: Services.PlayerState.stage
     readonly property var player: Services.PlayerService.player
     property var levels: []
     property real lufsM: -70
@@ -79,13 +77,13 @@ PanelWindow {
     readonly property int capW: Config.analyzerTotalWidth(false)
     readonly property int capH: Config.barOpt("thickness")
     readonly property int capY: Config.barOpt("margin")
-    // Retangulo expandido (destino) e palco (tela quase cheia).
-    readonly property int expW: Math.min(stageMode ? screenW - 48 : 1140,
+    // Retangulo expandido (destino da morfose).
+    readonly property int expW: Math.min(1140,
                                          screenW - Design.space24 * 2)
-    readonly property int expH: Math.min(stageMode ? screenH - 96 : 740,
+    readonly property int expH: Math.min(740,
                                          screenH - Design.surfaceTop
                                          - Design.space24)
-    readonly property int expY: stageMode ? 48 : Design.surfaceTop
+    readonly property int expY: Design.surfaceTop
 
     property real p: 0
     Behavior on p { NumberAnimation {
@@ -115,13 +113,10 @@ PanelWindow {
         onActivated: root.close() }
     Shortcut { sequence: "Space"; enabled: root.open
         onActivated: Services.PlayerService.toggle() }
-    Shortcut { sequence: "F"; enabled: root.open
-        onActivated: Services.PlayerState.toggleStage() }
     IpcHandler { target: "sirius-player"
         function toggle() { root.toggle() }
         function open() { Services.PlayerState.show() }
-        function close() { root.close() }
-        function stage() { Services.PlayerState.toggleStage() } }
+        function close() { root.close() } }
     Timer { interval: 1000; repeat: true; running: root.open
         onTriggered: { if (root.player) root.player.positionChanged(); root.lyricTick++ } }
 
@@ -150,26 +145,23 @@ PanelWindow {
         Rectangle { anchors.fill: parent; color: Theme.panelColor
             opacity: 0.72 }
 
-        // Espectro-palco: nasce ocupando a capsula inteira (e o
+        // Espectro: nasce ocupando a capsula inteira (e o
         // analisador) e assenta no topo da coluna direita.
         PlayerStage {
-            id: stage
+            id: spectrum
             levels: root.levels; lufsM: root.lufsM; lufsI: root.lufsI
             tp: root.tp; corr: root.corr; awake: root.awake
             onTapped: if (root.p > 0.9) root.close()
             // Destino: painel alto na coluna direita, em cima da
             // letra (porte Moonboy), nao faixinha no topo.
-            readonly property real tx: root.stageMode
-                ? Design.panelPad
-                : Design.panelPad + 320 + Design.space24
+            readonly property real tx: Design.panelPad + 320 + Design.space24
             readonly property real tw: parent.width - tx
                 - Design.panelPad
             x: 0 + (tx - 0) * root.gp
             y: Design.panelPad * root.gp
             width: parent.width + (tw - parent.width) * root.gp
             height: parent.height
-                + ((root.stageMode ? parent.height * 0.52 : 420)
-                   - parent.height) * root.gp
+                + (420 - parent.height) * root.gp
             // Crossfade curto com o analisador da barra: este espectro
             // so legivel quando o central ja migrou (p > 0.02).
             opacity: Math.min(1, Math.max(0, (root.p - 0.02) / 0.08))
@@ -184,13 +176,12 @@ PanelWindow {
             visible: opacity > 0.01
             // Coluna esquerda: capa, meta, progresso, transporte.
             ColumnLayout {
-                Layout.preferredWidth: root.stageMode
-                    ? parent.width * 0.34 : 320
+                Layout.preferredWidth: 320
                 Layout.fillHeight: true
                 spacing: Design.space10
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(width, root.stageMode ? 300 : 238)
+                    Layout.preferredHeight: Math.min(width, 238)
                     radius: Design.radiusLg; clip: true
                     color: Design.inset
                     Image { anchors.fill: parent
@@ -320,12 +311,11 @@ PanelWindow {
                         color: Design.muted }
                 }
             }
-            // Coluna direita: respiro do palco + letra/fila.
+            // Coluna direita: respiro do espectro + letra/fila.
             ColumnLayout {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 spacing: Design.space14
-                Item { Layout.preferredHeight: root.stageMode
-                    ? parent.height * 0.52 : 420 }
+                Item { Layout.preferredHeight: 420 }
                 RowLayout { spacing: Design.space8
                     visible: Services.PlayerService.players.length > 1
                     Repeater { model: Services.PlayerService.players
@@ -342,11 +332,6 @@ PanelWindow {
                         selected: root.sideTab === "fila"
                         onTapped: root.sideTab = "fila" }
                     Item { Layout.fillWidth: true }
-                    SiriusChip { text: I18n.tr("Menu")
-                        onTapped: { root.close(); root.menuRequested() } }
-                    SiriusChip { text: I18n.tr("Palco")
-                        selected: root.stageMode
-                        onTapped: Services.PlayerState.toggleStage() }
                     PlayerButton { glyph: "\uf00d"; size: 36
                         onTapped: root.close() }
                 }

@@ -7,7 +7,6 @@ import "../config"
 Singleton {
     id: root
     property bool open: false
-    property bool stage: false
     // Progresso da morfose (0 barra, 1 player): o analisador central
     // le isto pra migrar — um espectro so na tela.
     property real morph: 0
@@ -16,10 +15,9 @@ Singleton {
     function toggle() { open ? close() : show() }
     function show() {
         if (!Config.playerEnabled) return
-        if (!open) { stage = Config.playerStageOnOpen; open = true; opened() }
+        if (!open) { open = true; opened() }
     }
     function close() {
-        if (open) { open = false; stage = false; closed() }
+        if (open) { open = false; closed() }
     }
-    function toggleStage() { if (open) stage = !stage }
 }

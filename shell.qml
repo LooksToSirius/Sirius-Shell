@@ -18,7 +18,7 @@ ShellRoot {
         onTapped: Config.playerEnabled ? bar.openOnly("player")
             : bar.openOnly("media")
         onMenuTapped: bar.openOnly("media") }
-    Player { id: player; onMenuRequested: bar.openOnly("media")
+    Player { id: player
         levels: analyzer.levels; lufsM: analyzer.lufsM
         lufsI: analyzer.lufsI; tp: analyzer.tp; corr: analyzer.corr
         awake: analyzer.awake }

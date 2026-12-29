@@ -3,7 +3,7 @@ import "../../theme"
 import "../../config"
 import "../../components"
 
-// Palco do Sirius Player: o espectro da barra em tamanho grande,
+// Espectro do Sirius Player: o analisador da barra em tamanho grande,
 // montanha solida com cor por volume (mesma linguagem do
 // analisador aprovado), sobre fundo preto #030308, com a fileira
 // de medidores honestos embaixo: LUFS momentary/integrated, true

@@ -1124,9 +1124,6 @@ Item {
                         SiriusSwitchRow { title: I18n.tr("Avisar ao trocar de faixa")
                             on: Config.playerTrackOsd
                             onTapped: Config.set("playerTrackOsd", !Config.playerTrackOsd) }
-                        SiriusSwitchRow { title: I18n.tr("Abrir o player em modo palco")
-                            on: Config.playerStageOnOpen
-                            onTapped: Config.set("playerStageOnOpen", !Config.playerStageOnOpen) }
                         SiriusSwitchRow { title: I18n.tr("Medidores LUFS / True Peak"); on: Config.analyzerMeters
                             onTapped: Config.set("analyzerMeters", !Config.analyzerMeters) }
                         SiriusSliderRow { title: I18n.tr("Largura"); min: 260; max: 520; step: 10; unit: " px"
@@ -2243,7 +2240,7 @@ Item {
 
                 Section { sid: "sistema"; title: I18n.tr("Sistema")
                     SiriusCard {
-                        SiriusLogo { markSize: 44; text: "Sirius Shell"; fontSize: Design.textHeading }
+                        SiriusWordmark { suffix: "Shell"; markHeight: 36; fontSize: Design.textHeading }
                         Label { text: I18n.tr("Shell de Hyprland com analisador de áudio profissional. Measured, not decorated.")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: I18n.tr("Autor: LooksToSirius · Licença GPL-3.0")
