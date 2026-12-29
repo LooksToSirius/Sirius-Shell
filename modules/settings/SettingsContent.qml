@@ -737,10 +737,13 @@ Item {
 
                 Section { sid: "dock"; title: "Dock"
                     SiriusCard {
-                        SiriusSwitchRow { title: "Dock"; sub: I18n.tr("Barra inferior fundida com a barra de cima.")
+                        SiriusSwitchRow { title: "Dock"; sub: I18n.tr("Cada estilo guarda as próprias opções abaixo.")
                             on: Config.dockEnabled
                             onTapped: Config.set("dockEnabled", !Config.dockEnabled) }
-                        SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 36; step: 1; unit: " px"
+                        SiriusChoiceRow { title: I18n.tr("Estilo"); current: Config.dockStyle
+                            model: Config.dockStyles
+                            onSelected: id => Config.setDockStyle(id) }
+                        SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 64; step: 1; unit: " px"
                             value: Config.dockOpt("iconSize")
                             onChanged: v => Config.setDockOpt("iconSize", Math.round(v)) }
                         SiriusSliderRow { title: I18n.tr("Magnificação"); min: 0; max: 1; step: 0.01; decimals: 2
