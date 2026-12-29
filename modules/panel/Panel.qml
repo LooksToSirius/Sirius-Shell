@@ -53,9 +53,7 @@ PanelWindow {
     margins.top: Design.surfaceTop
     margins.left: Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
     implicitWidth: Math.min(Design.widthPanel, screenW - Design.space24 * 2)
-    implicitHeight: Math.min(tabHeight, screenH - Design.surfaceTop - Design.space24)
-    Behavior on implicitHeight { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeSettle } }
+    implicitHeight: Math.min(820, screenH - Design.surfaceTop - Design.space24)
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay

@@ -90,7 +90,7 @@ QtObject {
     readonly property int textLockClock: Math.round(96 * Config.fontScale)
     readonly property int textEyebrow: textCaption
     readonly property real letterSpacingEyebrow: 1.2
-    readonly property real tracking: 1.2 * Config.fontScale
+    readonly property real tracking: 0.8 * Config.fontScale
     readonly property real lineHeightBody: 1.35
     readonly property real lineHeightTitle: 1.2
     // Pesos por papel; Bold so em badge de urgencia/gravacao.
