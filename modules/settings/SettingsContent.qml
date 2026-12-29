@@ -302,6 +302,7 @@ Item {
         { id: "programacao", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
         { id: "musica", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
         { id: "otimizacoes", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
+        { id: "jogos", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "captura", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
         { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper hyprland conflito" },
@@ -412,6 +413,7 @@ Item {
             programacao: I18n.tr("Editor, fonte mono e Neovim."),
             musica: I18n.tr("DAW, PipeWire e plugins."),
             otimizacoes: I18n.tr("Performance versus qualidade visual."),
+            jogos: I18n.tr("GameMode, Gamescope, MangoHud, Proton e ferramentas pra baixar."),
             tela: I18n.tr("Resolução, escala e luz noturna do monitor."),
             captura: I18n.tr("Print, região, janela, anotação e gravação — sem slurp."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
@@ -1124,9 +1126,6 @@ Item {
                         SiriusSwitchRow { title: I18n.tr("Avisar ao trocar de faixa")
                             on: Config.playerTrackOsd
                             onTapped: Config.set("playerTrackOsd", !Config.playerTrackOsd) }
-                        SiriusSwitchRow { title: I18n.tr("Abrir o player em modo palco")
-                            on: Config.playerStageOnOpen
-                            onTapped: Config.set("playerStageOnOpen", !Config.playerStageOnOpen) }
                         SiriusSwitchRow { title: I18n.tr("Medidores LUFS / True Peak"); on: Config.analyzerMeters
                             onTapped: Config.set("analyzerMeters", !Config.analyzerMeters) }
                         SiriusSliderRow { title: I18n.tr("Largura"); min: 260; max: 520; step: 10; unit: " px"
@@ -2051,6 +2050,23 @@ Item {
                     }
                 }
 
+                Section { sid: "jogos"; title: I18n.tr("Jogos")
+                    Binding { target: Games; property: "tabOpen"; value: parent.visible }
+                    SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Modo jogo"); on: Config.gameModeEnabled
+                            onTapped: Games.toggle() }
+                        SiriusSwitchRow { title: I18n.tr("Não perturbe enquanto joga"); on: Config.gameDnd
+                            onTapped: Config.set("gameDnd", !Config.gameDnd) }
+                        SiriusSwitchRow { title: I18n.tr("Cafeína enquanto joga"); on: Config.gameCaffeine
+                            onTapped: Config.set("gameCaffeine", !Config.gameCaffeine) }
+                        SiriusSwitchRow { title: I18n.tr("Reduzir animações"); on: Config.gameReduceAnimations
+                            onTapped: Config.set("gameReduceAnimations", !Config.gameReduceAnimations) }
+                        SiriusSwitchRow { title: I18n.tr("Desligar analisador"); on: Config.gameAnalyzerOff
+                            onTapped: Config.set("gameAnalyzerOff", !Config.gameAnalyzerOff) }
+                    }
+                    GamesSection { id: gamesSection }
+                }
+
                 Section { sid: "tela"; title: I18n.tr("Tela")
                     SiriusCard {
                         SiriusChoiceRow { title: I18n.tr("Resolução / taxa (HDMI-A-1)"); current: Config.sysMonitorMode
@@ -2243,7 +2259,7 @@ Item {
 
                 Section { sid: "sistema"; title: I18n.tr("Sistema")
                     SiriusCard {
-                        SiriusLogo { markSize: 44; text: "Sirius Shell"; fontSize: Design.textHeading }
+                        SiriusWordmark { suffix: "Shell"; markHeight: 36; fontSize: Design.textHeading }
                         Label { text: I18n.tr("Shell de Hyprland com analisador de áudio profissional. Measured, not decorated.")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: I18n.tr("Autor: LooksToSirius · Licença GPL-3.0")

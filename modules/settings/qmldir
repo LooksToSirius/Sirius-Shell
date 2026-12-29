@@ -4,3 +4,4 @@ ShortcutRow 1.0 ShortcutRow.qml
 ShortcutButton 1.0 ShortcutButton.qml
 MoonTextRow 1.0 MoonTextRow.qml
 KeyboardLayoutList 1.0 KeyboardLayoutList.qml
+GamesSection 1.0 GamesSection.qml

@@ -50,23 +50,9 @@ modules/panel/Panel.qml   menu central ÚNICO: abas rápidas + seções de
                           menu de configurações.
 modules/settings/         SettingsContent (conteúdo) + ShortcutRow/Button.
                           Escreve só via Config; sistema via scripts/.
-modules/dock/Dock.qml     6 estilos: Base (barra inferior fundida, a
-                          de cima some e integra tudo), Pier, Prisma,
-                          Veu, Sintonia e Vidro. Desligada por padrao
-                          em instalacao nova.
-modules/capture/          captura de tela (tela/janela/regiao),
-                          gravacao, anotacao; atalhos Print e Super.
-modules/taskmanager/      gerenciador de tarefas agrupado
-                          (Ctrl+Shift+Esc).
-modules/wallpaper/        seletor de wallpaper em tiras (Super+W).
-services/Locks.qml        aviso OSD de Caps/Num Lock (scripts/locks.py
-                          le os LEDs do kernel; janela no topo, embaixo
-                          do analisador).
-services/Spectrum.qml     cava unico com refcount (analisador e
-                          Sintonia consomem o mesmo).
-assets/logo.svg           logo oficial: S sem fundo (o S de Sirius),
-                          segue o tema; launcher continua logo da
-                          distro, nunca estrela.
+modules/dock/Dock.qml     so a Base: barra inferior fundida, a barra de
+                          cima some e ela integra tudo
+                          (Bar.winMode/Analyzer.winMode).
 modules/analyzer/         espectro + módulos laterais; cava/meter.py só
                           com Config.analyzerEnabled. Largura vem de
                           Config.analyzerTotalWidth (cápsula da barra e
@@ -77,7 +63,7 @@ modules/launcher/         só apps de verdade + calculadora + comandos `>`.
 modules/notifications/    toasts + central; servidor só com
                           Config.notificationsEnabled (um servidor por vez).
 modules/lock/             WlSessionLock + PAM; IPC sirius-lock
-                          (lock).
+                          (lock/test/preview/unlock).
 modules/welcome/          boas-vindas/configuracao inicial (8 passos,
                           Config.welcomeDone; IPC welcome/welcomeStep/
                           welcomeClose; reabrir em Configuracoes ->
@@ -96,9 +82,6 @@ scripts/catalog.py        catálogos baixáveis (fontes/ícones/temas).
 scripts/terminal.py       catálogo do terminal (temas/prompts/plugins/shells).
 scripts/wallpaper.sh      matugen + estado do wallpaper atual.
 assets/logos/             24 logos de distro (Config.logoDistros).
-scripts/sirius-shell-watchdog.sh  relanca a shell se cair (chamado
-                          do hyprland.lua do usuario, nao da shell).
-scripts/clean-baks.sh     limpeza manual de backups antigos.
 ```
 
 ### IPC (qs -c sirius-shell ipc call <alvo> <função>)
@@ -112,10 +95,8 @@ scripts/clean-baks.sh     limpeza manual de backups antigos.
 - `sirius-lock`: lock (destravar só com senha via PAM)
 - `sirius-notifications`: toggle, test <texto>
 - `sirius-osd`: volume, brightness, showValue <tipo> <pct>
-- `sirius-analyzer`: status
-- `sirius-player`: toggle/open/close/stage
-- `sirius-moon`: toggle, open, config
 - `sirius-caffeine`: toggle, on, off, status
+- `sirius-games`: toggle, on, off, status, refresh, launch <cmd...>
 
 ### Moon
 
