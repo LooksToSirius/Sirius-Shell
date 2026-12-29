@@ -94,7 +94,9 @@ Item {
     }
 
     PanelWindow {
-        anchors.bottom: true
+        anchors.top: (root.kind === "caps" || root.kind === "num")
+        anchors.bottom: !(root.kind === "caps" || root.kind === "num")
+        margins.top: 76   // embaixo do analisador
         margins.bottom: 88   // acima da dock
         implicitWidth: 440; implicitHeight: 76
         visible: root.shown || osdRect.opacity > 0.01
