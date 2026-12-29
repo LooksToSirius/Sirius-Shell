@@ -1,3 +1,10 @@
+# backups locais dos agentes
 *.bak*
+# estado vivo do Rafael (preferencias, keybinds, wallpaper) — nunca versionar
+config/settings.json
+# caches
 __pycache__/
 *.pyc
+# segredos locais, se um dia existirem
+.env
+*.key

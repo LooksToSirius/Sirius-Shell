@@ -1,5 +1,5 @@
 {
-  "wallpaper": "/home/arch/Imagens/Wallpapers/gruvbox/reze.png",
+  "wallpaper": "/home/arch/Imagens/Wallpapers/caio/arch-magenta-blue.png",
   "scheme": "scheme-tonal-spot",
   "mode": "dark",
   "analyzerEnabled": true,
@@ -96,13 +96,9 @@
   },
   "dnd": false,
   "animationStyle": "suave",
-  "analyzerStyle": "espectrograma",
-  "analyzerModulesLeft": [
-    "tp"
-  ],
-  "analyzerModulesRight": [
-    "lufs"
-  ],
+  "analyzerStyle": "espectro",
+  "analyzerModulesLeft": [],
+  "analyzerModulesRight": [],
   "themeSource": "wallpaper",
   "themePreset": "rain-world",
   "customColors": {
@@ -144,7 +140,7 @@
   "sysBlurSize": 2,
   "sysShadows": true,
   "sysHyprAnimations": true,
-  "wallpaperDir": "/home/arch/Imagens/Wallpapers/gruvbox",
+  "wallpaperDir": "/home/arch/Imagens/Wallpapers",
   "wallpaperRecentDirs": [
     "/home/arch/Imagens/Wallpapers"
   ],
@@ -174,7 +170,17 @@
   },
   "analyzerColorMode": "minimeters",
   "analyzerFps": 60,
-  "analyzerBands": 96,
+  "analyzerBands": 128,
   "analyzerWidth": 350,
-  "analyzerDemo": false
+  "analyzerDemo": false,
+  "panelOpacity": 0.5,
+  "panelRadius": 10,
+  "analyzerBackground": "preto",
+  "analyzerScale": "db42",
+  "sysSpicetifyTheme": "sirius",
+  "sysSpicetifyFollow": true,
+  "sysSpicetifyStyle": "editorial",
+  "sysSpicetifyCorners": "suaves",
+  "sysSpicetifySerif": true,
+  "sysSpicetifyHideExtras": false
 }
