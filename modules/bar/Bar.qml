@@ -33,7 +33,7 @@ PanelWindow {
     // Estilo Windows: a barra de cima sai e tudo integra na taskbar
     // de baixo (Dock). Conteudo some; IPC e paineis continuam vivos.
     readonly property bool winMode: Config.dockEnabled
-        && Config.dockStyle === "windows"
+        && Config.dockStyle === "tarefas"
     // Fullscreen de verdade (video, jogo) esconde a barra inteira e
     // libera o espaco exclusivo. Estado vem do toplevel Wayland
     // (evento, sem polling); maximizada nao e fullscreen e nao

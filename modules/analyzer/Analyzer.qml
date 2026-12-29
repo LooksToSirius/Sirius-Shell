@@ -38,7 +38,7 @@ PanelWindow {
     visible: surfaceShown || surface.opacity > 0.01
     // Estilo Windows: analisador integrado a taskbar de baixo, a esquerda
     readonly property bool winMode: Config.dockEnabled
-        && Config.dockStyle === "windows"
+        && Config.dockStyle === "tarefas"
     anchors.top: !winMode && Config.barPosition !== "bottom"
     anchors.bottom: winMode || Config.barPosition === "bottom"
     anchors.left: winMode

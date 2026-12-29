@@ -288,7 +288,7 @@ Item {
     readonly property var sections: [
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
-        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock mac macos windows gnome ubuntu kde plank lateral pilula transparente rotulos estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones" },
+        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock orbita trilho tarefas prateleira nuvem lista lateral barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
@@ -750,6 +750,7 @@ Item {
                             value: Config.dockOpt("iconSize")
                             onChanged: v => Config.setDockOpt("iconSize", Math.round(v)) }
                         SiriusSliderRow { title: I18n.tr("Magnificação"); min: 0; max: 1; step: 0.01; decimals: 2
+                            visible: ["orbita","prateleira","nuvem"].includes(Config.dockStyle)
                             value: Config.dockOpt("magnification")
                             onChanged: v => Config.setDockOpt("magnification", v) }
                         SiriusSliderRow { title: I18n.tr("Espaçamento"); min: 0; max: 24; step: 1; unit: " px"
@@ -773,41 +774,50 @@ Item {
                         SiriusSwitchRow { title: I18n.tr("Indicadores de janela aberta"); on: Config.dockOpt("indicators")
                             onTapped: Config.setDockOpt("indicators", !Config.dockOpt("indicators")) }
                         SiriusSwitchRow { title: I18n.tr("Rótulos"); sub: I18n.tr("Nome do app sempre visível; desligado, aparece no hover.")
+                            visible: Config.dockStyle !== "lista" && Config.dockStyle !== "tarefas"
                             on: Config.dockOpt("labels")
                             onTapped: Config.setDockOpt("labels", !Config.dockOpt("labels")) }
                         SiriusSwitchRow { title: I18n.tr("Mostrar fixados")
                             sub: I18n.tr(I18n.tr("Botão direito num app aberto fixa; num fixado, desafixa. Arrastar fixado reordena."))
                             on: Config.dockOpt("pinned")
                             onTapped: Config.setDockOpt("pinned", !Config.dockOpt("pinned")) }
+                        SiriusSwitchRow { title: I18n.tr("Prévia da janela no hover")
+                            visible: ["orbita","trilho","prateleira"].includes(Config.dockStyle)
+                            on: Config.dockOpt("preview")
+                            onTapped: Config.setDockOpt("preview", !Config.dockOpt("preview")) }
+                        SiriusSwitchRow { title: I18n.tr("Lixeira")
+                            visible: ["orbita","prateleira"].includes(Config.dockStyle)
+                            on: Config.dockOpt("trash")
+                            onTapped: Config.setDockOpt("trash", !Config.dockOpt("trash")) }
                         SiriusSwitchRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
                             onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
-                        SiriusChoiceRow { title: I18n.tr("Windows: alinhamento dos ícones")
-                            visible: Config.dockStyle === "windows"
+                        SiriusChoiceRow { title: I18n.tr("Barra de tarefas: alinhamento dos ícones")
+                            visible: Config.dockStyle === "tarefas"
                             current: Config.dockOpt("winAlign")
                             model: [{id:"center",name:I18n.tr("Centro")},{id:"left",name:I18n.tr("Esquerda")}]
                             onSelected: id => Config.setDockOpt("winAlign", id) }
-                        SiriusSwitchRow { title: I18n.tr("Windows: botão Iniciar")
-                            visible: Config.dockStyle === "windows"
+                        SiriusSwitchRow { title: I18n.tr("Barra de tarefas: botão Iniciar")
+                            visible: Config.dockStyle === "tarefas"
                             on: Config.dockOpt("winStart")
                             onTapped: Config.setDockOpt("winStart", !Config.dockOpt("winStart")) }
-                        SiriusSwitchRow { title: I18n.tr("Windows: busca")
-                            visible: Config.dockStyle === "windows"
+                        SiriusSwitchRow { title: I18n.tr("Barra de tarefas: busca")
+                            visible: Config.dockStyle === "tarefas"
                             on: Config.dockOpt("winSearch")
                             onTapped: Config.setDockOpt("winSearch", !Config.dockOpt("winSearch")) }
-                        SiriusSwitchRow { title: I18n.tr("Windows: bandeja do sistema")
-                            visible: Config.dockStyle === "windows"
+                        SiriusSwitchRow { title: I18n.tr("Barra de tarefas: bandeja do sistema")
+                            visible: Config.dockStyle === "tarefas"
                             on: Config.dockOpt("winTray")
                             onTapped: Config.setDockOpt("winTray", !Config.dockOpt("winTray")) }
-                        SiriusSwitchRow { title: I18n.tr("Windows: relógio e data")
-                            visible: Config.dockStyle === "windows"
+                        SiriusSwitchRow { title: I18n.tr("Barra de tarefas: relógio e data")
+                            visible: Config.dockStyle === "tarefas"
                             on: Config.dockOpt("winClock")
                             onTapped: Config.setDockOpt("winClock", !Config.dockOpt("winClock")) }
-                        SiriusSwitchRow { title: I18n.tr("Windows: prévia da janela no hover")
-                            visible: Config.dockStyle === "windows"
+                        SiriusSwitchRow { title: I18n.tr("Barra de tarefas: prévia da janela no hover")
+                            visible: Config.dockStyle === "tarefas"
                             on: Config.dockOpt("winPreview")
                             onTapped: Config.setDockOpt("winPreview", !Config.dockOpt("winPreview")) }
-                        SiriusSwitchRow { title: I18n.tr("Windows: reservar espaço na tela")
-                            visible: Config.dockStyle === "windows"
+                        SiriusSwitchRow { title: I18n.tr("Barra de tarefas: reservar espaço na tela")
+                            visible: Config.dockStyle === "tarefas"
                             on: Config.dockOpt("winReserve")
                             onTapped: Config.setDockOpt("winReserve", !Config.dockOpt("winReserve")) }
                         SiriusSwitchRow { title: I18n.tr("Restaurar padrão deste estilo"); on: false
@@ -2295,7 +2305,7 @@ Item {
                                 Config.set("barThickness", 46); Config.set("barMargin", 8)
                                 Config.set("barSideMargin", 10); Config.set("barSpacing", 8)
                                 Config.set("capsuleRadius", 17); Config.set("capsuleOpacity", 1)
-                                Config.set("dockEnabled", true); Config.set("dockStyle", "mac")
+                                Config.set("dockEnabled", false); Config.set("dockStyle", "orbita")
                                 Config.set("dockPosition", "bottom")
                                 Config.set("dockIconSize", 38); Config.set("dockMagnification", 0.55)
                                 Config.set("panelOpacity", 0.72); Config.set("panelRadius", 24)

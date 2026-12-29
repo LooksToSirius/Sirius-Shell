@@ -315,29 +315,29 @@ PanelWindow {
     component DockPreview: Rectangle {
         id: dp
         property string styleId: Config.dockStyle
-        readonly property bool vertical: styleId === "esquerda" || styleId === "direita"
+        readonly property bool vertical: styleId === "trilho"
         Layout.fillWidth: true; height: 116; radius: Design.radiusMd
         color: Design.inset; clip: true
         Rectangle { id: dockBody
-            radius: dp.styleId === "windows" || dp.vertical ? 0
-                : dp.styleId === "mac" ? 22 : 16
-            color: dp.styleId === "transparente" ? "transparent" : Design.surface3
-            width: dp.styleId === "windows" ? parent.width
+            radius: dp.styleId === "tarefas" || dp.vertical ? 0
+                : dp.styleId === "orbita" ? 22 : 16
+            color: dp.styleId === "nuvem" ? "transparent" : Design.surface3
+            width: dp.styleId === "tarefas" ? parent.width
                 : dp.vertical ? 52 : iconRow.implicitWidth + 28
             height: dp.vertical ? parent.height
-                : dp.styleId === "windows" ? 44 : 62
+                : dp.styleId === "tarefas" ? 44 : 62
             anchors.bottom: parent.bottom
-            anchors.left: dp.styleId === "esquerda" ? parent.left : undefined
-            anchors.right: dp.styleId === "direita" ? parent.right : undefined
+            anchors.left: dp.vertical ? parent.left : undefined
+            anchors.right: undefined
             anchors.horizontalCenter: dp.vertical ? undefined : parent.horizontalCenter
-            anchors.bottomMargin: dp.styleId === "windows" || dp.vertical ? 0 : 10
+            anchors.bottomMargin: dp.styleId === "tarefas" || dp.vertical ? 0 : 10
             Row { id: iconRow; anchors.centerIn: parent; spacing: Design.space8
                 visible: !dp.vertical
                 Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001", "\uf121", "\uf013"]
                     Column { required property string modelData
                         required property int index
                         spacing: Design.space2
-                        Rectangle { width: dp.styleId === "mac"
+                        Rectangle { width: dp.styleId === "orbita"
                                 ? [34, 40, 46, 40, 34, 30][index] : 34
                             height: width; radius: Design.radiusSm
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -508,8 +508,8 @@ PanelWindow {
                                 current: Config.barStyle
                                 model: Config.barStyles
                                 onSelected: id => Config.setBarStyle(id) }
-                            Explain { visible: Config.dockEnabled && Config.dockStyle === "windows"
-                                text: I18n.tr("Com a dock no estilo Windows, a barra de cima sai e tudo integra na taskbar de baixo.") } }
+                            Explain { visible: Config.dockEnabled && Config.dockStyle === "tarefas"
+                                text: I18n.tr("Com a Barra de tarefas, a barra de cima sai e tudo integra na barra de baixo.") } }
                         SiriusCard {
                             SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                                 sub: I18n.tr("Espectro no centro da barra, com LUFS e true peak reais (EBU R128). Clique nele abre a aba de mídia.")
@@ -520,7 +520,7 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito fixa ou desafixa, arrastar reordena. No estilo Windows ela vira a taskbar completa e a barra de cima desaparece; nos outros, convive com a barra.") }
+                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Na Barra de tarefas ela vira a barra completa e a de cima desaparece; nos outros estilos, convive com a barra.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")
