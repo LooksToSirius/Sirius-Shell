@@ -23,7 +23,17 @@ Item {
     function dismissToast(item) {
         if (!item || leavingToasts.includes(item.uid)) return
         leavingToasts = leavingToasts.concat([item.uid])
+        // Rede de seguranca: toast em saida nunca vira fantasma
+        // apagado preso; remove em 600ms mesmo se a animacao travar.
+        const uid = item.uid
+        Qt.callLater(() => {})
+        safetyTimer.pending = safetyTimer.pending.concat([uid])
+        safetyTimer.restart()
     }
+    Timer { id: safetyTimer; interval: 600; property var pending: []
+        onTriggered: { const uids = pending; pending = []
+            toasts = toasts.filter(t => !uids.includes(t.uid))
+            leavingToasts = leavingToasts.filter(uid => !uids.includes(uid)) } }
     function removeToast(item) {
         toasts = toasts.filter(t => t !== item)
         leavingToasts = leavingToasts.filter(uid => uid !== item.uid)
@@ -57,12 +67,24 @@ Item {
         }
     }
     function push(n) {
+        // Teto de exibicao do toast: residente/timeout 0 (ex.:
+        // bateria baixa do KDE Connect) nao fica preso na tela;
+        // some do toast e continua no centro/historico.
+        const expire = (n.expireTimeout !== undefined) ? n.expireTimeout : -1
+        const cap = expire === 0 ? 30 : (expire > 0 ? Math.min(expire, 30) : 0)
         const item = { uid: nextToastId++, app: n.appName || "app",
             icon: n.appIcon || "",
             summary: n.summary || "", body: n.body || "",
-            actions: n.actions || [], notif: n,
+            actions: n.actions || [], notif: n, capSeconds: cap,
             time: Qt.formatDateTime(new Date(), "HH:mm") }
-        history = [item].concat(history).slice(0, 50)
+        // Replace/atualizacao do mesmo app+resumo substitui o
+        // toast anterior em vez de empilhar fantasmas.
+        toasts.filter(t => t.app === item.app && t.summary === item.summary)
+            .forEach(t => removeToast(t))
+        if (n.closed) n.closed.connect(() => {
+            toasts.filter(t => t.notif === n).forEach(t => dismissToast(t)) })
+        history = [item].concat(history.filter(
+            h => !(h.app === item.app && h.summary === item.summary))).slice(0, 50)
         if (!Config.dnd) {
             const next = [item].concat(toasts)
             // O 5o toast nao some de uma vez: sai animado como os
@@ -204,10 +226,15 @@ Item {
                         }
                         HoverHandler { id: toastHover }
                         Timer { interval: 200; repeat: true
-                            running: Config.notifTimeout > 0 && !toastHover.hovered && !toastItem.leaving
+                            running: (Config.notifTimeout > 0 || modelData.capSeconds > 0) && !toastHover.hovered && !toastItem.leaving
                             onTriggered: {
                                 toastItem.elapsedMs += 200
-                                if (toastItem.elapsedMs >= Config.notifTimeout * 1000)
+                                const limit = modelData.capSeconds > 0
+                                    ? (Config.notifTimeout > 0
+                                        ? Math.min(Config.notifTimeout, modelData.capSeconds)
+                                        : modelData.capSeconds)
+                                    : Config.notifTimeout
+                                if (toastItem.elapsedMs >= limit * 1000)
                                     root.dismissToast(modelData)
                             } }
                         // Barra de tempo restante: duracao real de
