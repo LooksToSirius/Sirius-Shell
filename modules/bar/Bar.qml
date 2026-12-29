@@ -173,6 +173,7 @@ PanelWindow {
         case "toggle-wifi": Quickshell.execDetached(["sh", "-c",
             "nmcli radio wifi | grep -q enabled && nmcli radio wifi off || nmcli radio wifi on"]); break
         case "menu-network": openOnly("network"); break
+        case "menu-bluetooth": openOnly("bluetooth"); break
         case "menu-audio": openOnly("audio"); break
         case "menu-battery": openOnly("battery"); break
         case "menu-system": openOnly("system"); break
@@ -255,6 +256,29 @@ PanelWindow {
         for (const item of items) if (!root.trayItemHidden(item)) return true
         return false
     }
+
+    // Visibilidade das ilhas SEMPRE pela condicao-fonte, nunca por
+    // cap.visible: em QML, visible lido e a visibilidade EFETIVA
+    // (filho de pai invisivel le false). Ilha visivel = filhos
+    // visiveis e circular: quando applyWidgetOrder reatribui
+    // children, os filhos leem false por um instante, a ilha cai
+    // pra false e nunca mais volta (foi assim que a ilha de status
+    // sumiu quando recordCap entrou fora da ordem declarada).
+    readonly property bool mediaExpected:
+        Config.widgetVisible("media") && root.player !== null
+    readonly property bool statusExpected:
+        (Config.widgetVisible("tray") && root.trayHasVisible)
+        || capture.recording
+        || Config.widgetVisible("privacy")
+        || Config.widgetVisible("network")
+        || Config.widgetVisible("bluetooth")
+        || Config.widgetVisible("audio")
+        || Config.widgetVisible("clipboard")
+        || Config.widgetVisible("battery")
+        || Config.widgetVisible("notifications")
+    readonly property bool clockExpected:
+        Config.widgetVisible("moon") || Config.widgetVisible("clock")
+        || Config.widgetVisible("caffeine") || Config.widgetVisible("session")
     function applyWidgetOrder() {
         const order = Config.widgetOrder
         for (const row of [mediaRow, statusRow, clockRow]) {
@@ -306,7 +330,6 @@ PanelWindow {
     Timer { id: wsRestart; interval: 2000; onTriggered: wsProc.running = true }
     Component.onCompleted: {
         applyWidgetOrder()
-        console.warn("[debug-status] island=" + statusIsland.visible + " w=" + statusIsland.width + " rowW=" + statusRow.implicitWidth + " tray=" + trayCap.visible + " net=" + networkCap.visible + " audio=" + audioCap.visible + " batt=" + batteryCap.visible + " notif=" + notifCap.visible)
         Hyprland.refreshWorkspaces()
         Hyprland.refreshToplevels()
     }
@@ -324,8 +347,11 @@ PanelWindow {
             if (root.barHidden) return
             const expected = mediaIsland.visible || statusIsland.visible
                 || clockIsland.visible
+            const islandDown = (root.statusExpected && !statusIsland.visible)
+                || (root.mediaExpected && !mediaIsland.visible)
+                || (root.clockExpected && !clockIsland.visible)
             const broken = !isFinite(rightRow.width) || !isFinite(rightRow.x)
-                || (expected && rightRow.width <= 0)
+                || (expected && rightRow.width <= 0) || islandDown
             if (broken) {
                 console.warn("[sirius:bar] direita da barra invalida:"
                     + " width=" + rightRow.width + " x=" + rightRow.x
@@ -335,6 +361,14 @@ PanelWindow {
                     + " tray=" + root.trayHasVisible
                     + " player=" + (root.player !== null))
                 root.applyWidgetOrder()
+                // Recupera ilha presa invisivel recolocando o binding
+                // pela condicao-fonte (nunca por cap.visible).
+                if (root.statusExpected && !statusIsland.visible)
+                    statusIsland.visible = Qt.binding(() => root.statusExpected)
+                if (root.mediaExpected && !mediaIsland.visible)
+                    mediaIsland.visible = Qt.binding(() => root.mediaExpected)
+                if (root.clockExpected && !clockIsland.visible)
+                    clockIsland.visible = Qt.binding(() => root.clockExpected)
                 rightRow.visible = false; rightRow.visible = true
             }
         } }
@@ -495,7 +529,7 @@ PanelWindow {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
             Rectangle {
                 id: mediaIsland
-                visible: mediaCap.visible
+                visible: root.mediaExpected
                 height: Config.barCapsuleHeight()
                 width: root.islandWidth(mediaRow)
                 radius: height / 2
@@ -513,7 +547,7 @@ PanelWindow {
             }
             Rectangle {
                 id: statusIsland
-                visible: trayCap.visible || privacyCap.visible || networkCap.visible || audioCap.visible || clipboardCap.visible || batteryCap.visible || notifCap.visible
+                visible: root.statusExpected
                 height: Config.barCapsuleHeight()
                 width: root.islandWidth(statusRow)
                 radius: height / 2
@@ -553,6 +587,9 @@ PanelWindow {
                     Capsule { id: networkCap; grouped: true; hPad: 10; objectName: "network"; visible: Config.widgetVisible("network")
                         onClicked: mouse => root.act("network", mouse, this)
                         Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } }
+                    Capsule { id: btCap; grouped: true; hPad: 10; objectName: "bluetooth"; visible: Config.widgetVisible("bluetooth")
+                        onClicked: mouse => root.act("bluetooth", mouse, this)
+                        Icon { glyph: "\uf294" } }
                     Capsule { id: audioCap; grouped: true; hPad: 10; objectName: "audio"; visible: Config.widgetVisible("audio")
                         onClicked: mouse => root.act("audio", mouse, this)
                         onWheel: wheel => { if (root.sink && root.sink.audio)
@@ -577,7 +614,7 @@ PanelWindow {
             }
             Rectangle {
                 id: clockIsland
-                visible: moonCap.visible || clockCap.visible || caffeineCap.visible || sessionCap.visible
+                visible: root.clockExpected
                 height: Config.barCapsuleHeight()
                 width: root.islandWidth(clockRow)
                 radius: height / 2

@@ -106,7 +106,7 @@ Singleton {
     property string logoColor: "#7ee7e0"
     property string logoRandomColor: "#cba6f7"
     property var widgetVisibility: ({})
-    property var widgetOrder: ["media","recording","tray","privacy","network","audio",
+    property var widgetOrder: ["media","recording","tray","privacy","network","bluetooth","audio",
         "clipboard","battery","notifications","moon","clock","caffeine","session"]
     property bool dockEnabled: false
     property string dockPosition: "bottom"
@@ -566,6 +566,7 @@ Singleton {
             media: { left: "controlcenter-media", middle: "play-pause", right: "next" },
             privacy: { left: "menu-privacy" },
             network: { left: "menu-network", right: "toggle-wifi" },
+            bluetooth: { left: "menu-bluetooth" },
             audio: { left: "menu-audio", right: "mute", middle: "mute" },
             clipboard: { left: "menu-clipboard", right: "clipboard" },
             battery: { left: "menu-battery" },
@@ -578,6 +579,24 @@ Singleton {
     function setWidgetVisible(name, on) {
         const next = {}; for (const k in widgetVisibility) next[k] = widgetVisibility[k]
         next[name] = on; set("widgetVisibility", next)
+    }
+
+    // Ordem salva antiga nao pode esconder widget novo (bluetooth,
+    // recording): o que falta entra na posicao padrao, sem mexer
+    // na ordem que o usuario ja tinha.
+    function normalizeWidgetOrder() {
+        const defaults = ["media","recording","tray","privacy","network",
+            "bluetooth","audio","clipboard","battery","notifications",
+            "moon","clock","caffeine","session"]
+        const order = (widgetOrder || []).slice()
+        let changed = false
+        defaults.forEach((name, i) => {
+            if (order.indexOf(name) < 0) {
+                order.splice(Math.min(i, order.length), 0, name)
+                changed = true
+            }
+        })
+        if (changed) set("widgetOrder", order)
     }
     function moveWidget(name, dir) {
         const order = widgetOrder.slice(); const i = order.indexOf(name); const j = i + dir
@@ -701,6 +720,7 @@ Singleton {
                     root.lastFileData = root.cloneValue(c)
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]
                     root.loaded = true
+                    root.normalizeWidgetOrder()
                 } else if (root.ownEchoIndex(c) >= 0) {
                     // Eco da nossa gravacao: so atualiza a base do
                     // disco. Mudanca local mais nova (slider) fica;

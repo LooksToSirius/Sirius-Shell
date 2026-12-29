@@ -90,7 +90,7 @@ Item {
             audio: I18n.tr("Áudio"), clipboard: "Clipboard",
             battery: I18n.tr("Bateria"), notifications: I18n.tr("Notificações"),
             moon: "Moon", clock: I18n.tr("Relógio"),
-            caffeine: I18n.tr("Cafeína"), session: I18n.tr("Sessão") }
+            caffeine: I18n.tr("Cafeína"), bluetooth: "Bluetooth", recording: I18n.tr("Gravação de tela"), session: I18n.tr("Sessão") }
         return names[id] || id }
     readonly property var keyboardLayouts: [
         {id:"sistema",name:I18n.tr("Sistema (Hyprland)")},
