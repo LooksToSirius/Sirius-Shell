@@ -167,8 +167,23 @@ PanelWindow {
         if (icon.startsWith("/") ) return "file://" + icon
         if (icon.startsWith("file:") || icon.startsWith("image:"))
             return icon
-        return Quickshell.iconPath(icon, "application-x-executable")
+        // iconPath(nome, true) devolve "" sem warning quando o tema
+        // nao tem o icone; a forma com fallback gera
+        // "Could not load icon ...?fallback=..." no log quando nem o
+        // fallback existe no tema (caso da lixeira no tema do Rafael).
+        return Quickshell.iconPath(icon, true)
+            || Quickshell.iconPath("application-x-executable", true)
+            || ""
     }
+    // Lixeira: cadeia de nomes que temas diferentes usam, cada um
+    // checado sem warning; vazio = ExtraBtn mostra glifo.
+    readonly property string trashSource:
+        Quickshell.iconPath("user-trash", true)
+        || Quickshell.iconPath("user-trash-full", true)
+        || Quickshell.iconPath("trash-empty", true)
+        || Quickshell.iconPath("trash", true)
+        || Quickshell.iconPath("edit-delete", true)
+        || ""
     function isPinned(appId) {
         return Config.pinned.some(p => String(p).toLowerCase()
             === String(appId).toLowerCase())
@@ -740,8 +755,7 @@ PanelWindow {
                 if (status === Image.Error && !triedFallback) {
                     triedFallback = true
                     source = Quickshell.iconPath(
-                        "application-x-executable",
-                        "application-x-executable")
+                        "application-x-executable", true)
                 }
             }
             fillMode: Image.PreserveAspectFit
@@ -931,6 +945,7 @@ PanelWindow {
         }
         Image {
             visible: extra.kind !== "apps"
+                && !(extra.kind === "trash" && root.trashSource === "")
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: root.macMode
                 ? undefined : parent.verticalCenter
@@ -940,10 +955,27 @@ PanelWindow {
             sourceSize.width: root.iconSize * 3
             sourceSize.height: root.iconSize * 3
             source: extra.kind === "trash"
-                ? Quickshell.iconPath("user-trash",
-                    "application-x-executable")
+                ? root.trashSource
                 : Config.logoSource(Config.logoDistro)
             fillMode: Image.PreserveAspectFit
+            scale: extraMa.pressed ? Motion.pressScale
+                : extraMa.containsMouse ? Motion.hoverScale : 1
+            Behavior on scale { NumberAnimation { duration: Motion.hover
+                easing.type: Motion.easeSettle } }
+        }
+        // Tema sem nenhum icone de lixeira: glifo, sem warning no log
+        Text {
+            visible: extra.kind === "trash" && root.trashSource === ""
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: root.macMode
+                ? undefined : parent.verticalCenter
+            anchors.bottom: root.macMode ? parent.bottom : undefined
+            anchors.bottomMargin: root.macMode ? 15 : 0
+            text: "\uf1f8"
+            color: root.macMode ? Qt.rgba(0.15, 0.15, 0.17, 0.9)
+                : Theme.textColor
+            font.family: "JetBrainsMono Nerd Font"
+            font.pixelSize: root.iconSize * extra.mag * 0.8
             scale: extraMa.pressed ? Motion.pressScale
                 : extraMa.containsMouse ? Motion.hoverScale : 1
             Behavior on scale { NumberAnimation { duration: Motion.hover
