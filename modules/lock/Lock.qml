@@ -11,28 +11,19 @@ import "../../services"
 import "../../components"
 
 // Lockscreen da Sirius: WlSessionLock + PAM (config "login").
-// Seguranca de teste:
-//  - IPC "preview": mostra a UI numa PanelWindow fullscreen SEM travar.
-//  - IPC "test": trava de verdade mas destrava sozinho em 30s.
-//  - IPC "lock": trava de verdade (so quando substituir o Noctalia).
+// IPC "lock" trava; destravar so com senha via PAM. Sem modo de
+// teste/preview: qualquer IPC que destrave sem senha e furo de
+// seguranca (qualquer processo do usuario chamaria).
 Scope {
     id: root
     property string password: ""
     property string status: ""
-    property bool testMode: false
-    property bool preview: false
     property int failedAttempts: 0
 
-    function lock() { testMode = false; sessionLock.locked = true }
-    function test() { testMode = true; sessionLock.locked = true }
+    function lock() { sessionLock.locked = true }
     function unlock() { pam.abort(); password = ""; status = ""; sessionLock.locked = false }
     function submit() { if (password.length) pam.start() }
 
-    Timer {
-        interval: 30000
-        running: sessionLock.locked && root.testMode
-        onTriggered: root.unlock()
-    }
 
     PamContext {
         id: pam
@@ -48,8 +39,6 @@ Scope {
     IpcHandler {
         target: "sirius-lock"
         function lock(): void { root.lock() }
-        function test(): void { root.test() }
-        function preview(): void { root.preview = !root.preview }
     }
 
     component LockContent: Item {
@@ -197,14 +186,4 @@ Scope {
         }
     }
 
-    // Preview sem travar: mesma UI em PanelWindow fullscreen.
-    PanelWindow {
-        visible: root.preview
-        anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
-        color: "transparent"; exclusionMode: ExclusionMode.Ignore; implicitWidth: 1920; implicitHeight: 1080
-        WlrLayershell.namespace: "sirius:lock-preview"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        LockContent { anchors.fill: parent }
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: root.preview = false }
-    }
 }

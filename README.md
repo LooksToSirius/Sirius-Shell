@@ -83,7 +83,7 @@ assets/logos/             24 logos de distro (Config.logoDistros).
 - `sirius-dock`: style <nome>, opt <chave> <valor>, toggle
 - `sirius-desktop`: toggle, edit, menu, add <tipo>, organize,
   style <id>, reset, remove <uid>, closemenu
-- `sirius-lock`: lock, test, preview, unlock
+- `sirius-lock`: lock (destravar só com senha via PAM)
 - `sirius-notifications`: toggle, test <texto>
 - `sirius-osd`: volume, brightness, show <tipo> <pct>
 - `sirius-caffeine`: toggle, on, off, status
