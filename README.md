@@ -88,6 +88,27 @@ assets/logos/             24 logos de distro (Config.logoDistros).
 - `sirius-osd`: volume, brightness, show <tipo> <pct>
 - `sirius-caffeine`: toggle, on, off, status
 
+### Moon
+
+O painel Moon tem conversa e configuração guiada no mesmo lugar
+(também em Configurações → Moon). Quem responde é escolha explícita:
+
+- **Moon (Muse), pela ponte** — padrão e recomendado. A mensagem entra
+  em `~/.local/state/sirius-shell/moon/inbox.jsonl`; um hook do Muse
+  (`sirius-moon-bridge`, polling de 15s) acorda a Moon, que marca
+  digitando de verdade e responde no painel via SSH
+  (`scripts/moon.py reply`). Sem chave, sem outro modelo; é assíncrono,
+  pode levar alguns segundos. Mensagens não respondidas são
+  reenfileiradas ao escolher a ponte (`moon.py requeue`).
+- **Outra IA por API** — serviço compatível com OpenAI, resposta na
+  hora. Não é a Muse. A chave é salva fora do repositório, em arquivo
+  protegido (0600), nunca no `settings.json`.
+- **Outra IA no PC** — comando local (ex.: Ollama). Também não é a Muse.
+
+`scripts/moon.py status|doctor` mostra o estado honesto (pronto, o que
+falta, fila, digitando real). O botão "Testar agora" da configuração
+roda o `doctor` sem enviar mensagem nem gastar crédito.
+
 ### Regras do ecossistema
 
 1. Configuração nova = propriedade no Config + chave na lista de

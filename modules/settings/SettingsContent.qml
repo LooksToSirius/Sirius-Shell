@@ -7,6 +7,7 @@ import "../../theme"
 import "../../config"
 import "../../components"
 import "../../services"
+import "../moon"
 
 // Configuracoes trabalhadas estilo Noctalia: secoes com busca, tudo
 // persistido em settings.json via Config.set e aplicado na hora.
@@ -317,7 +318,7 @@ Item {
             otimizacoes: I18n.tr("Performance versus qualidade visual."),
             tela: I18n.tr("Resolução, escala e luz noturna do monitor."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
-            moon: I18n.tr("Conversa com a Moon: ponte, API ou comando local."),
+            moon: I18n.tr("Moon (Muse) pela ponte, ou outra IA por API/comando."),
             sistema: I18n.tr("Notificações, cafeína e restauração.")
         })[sid] || ""
         ColumnLayout { spacing: 2
@@ -1921,44 +1922,7 @@ Item {
                 }
 
                 Section { sid: "moon"; title: "Moon"
-                    Card {
-                        ChoiceRow { title: I18n.tr("Backend da Moon")
-                            current: Config.moonBackend
-                            model: [{id:"auto",name:I18n.tr("Automático")},
-                                {id:"bridge",name:I18n.tr("Ponte (fila pra Moon)")},
-                                {id:"api",name:I18n.tr("API (OpenAI-compatível)")},
-                                {id:"command",name:I18n.tr("Comando local")}]
-                            onSelected: id => Config.set("moonBackend", id) }
-                        Label { font.pixelSize: 11; color: Theme.textVariant
-                            wrapMode: Text.WordWrap; Layout.fillWidth: true
-                            text: I18n.tr("Automático usa a API se estiver configurada, senão o comando local, senão a ponte: a mensagem entra na fila e a Moon responde quando estiver por perto. O histórico fica em ~/.local/state/sirius-shell/moon/.") }
-                    }
-                    Card {
-                        MoonTextRow { title: I18n.tr("Endpoint da API")
-                            value: Config.moonApiEndpoint
-                            placeholder: "https://api.openai.com/v1"
-                            onEdited: v => Config.set("moonApiEndpoint", v) }
-                        MoonTextRow { title: I18n.tr("Modelo")
-                            value: Config.moonApiModel
-                            placeholder: "gpt-4o-mini"
-                            onEdited: v => Config.set("moonApiModel", v) }
-                        MoonTextRow { title: I18n.tr("Arquivo da chave")
-                            value: Config.moonApiKeyFile
-                            placeholder: "~/.config/sirius-shell/moon.key"
-                            onEdited: v => Config.set("moonApiKeyFile", v) }
-                        Label { font.pixelSize: 11; color: Theme.textVariant
-                            wrapMode: Text.WordWrap; Layout.fillWidth: true
-                            text: I18n.tr("A chave nunca fica no settings.json: salve só a chave nesse arquivo (chmod 600) ou na variável MOON_API_KEY. Qualquer API compatível com OpenAI funciona, inclusive local (Ollama, LM Studio).") }
-                    }
-                    Card {
-                        MoonTextRow { title: I18n.tr("Comando local")
-                            value: Config.moonCommand
-                            placeholder: "ollama run llama3.2"
-                            onEdited: v => Config.set("moonCommand", v) }
-                        Label { font.pixelSize: 11; color: Theme.textVariant
-                            wrapMode: Text.WordWrap; Layout.fillWidth: true
-                            text: I18n.tr("O comando recebe a mensagem no stdin e a resposta é o que ele imprimir no stdout.") }
-                    }
+                    MoonConfig { Layout.fillWidth: true }
                 }
 
                 Section { sid: "sistema"; title: I18n.tr("Sistema")

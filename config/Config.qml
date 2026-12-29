@@ -351,7 +351,7 @@ Singleton {
     // Backend da Moon (scripts/moon.py): auto = API se configurada,
     // senao comando local, senao ponte por arquivo. A chave da API
     // nunca fica aqui/settings.json: env MOON_API_KEY ou arquivo.
-    property string moonBackend: "auto"
+    property string moonBackend: "bridge"
     property string moonApiEndpoint: "https://api.openai.com/v1"
     property string moonApiModel: ""
     property string moonApiKeyFile: "~/.config/sirius-shell/moon.key"

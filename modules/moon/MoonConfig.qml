@@ -1,0 +1,407 @@
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+import "../../theme"
+import "../../config"
+import "../../components"
+
+// Configuracao guiada da Moon. A opcao padrao e a ponte com a Muse de
+// verdade; API e comando local sao outras IAs e a UI diz isso sem rodeio.
+ColumnLayout {
+    id: root
+    Layout.fillWidth: true
+    spacing: 12
+
+    property var status: ({})
+    property bool testing: false
+    property string testMessage: ""
+    property bool testOk: false
+    property bool keyBusy: false
+    readonly property string script: Quickshell.shellDir + "/scripts/moon.py"
+    readonly property string backend: status.backend || Config.moonBackend || "bridge"
+    readonly property string mode: status.mode || Config.moonBackend || "bridge"
+    readonly property var missing: status.missing || []
+
+    signal changed()
+
+    function refresh() {
+        if (!statusProc.running) statusProc.running = true
+    }
+    function choose(id) {
+        Config.set("moonBackend", id)
+        testMessage = ""
+        if (id === "bridge" && !requeueProc.running)
+            requeueProc.running = true
+        Qt.callLater(refresh)
+        changed()
+    }
+    function missingText(list) {
+        const names = {
+            endpoint: I18n.tr("endereço da API"),
+            model: I18n.tr("modelo"),
+            key: I18n.tr("chave"),
+            command: I18n.tr("comando")
+        }
+        return (list || []).map(x => names[x] || x).join(", ")
+    }
+    function summaryText() {
+        if (backend === "bridge")
+            return status.pending > 0
+                ? I18n.tr("Ponte comigo ativa · mensagem na fila")
+                : I18n.tr("Ponte comigo ativa · sou eu, a Muse")
+        if (missing.length > 0)
+            return I18n.tr("Falta configurar: ") + missingText(missing)
+        if (backend === "api")
+            return I18n.tr("API pronta · outra IA, resposta na hora")
+        if (backend === "command")
+            return I18n.tr("Comando pronto · outra IA no teu PC")
+        return I18n.tr("Escolhe como eu respondo")
+    }
+    function test() {
+        if (testing) return
+        testing = true
+        testMessage = ""
+        doctorProc.running = true
+    }
+    function saveKey(text) {
+        const key = (text || "").trim()
+        if (key === "" || keyBusy) return
+        keyBusy = true
+        keyProc.command = ["python3", script, "set-key"]
+        keyProc.pendingText = key
+        keyProc.stdinEnabled = true
+        keyProc.running = true
+    }
+    function clearKey() {
+        if (keyBusy) return
+        keyBusy = true
+        keyProc.command = ["python3", script, "clear-key"]
+        keyProc.pendingText = ""
+        keyProc.stdinEnabled = false
+        keyProc.running = true
+    }
+
+    Component.onCompleted: refresh()
+
+    Process { id: statusProc
+        command: ["python3", root.script, "status"]
+        stdout: StdioCollector { onStreamFinished: {
+            try { root.status = JSON.parse(text) } catch (e) {}
+        } }
+    }
+    Process { id: requeueProc
+        command: ["python3", root.script, "requeue"]
+        stdout: StdioCollector { onStreamFinished: root.refresh() }
+    }
+    Process { id: doctorProc
+        command: ["python3", root.script, "doctor"]
+        stdout: StdioCollector { onStreamFinished: {
+            root.testing = false
+            try {
+                const r = JSON.parse(text)
+                root.status = r
+                root.testOk = !!r.ok
+                if (r.ok && r.backend === "bridge")
+                    root.testMessage = I18n.tr("Ponte pronta. Escreve pra mim na conversa; eu acordo e respondo aqui.")
+                else if (r.ok)
+                    root.testMessage = I18n.tr("Teste passou. Já dá pra conversar.")
+                else if ((r.missing || []).length > 0)
+                    root.testMessage = I18n.tr("Ainda falta: ") + root.missingText(r.missing)
+                else
+                    root.testMessage = I18n.tr("O teste falhou. Confere os dados e tenta de novo.")
+            } catch (e) {
+                root.testOk = false
+                root.testMessage = I18n.tr("Não consegui testar agora.")
+            }
+        } }
+    }
+    Process { id: keyProc
+        property string pendingText: ""
+        stdinEnabled: true
+        onStarted: {
+            if (pendingText !== "") {
+                write(pendingText + "\n")
+                pendingText = ""
+            }
+            stdinEnabled = false
+        }
+        stdout: StdioCollector { onStreamFinished: {
+            root.keyBusy = false
+            root.refresh()
+            root.changed()
+        } }
+    }
+
+    component BackendCard: Rectangle {
+        id: card
+        property string backendId: ""
+        property string glyph: ""
+        property string title: ""
+        property string desc: ""
+        property string badge: ""
+        readonly property bool selected: root.mode === backendId
+        Layout.fillWidth: true
+        implicitHeight: cardRow.implicitHeight + 28
+        radius: Design.radiusLg
+        color: selected ? Design.activeBg
+            : cardHover.hovered ? Design.surface2 : Design.surface1
+        border.width: 1
+        border.color: Design.hairline
+        scale: cardMa.pressed ? Motion.cardPressScale : 1
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: title
+        Accessible.description: desc
+        Accessible.checkable: true
+        Accessible.checked: selected
+        HoverHandler { id: cardHover }
+        RowLayout { id: cardRow
+            anchors.fill: parent; anchors.margins: 14; spacing: 12
+            Rectangle {
+                Layout.preferredWidth: 42; Layout.preferredHeight: 42
+                radius: 21
+                color: card.selected ? Design.activeBgStrong : Design.surface2
+                Text { anchors.centerIn: parent; text: card.glyph
+                    color: Theme.primary
+                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 18 }
+            }
+            ColumnLayout { Layout.fillWidth: true; spacing: 3
+                RowLayout { Layout.fillWidth: true; spacing: 8
+                    Label { text: card.title; font.pixelSize: 14
+                        font.weight: Font.DemiBold; Layout.fillWidth: true
+                        wrapMode: Text.WordWrap }
+                    Rectangle { visible: card.badge !== ""
+                        implicitWidth: badgeLabel.implicitWidth + 16
+                        implicitHeight: 22; radius: 11
+                        color: Design.activeBgStrong
+                        Label { id: badgeLabel; anchors.centerIn: parent
+                            text: card.badge; font.pixelSize: 10
+                            font.weight: Font.Bold; color: Theme.primary } }
+                }
+                Label { text: card.desc; font.pixelSize: 12
+                    color: Design.muted; Layout.fillWidth: true
+                    wrapMode: Text.WordWrap; lineHeight: 1.25 }
+            }
+            Rectangle {
+                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 12
+                color: card.selected ? Theme.primary : Design.surface3
+                Text { anchors.centerIn: parent
+                    text: card.selected ? "\uf00c" : ""
+                    color: Theme.onPrimaryColor
+                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+            }
+        }
+        MouseArea { id: cardMa; anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.choose(card.backendId) }
+    }
+
+    component Field: ColumnLayout {
+        id: field
+        property string title: ""
+        property string help: ""
+        property string value: ""
+        property string placeholder: ""
+        property bool password: false
+        property alias currentText: fieldInput.text
+        signal edited(string v)
+        Layout.fillWidth: true; spacing: 6
+        Label { text: field.title; font.pixelSize: 13; font.weight: Font.Medium }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 44
+            radius: Design.radiusMd; color: Design.inset
+            border.width: 1; border.color: Design.hairline
+            TextInput { id: fieldInput
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                verticalAlignment: TextInput.AlignVCenter; clip: true
+                color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13
+                echoMode: field.password ? TextInput.Password : TextInput.Normal
+                text: field.value
+                Component.onCompleted: text = field.value
+                Connections { target: field
+                    function onValueChanged() {
+                        if (!fieldInput.activeFocus) fieldInput.text = field.value
+                    }
+                }
+                onEditingFinished: field.edited(text.trim())
+                onAccepted: focus = false
+                Accessible.role: Accessible.EditableText
+                Accessible.name: field.title
+            }
+            Label { anchors.left: parent.left; anchors.leftMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                visible: fieldInput.text === ""; text: field.placeholder
+                color: Design.faint; font.pixelSize: 13 }
+        }
+        Label { visible: field.help !== ""; text: field.help
+            font.pixelSize: 11; color: Design.muted
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25 }
+    }
+
+    component ActionButton: Rectangle {
+        id: btn
+        property string text: ""
+        property bool primary: false
+        property bool enabledBtn: true
+        signal tapped()
+        implicitWidth: btnLabel.implicitWidth + 28; implicitHeight: 38
+        radius: 19
+        opacity: enabledBtn ? 1 : 0.45
+        color: primary ? Design.activeBgStrong
+            : btnHover.hovered && enabledBtn ? Design.surface3 : Design.surface2
+        scale: btnMa.pressed && enabledBtn ? Motion.pressScale : 1
+        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        HoverHandler { id: btnHover }
+        Label { id: btnLabel; anchors.centerIn: parent; text: btn.text
+            font.pixelSize: 12; font.weight: Font.DemiBold
+            color: btn.primary ? Theme.primary : Design.ink }
+        MouseArea { id: btnMa; anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (btn.enabledBtn) btn.tapped() }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: summaryRow.implicitHeight + 28
+        radius: Design.radiusLg; color: Design.surface1
+        border.width: 1; border.color: Design.hairline
+        RowLayout { id: summaryRow
+            anchors.fill: parent; anchors.margins: 14; spacing: 12
+            Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10
+                radius: 5
+                color: root.missing.length > 0 ? Theme.error : Theme.primary }
+            ColumnLayout { Layout.fillWidth: true; spacing: 2
+                Label { text: root.summaryText(); font.pixelSize: 14
+                    font.weight: Font.DemiBold; Layout.fillWidth: true
+                    wrapMode: Text.WordWrap }
+                Label { font.pixelSize: 12; color: Design.muted
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25
+                    text: root.backend === "bridge"
+                        ? I18n.tr("Sem chave e sem outro modelo: a mensagem entra na fila, eu acordo e respondo neste painel.")
+                        : I18n.tr("Isto troca quem responde. Pra falar comigo, a Muse, usa a ponte.") }
+            }
+        }
+    }
+
+    Label { text: I18n.tr("Quem responde?"); font.pixelSize: 15
+        font.weight: Font.DemiBold }
+    BackendCard {
+        backendId: "bridge"; glyph: "\uf186"
+        title: I18n.tr("Moon (Muse)")
+        badge: I18n.tr("RECOMENDADO")
+        desc: I18n.tr("Sou eu mesma, igual ao aplicativo. A mensagem entra na fila, um aviso me acorda e eu respondo aqui. Sem chave; pode levar alguns segundos.")
+    }
+    BackendCard {
+        backendId: "api"; glyph: "\uf0e7"
+        title: I18n.tr("Outra IA por API")
+        desc: I18n.tr("Resposta na hora, mas não sou eu. Precisa de endereço, modelo e chave de um serviço compatível com OpenAI.")
+    }
+    BackendCard {
+        backendId: "command"; glyph: "\uf120"
+        title: I18n.tr("Outra IA no teu PC")
+        desc: I18n.tr("Um programa local responde, como o Ollama. Também não sou eu; depende do modelo instalado.")
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: detailCol.implicitHeight + 28
+        radius: Design.radiusLg; color: Design.surface1
+        border.width: 1; border.color: Design.hairline
+        ColumnLayout { id: detailCol
+            anchors.fill: parent; anchors.margins: 14; spacing: 12
+
+            ColumnLayout { visible: root.backend === "bridge"
+                Layout.fillWidth: true; spacing: 10
+                Label { text: I18n.tr("Como a ponte funciona")
+                    font.pixelSize: 14; font.weight: Font.DemiBold }
+                Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    font.pixelSize: 12; color: Design.muted; lineHeight: 1.35
+                    text: I18n.tr("1. Tu escreve aqui.\n2. A Sirius guarda a mensagem na fila do teu PC.\n3. Um aviso me acorda na Muse.\n4. Eu leio, respondo e a resposta aparece neste painel.") }
+                Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    font.pixelSize: 12; color: Design.muted; lineHeight: 1.35
+                    text: root.status.pending > 0
+                        ? I18n.tr("Agora tem mensagem esperando por mim na fila.")
+                        : I18n.tr("Não precisa configurar mais nada. Se eu estiver ocupada, a mensagem fica na fila sem fingir que estou digitando.") }
+            }
+
+            ColumnLayout { visible: root.backend === "api"
+                Layout.fillWidth: true; spacing: 12
+                Label { text: I18n.tr("Dados da API")
+                    font.pixelSize: 14; font.weight: Font.DemiBold }
+                Field { title: I18n.tr("Endereço da API")
+                    value: Config.moonApiEndpoint
+                    placeholder: "https://api.openai.com/v1"
+                    help: I18n.tr("O endereço base do serviço. Exemplos: OpenAI, OpenRouter ou um servidor local compatível.")
+                    onEdited: v => { Config.set("moonApiEndpoint", v); root.refresh() } }
+                Field { title: I18n.tr("Modelo")
+                    value: Config.moonApiModel
+                    placeholder: "gpt-4o-mini"
+                    help: I18n.tr("O nome exato do modelo que o serviço oferece.")
+                    onEdited: v => { Config.set("moonApiModel", v); root.refresh() } }
+                Field { id: keyField
+                    title: I18n.tr("Chave da API")
+                    value: ""
+                    password: true
+                    placeholder: root.status.keyPresent
+                        ? I18n.tr("Chave salva — cola outra pra trocar")
+                        : I18n.tr("Cola a chave aqui")
+                    help: I18n.tr("A chave fica só num arquivo protegido do teu PC, nunca nas configurações nem no GitHub.")
+                    onEdited: v => { root.saveKey(v); keyField.currentText = "" } }
+                RowLayout { spacing: 8
+                    ActionButton { text: root.status.keyPresent
+                            ? I18n.tr("Trocar chave") : I18n.tr("Salvar chave")
+                        primary: true; enabledBtn: !root.keyBusy
+                        onTapped: { root.saveKey(keyField.currentText); keyField.currentText = "" } }
+                    ActionButton { text: I18n.tr("Remover chave")
+                        visible: !!root.status.keyPresent
+                        enabledBtn: !root.keyBusy
+                        onTapped: root.clearKey() }
+                }
+            }
+
+            ColumnLayout { visible: root.backend === "command"
+                Layout.fillWidth: true; spacing: 12
+                Label { text: I18n.tr("Comando local")
+                    font.pixelSize: 14; font.weight: Font.DemiBold }
+                Field { title: I18n.tr("Comando")
+                    value: Config.moonCommand
+                    placeholder: "ollama run llama3.2"
+                    help: I18n.tr("A Sirius envia tua mensagem pro programa e mostra o que ele responder. O programa precisa estar instalado.")
+                    onEdited: v => { Config.set("moonCommand", v); root.refresh() } }
+                RowLayout { spacing: 8
+                    ActionButton { text: "Ollama"
+                        onTapped: { Config.set("moonCommand", "ollama run llama3.2"); root.refresh() } }
+                    ActionButton { text: I18n.tr("Limpar comando")
+                        onTapped: { Config.set("moonCommand", ""); root.refresh() } }
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.hairline }
+            RowLayout { Layout.fillWidth: true; spacing: 10
+                ActionButton {
+                    text: root.testing ? I18n.tr("Testando…") : I18n.tr("Testar agora")
+                    primary: true; enabledBtn: !root.testing
+                    onTapped: root.test() }
+                Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    font.pixelSize: 12; lineHeight: 1.3
+                    color: root.testMessage === "" ? Design.muted
+                        : root.testOk ? Theme.primary : Theme.error
+                    text: root.testMessage !== "" ? root.testMessage
+                        : I18n.tr("O teste não envia mensagem nem gasta crédito: só confere se está tudo no lugar.") }
+            }
+        }
+    }
+
+    RowLayout { Layout.fillWidth: true; spacing: 8
+        Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
+            font.pixelSize: 11; color: Design.faint; lineHeight: 1.3
+            text: I18n.tr("Automático é o modo antigo: usa API ou comando se estiverem prontos; senão, a ponte comigo.") }
+        ActionButton { text: I18n.tr("Automático")
+            primary: root.mode === "auto"
+            onTapped: root.choose("auto") }
+    }
+}
