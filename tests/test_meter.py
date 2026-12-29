@@ -54,5 +54,100 @@ class ParseEbur128(unittest.TestCase):
         self.assertIsNone(meter.parse_ebur128(b"qualquer coisa"))
 
 
+
+import io
+import threading
+
+
+class FakeProc:
+    def __init__(self, meter_obj=None):
+        self.stdout = io.BytesIO(b"")
+        self.stdin = io.BytesIO()
+        self.stderr = []
+        self.dead = False
+        self.meter_obj = meter_obj
+        self.pw_at_terminate = "nao-terminou"
+
+    def poll(self):
+        return 0 if self.dead else None
+
+    def terminate(self):
+        if self.meter_obj is not None:
+            self.pw_at_terminate = self.meter_obj.pw
+        self.dead = True
+
+    def wait(self, timeout=None):
+        return 0
+
+    def kill(self):
+        self.dead = True
+
+
+class Pipeline(unittest.TestCase):
+    """Troca de sink/reset/morte reinicia so a peca afetada.
+
+    Regressoes da revisao v3: Integrated somado por relogio entre
+    sinks (errado) e inicio duplo do pipeline na troca de sink.
+    """
+
+    def setUp(self):
+        self.m = meter.Meter.__new__(meter.Meter)
+        m = self.m
+        m.fps, m.chunk, m.raw = 60, 800, True
+        m.sink = "sink-a"
+        m.pw, m.ff = FakeProc(m), FakeProc(m)
+        m.generation = 1
+        m.lock = threading.RLock()
+        m.stop = False
+        m.reset_requested = False
+        m.emit = lambda line: None
+        self.spawned = []
+        self.real_popen = meter.subprocess.Popen
+
+        def fake_popen(args, **kw):
+            proc = FakeProc(m)
+            self.spawned.append((args, proc))
+            return proc
+
+        meter.subprocess.Popen = fake_popen
+
+    def tearDown(self):
+        meter.subprocess.Popen = self.real_popen
+
+    def test_troca_de_sink_mantem_o_mesmo_ffmpeg(self):
+        ff_before = self.m.ff
+        self.assertTrue(self.m.switch_sink("sink-b"))
+        # Integrated/LRA sao do ebur128: ffmpeg nao pode trocar
+        self.assertIs(self.m.ff, ff_before)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(self.spawned[0][0][0], "pw-record")
+        self.assertIn("--target=sink-b", self.spawned[0][0])
+        self.assertEqual(self.m.sink, "sink-b")
+
+    def test_desanexa_antes_de_matar_sem_inicio_duplo(self):
+        old_pw = self.m.pw
+        self.m.switch_sink("sink-b")
+        # ao terminar o pw antigo, ele ja nao era o atual: o laco
+        # principal adota o novo em vez de reiniciar o pipeline
+        self.assertIsNone(old_pw.pw_at_terminate)
+        # restart tardio da captura antiga nao spawna de novo
+        self.assertFalse(self.m.restart_capture(old_pw))
+        self.assertEqual(len(self.spawned), 1)
+
+    def test_captura_morta_reinicia_so_ela(self):
+        ff_before = self.m.ff
+        self.assertTrue(self.m.restart_capture(self.m.pw))
+        self.assertIs(self.m.ff, ff_before)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(self.spawned[0][0][0], "pw-record")
+
+    def test_reset_ffmpeg_mantem_captura(self):
+        pw_before = self.m.pw
+        self.assertTrue(self.m.restart_ffmpeg(self.m.ff))
+        self.assertIs(self.m.pw, pw_before)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(self.spawned[0][0][0], "ffmpeg")
+
+
 if __name__ == "__main__":
     unittest.main()

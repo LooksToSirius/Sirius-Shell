@@ -403,7 +403,7 @@ PanelWindow {
                         const x = 12 + i*bw
                         ctx.fillStyle = root.cmap(root.lvlOf(v))
                         ctx.fillRect(x + 1, height - 4 - h, bw - 2, h)
-                        if (Config.analyzerPeakHold) {
+                        if (Config.analyzerPeakHold && !root.honest) {
                             const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (height - 8)
                             ctx.fillStyle = root.markerColor
                             ctx.fillRect(x + 1, height - 6 - pk, bw - 2, 2)
@@ -432,7 +432,7 @@ PanelWindow {
                     ctx.beginPath()
                     for (let i = 0; i < spec.length; i++) {
                         const x = 5 + i*(width-10)/(spec.length-1)
-                        const y = base - Math.max(root.lvlOf(spec[i]||0), 0.03)*maxH
+                        const y = base - Math.max(root.lvlOf(spec[i]||0), root.honest ? 0 : 0.03)*maxH
                         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
                     }
                     ctx.strokeStyle = root.accent; ctx.lineWidth = 1.8; ctx.stroke()
@@ -445,10 +445,10 @@ PanelWindow {
                     const mid = height / 2
                     for (let i = 0; i < n; i++) {
                         const v = root.lvlOf(bucket(spec, i, n))
-                        const h = Math.max(v, 0.04) * (mid - 4)
+                        const h = Math.max(v, root.honest ? 0 : 0.04) * (mid - 4)
                         ctx.fillStyle = root.cmap(v)
                         ctx.fillRect(12 + i*bw + 1, mid - h, bw - 2, h * 2)
-                        if (Config.analyzerPeakHold) {
+                        if (Config.analyzerPeakHold && !root.honest) {
                             const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (mid - 4)
                             ctx.fillStyle = root.markerColor
                             ctx.fillRect(12 + i*bw + 1, mid - pk - 2, bw - 2, 2)
@@ -461,7 +461,8 @@ PanelWindow {
                     const cw = (width - 24) / n, ch = (height - 10) / rows
                     for (let i = 0; i < n; i++) {
                         const v = root.lvlOf(bucket(spec, i, n))
-                        const lit = v > 0.02 ? Math.max(1, Math.round(v * rows)) : 0
+                        const lit = root.honest ? Math.round(v * rows)
+                        : v > 0.02 ? Math.max(1, Math.round(v * rows)) : 0
                         for (let r2 = 0; r2 < rows; r2++) {
                             const on = r2 < lit
                             ctx.fillStyle = on ? root.cmap((r2 + 1) / rows) : "rgba(255,255,255,0.16)"
@@ -477,7 +478,7 @@ PanelWindow {
                     const pts = []
                     for (let i = 0; i < spec.length; i++)
                         pts.push([5 + i*(width-10)/(spec.length-1),
-                            base - Math.max(root.lvlOf(spec[i]||0), 0.05)*maxH])
+                            base - Math.max(root.lvlOf(spec[i]||0), root.honest ? 0 : 0.05)*maxH])
                     ctx.beginPath(); ctx.moveTo(pts[0][0], base)
                     ctx.lineTo(pts[0][0], pts[0][1])
                     for (let i = 1; i < pts.length - 1; i++) {
@@ -501,7 +502,7 @@ PanelWindow {
                         const col = h[c], x = 8 + (cols - h.length + c) * cw
                         for (let r2 = 0; r2 < rows; r2++) {
                             const v = bucket(col, r2, rows)
-                            ctx.globalAlpha = 0.06 + 0.94 * v
+                            ctx.globalAlpha = root.honest ? v : 0.06 + 0.94 * v
                             ctx.fillStyle = root.cmap(v)
                             ctx.fillRect(x, height - 4 - (r2+1)*ch, cw + 0.5, ch + 0.5)
                         }

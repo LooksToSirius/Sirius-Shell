@@ -15,10 +15,15 @@ Robustez (auditoria 2026-12-29):
   - pw-record --raw + s16le: sem supor cabecalho AU de 24 bytes, que
     variava entre versoes do PipeWire e virava lixo numerico.
     Sem --raw (PipeWire < 1.4), cai pro formato antigo conhecido.
-  - Troca de sink padrao e detectada (poll 1.5s) e a captura reinicia
-    no sink novo, em vez de medir o antigo pra sempre.
-  - pw-record/ffmpeg mortos reiniciam com backoff e STATUS erro:
-    nunca falha calado.
+  - Troca de sink padrao e detectada (poll 1.5s) e so o pw-record
+    reinicia no sink novo; o mesmo ffmpeg continua, entao o ebur128
+    preserva Integrated/LRA com o gating R128 de verdade (somar
+    segmentos pelo tempo de relogio contava o silencio que o gate
+    exclui e errava o Integrated -- revisao Claude v3, 2026-12-29).
+  - pw-record/ffmpeg mortos reiniciam (so a peca morta) com backoff
+    e STATUS erro: nunca falha calado. Processo e desanexado
+    (self.pw/self.ff = None) ANTES de matar, senao o laco principal
+    acha que a captura morreu e inicia o pipeline segunda vez.
 """
 import array
 import math
@@ -80,17 +85,9 @@ class Meter:
         self.pw = None
         self.ff = None
         self.generation = 0
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.stop = False
         self.reset_requested = False
-        # Integrated atravessa troca de sink: energia acumulada dos
-        # segmentos anteriores (z*tempo), combinada com o segmento
-        # atual. Aproximacao honesta: o gating R128 nao e reavaliado
-        # entre segmentos, mas nao zera sem avisar. LRA e do segmento.
-        self.prev_energy = 0.0
-        self.prev_time = 0.0
-        self.seg_start = 0.0
-        self.seg_integrated = FLOOR
 
     def emit(self, line):
         try:
@@ -103,50 +100,116 @@ class Meter:
     def status(self, *parts):
         self.emit("STATUS " + " ".join(str(x) for x in parts))
 
-    def _finalize_segment(self):
-        if self.seg_start and self.seg_integrated > FLOOR:
-            dur = max(0.0, time.time() - self.seg_start)
-            self.prev_energy += 10 ** ((self.seg_integrated + 0.691) / 10) * dur
-            self.prev_time += dur
-        self.seg_start = 0.0
-        self.seg_integrated = FLOOR
+    # ---- pecas do pipeline: captura (pw-record) e medidor (ffmpeg)
+    # sao independentes. Troca de sink/reset/morte reinicia so a
+    # peca afetada; o ffmpeg vivo preserva Integrated/LRA.
+    @staticmethod
+    def _terminate(proc):
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
-    def start_pipeline(self, sink):
-        self._finalize_segment()
-        self.stop_pipeline()
-        self.sink = sink
+    def _detach_pw(self):
+        """Desanexa antes de matar: o laco principal ve que o pw
+        antigo nao e mais o atual e adota o novo, sem reiniciar
+        o pipeline segunda vez."""
+        with self.lock:
+            old, self.pw = self.pw, None
+        return old
+
+    def _detach_ff(self):
+        with self.lock:
+            old, self.ff = self.ff, None
+            self.generation += 1  # leitor antigo cala
+        return old
+
+    def _spawn_pw(self, sink):
         args = ["pw-record", "--target=" + sink,
                 "-P", "{ stream.capture.sink=true }",
                 "--format=s16", "--rate=48000", "--channels=2"]
         if self.raw:
             args.append("--raw")
         args.append("-")
-        self.pw = subprocess.Popen(args, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL)
+        pw = subprocess.Popen(args, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL)
+        if not self.raw:
+            pw.stdout.read(24)  # cabecalho AU do formato antigo
+        with self.lock:
+            self.pw = pw
+            self.sink = sink
+        return pw
+
+    def _spawn_ff(self):
         fmt = "s16le" if self.raw else "s16be"
-        self.ff = subprocess.Popen(
+        ff = subprocess.Popen(
             ["ffmpeg", "-hide_banner", "-f", fmt, "-ar", "48000",
              "-ac", "2", "-i", "-", "-af", "ebur128=peak=true",
              "-f", "null", "-"],
             stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.generation += 1
-        gen = self.generation
-        self.seg_start = time.time()
-        threading.Thread(target=self.read_ffmpeg, args=(self.ff, gen),
+        with self.lock:
+            self.ff = ff
+            self.generation += 1
+            gen = self.generation
+        threading.Thread(target=self.read_ffmpeg, args=(ff, gen),
                          daemon=True).start()
-        if not self.raw:
-            self.pw.stdout.read(24)  # cabecalho AU do formato antigo
+        return ff
+
+    def start_pipeline(self, sink):
+        """Sobe captura + medidor (inicio ou recuperacao total)."""
+        self._terminate(self._detach_pw())
+        self._terminate(self._detach_ff())
+        self._spawn_ff()
+        self._spawn_pw(sink)
         self.status("ok", sink)
 
+    def switch_sink(self, sink):
+        """Troca de sink: so o pw-record reinicia. O mesmo ffmpeg
+        segue recebendo PCM no mesmo formato, entao Integrated/LRA
+        continuam sendo os do ebur128, sem acumulador por relogio."""
+        with self.lock:
+            if sink == self.sink and self.pw is not None:
+                return False
+            old = self._detach_pw()
+        self._terminate(old)
+        if self.ff is None or self.ff.poll() is not None:
+            self._terminate(self._detach_ff())
+            self._spawn_ff()
+        self._spawn_pw(sink)
+        self.status("ok", sink)
+        return True
+
+    def restart_capture(self, expected):
+        """Captura morreu: reinicia so ela, se ainda for a atual.
+        Se outro caminho ja trocou (sink), nao inicia segunda vez."""
+        with self.lock:
+            if self.pw is not expected:
+                return False
+            old = self._detach_pw()
+            sink = self.sink
+        self._terminate(old)
+        self._spawn_pw(sink)
+        self.status("ok", sink)
+        return True
+
+    def restart_ffmpeg(self, expected):
+        """ffmpeg morreu ou reset pedido: reinicia so ele (Integrated
+        zera, e o STATUS ja avisou). Captura continua."""
+        with self.lock:
+            if self.ff is not expected:
+                return False
+            old = self._detach_ff()
+        self._terminate(old)
+        self._spawn_ff()
+        return True
+
     def stop_pipeline(self):
-        for proc in (self.pw, self.ff):
-            if proc is not None and proc.poll() is None:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=1)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-        self.pw = self.ff = None
+        old_pw = self._detach_pw()
+        old_ff = self._detach_ff()
+        self._terminate(old_pw)
+        self._terminate(old_ff)
 
     def read_ffmpeg(self, ff, gen):
         try:
@@ -156,17 +219,6 @@ class Meter:
                 parsed = parse_ebur128(line)
                 if parsed:
                     short, tp, mom, integ, lra = parsed
-                    self.seg_integrated = integ
-                    if self.prev_time > 0:
-                        dur = max(0.0, time.time() - self.seg_start)
-                        energy = self.prev_energy
-                        total = self.prev_time
-                        if integ > FLOOR:
-                            energy += 10 ** ((integ + 0.691) / 10) * dur
-                            total += dur
-                        if total > 0 and energy > 0:
-                            integ = max(FLOOR,
-                                        -0.691 + 10 * math.log10(energy / total))
                     self.emit("LUFS %.1f %.1f %.1f %.1f %.1f"
                               % (short, tp, mom, integ, lra))
         except Exception:
@@ -178,24 +230,22 @@ class Meter:
             sink = default_sink()
             if sink and self.sink and sink != self.sink:
                 self.status("reiniciando", "sink-trocou")
-                with self.lock:
-                    try:
-                        self.start_pipeline(sink)
-                    except Exception as exc:
-                        self.status("erro", "sink", exc)
+                try:
+                    self.switch_sink(sink)
+                except Exception as exc:
+                    self.status("erro", "sink", exc)
 
     def watch_stdin(self):
         try:
             for line in sys.stdin:
                 cmd = line.strip()
                 if cmd == "reset":
-                    self.prev_energy = 0.0
-                    self.prev_time = 0.0
-                    self.seg_integrated = FLOOR
-                    self.seg_start = 0.0
+                    # Zera Integrated/LRA reiniciando so o ffmpeg;
+                    # a captura segue e o laco principal sobe o
+                    # medidor novo no proximo chunk.
                     self.reset_requested = True
-                    if self.pw is not None and self.pw.poll() is None:
-                        self.pw.terminate()  # forca reinicio do pipeline
+                    self.status("reiniciando", "reset")
+                    self._terminate(self._detach_ff())
                 elif cmd.startswith("fps "):
                     # FPS so muda o ritmo de CORR/WAVE: trocar sem
                     # reiniciar preserva o LUFS integrated.
@@ -261,43 +311,45 @@ class Meter:
                 backoff = min(5.0, backoff * 2)
                 continue
             try:
-                with self.lock:
-                    self.start_pipeline(sink)
+                self.start_pipeline(sink)
                 backoff = 0.5
                 while not self.stop:
-                    pw, ff = self.pw, self.ff
-                    if pw is None or ff is None:
+                    pw = self.pw
+                    if pw is None:
                         time.sleep(0.05)
                         continue  # troca de sink em andamento
-                    if ff.poll() is not None:
-                        if ff is not self.ff:
-                            continue  # pipeline novo ja subiu (sink)
-                        self.status("reiniciando", "ffmpeg-morreu")
-                        break
                     data = pw.stdout.read(self.chunk * 4)
                     if not data:
                         if pw is not self.pw:
-                            continue  # adota o pipeline do sink novo
-                        if self.reset_requested:
-                            self.reset_requested = False
-                            self.status("reiniciando", "reset")
-                        else:
-                            self.status("reiniciando", "captura-morreu")
-                        break
+                            continue  # adota a captura do sink novo
+                        self.status("reiniciando", "captura-morreu")
+                        time.sleep(backoff)
+                        backoff = min(5.0, backoff * 2)
+                        self.restart_capture(pw)
+                        continue
+                    backoff = 0.5
+                    ff = self.ff
+                    if ff is None or ff.poll() is not None:
+                        if not self.reset_requested:
+                            self.status("reiniciando", "ffmpeg-morreu")
+                        self.reset_requested = False
+                        self.restart_ffmpeg(ff)
+                        ff = self.ff
+                        if ff is None:
+                            continue
                     try:
                         ff.stdin.write(data)
                         ff.stdin.flush()
                     except (BrokenPipeError, OSError):
-                        if ff is not self.ff:
-                            continue
-                        self.status("reiniciando", "ffmpeg-morreu")
-                        break
+                        # Reset/troca no meio da escrita: chunk de
+                        # ~16ms perdido, proxima volta resolve.
+                        continue
                     self.emit_frame(data)
             except Exception as exc:
                 self.status("erro", exc)
-            if not self.stop:
-                time.sleep(backoff)
-                backoff = min(5.0, backoff * 2)
+                if not self.stop:
+                    time.sleep(backoff)
+                    backoff = min(5.0, backoff * 2)
 
 
 def main():
