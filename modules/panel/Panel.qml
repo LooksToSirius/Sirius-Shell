@@ -408,31 +408,27 @@ PanelWindow {
     }
     Timer { id: refreshTimer; interval: 900; onTriggered: root.refresh() }
     Timer { id: scanTimer; interval: 8500; onTriggered: btProc.running = true }
-    component MenusProc: Process {
-        property string kind: ""
-        stdout: StdioCollector { onStreamFinished: root.menusDone(kind, text) }
-    }
-    MenusProc { id: audioDevProc; kind: "audio"
+    MenusProc { id: audioDevProc; kind: "audio"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "audio-devices"] }
-    MenusProc { id: netDetailsProc; kind: "net"
+    MenusProc { id: netDetailsProc; kind: "net"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "network-details"] }
-    MenusProc { id: netSavedProc; kind: "saved"
+    MenusProc { id: netSavedProc; kind: "saved"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "network-saved"] }
-    MenusProc { id: btInfoProc; kind: "bt"
+    MenusProc { id: btInfoProc; kind: "bt"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "bluetooth-info"]
             .concat(root.btDevices().map(d => d.mac)) }
-    MenusProc { id: weatherFcProc; kind: "weather"
+    MenusProc { id: weatherFcProc; kind: "weather"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "weather",
                   Config.weatherCity.trim(), root.weatherLang] }
-    MenusProc { id: batDetailsProc; kind: "battery"
+    MenusProc { id: batDetailsProc; kind: "battery"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "battery-details"] }
-    MenusProc { id: privacyProc; kind: "privacy"
+    MenusProc { id: privacyProc; kind: "privacy"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "privacy"] }
-    MenusProc { id: remindersProc; kind: "reminders"
+    MenusProc { id: remindersProc; kind: "reminders"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "reminders", "list"] }
-    MenusProc { id: pinsProc; kind: "pins"
+    MenusProc { id: pinsProc; kind: "pins"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "clipboard-pins", "list"] }
-    MenusProc { id: menusActionProc; kind: "action"; command: ["true"]
+    MenusProc { id: menusActionProc; kind: "action"; onDone: (k, t) => root.menusDone(k, t); command: ["true"]
         function act(args) {
             command = ["python3", Quickshell.shellDir + "/scripts/menus.py"].concat(args)
             running = true

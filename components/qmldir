@@ -22,3 +22,4 @@ SiriusLoading 1.0 SiriusLoading.qml
 SiriusSearchField 1.0 SiriusSearchField.qml
 SiriusScrollBar 1.0 SiriusScrollBar.qml
 SiriusSurface 1.0 SiriusSurface.qml
+MenusProc 1.0 MenusProc.qml
