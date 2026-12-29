@@ -14,6 +14,7 @@ import Quickshell.Services.Mpris
 import QtQuick
 import "../../theme"
 import "../../config"
+import "../../services"
 PanelWindow {
     id: root
     signal tapped()
@@ -63,9 +64,14 @@ PanelWindow {
     property real energy: 0
     property bool awake: true
     property real agc: 1
-    property real lufs: -30
-    property real peak: -30
-    property real shown: -30
+    property real lufs: -70
+    property real lufsM: -70
+    property real lufsI: -70
+    property real lra: 0
+    property string meterStatus: "ok"
+    property bool statsWanted: false
+    property real peak: -70
+    property real shown: -70
     property real corr: 0
     property real tp: -60
     property real peakL: -60
@@ -79,21 +85,25 @@ PanelWindow {
     // no Quickshell -- era por isso que FPS/bandas nao pegavam.
     // Reinicio explicito sempre que fps/bandas/cortes mudam.
     property bool meterOn: false
-    property bool cavaOn: false
+    property bool spectrumHeld: false
     readonly property bool meterWanted: Config.analyzerEnabled && !Config.analyzerDemo
     readonly property bool cavaWanted: meterWanted && style !== "minimalista"
-    function syncProcs() { meterOn = meterWanted; cavaOn = cavaWanted }
-    function restartProcs() { meterOn = false; cavaOn = false; restartTimer.restart() }
+    function syncProcs() {
+        meterOn = meterWanted
+        if (cavaWanted && !spectrumHeld) { Spectrum.acquire(); spectrumHeld = true }
+        else if (!cavaWanted && spectrumHeld) { Spectrum.release(); spectrumHeld = false }
+    }
+    function restartMeter() { meterOn = false; restartTimer.restart() }
     Timer { id: restartTimer; interval: 80; onTriggered: root.syncProcs() }
     onMeterWantedChanged: syncProcs()
     onCavaWantedChanged: syncProcs()
-    onFpsChanged: restartProcs()
+    onFpsChanged: restartMeter()
     onBandsChanged: { spectrum = []; hold = []; barPeak = []; specHist = []
-        bandMax = []; restartProcs() }
-    Connections { target: Config
-        function onAnalyzerLowFreqChanged() { root.restartProcs() }
-        function onAnalyzerHighFreqChanged() { root.restartProcs() } }
+        bandMax = [] }
+    Connections { target: Spectrum
+        function onFrame(parts) { root.feedSpectrum(parts) } }
     Component.onCompleted: syncProcs()
+    Component.onDestruction: if (spectrumHeld) Spectrum.release()
     IpcHandler { target: "sirius-analyzer"
         function status(): string {
             return JSON.stringify({ style: root.style, fps: root.fps,
@@ -101,24 +111,43 @@ PanelWindow {
                 waveFrames: root.waveCount, awake: root.awake,
                 minimalFallback: root.minimalFallback,
                 lufs: Math.round(root.lufs * 10) / 10,
+                lufsM: Math.round(root.lufsM * 10) / 10,
+                lufsI: Math.round(root.lufsI * 10) / 10,
+                lra: Math.round(root.lra * 10) / 10,
+                meterStatus: root.meterStatus,
                 tp: Math.round(root.tp * 10) / 10,
                 bandMax: root.bandMax.map(v => Math.round((v || 0) * 100) / 100) }) }
         function resetStats(): string {
             root.frameCount = 0; root.waveCount = 0; root.bandMax = []
-            return "ok" } }
+            root.statsWanted = true
+            return "ok" }
+        function resetLufs(): string { root.resetLufs(); return "ok" } }
+    function resetLufs() {
+        // Zera o integrated: meter.py reinicia o ffmpeg ebur128.
+        if (meterProc.running) meterProc.write("reset\n")
+        root.lufsI = -70; root.lra = 0; root.peak = root.lufs
+    }
     Behavior on shown { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
     readonly property var player: Mpris.players.values.length > 0
         ? Mpris.players.values[0] : null
     Process {
+        id: meterProc
         command: ["python3", Quickshell.shellDir + "/modules/analyzer/meter.py", String(root.fps)]
         running: root.meterOn
+        stdinEnabled: true
         stdout: SplitParser { onRead: data => {
             const a = data.trim().split(" ")
-            if (a[0] === "LUFS") { const v = parseFloat(a[1])
-                if (!isNaN(v) && v > -70) { root.lufs = v; root.shown = v
-                    if (v > root.peak) root.peak = v
-                    if (v > -45) { root.awake = true; sleepTimer.restart() } }
-                root.tp = parseFloat(a[2]) }
+            if (a[0] === "STATUS") { root.meterStatus = a[1] || "ok" }
+            else if (a[0] === "LUFS") { const v = parseFloat(a[1])
+                // Silencio = piso -70: a leitura CAI, nao congela
+                // nem e descartada (bug apontado na auditoria).
+                if (!isNaN(v)) { root.lufs = Math.max(-70, v)
+                    root.shown = root.lufs
+                    if (root.lufs > root.peak) root.peak = root.lufs
+                    if (root.lufs > -45) { root.awake = true; sleepTimer.restart() } }
+                root.tp = parseFloat(a[2])
+                if (a.length >= 6) { root.lufsM = parseFloat(a[3])
+                    root.lufsI = parseFloat(a[4]); root.lra = parseFloat(a[5]) } }
             else if (a[0] === "CORR") { root.corr = parseFloat(a[1])
                 if (a.length >= 6) { root.peakL = parseFloat(a[2])
                     root.peakR = parseFloat(a[3]); root.rms = parseFloat(a[4]) } }
@@ -133,22 +162,15 @@ PanelWindow {
                 root.waveLine = signed
                 const h = root.waveHist.slice(-119); h.push({l: l, r: r})
                 root.waveHist = h
-                if (root.style === "waveform" || root.style === "linha")
+                if (root.awake && (root.style === "waveform" || root.style === "linha"))
                     canvas.requestPaint()
             } } }
     }
     Timer { id: sleepTimer; interval: 2500; onTriggered: root.awake = false }
-    Timer { interval: 3000; running: true; repeat: true
-        onTriggered: root.peak = root.lufs }
-    Process {
-        // config gerada: FPS/bandas/cortes vem das configuracoes
-        command: ["sh", "-c",
-            "f=/tmp/sirius-cava-$$.conf; printf '[general]\nbars=%s\nframerate=%s\nautosens=0\nsensitivity=500\nlower_cutoff_freq=%s\nhigher_cutoff_freq=%s\n[input]\nmethod=pulse\nsource=auto\n[output]\nmethod=raw\nraw_target=/dev/stdout\ndata_format=ascii\nascii_max_range=100\nchannels=mono\nmono_option=average\n[smoothing]\nnoise_reduction=5\nmonstercat=0\nwaves=0\n' \"$1\" \"$2\" \"$3\" \"$4\" > $f; exec cava -p $f",
-            "sirius-cava", String(root.bands), String(root.fps),
-            String(Config.analyzerLowFreq), String(Config.analyzerHighFreq)]
-        running: root.cavaOn
-        stdout: SplitParser { onRead: data => root.feedSpectrum(
-            data.trim().split(";").filter(x => x.length > 0).map(Number)) } }
+    // Peak hold com decaimento de 0.5 dB/s (antes resetava pro
+    // valor atual a cada 3s, perdendo o pico sem avisar).
+    Timer { interval: 250; running: root.meterOn; repeat: true
+        onTriggered: root.peak = Math.max(root.lufs, root.peak - 0.125) }
     function feedSpectrum(parts) {
         const n = root.bands
         if (!parts || parts.length === 0) return
@@ -174,11 +196,15 @@ PanelWindow {
         const release = Math.max(0.05, 1 - Config.analyzerSmoothing / 100)
         const gain = Config.analyzerGain / 100
         let peakBand = 0
+        const honest = Config.analyzerHonest
         for (let i = 0; i < n; i++) {
-            const edge = 1 + 0.7 * Math.exp(-i / 2.5)
+            // Visual aprovado tem maquiagem (reforco de pontas +
+            // inclinacao); modo honesto mostra o cava como ele e.
+            const edge = honest ? 1 : 1 + 0.7 * Math.exp(-i / 2.5)
                 + 1.1 * Math.exp(-(n - 1 - i) / 3)
-            const v = Math.max(0, srcVal(i) - 1) * Math.exp(-0.48 * i / n)
-                * edge * root.agc * gain
+            const tilt = honest ? 1 : Math.exp(-0.48 * i / n)
+            const v = Math.max(0, srcVal(i) - 1) * tilt
+                * edge * (honest ? 1 : root.agc) * gain
             const old = prev[i] || 0
             if (v >= old) { raw[i] = v; root.hold[i] = 3 }
             else if ((root.hold[i] || 0) > 0) { root.hold[i]--; raw[i] = old * 0.996 }
@@ -194,8 +220,10 @@ PanelWindow {
             sm[i] = i < quarter ? (g(i-2)+2*g(i-1)+3*raw[i]+2*g(i+1)+g(i+2))/9 : raw[i]
         }
         root.spectrum = sm
-        for (let i = 0; i < n; i++)
-            root.bandMax[i] = Math.max(root.bandMax[i] || 0, root.lvlOf(sm[i]))
+        // bandMax so serve ao status IPC: nao calcular todo quadro
+        if (root.statsWanted)
+            for (let i = 0; i < n; i++)
+                root.bandMax[i] = Math.max(root.bandMax[i] || 0, root.lvlOf(sm[i]))
         root.energy = peakBand
         if (root.style === "espectrograma") {
             const h = root.specHist.slice(-89)
@@ -208,7 +236,8 @@ PanelWindow {
                 root.agc += (desired - root.agc) * (desired < root.agc ? 0.15 : 0.02)
             } else root.agc = 1
         }
-        canvas.requestPaint()
+        if (root.visible && root.awake && !root.minimalFallback)
+            canvas.requestPaint()
     }
     Timer { interval: Math.round(1000 / root.fps); repeat: true; running: Config.analyzerDemo
         property real t: 0
@@ -516,7 +545,7 @@ PanelWindow {
                     ? Theme.capsuleColor : "transparent" }
             Item { anchors.fill: parent; visible: mod === "tp"
                 Text { anchors.centerIn: parent; text: root.tp.toFixed(1)
-                    color: root.tp > -1 ? "#ff3b30" : Theme.textColor
+                    color: root.meterStatus !== "ok" || root.tp > -1 ? "#ff3b30" : Theme.textColor
                     font.family: Config.fontFamily; font.pixelSize: 16; font.bold: true }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
@@ -538,6 +567,16 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.lufs.toFixed(0); color: Theme.textColor
                     font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true } }
+            Item { anchors.fill: parent; visible: mod === "lufs-i"
+                Column { anchors.centerIn: parent; spacing: 1
+                    Text { anchors.horizontalCenter: parent.horizontalCenter
+                        text: "I " + root.lufsI.toFixed(1)
+                        color: root.meterStatus === "ok" ? Theme.textColor : "#ff3b30"
+                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter
+                        text: "LRA " + root.lra.toFixed(1)
+                        color: Theme.textVariant
+                        font.family: Config.fontFamily; font.pixelSize: 10 } } }
             Item { anchors.fill: parent; visible: mod === "correlacao"
                 Text { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.topMargin: 5
@@ -581,7 +620,8 @@ PanelWindow {
                     color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 12 } }
             Canvas { anchors.fill: parent; visible: mod === "mini"
                 renderStrategy: Canvas.Threaded
-                Timer { interval: Math.round(1000 / root.fps); repeat: true; running: parent.visible
+                Timer { interval: Math.round(1000 / root.fps); repeat: true
+                    running: parent.visible && root.awake
                     onTriggered: parent.requestPaint() }
                 onPaint: {
                     const ctx = getContext("2d"); ctx.clearRect(0,0,width,height)

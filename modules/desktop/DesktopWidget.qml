@@ -6,6 +6,7 @@ import QtQuick.Effects
 import "../../theme"
 import "../../config"
 import "../../components"
+import "../../services"
 
 // Widget do desktop (referencia Pentad/Zenith): cada tipo tem identidade
 // propria — layout, tipografia e decoracao unicos, sem card generico com
@@ -969,29 +970,39 @@ Item {
                 if (v < 0.9) return "#ff00c8"
                 return "#ff5a00"
             }
-            Process {
-                running: true
-                command: ["cava", "-p",
-                    Quickshell.shellDir + "/modules/analyzer/cava.conf"]
-                stdout: SplitParser {
-                    onRead: data => {
-                        const parts = data.trim().split(";")
-                            .filter(x => x.length > 0).map(Number)
-                        if (parts.length < 32) return
-                        const out = []
-                        const pk = a.peaks.slice()
-                        for (let i = 0; i < 32; i++) {
-                            const idx = Math.round(i * (parts.length - 1) / 31)
-                            const v = Math.min(1, Math.max(0, parts[idx] / 100))
-                            out.push(v)
-                            pk[i] = Math.max(v, (pk[i] || 0) - 0.008)
-                        }
-                        a.bars = out
-                        a.peaks = pk
-                        if (++a.frame % 2 === 0) canvas.requestPaint()
-                    }
-                }
+            // Espectro compartilhado (services/Spectrum): um cava so
+            // pra shell inteira, refcount -- sem processo duplicado
+            // nem running permanente.
+            property bool spectrumHeld: false
+            function syncSpectrum() {
+                const want = a.visible && Config.desktopEnabled
+                if (want && !spectrumHeld) { Spectrum.acquire(); spectrumHeld = true }
+                else if (!want && spectrumHeld) { Spectrum.release(); spectrumHeld = false }
             }
+            onVisibleChanged: syncSpectrum()
+            Component.onCompleted: syncSpectrum()
+            Component.onDestruction: if (spectrumHeld) Spectrum.release()
+            Connections { target: Config
+                function onDesktopEnabledChanged() { a.syncSpectrum() } }
+            Connections { target: Spectrum
+                function onFrame(parts) {
+                    if (!a.spectrumHeld || parts.length < 16) return
+                    const out = []
+                    const pk = a.peaks.slice()
+                    for (let i = 0; i < 32; i++) {
+                        const lo = Math.floor(i * parts.length / 32)
+                        const hi = Math.max(lo + 1, Math.ceil((i + 1) * parts.length / 32))
+                        let mv = 0
+                        for (let j = lo; j < hi && j < parts.length; j++)
+                            mv = Math.max(mv, parts[j] || 0)
+                        const v = Math.min(1, Math.max(0, mv / 100))
+                        out.push(v)
+                        pk[i] = Math.max(v, (pk[i] || 0) - 0.008)
+                    }
+                    a.bars = out
+                    a.peaks = pk
+                    if (++a.frame % 2 === 0) canvas.requestPaint()
+                } }
             Label {
                 anchors.left: parent.left; anchors.top: parent.top
                 anchors.leftMargin: Design.space3

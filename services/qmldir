@@ -1,3 +1,4 @@
 module services
 singleton Wallpaper 1.0 Wallpaper.qml
 singleton Caffeine 1.0 Caffeine.qml
+singleton Spectrum 1.0 Spectrum.qml

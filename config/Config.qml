@@ -184,6 +184,10 @@ Singleton {
     property string analyzerScale: "db42"
     property int analyzerGain: 100
     property bool analyzerAgc: true
+    // Modo honesto: espectro sem maquiagem (sem reforco de pontas,
+    // sem inclinacao, sem AGC, sensitivity neutra do cava). O padrao
+    // continua o visual aprovado; honesto e opt-in explicito.
+    property bool analyzerHonest: false
     property string analyzerBackground: "automatico"
     property int analyzerBgOpacity: 100
     property int analyzerLowFreq: 20
@@ -196,7 +200,7 @@ Singleton {
     }
     function analyzerModuleWidth(m) {
         return m === "faixa" ? 170 : m === "mini" ? 120 : m === "tp" ? 76
-             : m === "correlacao" ? 84 : 66
+             : m === "correlacao" ? 84 : m === "lufs-i" ? 88 : 66
     }
     function analyzerSideWidth(side) {
         let w = 0
@@ -456,7 +460,7 @@ Singleton {
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
-                    "analyzerGain","analyzerAgc","analyzerBackground","analyzerBgOpacity",
+                    "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
                     "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
