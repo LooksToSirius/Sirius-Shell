@@ -914,10 +914,13 @@ PanelWindow {
                                     StatTile { glyph: "\uf1c0"; label: "RAM"
                                         value: root.fmtPct(root.tele && root.tele.mem ? root.tele.mem.pct : null)
                                         pct: root.tele && root.tele.mem ? root.tele.mem.pct : -1 }
+                                    // GPU: ocupacao so se o driver expoe
+                                    // (gpu_busy_percent); sem ela, VRAM
+                                    // rotulada VRAM -- nunca fingir
+                                    // ocupacao a partir de memoria.
                                     StatTile { glyph: "\uf108"; label: "GPU"
-                                        value: root.tele && root.tele.gpu !== null && root.tele.gpu !== undefined
-                                            ? root.tele.gpu + "%" : I18n.tr("indisponível")
-                                        pct: root.tele && root.tele.gpu !== null && root.tele.gpu !== undefined ? root.tele.gpu : -1 }
+                                        value: root.gpuTileValue()
+                                        pct: root.gpuTilePct() }
                                 }
                                 SectionLabel { text: I18n.tr("HISTÓRICO (60S)") }
                                 Card {
@@ -954,6 +957,14 @@ PanelWindow {
                                             ? (root.tele.freq_mhz >= 1000
                                                 ? (root.tele.freq_mhz / 1000).toFixed(2) + " GHz"
                                                 : root.tele.freq_mhz + " MHz") : "—" }
+                                    InfoRow { visible: !!(root.tele
+                                            && root.tele.cpu_temp !== null
+                                            && root.tele.cpu_temp !== undefined)
+                                        label: I18n.tr("Temperatura")
+                                        value: root.tele
+                                            && root.tele.cpu_temp !== null
+                                            && root.tele.cpu_temp !== undefined
+                                            ? root.tele.cpu_temp.toFixed(1) + " °C" : "—" }
                                 }
                                 SectionLabel { text: I18n.tr("MEMÓRIA") }
                                 Card {
@@ -974,6 +985,50 @@ PanelWindow {
                                         value: root.tele && root.tele.mem && root.tele.mem.swap_total > 0
                                             ? root.fmtBytes(root.tele.mem.swap_used) + " / " + root.fmtBytes(root.tele.mem.swap_total)
                                             : I18n.tr("indisponível") }
+                                }
+                                SectionLabel { text: "GPU" }
+                                Card {
+                                    Label { visible: !root.tele || !root.tele.gpu
+                                        text: I18n.tr("indisponível")
+                                        font.pixelSize: 12; color: root.muted }
+                                    ColumnLayout { visible: !!(root.tele && root.tele.gpu)
+                                        Layout.fillWidth: true; spacing: 12
+                                        InfoRow { label: I18n.tr("Ocupação")
+                                            value: root.tele && root.tele.gpu
+                                                && root.tele.gpu.busy !== null
+                                                && root.tele.gpu.busy !== undefined
+                                                ? root.tele.gpu.busy + "%"
+                                                : I18n.tr("indisponível") }
+                                        Divider {}
+                                        MeterRow { label: "VRAM"
+                                            pct: root.tele && root.tele.gpu
+                                                && root.tele.gpu.vram_pct !== null
+                                                && root.tele.gpu.vram_pct !== undefined
+                                                ? root.tele.gpu.vram_pct : -1
+                                            value: root.tele && root.tele.gpu
+                                                && root.tele.gpu.vram_total
+                                                ? root.fmtBytes(root.tele.gpu.vram_used)
+                                                  + " / " + root.fmtBytes(root.tele.gpu.vram_total)
+                                                : I18n.tr("indisponível") }
+                                        Divider {}
+                                        MeterRow { label: "GTT"
+                                            pct: root.tele && root.tele.gpu
+                                                && root.tele.gpu.gtt_pct !== null
+                                                && root.tele.gpu.gtt_pct !== undefined
+                                                ? root.tele.gpu.gtt_pct : -1
+                                            value: root.tele && root.tele.gpu
+                                                && root.tele.gpu.gtt_total
+                                                ? root.fmtBytes(root.tele.gpu.gtt_used)
+                                                  + " / " + root.fmtBytes(root.tele.gpu.gtt_total)
+                                                : I18n.tr("indisponível") }
+                                        Divider {}
+                                        InfoRow { label: I18n.tr("Temperatura")
+                                            value: root.tele && root.tele.gpu
+                                                && root.tele.gpu.temp_c !== null
+                                                && root.tele.gpu.temp_c !== undefined
+                                                ? root.tele.gpu.temp_c.toFixed(1) + " °C"
+                                                : I18n.tr("indisponível") }
+                                    }
                                 }
                                 SectionLabel { text: I18n.tr("REDE") }
                                 Card {
@@ -1451,6 +1506,23 @@ PanelWindow {
     }
     function fmtRate(n) {
         return (n === null || n === undefined) ? "—" : fmtBytes(n) + "/s"
+    }
+    function gpuTileValue() {
+        const g = tele ? tele.gpu : null
+        if (!g) return I18n.tr("indisponível")
+        if (g.busy !== null && g.busy !== undefined) return g.busy + "%"
+        if (g.vram_pct !== null && g.vram_pct !== undefined)
+            return "VRAM " + Math.round(g.vram_pct) + "%"
+        if (g.temp_c !== null && g.temp_c !== undefined)
+            return g.temp_c.toFixed(0) + " °C"
+        return I18n.tr("indisponível")
+    }
+    function gpuTilePct() {
+        const g = tele ? tele.gpu : null
+        if (!g) return -1
+        if (g.busy !== null && g.busy !== undefined) return g.busy
+        if (g.vram_pct !== null && g.vram_pct !== undefined) return g.vram_pct
+        return -1
     }
     function fmtPct(v) {
         return (v === null || v === undefined) ? "—" : Math.round(v) + "%"

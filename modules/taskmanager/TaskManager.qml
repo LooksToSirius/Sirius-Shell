@@ -197,6 +197,29 @@ PanelWindow {
             return (bytes / 1073741824).toFixed(1).replace(".", ",") + " GiB"
         return Math.round(bytes / 1048576) + " MiB"
     }
+    // GPU: ocupacao so se o driver expoe; sem ela, VRAM rotulada
+    // VRAM com usado/total embaixo -- nunca fingir ocupacao.
+    function gpuValue() {
+        const g = snap ? snap.gpu : null
+        if (!g) return I18n.tr("indisponível")
+        if (g.busy !== null && g.busy !== undefined) return g.busy + "%"
+        if (g.vram_pct !== null && g.vram_pct !== undefined)
+            return "VRAM " + Math.round(g.vram_pct) + "%"
+        if (g.temp_c !== null && g.temp_c !== undefined)
+            return g.temp_c.toFixed(0) + " °C"
+        return I18n.tr("indisponível")
+    }
+    function gpuSub() {
+        const g = snap ? snap.gpu : null
+        if (!g) return ""
+        const parts = []
+        if (g.vram_total)
+            parts.push("VRAM " + fmtMem(g.vram_used) + " / "
+                       + fmtMem(g.vram_total))
+        if (g.temp_c !== null && g.temp_c !== undefined)
+            parts.push(g.temp_c.toFixed(0) + " °C")
+        return parts.join(" · ")
+    }
     function askKill(proc, force, restart) {
         pendingKill = { proc: proc, force: force, restart: restart }
     }
@@ -286,9 +309,8 @@ PanelWindow {
                         { label: I18n.tr("Memória"), value: root.snap
                             ? root.fmtMem(root.snap.memUsed) + " / "
                               + root.fmtMem(root.snap.memTotal) : "—" },
-                        { label: "GPU", value: root.snap
-                            && root.snap.gpu !== null && root.snap.gpu !== undefined
-                            ? root.snap.gpu + "%" : I18n.tr("indisponível") } ]
+                        { label: "GPU", value: root.gpuValue(),
+                          sub: root.gpuSub() } ]
                         Rectangle { required property var modelData
                             Layout.fillWidth: true; height: 62
                             radius: Design.radiusMd; color: Design.surface1
@@ -301,6 +323,11 @@ PanelWindow {
                                 Label { text: modelData.value
                                     font.pixelSize: Design.textTitle
                                     font.weight: Font.DemiBold
+                                    Layout.alignment: Qt.AlignHCenter }
+                                Label { text: modelData.sub || ""
+                                    visible: (modelData.sub || "") !== ""
+                                    font.pixelSize: Design.textCaption
+                                    color: Design.muted
                                     Layout.alignment: Qt.AlignHCenter } } } } }
                 // Cabecalho ordenavel
                 RowLayout { Layout.fillWidth: true; spacing: 12

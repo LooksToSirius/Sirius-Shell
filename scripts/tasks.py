@@ -12,6 +12,7 @@ como no Windows. Memoria e RSS de /proc/<pid>/status.
 """
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -48,16 +49,99 @@ def read_mem():
     return total, total - avail
 
 
-def read_gpu():
+def _read_int(path):
     try:
-        for card in sorted(os.listdir("/sys/class/drm")):
-            p = f"/sys/class/drm/{card}/device/gpu_busy_percent"
-            if os.path.exists(p):
-                with open(p) as f:
-                    return int(f.read().strip())
+        with open(path) as f:
+            return int(f.read().strip())
     except (OSError, ValueError):
-        pass
+        return None
+
+
+def _hwmon_temp_celsius(hwmon_dir):
+    """Primeiro temp*_input plausivel de um diretorio hwmon, em C."""
+    try:
+        files = sorted(os.listdir(hwmon_dir))
+    except OSError:
+        return None
+    for fn in files:
+        if fn.startswith("temp") and fn.endswith("_input"):
+            milli = _read_int(os.path.join(hwmon_dir, fn))
+            if milli is not None and -50_000 <= milli <= 150_000:
+                return round(milli / 1000.0, 1)
     return None
+
+
+def read_gpu(drm_root="/sys/class/drm", hwmon_root="/sys/class/hwmon"):
+    """GPU real do sysfs, ou None se a maquina nao expoe nada.
+
+    Ocupacao (gpu_busy_percent) nem toda maquina expoe -- no PS4 do
+    Rafael, amdgpu.dpm=0 e o arquivo nao existe. VRAM/GTT
+    (mem_info_*) e temperatura do hwmon do dispositivo sao reais
+    mesmo sem ocupacao; a UI rotula cada numero pelo que ele e,
+    nunca finge ocupacao a partir de VRAM.
+    """
+    try:
+        cards = sorted(c for c in os.listdir(drm_root)
+                       if re.fullmatch(r"card\d+", c))
+    except OSError:
+        cards = []
+    best = None
+    for card in cards:
+        dev = os.path.join(drm_root, card, "device")
+        busy = _read_int(os.path.join(dev, "gpu_busy_percent"))
+        vram_used = _read_int(os.path.join(dev, "mem_info_vram_used"))
+        vram_total = _read_int(os.path.join(dev, "mem_info_vram_total"))
+        gtt_used = _read_int(os.path.join(dev, "mem_info_gtt_used"))
+        gtt_total = _read_int(os.path.join(dev, "mem_info_gtt_total"))
+        temp = None
+        hw = os.path.join(dev, "hwmon")
+        try:
+            for name in sorted(os.listdir(hw)):
+                temp = _hwmon_temp_celsius(os.path.join(hw, name))
+                if temp is not None:
+                    break
+        except OSError:
+            pass
+        if busy is None and vram_total is None and temp is None:
+            continue
+        cand = {
+            "card": card,
+            "busy": busy,
+            "vram_used": vram_used, "vram_total": vram_total,
+            "vram_pct": (round(100.0 * vram_used / vram_total, 1)
+                         if vram_used is not None and vram_total else None),
+            "gtt_used": gtt_used, "gtt_total": gtt_total,
+            "gtt_pct": (round(100.0 * gtt_used / gtt_total, 1)
+                        if gtt_used is not None and gtt_total else None),
+            "temp_c": temp,
+        }
+        # Prefere a placa com ocupacao/VRAM (a de verdade) sobre um
+        # card auxiliar que so expoe temperatura.
+        score = (busy is not None) + (vram_total is not None)
+        if best is None or score > best[0]:
+            best = (score, cand)
+    if best is not None:
+        gpu = best[1]
+    else:
+        gpu = None
+    if gpu is not None and gpu["temp_c"] is None:
+        # Fallback: hwmon global do driver (amdgpu/radeon) quando o
+        # dispositivo nao pendura o proprio hwmon.
+        try:
+            for name in sorted(os.listdir(hwmon_root)):
+                d = os.path.join(hwmon_root, name)
+                try:
+                    with open(os.path.join(d, "name")) as f:
+                        chip = f.read().strip()
+                except OSError:
+                    continue
+                if chip in ("amdgpu", "radeon"):
+                    gpu["temp_c"] = _hwmon_temp_celsius(d)
+                    if gpu["temp_c"] is not None:
+                        break
+        except OSError:
+            pass
+    return gpu
 
 
 def proc_info(pid):

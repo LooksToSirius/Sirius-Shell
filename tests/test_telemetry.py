@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,7 +28,7 @@ class Telemetry(unittest.TestCase):
 
     def test_snapshot_shape(self):
         data, state = telemetry.snapshot({}, 0)
-        for key in ("cpu", "cores", "freq_mhz", "mem", "gpu", "net",
+        for key in ("cpu", "cores", "freq_mhz", "mem", "gpu", "cpu_temp", "net",
                     "disk", "temps", "load", "processes", "uptime",
                     "kernel"):
             self.assertIn(key, data)
@@ -42,6 +43,62 @@ class Telemetry(unittest.TestCase):
         if data2["cpu"] is not None:
             self.assertGreaterEqual(data2["cpu"], 0)
             self.assertLessEqual(data2["cpu"], 100)
+
+    def _fake_gpu(self, root, busy=None, temp_milli=None):
+        dev = os.path.join(root, "drm", "card0", "device")
+        os.makedirs(dev)
+        # Maquina do Rafael: sem gpu_busy_percent, VRAM/GTT reais.
+        files = {"mem_info_vram_used": 840 * 1024 * 1024,
+                 "mem_info_vram_total": 2 * 1024 ** 3,
+                 "mem_info_gtt_used": 99 * 1024 * 1024,
+                 "mem_info_gtt_total": 5 * 1024 ** 3}
+        if busy is not None:
+            files["gpu_busy_percent"] = busy
+        for name, value in files.items():
+            with open(os.path.join(dev, name), "w") as f:
+                f.write(str(value) + "\n")
+        if temp_milli is not None:
+            hw = os.path.join(dev, "hwmon", "hwmon3")
+            os.makedirs(hw)
+            with open(os.path.join(hw, "temp1_input"), "w") as f:
+                f.write(str(temp_milli) + "\n")
+        # Conector nao e placa: card0-DP-1 nao pode virar GPU.
+        os.makedirs(os.path.join(root, "drm", "card0-DP-1"))
+        return os.path.join(root, "drm"), os.path.join(root, "hwmon")
+
+    def test_gpu_sem_ocupacao_mostra_vram(self):
+        with tempfile.TemporaryDirectory() as root:
+            drm, hwmon = self._fake_gpu(root, temp_milli=61000)
+            gpu = telemetry.read_gpu(drm, hwmon)
+            self.assertIsNone(gpu["busy"])  # nao inventa ocupacao
+            self.assertEqual(gpu["vram_used"], 840 * 1024 * 1024)
+            self.assertEqual(gpu["vram_total"], 2 * 1024 ** 3)
+            self.assertAlmostEqual(gpu["vram_pct"], 41.0, places=1)
+            self.assertAlmostEqual(gpu["gtt_pct"], 1.9, places=1)
+            self.assertEqual(gpu["temp_c"], 61.0)
+
+    def test_gpu_com_ocupacao(self):
+        with tempfile.TemporaryDirectory() as root:
+            drm, hwmon = self._fake_gpu(root, busy=37)
+            gpu = telemetry.read_gpu(drm, hwmon)
+            self.assertEqual(gpu["busy"], 37)
+            self.assertIsNone(gpu["temp_c"])
+
+    def test_gpu_ausente_e_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(telemetry.read_gpu(
+                os.path.join(root, "drm"), os.path.join(root, "hwmon")))
+
+    def test_cpu_temp_so_do_chip_da_cpu(self):
+        with tempfile.TemporaryDirectory() as root:
+            for chip, milli in (("ps4_fan", 55000), ("k10temp", 62500)):
+                d = os.path.join(root, chip)
+                os.makedirs(d)
+                with open(os.path.join(d, "name"), "w") as f:
+                    f.write(chip + "\n")
+                with open(os.path.join(d, "temp1_input"), "w") as f:
+                    f.write(str(milli) + "\n")
+            self.assertEqual(telemetry.read_cpu_temp(root), 62.5)
 
 
 if __name__ == "__main__":

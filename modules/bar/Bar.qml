@@ -192,8 +192,11 @@ PanelWindow {
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
         stdout: StdioCollector { onStreamFinished: root.networkName = text.trim() } }
     Process { id: sysProc
-        command: ["sh", "-c", "awk 'NR==1{print \"RAW\", $5+$6, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%%\\n\", (t-a)/t*100}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); [ -n \"$g\" ] && echo \"GPU $g%\""]
+        // GPU: ocupacao quando o driver expoe gpu_busy_percent;
+        // sem ela (PS4, amdgpu.dpm=0), VRAM rotulada VRAM.
+        command: ["sh", "-c", "awk 'NR==1{print \"RAW\", $5+$6, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%%\\n\", (t-a)/t*100}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); if [ -n \"$g\" ]; then echo \"GPU $g%\"; else for d in /sys/class/drm/card*/device; do if [ -r \"$d/mem_info_vram_total\" ]; then awk -v u=\"$(cat \"$d/mem_info_vram_used\" 2>/dev/null)\" -v t=\"$(cat \"$d/mem_info_vram_total\")\" 'BEGIN{if(t>0) printf \"GPU VRAM %.0f%%\\n\", u/t*100}'; break; fi; done; fi"]
         stdout: StdioCollector { onStreamFinished: {
+            root.gpuInfo = ""  // sem dado neste tick, sem numero velho
             for (const line of text.trim().split("\n")) {
                 const p = line.split(" ")
                 if (p[0] === "RAW") {
@@ -202,7 +205,7 @@ PanelWindow {
                         root.cpuInfo = Math.round(100 * (1 - (idle - root.sysIdle) / (total - root.sysTotal))) + "%"
                     root.sysIdle = idle; root.sysTotal = total
                 } else if (p[0] === "RAM") root.ramInfo = p[1]
-                else if (p[0] === "GPU") root.gpuInfo = p[1]
+                else if (p[0] === "GPU") root.gpuInfo = line.slice(4)
             }
         } } }
     // Bateria: varre UPower.devices (controle PS4 nao e o displayDevice)
@@ -253,7 +256,37 @@ PanelWindow {
         }
     }
     Connections { target: Config; function onWidgetOrderChanged() { root.applyWidgetOrder() } }
-    Component.onCompleted: applyWidgetOrder()
+    // Workspaces: atual pelo focusedWorkspace, ocupados pelas janelas
+    // do Hyprland (toplevel.workspace) e pelos toplevels de cada
+    // workspace. Sem refresh* no boot os modelos do Quickshell 0.3.2
+    // podem nascer vazios e o destaque nunca aparece; depois do
+    // refresh eles acompanham os eventos sozinhos.
+    readonly property int focusedWsId: Hyprland.focusedWorkspace
+        ? Hyprland.focusedWorkspace.id : -1
+    readonly property var occupiedWs: {
+        const occ = {}
+        const tops = (Hyprland.toplevels && Hyprland.toplevels.values) || []
+        for (const t of tops)
+            if (t && t.workspace && t.workspace.id > 0)
+                occ[t.workspace.id] = true
+        const wss = (Hyprland.workspaces && Hyprland.workspaces.values) || []
+        for (const w of wss)
+            if (w && w.id > 0 && w.toplevels && w.toplevels.values.length > 0)
+                occ[w.id] = true
+        return occ
+    }
+    readonly property var urgentWs: {
+        const urg = {}
+        const wss = (Hyprland.workspaces && Hyprland.workspaces.values) || []
+        for (const w of wss)
+            if (w && w.id > 0 && w.urgent) urg[w.id] = true
+        return urg
+    }
+    Component.onCompleted: {
+        applyWidgetOrder()
+        Hyprland.refreshWorkspaces()
+        Hyprland.refreshToplevels()
+    }
     // Largura de ilha com guarda anti-NaN (ver Capsule.qml): sem isso,
     // um implicitWidth invalido some com a direita inteira em silencio.
     function islandWidth(row) {
@@ -347,25 +380,61 @@ PanelWindow {
                         colorization: 1.0
                         colorizationColor: parent.tint
                         Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } } } }
+            // Workspaces: clique esquerdo num numero VAI pra ele,
+            // nunca abre overview (overview e so o atalho Super+Tab).
+            // A acao configuravel da capsula vale pros outros botoes;
+            // o esquerdo no fundo da capsula nao faz nada, pra nao
+            // competir com o MouseArea de cada numero.
             Capsule { objectName: "workspaces"; visible: Config.widgetVisible("workspaces")
-                onClicked: mouse => root.act("workspaces", mouse, this)
+                onClicked: mouse => {
+                    if (mouse.button !== Qt.LeftButton)
+                        root.act("workspaces", mouse, this)
+                }
                 Row { spacing: 4
                 Repeater { model: 10
                     Item { required property int index
                         readonly property int wsId: index + 1
-                        readonly property bool active: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === wsId
+                        readonly property bool active: root.focusedWsId === wsId
+                        readonly property bool occupied: root.occupiedWs[wsId] === true
+                        readonly property bool urgent: root.urgentWs[wsId] === true
                         width: 30; height: 20
+                        // Atual: pilula cheia na cor do tema. Ocupado:
+                        // fundo forte + ponto embaixo. Vazio: discreto.
                         Rectangle { anchors.fill: parent; radius: 10
-                            color: parent.active ? Theme.primary : Design.surface2
-                            scale: parent.active ? 1 : 0.67
+                            color: parent.active ? Theme.primary
+                                : (parent.occupied || parent.urgent)
+                                  ? Design.activeBgStrong : Design.surface2
+                            opacity: parent.active || parent.occupied
+                                || parent.urgent ? 1 : 0.55
+                            scale: parent.active ? 1
+                                : wsMa.containsMouse ? 0.95
+                                : parent.occupied || parent.urgent ? 0.92 : 0.67
                             Behavior on scale { NumberAnimation { duration: Motion.content
                                 easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
-                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-                        Text { anchors.centerIn: parent; text: wsId
-                            color: active ? Theme.onPrimaryColor : Design.muted
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                            font.family: Config.fontFamily; font.pixelSize: 11; font.bold: active }
-                        MouseArea { anchors.fill: parent; onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + wsId + " })") } } } } }
+                            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+                        Text { anchors.centerIn: parent; text: parent.wsId
+                            anchors.verticalCenterOffset: parent.occupied
+                                && !parent.active ? -2 : 0
+                            color: parent.active ? Theme.onPrimaryColor
+                                : parent.occupied || parent.urgent
+                                  ? Design.ink : Design.faint
+                            opacity: parent.active || parent.occupied
+                                || parent.urgent ? 1 : 0.75
+                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                            font.family: Config.fontFamily; font.pixelSize: 11
+                            font.bold: parent.active || parent.occupied }
+                        Rectangle { width: 4; height: 4; radius: 2
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+                            visible: (parent.occupied || parent.urgent)
+                                && !parent.active
+                            color: parent.urgent ? Theme.error : Theme.primary }
+                        MouseArea { id: wsMa; anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton
+                            onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + parent.wsId + " })") } } } } }
             Capsule { objectName: "appname"
                 visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
                 Label { font.pixelSize: 12; font.bold: Config.barStyle === "macos"

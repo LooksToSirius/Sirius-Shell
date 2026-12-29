@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,6 +53,21 @@ class TasksHelper(unittest.TestCase):
         finally:
             if child.poll() is None:
                 child.kill()
+
+    def test_gpu_vram_sem_ocupacao(self):
+        with tempfile.TemporaryDirectory() as root:
+            dev = os.path.join(root, "drm", "card0", "device")
+            os.makedirs(dev)
+            for name, value in (("mem_info_vram_used", 840 * 1024 * 1024),
+                                ("mem_info_vram_total", 2 * 1024 ** 3)):
+                with open(os.path.join(dev, name), "w") as f:
+                    f.write(str(value) + "\n")
+            gpu = tasks.read_gpu(os.path.join(root, "drm"),
+                                 os.path.join(root, "hwmon"))
+            self.assertIsNone(gpu["busy"])
+            self.assertAlmostEqual(gpu["vram_pct"], 41.0, places=1)
+            self.assertIsNone(tasks.read_gpu(
+                os.path.join(root, "nada"), os.path.join(root, "hwmon")))
 
 
 if __name__ == "__main__":
