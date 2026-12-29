@@ -463,7 +463,46 @@ Singleton {
     property var data: ({})
     property bool loaded: false
     property var lastSaved: null
+    // Ultimo conteudo visto NO DISCO. E a base do merge de edicao
+    // externa: comparar com lastSaved (ultima gravacao nossa) fazia
+    // "voltar ao valor antigo" parecer "nada mudou" e a UI divergia
+    // do arquivo em silencio (auditoria 2026-12-29, item 5).
+    property var lastFileData: null
+    // Payloads das nossas gravacoes ainda sem eco do FileView, pra
+    // reconhecer a propria escrita e nao atropelar mudanca local
+    // mais nova (slider) com o valor que acabamos de gravar.
+    property var ownWrites: []
     property string saveError: ""
+    function sameValue(a, b) { return JSON.stringify(a) === JSON.stringify(b) }
+    function cloneValue(v) {
+        return v === undefined ? undefined : JSON.parse(JSON.stringify(v))
+    }
+    // O conteudo do disco e eco de uma gravacao nossa? config-save.py
+    // mescla o payload no arquivo, entao o eco pode ter chaves a mais
+    // (desconhecidas preservadas): basta toda chave do payload bater.
+    // Indice do payload que este conteudo ecoa, ou -1. So os payloads
+    // ate ele sao descartados: uma gravacao mais nova pode ja estar
+    // na fila e o eco dela ainda vai chegar.
+    function ownEchoIndex(c) {
+        for (let i = 0; i < root.ownWrites.length; i++) {
+            let sent = null
+            try { sent = JSON.parse(root.ownWrites[i]) } catch (e) { continue }
+            let echo = true
+            for (const k in sent)
+                if (!root.sameValue(c[k], sent[k])) { echo = false; break }
+            if (echo) return i
+        }
+        return -1
+    }
+    function isOwnValue(key, value) {
+        for (const payload of root.ownWrites) {
+            try {
+                const sent = JSON.parse(payload)
+                if (root.sameValue(sent[key], value)) return true
+            } catch (e) {}
+        }
+        return false
+    }
     readonly property var knownKeys: ["language","welcomeDone","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
                     "customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
@@ -549,17 +588,20 @@ Singleton {
     function flushSave() {
         if (root.resetting) return
         if (saveProc.running) { saveAgain = true; return }
-        root.lastSaved = JSON.parse(JSON.stringify(root.data))
-        saveProc.pendingPayload = JSON.stringify(root.data)
+        root.lastSaved = root.cloneValue(root.data)
+        const payload = JSON.stringify(root.data)
+        root.ownWrites = root.ownWrites.concat([payload]).slice(-16)
+        saveProc.pendingPayload = payload
         saveProc.running = true
     }
     Process {
         id: saveProc
         property string pendingPayload: ""
+        property string sentPayload: ""
         command: ["python3", Quickshell.shellDir + "/scripts/config-save.py"]
         stdinEnabled: true
-        onStarted: { write(pendingPayload); pendingPayload = ""
-            stdinEnabled = false }
+        onStarted: { sentPayload = pendingPayload; write(pendingPayload)
+            pendingPayload = ""; stdinEnabled = false }
         stdout: StdioCollector { onStreamFinished: {
             let r = {}
             try { r = JSON.parse(text) } catch (e) {}
@@ -577,6 +619,12 @@ Singleton {
         onExited: (code, status) => {
             stdinEnabled = true
             if (code !== 0) {
+                // Gravacao falhou: o payload nao vai ecoar; tira da
+                // fila pra uma edicao externa igual nao ser ignorada.
+                const q = root.ownWrites.slice()
+                const i = q.indexOf(sentPayload)
+                if (i >= 0) q.splice(i, 1)
+                root.ownWrites = q
                 root.saveError = I18n.tr("Não consegui salvar a configuração.")
                 Quickshell.execDetached(["notify-send", "Sirius Shell", root.saveError])
             }
@@ -592,6 +640,7 @@ Singleton {
         root.resetting = true
         saveTimer.stop(); root.saveAgain = false
         root.data = {}; root.lastSaved = {}
+        root.lastFileData = null; root.ownWrites = []
         if (!saveProc.running) resetProc.running = true
         // se uma gravacao esta em voo, o onExited dela dispara o reset
     }
@@ -607,9 +656,19 @@ Singleton {
         onLoaded: {
             const raw = text()
             if (!raw || raw.trim() === "") {
-                // Arquivo ainda nao existe/vazio (primeira execucao):
-                // loaded=true pra mudanca direta nao se perder.
-                if (!root.loaded) { root.data = {}; root.loaded = true }
+                if (!root.loaded) {
+                    // Arquivo ainda nao existe/vazio (primeira
+                    // execucao): loaded=true pra mudanca direta nao
+                    // se perder.
+                    root.data = {}; root.lastFileData = {}
+                    root.loaded = true
+                } else if (!root.resetting) {
+                    // Esvaziado por fora com a shell viva: nao divergir
+                    // em silencio; regrava o estado atual (o
+                    // config-save.py isola/restaura se precisar).
+                    root.saveError = I18n.tr("A configuração estava corrompida: isolando o arquivo…")
+                    saveTimer.restart()
+                }
                 return
             }
             try {
@@ -617,22 +676,68 @@ Singleton {
                 const keys = root.knownKeys
                 if (!root.loaded) {
                     root.data = c
+                    root.lastFileData = root.cloneValue(c)
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]
                     root.loaded = true
+                } else if (root.ownEchoIndex(c) >= 0) {
+                    // Eco da nossa gravacao: so atualiza a base do
+                    // disco. Mudanca local mais nova (slider) fica;
+                    // o saveTimer dela grava por cima depois.
+                    root.lastFileData = root.cloneValue(c)
+                    root.ownWrites = root.ownWrites.slice(
+                        root.ownEchoIndex(c) + 1)
                 } else {
-                    // watchChanges dispara na propria gravacao: nao
-                    // atropelar mudanca local ainda nao gravada (slider
-                    // voltava pro valor antigo). So aplica edicao externa
-                    // em chave sem mudanca local pendente.
-                    const base = root.lastSaved || root.data
+                    // Estado novo no disco (edicao externa ou backup
+                    // importado). Merge de tres vias por chave, com
+                    // base = ultimo conteudo visto no disco:
+                    // - chave que o disco nao mudou: vale o local
+                    //   (pendente nao e atropelado);
+                    // - chave que o disco mudou: vale o disco, mesmo
+                    //   voltando a um valor antigo e mesmo contra
+                    //   mudanca local pendente -- mas conflito avisa,
+                    //   nunca diverge em silencio;
+                    // - valor igual ao de uma gravacao nossa ainda
+                    //   sem eco: e a nossa escrita, pendente vence.
+                    const base = root.lastFileData || {}
                     const next = {}; for (const k in root.data) next[k] = root.data[k]
-                    for (const k of keys) {
-                        if (c[k] === undefined) continue
-                        const external = JSON.stringify(c[k]) !== JSON.stringify(base[k])
-                        const pending = JSON.stringify(root.data[k]) !== JSON.stringify(base[k])
-                        if (external && !pending) { root[k] = c[k]; next[k] = c[k] }
+                    const conflicts = []
+                    const allKeys = {}
+                    for (const k of keys) allKeys[k] = true
+                    for (const k in c) allKeys[k] = true
+                    for (const k in base) allKeys[k] = true
+                    for (const k in allKeys) {
+                        if (root.sameValue(c[k], base[k])) continue
+                        if (c[k] === undefined) {
+                            // Chave removida por fora: sai do data pra
+                            // proxima gravacao nao ressuscitar. A
+                            // propriedade volta ao padrao no reload.
+                            delete next[k]; continue
+                        }
+                        if (root.sameValue(root.data[k], c[k])) {
+                            next[k] = root.cloneValue(c[k]); continue
+                        }
+                        if (root.isOwnValue(k, c[k])) continue
+                        if (!root.sameValue(root.data[k], base[k]))
+                            conflicts.push(k)
+                        if (keys.indexOf(k) >= 0) root[k] = c[k]
+                        next[k] = root.cloneValue(c[k])
                     }
                     root.data = next
+                    root.lastFileData = root.cloneValue(c)
+                    // Disco avancou alem das nossas gravacoes: payload
+                    // antigo nao pode mascarar edicao externa futura
+                    // que volte a um valor que ja gravamos um dia.
+                    // Excecao: gravacao em voo agora mesmo -- o eco
+                    // dela ainda vem e nao pode reverter esta edicao.
+                    root.ownWrites = saveProc.running
+                        ? [saveProc.sentPayload] : []
+                    if (saveProc.running) root.saveAgain = true
+                    if (conflicts.length > 0) {
+                        root.saveError = I18n.tr("O settings.json mudou por fora e venceu uma mudança ainda não salva: ")
+                            + conflicts.join(", ")
+                        Quickshell.execDetached(["notify-send",
+                            "Sirius Shell", root.saveError])
+                    }
                 }
             } catch(e) {
                 // Corrompido: avisa, segue com o que tem em memoria e
@@ -647,7 +752,13 @@ Singleton {
             }
         }
         onLoadFailed: error => {
-            if (!root.loaded) { root.data = {}; root.loaded = true }
+            if (!root.loaded) {
+                root.data = {}; root.lastFileData = {}; root.loaded = true
+            } else if (!root.resetting) {
+                // settings.json sumiu com a shell viva: regrava o
+                // estado atual em vez de divergir em silencio.
+                saveTimer.restart()
+            }
         }
     }
 }

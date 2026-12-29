@@ -130,9 +130,9 @@ PanelWindow {
         function analyzer() { Config.set("analyzerEnabled", !Config.analyzerEnabled) }
         function lock() { runAction("lock") }
         function keybind(action: string, combo: string) { Config.setKeybind(action, combo) }
-        function menu(name: string) { openOnly(name) }
-        function panel(name: string) { openOnly(name) }
-        function section(name: string) { openOnly(name) }
+        function menu(name: string) { closeOthers("panel"); panel.toggle(name) }
+        function panel(name: string) { closeOthers("panel"); panel.toggle(name) }
+        function section(name: string) { closeOthers("panel"); panel.toggle(name) }
         function barStyle(id: string) { Config.setBarStyle(id) } }
     function runAction(action) {
         switch (action) {

@@ -2018,6 +2018,12 @@ Item {
                         ChoiceRow { title: I18n.tr("DAW padrão"); current: Config.sysDaw
                             model: [{id:"waveform14.desktop",name:I18n.tr("Waveform 14")},{id:"ardour9.desktop",name:I18n.tr("Ardour 9")}]
                             onSelected: id => Config.set("sysDaw", id) }
+                        // Consumidor real do sysDaw: abre a DAW escolhida
+                        // pelo mesmo lancamento do launcher/dock. Sem a
+                        // DAW instalada, o botao desabilita em vez de fingir.
+                        SiriusButton { text: I18n.tr("Abrir DAW padrão")
+                            enabledBtn: !!DesktopEntries.byId(Config.sysDaw)
+                            onTapped: Config.launchApp(DesktopEntries.byId(Config.sysDaw)) }
                         ChoiceRow { title: I18n.tr("Sample rate (PipeWire)"); current: String(Config.sysSampleRate)
                             model: [{id:"44100",name:I18n.tr("44.1 kHz")},{id:"48000",name:I18n.tr("48 kHz")},{id:"96000",name:I18n.tr("96 kHz")}]
                             onSelected: id => Config.sysSet("sysSampleRate", parseInt(id),

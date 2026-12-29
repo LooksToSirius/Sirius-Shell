@@ -54,7 +54,8 @@ PanelWindow {
         { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos") },
         { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões") },
         { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados") },
-        { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"), sub: Config.weatherCity },
+        { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"),
+          sub: Config.weatherCity !== "" ? Config.weatherCity : I18n.tr("Escolha uma cidade") },
         { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual") },
         { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe") },
         { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias") },
@@ -82,7 +83,8 @@ PanelWindow {
                       "inicio": "home", "midia": "media", "audio": "audio",
                       "tela": "display", "sistema": "system", "rede": "network",
                       "clima": "weather", "calendario": "calendar",
-                      "notificacoes": "notifications", "bateria": "battery",
+                      "notificacoes": "notifications", "notifications-tab": "notifications",
+                      "bateria": "battery",
                       "privacidade": "privacy" }
         if (map[name]) return map[name]
         if (tabs.some(t => t.id === name)) return name
@@ -117,7 +119,7 @@ PanelWindow {
     property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
     property string sysData: ""; property string batData: ""; property string clipData: ""
-    property string weatherData: ""; property int brightness: -1; property bool night: false
+    property string weatherData: ""; property int brightness: -2; property bool night: false
     property int calOffset: 0
     function refresh() {
         wifiStateProc.running = true; btStateProc.running = true; briProc.running = true; nightProc.running = true
@@ -126,7 +128,8 @@ PanelWindow {
         if (tab === "system") sysProc.running = true
         if (tab === "battery") batProc.running = true
         if (tab === "clipboard") clipProc.running = true
-        if (tab === "weather" && (weatherData === "" || weatherData === "erro"))
+        if (tab === "weather" && Config.weatherCity.trim() !== ""
+                && (weatherData === "" || weatherData === "erro"))
             weatherProc.running = true
     }
     onTabChanged: {
@@ -150,7 +153,7 @@ PanelWindow {
         command: ["sh", "-c", "a=$(awk 'NR==1{print $2+$4, $2+$3+$4+$5+$6+$7+$8}' /proc/stat); sleep 0.25; b=$(awk 'NR==1{print $2+$4, $2+$3+$4+$5+$6+$7+$8}' /proc/stat); set -- $a; u1=$1; t1=$2; set -- $b; awk -v du=$(($1-u1)) -v dt=$(($2-t1)) 'BEGIN{printf \"CPU %.0f%%\\n\", (dt>0?du/dt*100:0)}'; awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf \"RAM %.0f%% (%.1f/%.1f GiB)\\n\",(t-a)/t*100,(t-a)/1048576,t/1048576}' /proc/meminfo; g=$(cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1); echo \"GPU ${g:-n/d}%\"; uptime -p; uname -sr"]
         stdout: StdioCollector { onStreamFinished: root.sysData = text.trim() } }
     Process { id: batProc
-        command: ["sh", "-c", "upower -d | grep -E 'model:|percentage:|state:|time to' | head -14"]
+        command: ["sh", "-c", "upower -d 2>/dev/null | awk '/^Device:/{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state; dev=$2;model=\"\";pct=\"\";state=\"\"} /model:/{sub(/.*model:[ ]*/,\"\");model=$0} /percentage:/{pct=$2} /state:/{state=$2} END{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state}'"]
         stdout: StdioCollector { onStreamFinished: root.batData = text.trim() } }
     Process { id: clipProc
         command: ["sh", "-c", "pgrep -f 'wl-paste.*cliphist' >/dev/null || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &); cliphist list 2>/dev/null | head -16"]
@@ -163,9 +166,12 @@ PanelWindow {
         stdout: StdioCollector { onStreamFinished: root.night = text.trim() !== "" } }
     readonly property string weatherLang: Config.language === "pt-BR" ? "pt" : Config.language
     Process { id: weatherProc
-        command: ["curl", "-s", "--max-time", "6",
-            "wttr.in/" + encodeURIComponent(Config.weatherCity)
-            + "?format=%C|%t|%h|%w&lang=" + root.weatherLang]
+        // Sem cidade escolhida nao busca nada: wttr.in/ sem cidade
+        // geolocaliza por IP, e a Sirius nao finge que escolheu por voce.
+        command: Config.weatherCity.trim() === "" ? ["true"]
+            : ["curl", "-s", "--max-time", "6",
+                "wttr.in/" + encodeURIComponent(Config.weatherCity.trim())
+                + "?format=%C|%t|%h|%w&lang=" + root.weatherLang]
         // curl falhou (sem rede/timeout): sentinela "erro" em vez de
         // "" eterno -- senao a aba fica em "Carregando..." pra sempre
         // e nunca tenta de novo.
@@ -649,11 +655,15 @@ PanelWindow {
                                     SliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
                                         value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                         onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
-                                    Divider {}
+                                    Divider { visible: root.brightness >= 0 }
                                     SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
+                                        visible: root.brightness >= 0
                                         value: root.brightness >= 0 ? root.brightness / 100 : 0
                                         onMoved: v => { root.brightness = Math.round(v * 100)
                                             Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
+                                    Label { visible: root.brightness === -1
+                                        text: I18n.tr("Brilho indisponível neste monitor")
+                                        font.pixelSize: 11; color: root.muted; Layout.fillWidth: true }
                                 }
                                 ListCard {
                                     RowBtn { glyph: "\uf013"; text: I18n.tr("Configurações completas")
@@ -797,11 +807,12 @@ PanelWindow {
                                 SectionLabel { text: I18n.tr("BRILHO") }
                                 Card {
                                     SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
+                                        visible: root.brightness >= 0
                                         value: root.brightness >= 0 ? root.brightness / 100 : 0
                                         onMoved: v => { root.brightness = Math.round(v * 100)
                                             Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
-                                    Label { visible: root.brightness < 0
-                                        text: I18n.tr("A TV não expõe controle de brilho (DDC indisponível)")
+                                    Label { visible: root.brightness === -1
+                                        text: I18n.tr("Brilho indisponível neste monitor")
                                         font.pixelSize: 11; color: root.muted; Layout.fillWidth: true }
                                 }
                                 SectionLabel { text: I18n.tr("APARÊNCIA") }
@@ -946,7 +957,8 @@ PanelWindow {
                                                 font.pixelSize: 38; font.weight: Font.DemiBold; color: root.ink }
                                             Label { text: root.weatherCond(); font.pixelSize: 13
                                                 color: root.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                                            Label { text: Config.weatherCity; font.pixelSize: 12; color: root.faint } }
+                                            Label { text: Config.weatherCity; visible: Config.weatherCity !== ""
+                                                font.pixelSize: 12; color: root.faint } }
                                     }
                                     RowLayout { spacing: 10; Layout.fillWidth: true
                                         Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
@@ -980,10 +992,10 @@ PanelWindow {
                                                 text: Config.weatherCity
                                                 color: root.ink; font.pixelSize: 14
                                                 onAccepted: {
-                                                    if (text.trim() !== "")
-                                                        Config.set("weatherCity", text.trim())
+                                                    Config.set("weatherCity", text.trim())
                                                     root.weatherData = ""
-                                                    weatherProc.running = true } } }
+                                                    if (text.trim() !== "")
+                                                        weatherProc.running = true } } }
                                         Rectangle { width: 110; height: 44; radius: 12
                                             color: Theme.primary
                                             Label { anchors.centerIn: parent
@@ -994,6 +1006,7 @@ PanelWindow {
                                                 onClicked: weatherCityInput.accepted() } } } }
                                 ListCard {
                                     RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
+                                        visible: Config.weatherCity.trim() !== ""
                                         onTapped: { root.weatherData = ""; weatherProc.running = true } }
                                 }
                             }
@@ -1249,10 +1262,12 @@ PanelWindow {
     }
     function weatherFields() { return weatherData.split("|") }
     function weatherTemp() {
+        if (Config.weatherCity.trim() === "") return "—"
         const f = weatherFields()
         return f.length > 1 && f[1] ? f[1].trim() : (weatherData === "" ? "…" : "—")
     }
     function weatherCond() {
+        if (Config.weatherCity.trim() === "") return I18n.tr("Escolha uma cidade")
         if (weatherData === "") return I18n.tr("Carregando…")
         if (weatherData === "erro") return I18n.tr("Sem dados")
         const f = weatherFields()
@@ -1262,27 +1277,41 @@ PanelWindow {
         const f = weatherFields()
         return f.length > idx && f[idx] ? f[idx].trim() : "—"
     }
-    function batPercent() {
-        const m = batData.match(/percentage:\s*(\d+)%/)
-        return m ? parseInt(m[1]) : -1
+    // Um registro por dispositivo (dev|modelo|pct|estado). O
+    // DisplayDevice do UPower e um composto e marcava 100% enquanto a
+    // barra mostrava o controle: numero e rotulo tem que ser do mesmo
+    // aparelho, entao a manchete prefere dispositivo real ao composto.
+    function batDevices() {
+        if (batData === "") return []
+        let devs = []
+        for (const line of batData.split("\n")) {
+            const f = line.split("|")
+            if (f.length < 3) continue
+            const pct = parseInt(f[2])
+            if (isNaN(pct)) continue
+            const base = f[0].split("/").pop()
+            devs.push({ dev: f[0], base: base,
+                        model: (f[1] || "").trim(),
+                        pct: pct, state: (f[3] || "").trim(),
+                        composite: base === "DisplayDevice" })
+        }
+        return devs
     }
+    function batMain() {
+        const devs = batDevices()
+        for (const d of devs) if (!d.composite) return d
+        return devs.length > 0 ? devs[0] : null
+    }
+    function batPercent() { const d = batMain(); return d ? d.pct : -1 }
     function batModel() {
-        const m = batData.match(/model:\s*(.+)/)
-        return m ? m[1].trim() : I18n.tr("Nenhum dispositivo")
+        const d = batMain()
+        if (!d) return I18n.tr("Nenhum dispositivo")
+        return d.model !== "" ? d.model : d.base
     }
     function batRows() {
-        if (batData === "") return []
-        const labels = { "model": I18n.tr("Modelo"), "percentage": I18n.tr("Carga"), "state": I18n.tr("Estado") }
-        let rows = []
-        for (const line of batData.split("\n")) {
-            const m = line.trim().match(/^([^:]+):\s*(.+)$/)
-            if (!m) continue
-            const key = m[1].trim()
-            const label = labels[key] || key
-            if (rows.some(r => r.label === label)) continue
-            rows.push({ label: label, value: m[2].trim() })
-        }
-        return rows
+        return batDevices().map(d => ({
+            label: d.model !== "" ? d.model : d.base,
+            value: d.pct + "%" + (d.state !== "" ? " · " + d.state : "") }))
     }
     function calDate() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + calOffset, 1) }
     function calTitle() {
