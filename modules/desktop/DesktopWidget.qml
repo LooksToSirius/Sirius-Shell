@@ -151,7 +151,7 @@ Item {
                         text: ck.greeting.toUpperCase()
                         color: Design.accent
                         font.pixelSize: Design.textCaption
-                        font.weight: Font.Bold; font.letterSpacing: Design.letterSpacingEyebrow
+                        font.weight: Font.Bold; font.letterSpacing: 2.2
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
@@ -312,7 +312,7 @@ Item {
                         text: Config.weatherCity ? Config.weatherCity.toUpperCase() : I18n.tr("Cidade").toUpperCase()
                         color: Design.muted
                         font.pixelSize: Design.textCaption
-                        font.weight: Font.Bold; font.letterSpacing: Design.letterSpacingEyebrow
+                        font.weight: Font.Bold; font.letterSpacing: 2
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Item { width: parent.width - 150; height: 1 }
@@ -425,8 +425,7 @@ Item {
         id: mediaComp
         Item {
             id: m
-            readonly property var player: Mpris.players.values.length > 0
-                ? Mpris.players.values[0] : null
+            readonly property var player: PlayerService.player
             readonly property bool playing: player && player.isPlaying
             property real pos: 0
             function fmt(s) {
@@ -548,7 +547,7 @@ Item {
                                ? m.player.identity : I18n.tr("Mídia")).toUpperCase()
                         color: Design.accent
                         font.pixelSize: Design.textCaption
-                        font.weight: Font.Bold; font.letterSpacing: Design.letterSpacingEyebrow
+                        font.weight: Font.Bold; font.letterSpacing: 2
                     }
                     Label {
                         width: parent.width; elide: Text.ElideRight
@@ -766,7 +765,7 @@ Item {
                                     color: Design.muted
                                     font.pixelSize: Design.textCaption
                                     font.weight: Font.Bold
-                                    font.letterSpacing: Design.letterSpacingEyebrow
+                                    font.letterSpacing: 1.6
                                 }
                             }
                         }
@@ -831,7 +830,7 @@ Item {
                                 .toUpperCase()
                         color: Design.accent
                         font.pixelSize: Design.textCaption
-                        font.weight: Font.Bold; font.letterSpacing: Design.letterSpacingEyebrow
+                        font.weight: Font.Bold; font.letterSpacing: 1.4
                         width: parent.width; elide: Text.ElideRight
                     }
                     Label {
@@ -1043,7 +1042,7 @@ Item {
                 text: I18n.tr("Analisador").toUpperCase()
                 color: Design.muted
                 font.pixelSize: Design.textCaption
-                font.weight: Font.Bold; font.letterSpacing: Design.letterSpacingEyebrow
+                font.weight: Font.Bold; font.letterSpacing: 2
             }
             Canvas {
                 id: canvas

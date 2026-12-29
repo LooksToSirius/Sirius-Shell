@@ -212,8 +212,7 @@ PanelWindow {
         root.lufsI = -70; root.lra = 0; root.peak = root.lufs
     }
     Behavior on shown { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-    readonly property var player: Mpris.players.values.length > 0
-        ? Mpris.players.values[0] : null
+    readonly property var player: PlayerService.player
     Process {
         id: meterProc
         command: ["python3", Quickshell.shellDir + "/modules/analyzer/meter.py", String(root.fps)]
@@ -258,7 +257,7 @@ PanelWindow {
                 const h = root.waveHist.slice(-119); h.push({l: l, r: r})
                 root.waveHist = h
                 if (root.awake && (root.style === "waveform" || root.style === "linha")) {
-                    canvas.requestPaint(); root.frameReady() }
+                    if (!root.migrated) canvas.requestPaint(); root.frameReady() }
             } } }
     }
     Timer { id: sleepTimer; interval: 2500; onTriggered: root.awake = false }
@@ -385,7 +384,7 @@ PanelWindow {
         } else if (root.quietFrames > 90) {
             root.awake = false  // ~1,5 s de piso: dorme sem esperar timer
         }
-        if (root.visible && root.awake && !root.minimalFallback
+        if (root.visible && !root.migrated && root.awake && !root.minimalFallback
                 && (maxDelta > 0.0015 || root.style === "espectrograma")) {
             if (root.style === "espectro" && canvas.available
                     && root.dirtyTop > 0) {
@@ -425,7 +424,7 @@ PanelWindow {
             for (let i = 0; i < 48; i++) wl.push(Math.sin(i/4 + t*9) * (0.3+0.7*beat))
             root.waveLine = wl
             root.awake = true
-            canvas.requestPaint(); root.frameReady()
+            if (!root.migrated) canvas.requestPaint()  // frameReady ja saiu no feedSpectrum
         } }
     function lvlOf(v) {
         if (root.lvlLinear)

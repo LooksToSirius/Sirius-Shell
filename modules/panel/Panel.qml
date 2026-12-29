@@ -9,6 +9,7 @@ import "../../theme"
 import "../../config"
 import "../../components"
 import "../settings"
+import "../../services"
 // Rede de menus estilo Noctalia: painel principal com sidebar de icones,
 // conteudo trocando por aba. Transparente com blur, sem bordas coloridas,
 // Geist, cantos arredondados, animacoes Motion. Tudo interativo de verdade.
@@ -178,9 +179,7 @@ PanelWindow {
     function close() { open = false }
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
-    property int playerIdx: 0
-    readonly property var player: Mpris.players.values.length > 0
-        ? Mpris.players.values[Math.min(playerIdx, Mpris.players.values.length - 1)] : null
+    readonly property var player: PlayerService.player
     // Sem tracker, audio.volume/muted (sink, source e streams) nao atualizam
     PwObjectTracker { objects: {
         const o = []
@@ -586,7 +585,7 @@ PanelWindow {
             ColumnLayout {
                 Layout.preferredWidth: 232; Layout.maximumWidth: 232
                 Layout.fillHeight: true; spacing: Design.space4
-                SiriusLogo { markSize: 28; text: "Sirius"; ink: root.ink }
+                SiriusWordmark { markHeight: 24; ink: root.ink }
                 // Busca unificada (menu + configuracoes) no campo unico
                 SiriusSearchField { id: navSearch; fieldH: 36
                     placeholder: I18n.tr("Buscar…")
@@ -716,7 +715,7 @@ PanelWindow {
                     anchors.bottom: parent.bottom; target: navFlick
                     visible: root.navMode === "cfg" || root.searchQuery.trim() !== "" }
                 }
-                SiriusLogo { markSize: 18; text: "Sirius Shell"; fontSize: Design.textCaption; ink: root.faint }
+                SiriusWordmark { suffix: "Shell"; markHeight: 15; fontSize: Design.textCaption; ink: root.faint }
             }
             Rectangle { Layout.fillHeight: true; width: 1; color: Design.hairline }
             // CONTEUDO
@@ -955,15 +954,6 @@ PanelWindow {
                                     SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
                                         value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                         onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
-                                }
-                                SiriusSectionLabel { text: I18n.tr("PLAYERS"); visible: Mpris.players.values.length > 1 }
-                                SiriusListCard { visible: Mpris.players.values.length > 1
-                                    Repeater { model: Mpris.players.values
-                                        SiriusRow { required property var modelData; required property int index
-                                            glyph: "\uf001"; text: modelData.identity || I18n.tr("Player")
-                                            subtitle: modelData.trackTitle || ""
-                                            check: index === root.playerIdx; active: index === root.playerIdx
-                                            onTapped: root.playerIdx = index } }
                                 }
                                 SiriusCard { visible: !!(root.player && root.player.volume !== undefined)
                                     SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume do player"); Layout.fillWidth: true

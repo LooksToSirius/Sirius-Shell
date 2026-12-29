@@ -34,6 +34,23 @@ Singleton {
     property bool lyricsFound: false
     signal trackChanged(string title, string artist)
     signal likeResult(bool ok)
+    // Curtir so de verdade: token do usuario + faixa do Spotify.
+    property bool _tokenPresent: false
+    readonly property bool _isSpotify: {
+        if (!player) return false
+        const id = String(player.identity || "").toLowerCase()
+        const tid = player.metadata
+            ? String(player.metadata["mpris:trackid"] || "") : ""
+        return id.indexOf("spotify") >= 0 || tid.indexOf("spotify") >= 0
+    }
+    readonly property bool likeSupported: _tokenPresent && _isSpotify
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/sirius-shell/spotify-token"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root._tokenPresent = text().trim().length > 0
+        onLoadFailed: root._tokenPresent = false
+    }
 
     function toggle() { if (player) player.togglePlaying() }
     function next() { if (player) player.next() }
@@ -52,12 +69,33 @@ Singleton {
             if (position >= lyrics[i].t) idx = i; else break
         return idx
     }
+    property string _likeReqKey: ""
     function likeSpotify() {
-        // So com token configurado pelo usuario; sem inventar login.
+        if (!likeSupported) return
+        // Chave capturada no disparo: resultado velho e descartado.
+        root._likeReqKey = root.trackKey()
+        likeProc.command = ["python3", Quickshell.shellDir + "/scripts/spotify-like.py",
+            root.player && root.player.metadata
+                ? String(root.player.metadata["mpris:trackid"] || "") : ""]
         likeProc.running = true
     }
 
     property string _lastKey: ""
+    property string _lyricsReqKey: ""
+    property string _lyricsKey: ""  // chave ja buscada (player aberto)
+    function trackKey() { return root.title + "|" + root.artist }
+    function fetchLyrics() {
+        const key = root.trackKey()
+        if (!PlayerState.open || key === "|"
+                || root._lyricsKey === key) return
+        root._lyricsKey = key
+        root._lyricsReqKey = key
+        lyricsProc.command = ["python3", Quickshell.shellDir + "/scripts/lyrics.py",
+            root.artist, root.title, root.album, String(Math.round(root.length))]
+        lyricsProc.running = true
+    }
+    Connections { target: PlayerState
+        function onOpenChanged() { root.fetchLyrics() } }
     Timer { interval: 1000; repeat: true
         running: PlayerState.open || Config.playerTrackOsd
         onTriggered: {
@@ -68,13 +106,14 @@ Singleton {
                     art: root.artUrl}].concat(root.history).slice(0, 30)
                 root.trackChanged(root.title, root.artist)
                 root.lyrics = []; root.lyricsFound = false; root.lyricsPlain = ""
-                lyricsProc.command = ["python3", Quickshell.shellDir + "/scripts/lyrics.py",
-                    root.artist, root.title, root.album, String(Math.round(root.length))]
-                lyricsProc.running = true
+                root._lyricsKey = ""
+                // Letra so com o player aberto; OSD nao busca rede.
+                root.fetchLyrics()
             }
         } }
     Process { id: lyricsProc
         stdout: StdioCollector { onStreamFinished: {
+            if (root._lyricsReqKey !== root.trackKey()) return  // faixa trocou
             try { const d = JSON.parse(text)
                 root.lyrics = d.synced || []
                 root.lyricsPlain = d.plain || ""
@@ -82,10 +121,8 @@ Singleton {
             } catch (e) {}
         } } }
     Process { id: likeProc
-        command: ["python3", Quickshell.shellDir + "/scripts/spotify-like.py",
-            root.player && root.player.metadata
-                ? String(root.player.metadata["mpris:trackid"] || "") : ""]
         stdout: StdioCollector { onStreamFinished: {
+            if (root._likeReqKey !== root.trackKey()) return  // faixa trocou
             try { root.likeResult(!!JSON.parse(text).ok) }
             catch (e) { root.likeResult(false) }
         } } }

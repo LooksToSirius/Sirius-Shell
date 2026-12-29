@@ -6,9 +6,19 @@ Cache em ~/.cache/sirius-shell/lyrics/. Sem rede/sem letra: found=false.
 Limite honesto: lrclib e colaborativo; cobertura varia, sincronia pode
 estar deslocada. Nunca inventa letra.
 """
-import hashlib, json, os, sys, urllib.parse, urllib.request
+import hashlib, json, os, sys, time, urllib.parse, urllib.request
 
 CACHE = os.path.expanduser("~/.cache/sirius-shell/lyrics")
+NEGATIVE_TTL = 7 * 24 * 3600  # sem letra hoje pode ter letra depois
+
+def cache_fresh(path, data, now=None):
+    if data.get("found"):
+        return True
+    stamp = data.get("fetched_at")
+    if not stamp:
+        try: stamp = os.path.getmtime(path)
+        except OSError: return False
+    return (now or time.time()) - stamp < NEGATIVE_TTL
 
 def parse_lrc(lrc):
     out = []
@@ -28,7 +38,9 @@ def fetch(artist, title, album="", duration=0):
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, key + ".json")
     if os.path.exists(path):
-        return json.load(open(path))
+        cached = json.load(open(path))
+        if cache_fresh(path, cached):
+            return cached
     q = {"artist_name": artist, "track_name": title}
     if album: q["album_name"] = album
     if duration: q["duration"] = int(duration)
@@ -43,6 +55,7 @@ def fetch(artist, title, album="", duration=0):
             result = {"found": True, "synced": synced, "plain": plain, "source": "lrclib"}
     except Exception:
         pass
+    result["fetched_at"] = time.time()
     json.dump(result, open(path, "w"))
     return result
 

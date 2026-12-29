@@ -51,9 +51,10 @@ PanelWindow {
     readonly property int currentLyric: lyricTick >= 0
         ? Services.PlayerService.currentLyricIndex() : -1
     property bool liked: false
-    readonly property bool likeSupported: true
+    readonly property bool likeSupported: Services.PlayerService.likeSupported
     Connections { target: Services.PlayerService
-        function onLikeResult(ok) { root.liked = ok } }
+        function onLikeResult(ok) { root.liked = ok }
+        function onTrackChanged(title, artist) { root.liked = false } }
     signal lyricClicked(int index)
     signal likeToggled()
     function toggle() { Services.PlayerState.toggle() }
@@ -391,10 +392,15 @@ PanelWindow {
                 Item { Layout.preferredHeight: root.stageH }
                 // Letra sincronizada clicavel.
                 ListView {
+                    id: lyricsView
                     Layout.fillWidth: true; Layout.fillHeight: true
                     clip: true; spacing: Design.space8
                     model: root.lyrics
                     currentIndex: root.currentLyric
+                    onCurrentIndexChanged: if (currentIndex >= 0)
+                        positionViewAtIndex(currentIndex, ListView.Center)
+                    onModelChanged: if (currentIndex >= 0)
+                        positionViewAtIndex(currentIndex, ListView.Center)
                     delegate: Label {
                         required property var modelData
                         required property int index

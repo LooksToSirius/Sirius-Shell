@@ -276,7 +276,7 @@ PanelWindow {
             && root.batteryDevice === null
         onTriggered: batProc.running = true }
     readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+    readonly property var player: PlayerService.player
     // Item de tray escondido (Spotify com a capsula de midia visivel) nao
     // pode reservar largura: o Row conta o slot invisivel e sobra um vao
     // vazio na ponta da ilha de status.
