@@ -116,7 +116,7 @@ PanelWindow {
     // revelar, sem empurrar a janela a cada hover).
     exclusiveZone: autohideMode !== "off" ? 0
         : !Config.dockOpt("winReserve") ? 0
-        : winBarH
+        : thickness + bgGap + 6
     WlrLayershell.namespace: Config.dockOpt("blur")
         && Config.panelBlur ? "sirius:dock" : "siriusnoblur:dock"
 
