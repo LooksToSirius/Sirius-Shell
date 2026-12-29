@@ -358,7 +358,7 @@ PanelWindow {
         }
         Capsule {
             objectName: "analyzer"; island: Config.barStyle === "ilhas"
-            visible: Config.widgetVisible("analyzer")
+            visible: Config.widgetVisible("analyzer") && Config.analyzerEnabled
             width: Config.analyzerTotalWidth(false)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter

@@ -34,7 +34,8 @@ check_deps() {
         command -v "$cmd" >/dev/null 2>&1 || missing="$missing $cmd"
     done
     if [ -n "$missing" ]; then
-        say "Dependencias obrigatorias faltando:$missing"
+        say "ATENCAO: dependencias obrigatorias faltando:$missing"
+        say "A instalacao continua, mas a shell pode nao subir completa sem elas."
         say "Veja DEPENDENCIES.md; este instalador nao instala pacote do sistema."
     else
         say "Dependencias obrigatorias presentes."
@@ -65,6 +66,10 @@ if [ "$UNINSTALL" = 1 ]; then
         say "Sem backup anterior para restaurar."
     fi
     say "Desinstalado. Remova a linha de autostart do Hyprland se voce a adicionou."
+    say "Residuo que fica de proposito (apague a mao se quiser):"
+    say "  $aside (a instalacao movida, com seu settings.json)"
+    say "  $HOME/.cache/sirius-shell $HOME/.cache/wal"
+    say "  $HOME/.local/state/sirius-shell $HOME/.local/share/sirius-shell"
     exit 0
 fi
 
@@ -119,5 +124,9 @@ if [ "$DRY" = 0 ] && [ -n "$backup" ]; then
     printf '%s\n' "$backup" > "$DEST/.sirius-install-backup"
 fi
 
-say "Instalado. Confira com: python3 \"$DEST/scripts/doctor.py\""
-say "Suba com: qs -n -c sirius-shell"
+if [ "$DRY" = 1 ]; then
+    say "[dry-run] nada foi instalado."
+else
+    say "Instalado. Confira com: python3 \"$DEST/scripts/doctor.py\""
+    say "Suba com: qs -n -c sirius-shell"
+fi

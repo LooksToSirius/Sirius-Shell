@@ -108,7 +108,7 @@ Singleton {
     property var widgetVisibility: ({})
     property var widgetOrder: ["media","tray","privacy","network","audio",
         "clipboard","battery","notifications","moon","clock","caffeine","session"]
-    property bool dockEnabled: true
+    property bool dockEnabled: false
     property string dockPosition: "bottom"
     property int dockIconSize: 38
     property real dockMagnification: 0.55

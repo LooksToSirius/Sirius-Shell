@@ -58,15 +58,23 @@ def check_fonts():
     fc = shutil.which("fc-list")
     if not fc:
         print("  ?       fc-list ausente; fontes nao verificadas")
-        return
+        return []
     try:
         listing = subprocess.run([fc], capture_output=True, text=True,
                                  timeout=10).stdout
     except Exception:
         listing = ""
+    missing = []
     for font in FONTS:
         found = font.lower() in listing.lower()
         print(f"  {'ok     ' if found else 'FALTA  '} fonte {font}")
+        if not found:
+            missing.append(font)
+    if missing:
+        print("          sem Geist/JetBrainsMono/Material Symbols a "
+              "interface degrada (icones viram caixinha); ver "
+              "DEPENDENCIES.md, secao Fontes")
+    return missing
 
 
 def check_settings():
@@ -113,12 +121,19 @@ def main():
     fix = "--fix" in sys.argv[1:]
     print("Sirius Shell — doctor")
     print(f"Shell: {SHELL_DIR}")
+    installed = os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"),
+        "quickshell", "sirius-shell")
+    if os.path.abspath(SHELL_DIR) != os.path.abspath(installed):
+        print("  aviso   doctor rodando fora da instalacao "
+              f"({installed}); o settings.json conferido e o de "
+              f"{SHELL_DIR}")
     print("Dependencias obrigatorias:")
     missing = check_commands(REQUIRED, required=True)
     print("Dependencias opcionais:")
     check_commands(OPTIONAL, required=False)
     print("Fontes:")
-    check_fonts()
+    missing_fonts = check_fonts()
     print("Configuracao e sessao:")
     check_settings()
     check_session_and_instance()
@@ -129,6 +144,9 @@ def main():
     if fix:
         os.makedirs(STATE_DIR, exist_ok=True)
         print(f"--fix: diretorio de estado garantido em {STATE_DIR}")
+    if missing_fonts:
+        print("Aviso: fontes faltando degradam a interface: "
+              + ", ".join(missing_fonts))
     if missing:
         print("Resultado: faltam dependencias obrigatorias: "
               + ", ".join(missing))

@@ -63,8 +63,12 @@ sudo pacman -S hyprland quickshell matugen cava ffmpeg pipewire \
   ttf-jetbrains-mono-nerd noto-fonts-cjk python
 ```
 
-Geist e Material Symbols podem não estar nos repositórios oficiais;
-instale pela fonte que você já usa. O `install.sh` da Sirius **não**
+Geist e Material Symbols podem não estar nos repositórios oficiais.
+Sem Geist a interface cai para a fonte do sistema; sem JetBrainsMono
+Nerd Font/Material Symbols os ícones viram caixinha — é a degradação
+mais visível da primeira execução, então instale as fontes antes de
+julgar a cara da shell. A Geist também pode ser baixada depois, pelo
+catálogo em Configurações → Fonte, mas isso não resolve os ícones. O `install.sh` da Sirius **não**
 instala pacote de sistema nem pede senha: ele só verifica e lista o
 que falta. Rode `python3 scripts/doctor.py` depois de instalar para
 conferir versões, fontes e serviços.

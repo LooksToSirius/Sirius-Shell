@@ -31,7 +31,7 @@ git clone <repositório privado> sirius-shell
 cd sirius-shell
 ./install.sh --dry-run   # mostra o que faria, sem tocar em nada
 ./install.sh             # instala em ~/.config/quickshell/sirius-shell
-python3 scripts/doctor.py
+python3 ~/.config/quickshell/sirius-shell/scripts/doctor.py
 qs -n -c sirius-shell
 ```
 
@@ -90,9 +90,13 @@ cd sirius-shell
 ./install.sh --uninstall
 ```
 
-Isso tira a instalação atual para uma pasta ao lado e restaura o
-backup anterior, se existir. Nada do seu Hyprland é apagado; remova a
-linha de autostart se você a adicionou.
+Isso tira a instalação atual para uma pasta ao lado
+(`sirius-shell.sirius-uninstalled-<data>`, com o seu `settings.json`
+dentro) e restaura o backup anterior, se existir. Nada do seu
+Hyprland é apagado; remova a linha de autostart se você a adicionou.
+Também ficam, de propósito, `~/.cache/sirius-shell`, `~/.cache/wal`,
+`~/.local/state/sirius-shell` e `~/.local/share/sirius-shell` —
+apague à mão se quiser zero resíduo.
 
 ## Como mandar feedback
 
