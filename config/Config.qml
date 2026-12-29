@@ -106,7 +106,7 @@ Singleton {
     property string logoColor: "#7ee7e0"
     property string logoRandomColor: "#cba6f7"
     property var widgetVisibility: ({})
-    property var widgetOrder: ["media","tray","privacy","network","audio",
+    property var widgetOrder: ["media","recording","tray","privacy","network","audio",
         "clipboard","battery","notifications","moon","clock","caffeine","session"]
     property bool dockEnabled: false
     property string dockPosition: "bottom"

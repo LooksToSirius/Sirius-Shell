@@ -306,6 +306,7 @@ PanelWindow {
     Timer { id: wsRestart; interval: 2000; onTriggered: wsProc.running = true }
     Component.onCompleted: {
         applyWidgetOrder()
+        console.warn("[debug-status] island=" + statusIsland.visible + " w=" + statusIsland.width + " rowW=" + statusRow.implicitWidth + " tray=" + trayCap.visible + " net=" + networkCap.visible + " audio=" + audioCap.visible + " batt=" + batteryCap.visible + " notif=" + notifCap.visible)
         Hyprland.refreshWorkspaces()
         Hyprland.refreshToplevels()
     }
