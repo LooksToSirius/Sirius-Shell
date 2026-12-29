@@ -145,20 +145,13 @@ Singleton {
         "lista":"base","capsula":"pier","ilha":"pier",
         "notch":"base","grade":"base","minima":"veu" })
     function migrateDockStyle() {
-        const oldStyle = dockStyle
-        if (oldStyle !== "base") set("dockStyle", "base")
-        const src = dockStyleSettings || {}
-        // Destino existente vence chave a chave; depois o estilo
-        // que estava ativo, depois os demais buckets antigos.
-        // Nada sobrescreve o que a Base ja tinha salvo.
-        const order = ["base", oldStyle]
-        for (const k in src) if (order.indexOf(k) < 0) order.push(k)
-        const base = {}
-        for (const bucket of order) {
-            const opts = src[bucket] || {}
-            for (const k in opts)
-                if (dockDefaults[k] !== undefined && base[k] === undefined)
-                    base[k] = opts[k]
+        const map = dockStyleMigration
+        if (map[dockStyle]) set("dockStyle", map[dockStyle])
+        const all = {}; let changed = false
+        for (const k in dockStyleSettings) {
+            const nk = map[k] || k
+            if (nk !== k) changed = true
+            if (!all[nk]) all[nk] = dockStyleSettings[k]
         }
         if (changed) set("dockStyleSettings", all)
     }
@@ -176,30 +169,44 @@ Singleton {
     })
 
     function dockOpt(key) {
-        const stored = (dockStyleSettings || {})["base"] || {}
+        const stored = (dockStyleSettings || {})[dockStyle] || {}
         if (stored[key] !== undefined) return stored[key]
-        return dockDefaults[key]
+        // compat: Orbita herda os valores legados ja configurados
+        if (dockStyle === "capsula") {
+            if (key === "iconSize") return dockIconSize
+            if (key === "magnification") return dockMagnification
+            if (key === "position") return dockPosition
+        }
+        const d = dockStyleDefaults[dockStyle] || dockStyleDefaults["capsula"]
+        if (d[key] !== undefined) return d[key]
+        // chave de outro estilo (ex.: winStart fora do windows):
+        // padrao daquele estilo, nunca undefined pra UI
+        for (const s in dockStyleDefaults)
+            if (dockStyleDefaults[s][key] !== undefined)
+                return dockStyleDefaults[s][key]
+        return undefined
     }
     function setDockOpt(key, value) {
-        if (dockDefaults[key] === undefined) return
         const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
-        const cur = {}; const prev = all["base"] || {}
-        for (const k in prev)
-            if (dockDefaults[k] !== undefined) cur[k] = prev[k]
-        cur[key] = value; all["base"] = cur
+        const cur = {}; const prev = all[dockStyle] || {}
+        for (const k in prev) cur[k] = prev[k]
+        cur[key] = value; all[dockStyle] = cur
         set("dockStyleSettings", all)
+        if (dockStyle === "capsula") { // mantem legado em sincronia
+            if (key === "iconSize") set("dockIconSize", value)
+            if (key === "magnification") set("dockMagnification", value)
+            if (key === "position") set("dockPosition", value)
+        }
     }
-    // Compat: IPC/scripts antigos pedindo um estilo qualquer
-    // caem na Base, a unica dock que existe.
-    function setDockStyle(id) { set("dockStyle", "base") }
-    function resetDock() {
+    function setDockStyle(id) { set("dockStyle", dockStyleMigration[id] || id) }
+    function resetDockStyle() {
         const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
-        delete all["base"]; set("dockStyleSettings", all)
+        delete all[dockStyle]; set("dockStyleSettings", all)
     }
     property real panelOpacity: 0.72
     property int panelRadius: 24
     property bool panelBlur: true
-    property string fontFamily: "Lexend Giga"
+    property string fontFamily: "Lexend"
     property real fontScale: 1.0
     property bool analyzerEnabled: false
     property string analyzerColorMode: "minimeters"
