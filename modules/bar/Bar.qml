@@ -279,7 +279,7 @@ PanelWindow {
                             Behavior on scale { NumberAnimation { duration: Motion.content
                                 easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-                        Text { anchors.centerIn: parent; text: wsId === 10 ? "0" : wsId
+                        Text { anchors.centerIn: parent; text: wsId
                             color: active ? Theme.onPrimaryColor : Design.muted
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                             font.family: Config.fontFamily; font.pixelSize: 11; font.bold: active }

@@ -32,9 +32,20 @@ import tarfile
 import urllib.request
 
 HOME = os.path.expanduser("~")
-SHELL_DIR = os.path.join(HOME, ".config/quickshell/sirius-shell")
+SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(SHELL_DIR, "config/settings.json")
-KITTY_THEMES = os.path.join(HOME, ".dotfiles/kitty/themes/sirius")
+
+def _config_dir(env, dotfiles_rel, xdg_rel):
+    """Diretorio de config sem caminho fixo da maquina do autor:
+    env explicita > ~/.dotfiles/<rel> se existir > XDG_CONFIG_HOME."""
+    if os.environ.get(env):
+        return os.path.expanduser(os.environ[env])
+    dot = os.path.join(HOME, ".dotfiles", dotfiles_rel)
+    if os.path.isdir(dot):
+        return dot
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+    return os.path.join(xdg, xdg_rel)
+KITTY_THEMES = os.path.join(_config_dir("SIRIUS_KITTY_DIR", "kitty", "kitty"), "themes/sirius")
 CACHE = os.path.join(HOME, ".cache/sirius-shell/term-theme-palettes.json")
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) SiriusShell/1.0"}
 THEME_RAW = ("https://raw.githubusercontent.com/kovidgoyal/"
@@ -177,7 +188,11 @@ SHELLS = [
      "Dados estruturados, pipeline tipado (baixa o binário)"),
 ]
 
-ZSHRC = os.path.join(HOME, ".dotfiles/zsh/.zshrc")
+ZSHRC = (os.path.expanduser(os.environ["SIRIUS_ZSHRC"])
+         if os.environ.get("SIRIUS_ZSHRC")
+         else os.path.join(HOME, ".dotfiles/zsh/.zshrc")
+         if os.path.exists(os.path.join(HOME, ".dotfiles/zsh/.zshrc"))
+         else os.path.join(HOME, ".zshrc"))
 BLOCK_START = "# >>> sirius-terminal (plugins) >>>"
 BLOCK_END = "# <<< sirius-terminal (plugins) <<<"
 FISH_CONF = os.path.join(HOME, ".config/fish/conf.d")
@@ -510,7 +525,7 @@ EMULATORS = [
 WEZTERM_APPIMAGE = ("https://github.com/wez/wezterm/releases/download/"
     "20240203-110809-5046fc22/"
     "WezTerm-20240203-110809-5046fc22-Ubuntu20.04.AppImage")
-HYPR_DIR = os.path.join(HOME, ".dotfiles/hypr")
+HYPR_DIR = _config_dir("SIRIUS_HYPR_DIR", "hypr", "hypr")
 
 
 def emulator_of(eid):

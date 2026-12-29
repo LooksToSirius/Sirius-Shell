@@ -53,7 +53,7 @@ PanelWindow {
         { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos") },
         { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões") },
         { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados") },
-        { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"), sub: "Rio de Janeiro" },
+        { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"), sub: Config.weatherCity },
         { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual") },
         { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe") },
         { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias") },
@@ -111,6 +111,9 @@ PanelWindow {
         for (const n of Pipewire.nodes.values) if (n.isStream && n.audio) o.push(n)
         return o } }
     property string wifiState: "?"; property string wifiList: ""
+    property string wifiPendingSsid: ""
+    property string wifiError: ""
+    property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
     property string sysData: ""; property string batData: ""; property string clipData: ""
     property string weatherData: ""; property int brightness: -1; property bool night: false
@@ -156,9 +159,55 @@ PanelWindow {
             root.brightness = isNaN(v) ? -1 : v } } }
     Process { id: nightProc; command: ["sh", "-c", "pgrep -x hyprsunset"]
         stdout: StdioCollector { onStreamFinished: root.night = text.trim() !== "" } }
+    readonly property string weatherLang: Config.language === "pt-BR" ? "pt" : Config.language
     Process { id: weatherProc
-        command: ["sh", "-c", "curl -s --max-time 6 'wttr.in/Rio+de+Janeiro?format=%C+%t+umidade+%h+vento+%w&lang=pt' || echo 'sem dados'"]
+        command: ["curl", "-s", "--max-time", "6",
+            "wttr.in/" + encodeURIComponent(Config.weatherCity)
+            + "?format=%C|%t|%h|%w&lang=" + root.weatherLang]
         stdout: StdioCollector { onStreamFinished: root.weatherData = text.trim() } }
+    // Wi-Fi: conectar com senha quando a rede e protegida e nova.
+    // A senha vai por stdin do nmcli? nmcli nao le senha de stdin;
+    // vai como argumento de processo filho (visivel so pro usuario
+    // em ps, mesmo nivel do nm-connection-editor) e nunca e salva
+    // pela shell -- quem guarda e o NetworkManager.
+    Process { id: wifiConnectProc
+        property string ssid: ""
+        property string password: ""
+        command: password !== ""
+            ? ["nmcli", "device", "wifi", "connect", ssid, "password", password]
+            : ["nmcli", "device", "wifi", "connect", ssid]
+        stdout: StdioCollector { onStreamFinished: {
+            root.wifiConnecting = false
+            const out = text.trim()
+            if (out.indexOf("successfully") >= 0 || out.indexOf("sucesso") >= 0) {
+                root.wifiPendingSsid = ""; root.wifiError = ""
+            } else {
+                root.wifiError = I18n.tr("Não consegui conectar. Confere a senha e tenta de novo.")
+            }
+            wifiConnectProc.password = ""
+            root.refresh()
+        } } }
+    function wifiTap(net) {
+        if (net.connected || root.wifiConnecting) return
+        root.wifiError = ""
+        if (net.security !== "") {
+            // Tenta primeiro sem senha (rede ja conhecida); se
+            // falhar, o campo de senha aparece pra esta rede.
+            root.wifiPendingSsid = net.ssid
+        }
+        root.wifiConnecting = true
+        wifiConnectProc.ssid = net.ssid
+        wifiConnectProc.password = ""
+        wifiConnectProc.running = true
+    }
+    function wifiConnectWithPassword(password) {
+        if (root.wifiPendingSsid === "" || password === "") return
+        root.wifiConnecting = true
+        root.wifiError = ""
+        wifiConnectProc.ssid = root.wifiPendingSsid
+        wifiConnectProc.password = password
+        wifiConnectProc.running = true
+    }
     Timer { id: refreshTimer; interval: 900; onTriggered: root.refresh() }
     Timer { id: scanTimer; interval: 8500; onTriggered: btProc.running = true }
     Timer { interval: 1000; running: root.open && root.tab === "media"; repeat: true
@@ -799,11 +848,41 @@ PanelWindow {
                                             trailing: modelData.signal + "%"
                                             check: modelData.connected
                                             active: modelData.connected
-                                            onTapped: { Quickshell.execDetached(["nmcli", "device", "wifi", "connect", modelData.ssid]); refreshTimer.restart() } } }
+                                            onTapped: root.wifiTap(modelData) } }
                                     EmptyState { glyph: "\uf1eb"; text: I18n.tr("Nenhuma rede encontrada")
                                         subtitle: root.wifiState === "enabled" ? I18n.tr("Toque em atualizar pra reescanear") : I18n.tr("Ligue o Wi-Fi pra ver redes")
                                         visible: root.wifiNetworks().length === 0 }
                                 }
+                                Card { visible: root.wifiPendingSsid !== ""
+                                    Label { text: I18n.tr("Senha de ") + root.wifiPendingSsid
+                                        font.pixelSize: 13; font.weight: Font.DemiBold; color: root.ink }
+                                    RowLayout { spacing: 10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 44; radius: 12
+                                            color: root.insetBg
+                                            TextInput { id: wifiPasswordInput
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 14; anchors.rightMargin: 14
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                echoMode: TextInput.Password
+                                                color: root.ink; font.pixelSize: 14
+                                                onAccepted: root.wifiConnectWithPassword(text) }
+                                            Label { anchors.left: parent.left; anchors.leftMargin: 14
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                visible: wifiPasswordInput.text === ""
+                                                text: I18n.tr("Senha da rede")
+                                                color: root.faint; font.pixelSize: 13 } }
+                                        Rectangle { width: 110; height: 44; radius: 12
+                                            color: Theme.primary
+                                            Label { anchors.centerIn: parent
+                                                text: root.wifiConnecting ? "…" : I18n.tr("Conectar")
+                                                color: Theme.onPrimaryColor
+                                                font.pixelSize: 13; font.weight: Font.DemiBold }
+                                            MouseArea { anchors.fill: parent
+                                                onClicked: root.wifiConnectWithPassword(wifiPasswordInput.text) } } }
+                                    Label { visible: root.wifiError !== ""
+                                        text: root.wifiError; color: Theme.error
+                                        font.pixelSize: 12; wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true } }
                             }
                             // BLUETOOTH
                             ColumnLayout { visible: root.tab === "bluetooth"; spacing: 14; Layout.fillWidth: true
@@ -848,7 +927,7 @@ PanelWindow {
                                                 font.pixelSize: 38; font.weight: Font.DemiBold; color: root.ink }
                                             Label { text: root.weatherCond(); font.pixelSize: 13
                                                 color: root.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                                            Label { text: "Rio de Janeiro"; font.pixelSize: 12; color: root.faint } }
+                                            Label { text: Config.weatherCity; font.pixelSize: 12; color: root.faint } }
                                     }
                                     RowLayout { spacing: 10; Layout.fillWidth: true
                                         Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
@@ -856,7 +935,7 @@ PanelWindow {
                                                 Label { text: I18n.tr("UMIDADE"); font.pixelSize: 10; font.weight: Font.DemiBold
                                                     color: root.muted; font.letterSpacing: 1
                                                     Layout.alignment: Qt.AlignHCenter }
-                                                Label { text: root.weatherPart(I18n.tr("umidade")); font.pixelSize: 14
+                                                Label { text: root.weatherPart(2); font.pixelSize: 14
                                                     font.weight: Font.DemiBold; color: root.ink
                                                     Layout.alignment: Qt.AlignHCenter } } }
                                         Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
@@ -864,11 +943,36 @@ PanelWindow {
                                                 Label { text: I18n.tr("VENTO"); font.pixelSize: 10; font.weight: Font.DemiBold
                                                     color: root.muted; font.letterSpacing: 1
                                                     Layout.alignment: Qt.AlignHCenter }
-                                                Label { text: root.weatherPart(I18n.tr("vento")); font.pixelSize: 14
+                                                Label { text: root.weatherPart(3); font.pixelSize: 14
                                                     font.weight: Font.DemiBold; color: root.ink
                                                     Layout.alignment: Qt.AlignHCenter } } }
                                     }
                                 }
+                                Card {
+                                    Label { text: I18n.tr("Cidade")
+                                        font.pixelSize: 13; font.weight: Font.DemiBold; color: root.ink }
+                                    RowLayout { spacing: 10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 44; radius: 12
+                                            color: root.insetBg
+                                            TextInput { id: weatherCityInput
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 14; anchors.rightMargin: 14
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                text: Config.weatherCity
+                                                color: root.ink; font.pixelSize: 14
+                                                onAccepted: {
+                                                    if (text.trim() !== "")
+                                                        Config.set("weatherCity", text.trim())
+                                                    root.weatherData = ""
+                                                    weatherProc.running = true } } }
+                                        Rectangle { width: 110; height: 44; radius: 12
+                                            color: Theme.primary
+                                            Label { anchors.centerIn: parent
+                                                text: I18n.tr("Aplicar")
+                                                color: Theme.onPrimaryColor
+                                                font.pixelSize: 13; font.weight: Font.DemiBold }
+                                            MouseArea { anchors.fill: parent
+                                                onClicked: weatherCityInput.accepted() } } } }
                                 ListCard {
                                     RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
                                         onTapped: { root.weatherData = ""; weatherProc.running = true } }
@@ -1122,17 +1226,19 @@ PanelWindow {
         }
         return "—"
     }
+    function weatherFields() { return weatherData.split("|") }
     function weatherTemp() {
-        const m = weatherData.match(/([+-]?\d+°C)/)
-        return m ? m[1] : (weatherData === "" ? "…" : "—")
+        const f = weatherFields()
+        return f.length > 1 && f[1] ? f[1].trim() : (weatherData === "" ? "…" : "—")
     }
     function weatherCond() {
         if (weatherData === "") return I18n.tr("Carregando…")
-        return weatherData.replace(/[+-]?\d+°C.*$/, "").trim() || weatherData
+        const f = weatherFields()
+        return f.length > 1 ? f[0].trim() : weatherData
     }
-    function weatherPart(label) {
-        const m = weatherData.match(new RegExp(label + " (\\S+)"))
-        return m ? m[1] : "—"
+    function weatherPart(idx) {
+        const f = weatherFields()
+        return f.length > idx && f[idx] ? f[idx].trim() : "—"
     }
     function batPercent() {
         const m = batData.match(/percentage:\s*(\d+)%/)

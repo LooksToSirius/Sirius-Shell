@@ -38,9 +38,13 @@ PanelWindow {
             duration: root.open ? Motion.slow : Motion.exit
             easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
-        CloseButton { onTapped: root.open = false }
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: 48; spacing: 18
+            // Abaixo da barra (nada de titulo/X sobre a barra desfocada)
+            anchors.fill: parent; spacing: 18
+            anchors.leftMargin: 48; anchors.rightMargin: 48
+            anchors.bottomMargin: 48
+            anchors.topMargin: Config.barPosition === "bottom" ? 48
+                : Config.barOpt("thickness") + Config.barOpt("margin") + 28
             scale: root.open ? 1
                 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
             transform: Translate {
@@ -96,7 +100,26 @@ PanelWindow {
                         Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: 12
                             color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? Theme.background : Design.ink }
                         MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
-                            onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })"); root.open = false } } } } } }
+                            onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })"); root.open = false } } } } }
+            Rectangle { width: 36; height: 36; radius: 18
+                Layout.alignment: Qt.AlignVCenter
+                color: closeHover.hovered ? Design.surface3 : Design.inset
+                Behavior on color { ColorAnimation { duration: Motion.fast
+                    easing.type: Motion.easeOut } }
+                scale: closeMa.pressed ? Motion.pressScale
+                    : closeHover.hovered ? Motion.hoverScale : 1
+                Behavior on scale { NumberAnimation { duration: Motion.hover
+                    easing.type: Motion.easeSettle } }
+                Accessible.role: Accessible.Button
+                Accessible.name: I18n.tr("Fechar")
+                HoverHandler { id: closeHover }
+                Text { anchors.centerIn: parent; text: "\uf00d"
+                    color: Design.ink
+                    font.family: "JetBrainsMono Nerd Font"
+                    font.pixelSize: 13 }
+                MouseArea { id: closeMa; anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.open = false } } }
             Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Grid {
@@ -104,7 +127,8 @@ PanelWindow {
                     anchors.centerIn: parent
                     columns: root.cols; columnSpacing: 16; rowSpacing: 16
                     readonly property int rows: Math.max(1, Math.ceil(root.winCount / root.cols))
-                    readonly property real cellW: Math.max(160, Math.min(720,
+                    readonly property real cellW: Math.max(160, Math.min(
+                        root.winCount <= 1 ? 1152 : root.winCount <= 2 ? 860 : 720,
                         (parent.width - (root.cols - 1) * 16) / root.cols,
                         ((parent.height - (rows - 1) * 16) / rows) * 16 / 9))
                     readonly property real cellH: cellW * 9 / 16 + 16

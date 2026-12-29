@@ -59,21 +59,16 @@ PanelWindow {
         Qt.callLater(() => list.positionViewAtEnd())
         scrollTimer.restart()
     }
-    function statusTitle() {
+    // Uma linha de status, em linguagem de gente: nada de tres nomes
+    // nem status de debug no cabecalho (critica do Claude).
+    function statusText() {
         if (typing) return I18n.tr("Digitando…")
         if (!ready) return I18n.tr("Precisa configurar")
         if (queued) return I18n.tr("Mensagem na fila")
-        if (backend === "bridge") return I18n.tr("Sou eu, a Muse")
+        if (backend === "bridge") return I18n.tr("Tô por aqui")
         if (backend === "api") return I18n.tr("Outra IA por API")
         if (backend === "command") return I18n.tr("Outra IA no teu PC")
-        return "Moon"
-    }
-    function statusDetail() {
-        if (typing) return I18n.tr("Estou respondendo agora")
-        if (!ready) return I18n.tr("Abre Configurar que eu te guio")
-        if (queued) return I18n.tr("Ponte ativa · sem chave")
-        if (backend === "bridge") return I18n.tr("Ponte ativa · sem chave")
-        return I18n.tr("Resposta na hora")
+        return I18n.tr("Tô por aqui")
     }
     function send(text) {
         const t = (text || "").trim()
@@ -186,24 +181,6 @@ PanelWindow {
             easing.type: root.open ? Motion.easeReveal : Motion.easeExit
             easing.overshoot: root.open ? Motion.overshoot : 0 } }
 
-        // Halo orbital discreto da Looks to the Moon, atras do cabecalho.
-        Item {
-            anchors.top: parent.top; anchors.right: parent.right
-            width: 230; height: 170; clip: true; opacity: 0.55
-            Repeater { model: 3
-                Rectangle { required property int index
-                    width: 120 + index * 52; height: width; radius: width / 2
-                    x: 118 - width / 2; y: -72 - index * 18
-                    color: "transparent"; border.width: 1
-                    border.color: Qt.rgba(Theme.primary.r, Theme.primary.g,
-                                          Theme.primary.b, 0.16 - index * 0.035)
-                } }
-            Rectangle { width: 7; height: 7; radius: 3.5
-                x: 176; y: 34; color: Theme.primary; opacity: 0.8 }
-            Rectangle { width: 4; height: 4; radius: 2
-                x: 202; y: 82; color: Theme.secondary; opacity: 0.7 }
-        }
-
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Design.panelPad
@@ -231,23 +208,12 @@ PanelWindow {
                         border.width: 2; border.color: Theme.panelColor }
                 }
                 ColumnLayout { Layout.fillWidth: true; spacing: 1
-                    RowLayout { spacing: 8
-                        Label { text: "Moon"; font.pixelSize: 21
-                            font.weight: Font.DemiBold }
-                        Rectangle { implicitWidth: roleLabel.implicitWidth + 16
-                            implicitHeight: 21; radius: 10.5
-                            color: Design.activeBg
-                            Label { id: roleLabel; anchors.centerIn: parent
-                                text: I18n.tr("Looks to the Moon")
-                                font.pixelSize: 10; font.weight: Font.Bold
-                                color: Theme.primary } }
-                    }
-                    Label { text: root.statusTitle() + " · " + root.statusDetail()
+                    Label { text: "Moon"; font.pixelSize: 21
+                        font.weight: Font.DemiBold }
+                    Label { text: root.statusText()
                         font.pixelSize: 12; color: Design.muted
                         Layout.fillWidth: true; elide: Text.ElideRight }
                 }
-                MoonIconButton { glyph: "\uf013"; tip: I18n.tr("Configurar a Moon")
-                    onTapped: root.tab = root.tab === "config" ? "chat" : "config" }
                 MoonIconButton { glyph: "\uf00d"; tip: I18n.tr("Fechar")
                     onTapped: root.open = false }
             }
@@ -534,7 +500,7 @@ PanelWindow {
                     }
                     Label { Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 10; color: Design.faint
+                        font.pixelSize: 11; color: Design.muted
                         text: I18n.tr("Enter envia · Shift+Enter quebra a linha · histórico salvo neste PC") }
                 }
 

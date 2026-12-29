@@ -12,7 +12,7 @@ O tema Sirius é só CSS (sem theme.js), fonte moderna sem serifa.
 import json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
-SHELL = os.path.join(HOME, ".config/quickshell/sirius-shell")
+SHELL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(SHELL, "config/settings.json")
 COLORS = os.path.join(HOME, ".local/state/sirius-shell/colors.json")
 SPICE = os.path.join(HOME, ".config/spicetify")

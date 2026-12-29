@@ -242,8 +242,10 @@ Item {
             }
             Process {
                 id: proc
-                command: ["sh", "-c",
-                    "curl -s --max-time 8 'wttr.in/Rio+de+Janeiro?format=j1&lang=pt'"]
+                command: ["curl", "-s", "--max-time", "8",
+                    "wttr.in/" + encodeURIComponent(Config.weatherCity)
+                    + "?format=j1&lang="
+                    + (Config.language === "pt-BR" ? "pt" : Config.language)]
                 stdout: StdioCollector {
                     onStreamFinished: {
                         try {
@@ -251,7 +253,9 @@ Item {
                             const c = j.current_condition[0]
                             w.temp = c.temp_C + "°"
                             w.feels = c.FeelsLikeC + "°"
-                            w.cond = (c.lang_pt && c.lang_pt[0].value)
+                            const langKey = "lang_"
+                                + (Config.language === "pt-BR" ? "pt" : Config.language)
+                            w.cond = (c[langKey] && c[langKey][0].value)
                                 || c.weatherDesc[0].value
                             w.humidity = c.humidity + "%"
                             w.wind = c.windspeedKmph + " km/h"
@@ -277,6 +281,9 @@ Item {
             }
             Timer { interval: 30 * 60 * 1000; running: true; repeat: true
                     triggeredOnStart: true; onTriggered: proc.running = true }
+            Connections { target: Config
+                function onWeatherCityChanged() { proc.running = true }
+                function onLanguageChanged() { proc.running = true } }
             // Halo de luz no canto superior direito
             Rectangle {
                 width: 190; height: 190; radius: 95

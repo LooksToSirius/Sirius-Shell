@@ -12,6 +12,7 @@ Tudo reversivel: nada fora de ~/.local/share/{fonts,icons}/Sirius* e do
 destino padrao dos temas de icone. Sem sudo.
 """
 import concurrent.futures
+import hashlib
 import io
 import json
 import os
@@ -76,17 +77,17 @@ NERD_FONTS = [
 
 ICON_CATALOG = [
     {"id": "tela", "name": "Tela", "desc": "Flat colorido, do vinceliuice",
-     "url": "https://github.com/vinceliuice/Tela-icon-theme/archive/refs/heads/master.tar.gz",
-     "dir": "Tela-icon-theme-master", "check": "Tela"},
+     "url": "https://github.com/vinceliuice/Tela-icon-theme/archive/a1fffc5bfab716bd022dd228ee96fe3965cdb33d.tar.gz",
+     "dir": "Tela-icon-theme-a1fffc5bfab716bd022dd228ee96fe3965cdb33d", "sha256": "ee29a82dcc17fa89aedb2a90fbf124f55b6870232657c06dc6d06fc2c9ffd178", "check": "Tela"},
     {"id": "colloid", "name": "Colloid", "desc": "Suave e moderno, do vinceliuice",
-     "url": "https://github.com/vinceliuice/Colloid-icon-theme/archive/refs/heads/main.tar.gz",
-     "dir": "Colloid-icon-theme-main", "check": "Colloid"},
+     "url": "https://github.com/vinceliuice/Colloid-icon-theme/archive/ceac6608ecd0e40025cbc2ebbd32bf0e0f4ebc6a.tar.gz",
+     "dir": "Colloid-icon-theme-ceac6608ecd0e40025cbc2ebbd32bf0e0f4ebc6a", "sha256": "3f731f9f13b1c1403893561ff92adec7b3ab07c5495f55c78c111b07a10a296e", "check": "Colloid"},
     {"id": "fluent", "name": "Fluent", "desc": "Estilo Windows 11, do vinceliuice",
-     "url": "https://github.com/vinceliuice/Fluent-icon-theme/archive/refs/heads/master.tar.gz",
-     "dir": "Fluent-icon-theme-master", "check": "Fluent"},
+     "url": "https://github.com/vinceliuice/Fluent-icon-theme/archive/c8a244f571ef8fb47812bdc9dbce76546cedce69.tar.gz",
+     "dir": "Fluent-icon-theme-c8a244f571ef8fb47812bdc9dbce76546cedce69", "sha256": "07b6b593ab557e07f0a7cdb232cda99214af13fb74ad6ce1e77d666057647767", "check": "Fluent"},
     {"id": "whitesur", "name": "WhiteSur", "desc": "Estilo macOS, do vinceliuice",
-     "url": "https://github.com/vinceliuice/WhiteSur-icon-theme/archive/refs/heads/master.tar.gz",
-     "dir": "WhiteSur-icon-theme-master", "check": "WhiteSur"},
+     "url": "https://github.com/vinceliuice/WhiteSur-icon-theme/archive/73d8040da51a9ed74e47c7366e7e9ff437601a5c.tar.gz",
+     "dir": "WhiteSur-icon-theme-73d8040da51a9ed74e47c7366e7e9ff437601a5c", "sha256": "96661649071d8a9664b40d42abea75286175234473106156e9a4b25f54e6cb0c", "check": "WhiteSur"},
 ]
 
 HIDE_PREFIX = ("Noto ", "Nimbus", "URW", "C059", "D050", "P052", "Z003",
@@ -305,7 +306,7 @@ def cmd_icons():
     out = []
     for item in ICON_CATALOG:
         entry = dict(item)
-        entry.pop("url"); entry.pop("dir")
+        entry.pop("url"); entry.pop("dir"); entry.pop("sha256", None)
         entry["installed"] = any(n.startswith(item["check"]) for n in inst)
         out.append(entry)
     print(json.dumps({"catalog": out}))
@@ -321,6 +322,14 @@ def cmd_icon_install(iid):
     os.makedirs(tmp, exist_ok=True)
     try:
         blob = fetch(item["url"], 240)
+        # Commit fixado + hash conferido ANTES de extrair/rodar
+        # install.sh: baixar master e executar sem verificar era
+        # confiar cegamente no upstream do dia.
+        digest = hashlib.sha256(blob).hexdigest()
+        if digest != item["sha256"]:
+            print(json.dumps({"ok": False,
+                              "error": "hash nao confere, instalacao abortada"}))
+            return
         with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
             tar.extractall(tmp, filter="data")
         src = os.path.join(tmp, item["dir"])

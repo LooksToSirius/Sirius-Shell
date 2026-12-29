@@ -6,11 +6,27 @@
 import json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
-SHELL_DIR = os.path.join(HOME, ".config/quickshell/sirius-shell")
+SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(SHELL_DIR, "config/settings.json")
 BACKUP = os.path.join(HOME, "rice-backup/sirius-settings-20261229")
-HYPR_DIR = os.path.join(HOME, ".dotfiles/hypr")
-KITTY_DIR = os.path.join(HOME, ".dotfiles/kitty")
+
+def _config_dir(env, dotfiles_rel, xdg_rel):
+    """Diretorio de config sem caminho fixo da maquina do autor:
+    env explicita > ~/.dotfiles/<rel> se existir > XDG_CONFIG_HOME."""
+    if os.environ.get(env):
+        return os.path.expanduser(os.environ[env])
+    dot = os.path.join(HOME, ".dotfiles", dotfiles_rel)
+    if os.path.isdir(dot):
+        return dot
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+    return os.path.join(xdg, xdg_rel)
+def _zshrc():
+    if os.environ.get("SIRIUS_ZSHRC"):
+        return os.path.expanduser(os.environ["SIRIUS_ZSHRC"])
+    dot = os.path.join(HOME, ".dotfiles/zsh/.zshrc")
+    return dot if os.path.exists(dot) else os.path.join(HOME, ".zshrc")
+HYPR_DIR = _config_dir("SIRIUS_HYPR_DIR", "hypr", "hypr")
+KITTY_DIR = _config_dir("SIRIUS_KITTY_DIR", "kitty", "kitty")
 
 def cfg():
     try: return json.load(open(SETTINGS))
@@ -183,7 +199,7 @@ PLUGINS = {
     "fzf": "source <(fzf --zsh",
 }
 def zsh_plugin(name, on):
-    path = os.path.join(HOME, ".dotfiles/zsh/.zshrc"); backup(path)
+    path = _zshrc(); backup(path)
     needle = PLUGINS[name]; out = []
     for line in open(path).read().splitlines():
         stripped = line.replace("# sirius-off: ", "")

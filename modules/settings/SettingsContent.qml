@@ -404,6 +404,7 @@ Item {
             onClicked: trow.tapped() }
     }
     component SliderRow: ColumnLayout {
+        id: sliderRow
         property string title: ""; property real value: 0
         property real min: 0; property real max: 1; property real step: 0.01
         property string unit: ""; property int decimals: 0
@@ -413,19 +414,43 @@ Item {
             Label { text: parent.parent.title; font.pixelSize: 13; Layout.fillWidth: true }
             Label { text: parent.parent.value.toFixed(parent.parent.decimals) + parent.parent.unit
                 font.pixelSize: 12; color: Theme.textVariant } }
-        Rectangle { id: track; Layout.fillWidth: true; height: 22; radius: 11
-            color: Design.veil(0.08)
-            Rectangle { height: parent.height; radius: 11; color: Theme.primary
-                width: parent.width; transformOrigin: Item.Left
-                scale: Math.max(parent.width > 0 ? 22 / parent.width : 0,
-                    Math.min(1, (parent.parent.value - parent.parent.min)
-                    / Math.max(0.0001, parent.parent.max - parent.parent.min)))
-                Behavior on scale { NumberAnimation { duration: sliderMa.pressed ? 0 : Motion.hover
-                    easing.type: Motion.easeSettle } } }
-            MouseArea { id: sliderMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
+        // Trilho fino + preenchimento + puxador (thumb) visivel: sem ele
+        // o slider parecia barra de progresso (critica do Claude).
+        Item { id: track; Layout.fillWidth: true; height: 24
+            readonly property real frac: Math.max(0, Math.min(1,
+                (sliderRow.value - sliderRow.min)
+                / Math.max(0.0001, sliderRow.max - sliderRow.min)))
+            Rectangle { anchors.verticalCenter: parent.verticalCenter
+                x: 9; width: parent.width - 18; height: 6; radius: 3
+                color: Design.veil(sliderMa.containsMouse || sliderMa.pressed ? 0.16 : 0.10)
+                Behavior on color { ColorAnimation { duration: Motion.fast
+                    easing.type: Motion.easeOut } }
+                Rectangle { height: parent.height; radius: 3; color: Theme.primary
+                    width: Math.max(height, parent.width * track.frac)
+                    Behavior on width { NumberAnimation {
+                        duration: sliderMa.pressed ? 0 : Motion.hover
+                        easing.type: Motion.easeSettle } } } }
+            Rectangle { id: thumb; width: 18; height: 18; radius: 9
+                anchors.verticalCenter: parent.verticalCenter
+                x: track.frac * (parent.width - 18)
+                color: Design.ink
+                border.width: 1; border.color: Design.hairline
+                scale: sliderMa.pressed ? 1.25
+                    : sliderMa.containsMouse ? 1.12 : 1
+                Behavior on scale { NumberAnimation { duration: Motion.hover
+                    easing.type: Motion.easeSettle } }
+                Behavior on x { NumberAnimation {
+                    duration: sliderMa.pressed ? 0 : Motion.hover
+                    easing.type: Motion.easeSettle } }
+                Rectangle { anchors.centerIn: parent
+                    width: 6; height: 6; radius: 3; color: Theme.primary } }
+            MouseArea { id: sliderMa; anchors.fill: parent; hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor; preventStealing: true
                 function apply(mx) {
-                    const p = parent.parent
-                    let v = p.min + Math.max(0, Math.min(1, mx / width)) * (p.max - p.min)
+                    const p = sliderRow
+                    const usable = Math.max(1, width - 18)
+                    let v = p.min + Math.max(0, Math.min(1, (mx - 9) / usable))
+                        * (p.max - p.min)
                     v = Math.round(v / p.step) * p.step
                     p.changed(Math.max(p.min, Math.min(p.max, v)))
                 }
@@ -1014,10 +1039,10 @@ Item {
 
                 Section { sid: "teclado"; title: I18n.tr("Teclado")
                     Card {
-                        ChoiceRow { title: I18n.tr("Layout principal")
+                        KeyboardLayoutList { title: I18n.tr("Layout principal")
                             current: root.keyboardLayoutId(); model: root.keyboardLayouts
                             onSelected: id => Config.setKeyboardLayout(id) }
-                        ChoiceRow { visible: Config.sysKeyboardLayout !== "sistema"
+                        KeyboardLayoutList { visible: Config.sysKeyboardLayout !== "sistema"
                             title: I18n.tr("Layout secundário")
                             current: Config.sysKeyboardSecondary
                             model: [{id:"",name:I18n.tr("Nenhum")}].concat(root.keyboardLayouts.slice(1))
@@ -1135,6 +1160,15 @@ Item {
                             onTapped: Config.set("analyzerAgc", !Config.analyzerAgc) }
                         ToggleRow { title: "Peak hold"; on: Config.analyzerPeakHold
                             onTapped: Config.set("analyzerPeakHold", !Config.analyzerPeakHold) }
+                        ToggleRow { title: I18n.tr("Modo honesto")
+                            sub: I18n.tr("Espectro sem maquiagem: sem reforço de pontas, inclinação, AGC ou sensibilidade inflada.")
+                            on: Config.analyzerHonest
+                            onTapped: Config.set("analyzerHonest", !Config.analyzerHonest) }
+                        ToggleRow { title: I18n.tr("Zerar LUFS integrado")
+                            sub: I18n.tr("Reinicia a medição integrada (I/LRA) do zero.")
+                            on: false
+                            onTapped: Quickshell.execDetached(["qs", "-c", "sirius-shell",
+                                "ipc", "call", "sirius-analyzer", "resetLufs"]) }
                         ChoiceRow { title: I18n.tr("Escala"); current: Config.analyzerScale
                             model: [{id:"db30",name:"30 dB"},{id:"db42",name:"42 dB"},
                                     {id:"db60",name:"60 dB"},{id:"linear",name:I18n.tr("Linear")}]
@@ -1156,7 +1190,7 @@ Item {
                         Flow { Layout.fillWidth: true; spacing: 8
                             Repeater { model: [{id:"tp",name:"True Peak"},{id:"lufs",name:"LUFS"},
                                 {id:"correlacao",name:I18n.tr("Correlação φ")},{id:"pico-lr",name:"Pico L/R"},
-                                {id:"rms",name:"RMS"},{id:"faixa",name:I18n.tr("Faixa")},{id:"mini",name:I18n.tr("Espectro mini")}]
+                                {id:"rms",name:"RMS"},{id:"lufs-i",name:I18n.tr("LUFS integrado")},{id:"faixa",name:I18n.tr("Faixa")},{id:"mini",name:I18n.tr("Espectro mini")}]
                                 Rectangle { required property var modelData
                                     readonly property string side: Config.analyzerModulesLeft.includes(modelData.id)
                                         ? "esq" : Config.analyzerModulesRight.includes(modelData.id) ? "dir" : ""

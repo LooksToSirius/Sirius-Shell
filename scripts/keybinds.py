@@ -12,9 +12,20 @@
 import json, os, re, shutil, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
-SHELL_DIR = os.path.join(HOME, ".config/quickshell/sirius-shell")
+SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(SHELL_DIR, "config/settings.json")
-HYPR_DIR = os.path.join(HOME, ".dotfiles/hypr")
+
+def _config_dir(env, dotfiles_rel, xdg_rel):
+    """Diretorio de config sem caminho fixo da maquina do autor:
+    env explicita > ~/.dotfiles/<rel> se existir > XDG_CONFIG_HOME."""
+    if os.environ.get(env):
+        return os.path.expanduser(os.environ[env])
+    dot = os.path.join(HOME, ".dotfiles", dotfiles_rel)
+    if os.path.isdir(dot):
+        return dot
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+    return os.path.join(xdg, xdg_rel)
+HYPR_DIR = _config_dir("SIRIUS_HYPR_DIR", "hypr", "hypr")
 KEYBINDS = os.path.join(HYPR_DIR, "keybinds.lua")
 MANAGED = os.path.join(HYPR_DIR, "sirius-keybinds.lua")
 BACKUP = os.path.join(HOME, "rice-backup/sirius-keybinds-20261229")
