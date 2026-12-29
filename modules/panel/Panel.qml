@@ -586,11 +586,7 @@ PanelWindow {
             ColumnLayout {
                 Layout.preferredWidth: 232; Layout.maximumWidth: 232
                 Layout.fillHeight: true; spacing: Design.space4
-                RowLayout { spacing: Design.space8
-                    Image { source: Config.logoSource(Config.logoDistro)
-                        width: 19; height: 19; sourceSize.width: 38
-                        fillMode: Image.PreserveAspectFit }
-                    Label { text: "Sirius"; font.pixelSize: Design.textHeadingSm; font.weight: Design.weightStrong; color: root.ink } }
+                SiriusWordmark { markHeight: 24; ink: root.ink }
                 // Busca unificada (menu + configuracoes) no campo unico
                 SiriusSearchField { id: navSearch; fieldH: 36
                     placeholder: I18n.tr("Buscar…")
@@ -720,7 +716,7 @@ PanelWindow {
                     anchors.bottom: parent.bottom; target: navFlick
                     visible: root.navMode === "cfg" || root.searchQuery.trim() !== "" }
                 }
-                Label { text: "Sirius Shell"; font.pixelSize: Design.textCaption; color: root.faint }
+                SiriusWordmark { suffix: "Shell"; markHeight: 15; fontSize: Design.textCaption; ink: root.faint }
             }
             Rectangle { Layout.fillHeight: true; width: 1; color: Design.hairline }
             // CONTEUDO

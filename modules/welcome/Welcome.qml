@@ -434,6 +434,7 @@ PanelWindow {
                     // ===== 0 boas-vindas + idioma =====
                     ColumnLayout { visible: root.step === 0
                         Layout.fillWidth: true; spacing: Design.space14
+                        SiriusWordmark { suffix: "Shell"; markHeight: 34; fontSize: Design.textHeadingLg }
                         Label { text: I18n.tr("Bem-vindo à Sirius")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
                             Layout.fillWidth: true }
