@@ -113,6 +113,7 @@ scripts/clean-baks.sh     limpeza manual de backups antigos.
 - `sirius-notifications`: toggle, test <texto>
 - `sirius-osd`: volume, brightness, showValue <tipo> <pct>
 - `sirius-analyzer`: status
+- `sirius-player`: toggle/open/close/stage
 - `sirius-moon`: toggle, open, config
 - `sirius-caffeine`: toggle, on, off, status
 
