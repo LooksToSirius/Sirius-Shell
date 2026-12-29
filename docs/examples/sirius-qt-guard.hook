@@ -1,0 +1,18 @@
+# Hook opcional do pacman (Arch): avisa no fim da transacao quando
+# o Qt ou o Quickshell mudam, pra recompilar antes do reload quebrar.
+# A Sirius NAO instala isto sozinha. Pra usar:
+#   sudo cp docs/examples/sirius-qt-guard.hook /etc/pacman.d/hooks/
+# Hooks rodam como root, sem sessao grafica: por isso o aviso e texto
+# na saida do pacman, nao notificacao. A notificacao de verdade vem
+# do watchdog (scripts/qt_guard.py check --notify) na proxima subida.
+[Trigger]
+Operation = Upgrade
+Operation = Install
+Type = Package
+Target = qt6-base
+Target = quickshell
+
+[Action]
+Description = Sirius: Qt/Quickshell mudou; se o Qt subiu sem recompilar o Quickshell, rode: yay -S --rebuild quickshell
+When = PostTransaction
+Exec = /usr/bin/echo "Sirius Shell: confira o desencontro Qt/Quickshell com: python3 ~/.config/quickshell/sirius-shell/scripts/qt_guard.py check"

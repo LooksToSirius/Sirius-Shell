@@ -27,7 +27,29 @@ Na máquina de desenvolvimento o Quickshell foi compilado contra
 recarregar a shell. Regra para a beta: **o Quickshell precisa ter sido
 compilado contra a mesma versão de Qt instalada**. Se o log mostrar
 esse aviso, recompile/reinstale o Quickshell antes de culpar a Sirius.
-O `scripts/doctor.py` imprime as versões encontradas para conferir.
+
+### Prevenção (não esperar o reload quebrar)
+
+`scripts/qt_guard.py check` detecta o desencontro pelo aviso do
+próprio `qs` (saída de `qs --version` e log da shell) e diz a ação
+(`yay -S --rebuild quickshell`, `paru -S --rebuild quickshell` ou
+`sudo dnf reinstall quickshell`, conforme o gerenciador presente).
+Ele nunca recompila sozinho: rebuild pede senha, e a senha é do
+usuário. Três camadas, da mais automática à opcional:
+
+1. **Watchdog**: `scripts/sirius-shell-watchdog.sh` roda
+   `qt_guard.py check --notify` antes e depois de cada subida da
+   shell; com desencontro, manda notificação crítica uma vez por
+   par de versões (sem spam a cada restart) com o comando de
+   rebuild, no idioma configurado.
+2. **Doctor**: `scripts/doctor.py` inclui a checagem e sai com erro
+   enquanto houver desencontro, nomeando as duas versões e a ação.
+3. **Hook do pacman (opcional, Arch)**: copie
+   `docs/examples/sirius-qt-guard.hook` para `/etc/pacman.d/hooks/`
+   (`sudo cp ...`) e toda transação que mexer em `qt6-base` ou
+   `quickshell` termina lembrando de conferir/recompilar. Hook roda
+   como root, sem sessão gráfica, então o aviso dele é texto na
+   saída do pacman; a notificação vem do watchdog.
 
 ## Fontes (embutidas — não precisa instalar)
 

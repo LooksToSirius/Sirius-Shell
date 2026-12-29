@@ -22,11 +22,22 @@ discover_signature() {
         export HYPRLAND_INSTANCE_SIGNATURE
     fi
 }
+# Guarda Qt/Quickshell: se o Qt do sistema mudou sem recompilar o
+# Quickshell, o reload quebra. Detecta pelo aviso do proprio qs e
+# notifica uma vez por par de versoes (nunca recompila sozinho:
+# rebuild pede senha). Ver DEPENDENCIES.md.
+SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
+qt_guard() {
+    python3 "$SCRIPT_DIR/qt_guard.py" check --notify \
+        >>/tmp/sirius-shell.log 2>&1 || true
+}
 fails=0
 while [ "$fails" -lt 5 ]; do
     discover_signature
+    qt_guard
     start=$(date +%s)
     qs -n -c sirius-shell >>/tmp/sirius-shell.log 2>&1
+    qt_guard
     ran=$(( $(date +%s) - start ))
     [ "$ran" -gt 60 ] && fails=0 || fails=$((fails + 1))
     sleep 2

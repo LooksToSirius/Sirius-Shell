@@ -12,6 +12,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qt_guard
+
 HOME = os.path.expanduser("~")
 SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(SHELL_DIR, "config", "settings.json")
@@ -152,10 +155,20 @@ def main():
     print("Configuracao e sessao:")
     check_settings()
     check_session_and_instance()
-    print("Nota Qt/Quickshell: o Quickshell precisa ter sido compilado "
-          "contra a mesma versao de Qt instalada; se o log avisar de "
-          "crash provavel por desencontro de Qt, reinstale o "
-          "Quickshell (ver DEPENDENCIES.md).")
+    print("Qt/Quickshell:")
+    qt_state = qt_guard.check()
+    if qt_state["mismatch"]:
+        print(f"  ERRO    Quickshell compilado contra Qt "
+              f"{qt_state['builtQt']}, sistema em Qt "
+              f"{qt_state['systemQt']}: reload quebra "
+              f"(\"Singleton is not a type\")")
+        print(f"          acao: {qt_state['action']} "
+              "(ver DEPENDENCIES.md, prevencao Qt/Quickshell)")
+        missing.append("quickshell (rebuild contra o Qt atual)")
+    else:
+        extra = f" — Qt do sistema {qt_state['systemQt']}" \
+            if qt_state["systemQt"] else ""
+        print(f"  ok      sem desencontro Qt/Quickshell detectado{extra}")
     if fix:
         os.makedirs(STATE_DIR, exist_ok=True)
         print(f"--fix: diretorio de estado garantido em {STATE_DIR}")
