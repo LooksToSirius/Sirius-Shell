@@ -37,7 +37,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     OutsideCatcher { active: root.open; onClicked: root.open = false }
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    Shortcut { sequence: "Escape"; enabled: root.open && !settingsContent.capturing; onActivated: root.open = false }
+    Shortcut { sequence: "Escape"; enabled: root.open && !settingsContent.capturing
+        onActivated: { if (navSearch.text !== "") navSearch.text = ""; else root.open = false } }
 
     // ---- tokens visuais (sem bordas coloridas; superficies neutras) ----
     readonly property color ink: Design.ink
@@ -50,21 +51,65 @@ PanelWindow {
     readonly property color activeBgStrong: Design.activeBgStrong
 
     readonly property var tabs: [
-        { id: "home", glyph: "\uf015", title: I18n.tr("Início"), sub: I18n.tr("Acesso rápido") },
-        { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora") },
-        { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps") },
-        { id: "display", glyph: "\uf108", title: I18n.tr("Tela"), sub: I18n.tr("Brilho e modo noturno") },
-        { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos") },
-        { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões") },
-        { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados") },
+        { id: "home", glyph: "\uf015", title: I18n.tr("Início"), sub: I18n.tr("Acesso rápido"), keys: "inicio acesso rapido toggles wifi bluetooth cafeina" },
+        { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora"), keys: "midia musica tocando spotify player reproduzindo" },
+        { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps"), keys: "audio som volume saida entrada microfone apps fone" },
+        { id: "display", glyph: "\uf108", title: I18n.tr("Tela"), sub: I18n.tr("Brilho e modo noturno"), keys: "tela brilho modo noturno monitor" },
+        { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos"), keys: "sistema cpu ram gpu memoria telemetria recursos processos" },
+        { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões"), keys: "rede wifi wi-fi conexoes internet" },
+        { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone" },
         { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"),
-          sub: Config.weatherCity !== "" ? Config.weatherCity : I18n.tr("Escolha uma cidade") },
-        { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual") },
-        { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe") },
-        { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias") },
-        { id: "battery", glyph: "\uf240", title: I18n.tr("Bateria"), sub: I18n.tr("Dispositivos e carga") },
-        { id: "privacy", glyph: "\uf06e", title: I18n.tr("Privacidade"), sub: I18n.tr("Microfone e alertas") },
+          sub: Config.weatherCity !== "" ? Config.weatherCity : I18n.tr("Escolha uma cidade"), keys: "clima tempo previsao cidade temperatura" },
+        { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual"), keys: "calendario mes data agenda" },
+        { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe"), keys: "notificacoes historico nao perturbe dnd" },
+        { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias"), keys: "clipboard area transferencia copias historico" },
+        { id: "battery", glyph: "\uf240", title: I18n.tr("Bateria"), sub: I18n.tr("Dispositivos e carga"), keys: "bateria carga dispositivos controle" },
+        { id: "privacy", glyph: "\uf06e", title: I18n.tr("Privacidade"), sub: I18n.tr("Microfone e alertas"), keys: "privacidade microfone camera alertas" },
     ]
+
+    // Busca unificada: um campo so pros dois grupos. Antes a caixa
+    // alimentava so settingsContent.query e filtrava Configuracoes;
+    // buscar "rede" nao achava a aba Rede do Menu.
+    property string searchQuery: ""
+    function normSearch(x) {
+        return (x || "").toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    }
+    readonly property var searchResults: {
+        const q = normSearch(searchQuery.trim())
+        if (q === "") return []
+        const menuLabel = normSearch("Menu")
+        const cfgLabel = normSearch(I18n.tr("CONFIGURAÇÕES"))
+        const out = []
+        const score = (title, sub, keys, group) => {
+            const t = normSearch(title)
+            if (t === q) return 0
+            if (t.startsWith(q)) return 1
+            if (t.includes(q)) return 2
+            if (normSearch(sub).includes(q)) return 3
+            if ((keys || "").includes(q)) return 4
+            if (group.includes(q)) return 5
+            return -1
+        }
+        for (const t of tabs) {
+            const sc = score(t.title, t.sub, t.keys, menuLabel)
+            if (sc >= 0) out.push({ id: t.id, glyph: t.glyph, title: t.title,
+                group: "Menu", score: sc, order: out.length })
+        }
+        for (const sec of settingsContent.sections) {
+            const sc = score(sec.title, "", sec.keys, cfgLabel)
+            if (sc >= 0) out.push({ id: "cfg:" + sec.id, glyph: sec.glyph,
+                title: sec.title, group: I18n.tr("Configurações"),
+                score: sc, order: out.length })
+        }
+        out.sort((a, b) => a.score - b.score || a.order - b.order)
+        return out
+    }
+    function goSearchResult(r) {
+        if (!r) return
+        root.tab = r.id
+        navSearch.text = ""
+    }
     readonly property bool isCfg: tab.startsWith("cfg:")
     function titleFor(id) {
         if (id.startsWith("cfg:")) {
@@ -568,7 +613,9 @@ PanelWindow {
                     TextInput { id: navSearch; anchors.fill: parent; anchors.leftMargin: 34; anchors.rightMargin: 10
                         verticalAlignment: TextInput.AlignVCenter; color: root.ink
                         font.family: Config.fontFamily; font.pixelSize: 13
-                        onTextChanged: settingsContent.query = text.trim()
+                        onTextChanged: root.searchQuery = text
+                        onAccepted: if (root.searchResults.length > 0)
+                            root.goSearchResult(root.searchResults[0])
                         Label { anchors.verticalCenter: parent.verticalCenter
                             visible: opacity > 0.01; opacity: navSearch.text === "" ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
@@ -577,9 +624,38 @@ PanelWindow {
                 Flickable { id: navFlick; anchors.fill: parent; anchors.rightMargin: 8; clip: true
                     contentHeight: navCol.implicitHeight; boundsBehavior: Flickable.StopAtBounds
                     ColumnLayout { id: navCol; width: parent.width; spacing: 2
-                        Label { text: "MENU"; font.pixelSize: 10; font.weight: Font.DemiBold
+                        Label { text: root.searchQuery.trim() !== "" ? I18n.tr("RESULTADOS") : "MENU"
+                            font.pixelSize: 10; font.weight: Font.DemiBold
                             color: root.faint; font.letterSpacing: 1.2; Layout.topMargin: 6; Layout.bottomMargin: 2 }
-                        Repeater { model: root.tabs
+                        // Resultados da busca unificada: lista unica,
+                        // grupo como rotulo discreto a direita.
+                        Repeater { model: root.searchQuery.trim() !== "" ? root.searchResults : []
+                            Rectangle { required property var modelData
+                                required property int index
+                                Layout.fillWidth: true; height: 40; radius: 13
+                                readonly property bool active: root.tab === modelData.id
+                                color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
+                                     : resHover.hovered ? Design.veil(0.07) : "transparent"
+                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                scale: resMa.pressed ? Motion.rowPressScale : 1
+                                Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                                HoverHandler { id: resHover }
+                                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10; spacing: 10
+                                    Icon { glyph: modelData.glyph; font.pixelSize: 14; color: active ? Theme.primary : root.muted }
+                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+                                    Label { text: modelData.group; font.pixelSize: 10; color: root.faint } }
+                                MouseArea { id: resMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.goSearchResult(modelData) } } }
+                        ColumnLayout { visible: root.searchQuery.trim() !== "" && root.searchResults.length === 0
+                            Layout.fillWidth: true; Layout.topMargin: 18; spacing: 6
+                            Icon { glyph: "\uf002"; font.pixelSize: 18; color: root.faint
+                                Layout.alignment: Qt.AlignHCenter }
+                            Label { text: I18n.tr("Nada encontrado"); font.pixelSize: 13
+                                font.weight: Font.Medium; color: root.muted
+                                Layout.alignment: Qt.AlignHCenter }
+                            Label { text: I18n.tr("Tenta outro termo."); font.pixelSize: 12
+                                color: root.faint; Layout.alignment: Qt.AlignHCenter } }
+                        Repeater { model: root.searchQuery.trim() === "" ? root.tabs : []
                             Rectangle { required property var modelData
                                 required property int index
                                 Layout.fillWidth: true; height: 40; radius: 13
@@ -605,13 +681,14 @@ PanelWindow {
                                     Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
                                 MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
-                        Label { text: I18n.tr("CONFIGURAÇÕES"); font.pixelSize: 10; font.weight: Font.DemiBold
+                        Label { visible: root.searchQuery.trim() === ""
+                            text: I18n.tr("CONFIGURAÇÕES"); font.pixelSize: 10; font.weight: Font.DemiBold
                             color: root.faint; font.letterSpacing: 1.2; Layout.topMargin: 12; Layout.bottomMargin: 2 }
-                        Repeater { model: settingsContent.sections
+                        Repeater { model: root.searchQuery.trim() === "" ? settingsContent.sections : []
                             Rectangle { required property var modelData
                                 required property int index
                                 Layout.fillWidth: true; height: 40; radius: 13
-                                visible: settingsContent.query === "" || settingsContent.sectionVisible(modelData)
+                                visible: true
                                 readonly property bool active: root.tab === "cfg:" + modelData.id
                                 color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
                                      : cfgHover.hovered ? Design.veil(0.07) : "transparent"
