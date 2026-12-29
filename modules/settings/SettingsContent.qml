@@ -854,10 +854,6 @@ Item {
                             visible: Config.dockStyle === "pier"
                             on: Config.dockOpt("lift")
                             onTapped: Config.setDockOpt("lift", !Config.dockOpt("lift")) }
-                        SiriusSwitchRow { title: I18n.tr("Luz de borda do tema")
-                            visible: Config.dockStyle === "prisma"
-                            on: Config.dockOpt("rim")
-                            onTapped: Config.setDockOpt("rim", !Config.dockOpt("rim")) }
                         SiriusSwitchRow { title: I18n.tr("Nome em pílula no hover")
                             visible: Config.dockStyle === "veu"
                             on: Config.dockOpt("pill")

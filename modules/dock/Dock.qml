@@ -57,7 +57,7 @@ PanelWindow {
     // nuvem=sem fundo, so icones e sombra; lista=botoes com rotulo.
     // Docks do catalogo (inspiracao unixporn, nomes proprios):
     // pier=baixa e larga, icone grande que eleva; prisma=vidro
-    // escuro com luz de borda do tema; veu=vidro quase some,
+    // escuro sem borda; veu=vidro quase some,
     // nome em pilula; sintonia=escala/agulha de nivel do audio.
     readonly property bool pierMode: style === "pier"
     readonly property bool prismaMode: style === "prisma"
@@ -383,12 +383,9 @@ PanelWindow {
             : content.implicitHeight + root.bgPadH
         radius: root.tarefasMode ? 0
             : Math.min(Config.dockOpt("radius"), height / 2)
-        border.width: root.catalogMode ? 1 : 0
-        border.color: root.prismaMode && Config.dockOpt("rim")
-            ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b,
-                      root.hovered ? 0.55 : 0.28)
-            : root.veuMode ? Qt.rgba(1, 1, 1, 0.16)
-            : Qt.rgba(1, 1, 1, 0.14)
+        // Sem borda em nenhum estilo (nem colorida do tema, nem
+        // hairline): a separacao vem do fundo/blur, nao do contorno.
+        border.width: 0
         color: root.catalogMode
             ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g,
                       Theme.capsuleColor.b, bgOpacity)
@@ -410,7 +407,7 @@ PanelWindow {
         Behavior on color { ColorAnimation { duration: Motion.content
             easing.type: Motion.easeOut } }
 
-        // Acrilico da Base: brilho superior + hairline no topo
+        // Acrilico da Base: brilho superior suave
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -418,24 +415,6 @@ PanelWindow {
                 GradientStop { position: 0; color: Qt.rgba(1,1,1,0.07) }
                 GradientStop { position: 0.5; color: Qt.rgba(1,1,1,0.02) }
                 GradientStop { position: 1; color: Qt.rgba(0,0,0,0.05) } } }
-        Rectangle {
-            anchors.top: parent.top; anchors.left: parent.left
-            anchors.right: parent.right; height: 1
-            color: Qt.rgba(1, 1, 1, 0.10) }
-
-        // Prisma: luz de borda que segue o ponteiro (segmento
-        // luminoso na borda superior, cor do tema).
-        Rectangle { visible: root.prismaMode && !!Config.dockOpt("rim")
-            width: 120; height: 2; radius: 1
-            y: 0
-            x: Math.max(12, Math.min(parent.width - width - 12,
-                content.x + root.mousePos - width / 2))
-            opacity: root.hovered ? 0.9 : 0.35
-            Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-            gradient: Gradient { orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.5; color: Theme.primary }
-                GradientStop { position: 1; color: "transparent" } } }
         // Vidro (Prisma/Veu): brilho superior suave.
         Rectangle { visible: root.prismaMode || root.veuMode
             anchors.top: parent.top; anchors.topMargin: 1
@@ -946,8 +925,7 @@ PanelWindow {
             radius: root.veuMode && Config.dockOpt("pill") ? 13 : 12
             color: root.veuMode
                 ? Qt.rgba(0.15, 0.15, 0.17, 0.88) : Theme.panelColor
-            border.width: root.veuMode ? 1 : 0
-            border.color: Qt.rgba(1, 1, 1, 0.12)
+            border.width: 0
             opacity: shown ? 1 : 0
             scale: shown ? 1 : Motion.exitScale
             anchors.bottomMargin: root.veuMode
