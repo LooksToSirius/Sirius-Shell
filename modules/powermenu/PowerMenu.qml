@@ -60,7 +60,7 @@ PanelWindow {
             anchors.fill: parent; anchors.margins: 14; anchors.rightMargin: 54; spacing: 6
             Entry { glyph: "\uf023"; entryIndex: 0; title: I18n.tr("Bloquear"); cmd: ["qs", "-c", "sirius-shell", "ipc", "call", "sirius-lock", "lock"] }
             Entry { glyph: "\uf186"; entryIndex: 1; title: I18n.tr("Suspender"); cmd: ["systemctl", "suspend"] }
-            Entry { glyph: "\uf08b"; entryIndex: 2; title: I18n.tr("Sair"); cmd: ["hyprctl", "dispatch", "exit"] }
+            Entry { glyph: "\uf08b"; entryIndex: 2; title: I18n.tr("Sair"); cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] }
             Entry { glyph: "\uf021"; entryIndex: 3; title: I18n.tr("Reiniciar"); cmd: ["systemctl", "reboot"] }
             Entry { glyph: "\uf011"; entryIndex: 4; title: I18n.tr("Desligar"); cmd: ["systemctl", "poweroff"] }
         }
