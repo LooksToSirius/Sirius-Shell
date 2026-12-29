@@ -485,6 +485,67 @@ Singleton {
         { uid: "analyzer-1", type: "analyzer", col: 3, row: 4, w: 2, h: 1, style: "padrao", text: "" }
     ]
     property var desktopWidgets: []
+    // Tela inicial (layout da foto: relogio gigante topo-esquerda,
+    // sistema e fetch abaixo, cmatrix topo-direita, player mini a
+    // direita, espectro embaixo no centro; barra inferior e a que
+    // ja existe, nao mexe). Usuario novo nasce SEM (homeEnabled
+    // false, nenhum widget forcado). Ligar guarda o layout atual
+    // em homePreviousLayout (null = nada guardado, [] = desktop
+    // vazio de verdade) e o layout aplicado em homeLayout;
+    // desligar restaura o anterior guardado, nao um padrao.
+    property bool homeEnabled: false
+    property var homeLayout: []
+    property var homePreviousLayout: null
+    property bool homePreviousDesktopEnabled: true
+    // Posicoes da foto na grade do Desktop.qml (referencia
+    // 1920x1080 = 13x8 celulas), escaladas pra grade real:
+    // coluna esquerda larga, direita estreita, espectro centrado
+    // na ultima fileira. Sem sobreposicao nas grades reais
+    // (1366x768 = 9x5 pra cima; referencia 13x8).
+    function homeLayoutFor(cols, rows) {
+        cols = Math.max(4, Math.round(cols) || 13)
+        rows = Math.max(3, Math.round(rows) || 8)
+        const leftW = Math.min(cols - 2, Math.max(2, Math.round(cols * 5 / 13)))
+        const rightW = Math.max(2, Math.min(cols - leftW, Math.round(cols * 4 / 13)))
+        const rightCol = cols - rightW
+        const blockH = Math.max(1, Math.floor((rows - 2) / 3))
+        const analyzerH = Math.max(1, Math.min(2, rows - blockH * 3))
+        const cmatrixH = Math.min(rows - blockH, blockH + 1)
+        const analyzerW = leftW
+        const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
+            col: col, row: row, w: ww, h: hh, style: "padrao", text: "" })
+        return [
+            w("home-clock", "clock", 0, 0, leftW, blockH),
+            w("home-system", "system", 0, blockH, leftW, blockH),
+            w("home-fetch", "fetch", 0, blockH * 2, leftW, blockH),
+            w("home-cmatrix", "cmatrix", rightCol, 0, rightW, cmatrixH),
+            w("home-media", "media", rightCol, cmatrixH, rightW, blockH),
+            w("home-analyzer", "analyzer",
+              Math.round((cols - analyzerW) / 2), rows - analyzerH,
+              analyzerW, analyzerH)
+        ]
+    }
+    function setHomeEnabled(on, cols, rows) {
+        if (on === homeEnabled) return
+        if (on) {
+            const layout = homeLayoutFor(cols, rows)
+            set("homePreviousLayout", cloneValue(desktopWidgets))
+            set("homePreviousDesktopEnabled", desktopEnabled)
+            set("homeLayout", layout)
+            set("desktopWidgets", cloneValue(layout))
+            set("desktopEnabled", true)
+            set("homeEnabled", true)
+        } else {
+            // Sem anterior guardado (settings editado a mao), mantem
+            // o layout atual em vez de apagar os widgets do usuario.
+            if (homePreviousLayout !== null
+                    && homePreviousLayout !== undefined)
+                set("desktopWidgets", cloneValue(homePreviousLayout))
+            set("desktopEnabled", homePreviousDesktopEnabled)
+            set("homePreviousLayout", null)
+            set("homeEnabled", false)
+        }
+    }
     // Widget cmatrix: cor (tema|verde), velocidade, densidade, tamanho
     property string cmatrixColor: "tema"
     property real cmatrixSpeed: 1.0
@@ -603,7 +664,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","homeEnabled","homeLayout","homePreviousLayout","homePreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {

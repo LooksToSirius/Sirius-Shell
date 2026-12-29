@@ -289,7 +289,7 @@ Item {
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
-        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva" },
+        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva tela inicial home fetch relogio gigante player espectro sistema" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "idioma", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
@@ -855,6 +855,10 @@ Item {
 
                 Section { sid: "desktop"; title: I18n.tr("Desktop")
                     SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Tela inicial")
+                            sub: I18n.tr("Relógio gigante, sistema, fetch, cmatrix, player e espectro nas posições da foto. Desligar restaura seu layout anterior.")
+                            on: Config.homeEnabled
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","home"]) }
                         SiriusSwitchRow { title: I18n.tr("Widgets no desktop")
                             sub: I18n.tr("Botão direito no desktop abre o menu de widgets.")
                             on: Config.desktopEnabled

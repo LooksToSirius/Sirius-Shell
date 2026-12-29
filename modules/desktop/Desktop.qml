@@ -44,7 +44,8 @@ Scope {
         { type: "notes",    glyph: "\uf249", name: I18n.tr("Notas"),      w: 2, h: 2 },
         { type: "analyzer", glyph: "\uf080", name: I18n.tr("Analisador"), w: 2, h: 1 },
         { type: "moon",     glyph: "\uf186", name: "Moon",                 w: 3, h: 1 },
-        { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2 }
+        { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2 },
+        { type: "fetch",    glyph: "\uf05a", name: I18n.tr("Fetch do sistema"), w: 3, h: 2 }
     ]
     readonly property var styles: [
         { id: "vidro",       name: I18n.tr("Vidro") },
@@ -123,6 +124,11 @@ Scope {
     IpcHandler {
         target: "sirius-desktop"
         function toggle() { Config.set("desktopEnabled", !Config.desktopEnabled) }
+        // Tela inicial: a grade real vem da janela do desktop
+        // (Configuracoes nao conhece o tamanho da tela).
+        function home() { Config.setHomeEnabled(!Config.homeEnabled,
+                              root.cols(deskWin.width > 640 ? deskWin.width : 1920),
+                              root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
         function edit() { root.editMode = !root.editMode }
         function menu() { root.openMenu(960, 420, "") }
         function add(type: string) { root.addWidget(type, 1920, 1080) }
@@ -185,7 +191,7 @@ Scope {
                              check: cur === s.id })
         } else if (menuSection === "widget-size") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-widget" })
-            const sizes = [[2,1],[2,2],[3,1],[3,2],[3,3],[4,2],[4,3]]
+            const sizes = [[2,1],[2,2],[3,1],[3,2],[3,3],[4,2],[4,3],[5,2],[5,3]]
             const cur = Config.desktopWidgets.find(w => w.uid === menuUid)
             for (const sz of sizes)
                 items.push({ label: sz[0] + " × " + sz[1], glyph: "\uf065",

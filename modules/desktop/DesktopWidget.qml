@@ -109,6 +109,7 @@ Item {
             case "analyzer": return analyzerComp
             case "moon": return moonComp
             case "cmatrix": return cmatrixComp
+            case "fetch": return fetchComp
             default: return clockComp
             }
         }
@@ -121,6 +122,11 @@ Item {
             id: ck
             SystemClock { id: clock; precision: SystemClock.Seconds }
             readonly property int secs: clock.date.getSeconds()
+            // Bloco grande (tela inicial) = digitos gigantes de
+            // verdade; bloco comum fica no tamanho de sempre.
+            readonly property real digitSize: (root.compact ? 48
+                : Math.max(64, Math.min(150, Math.min(root.width * 0.23,
+                                       root.height * 0.56)))) * Config.fontScale
             readonly property string greeting: {
                 const h = clock.date.getHours()
                 return h < 6 ? I18n.tr("Boa noite")
@@ -133,7 +139,7 @@ Item {
                 anchors.rightMargin: 34; anchors.bottomMargin: -26
                 text: I18n.locale.dayName(clock.date.getDay(),
                         Locale.ShortFormat).replace(".", "").toUpperCase()
-                font.pixelSize: 104 * Config.fontScale
+                font.pixelSize: Math.min(150, root.width * 0.2) * Config.fontScale
                 font.weight: Font.Black
                 color: Design.ink; opacity: 0.05
             }
@@ -160,20 +166,20 @@ Item {
                     spacing: 0
                     Label {
                         text: Qt.formatDateTime(clock.date, "HH")
-                        font.pixelSize: (root.compact ? 48 : 78) * Config.fontScale
+                        font.pixelSize: ck.digitSize
                         font.weight: Font.Light
                     }
                     Label {
                         text: ":"
                         color: Design.accent
-                        font.pixelSize: (root.compact ? 48 : 78) * Config.fontScale
+                        font.pixelSize: ck.digitSize
                         font.weight: Font.Light
                         opacity: ck.secs % 2 === 0 ? 1 : 0.3
                         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                     }
                     Label {
                         text: Qt.formatDateTime(clock.date, "mm")
-                        font.pixelSize: (root.compact ? 48 : 78) * Config.fontScale
+                        font.pixelSize: ck.digitSize
                         font.weight: Font.Light
                     }
                 }
@@ -669,6 +675,7 @@ Item {
             property real prevIdle: -1
             property string uptime: ""
             property string load: ""
+            property string procs: ""
             Process {
                 id: proc
                 // Instantaneo, sem sleep: imprime contadores crus e o
@@ -679,7 +686,8 @@ Item {
                     + "mi={l.split(':')[0]:int(l.split()[1]) for l in open('/proc/meminfo') if ':' in l}\n"
                     + "ram=100*(1-mi['MemAvailable']/mi['MemTotal'])\n"
                     + "up=float(open('/proc/uptime').read().split()[0])\n"
-                    + "print(f'{sum(v)} {v[3]+v[4]} {ram:.0f} {int(up//3600)}h{int(up%3600//60):02d} {os.getloadavg()[0]:.2f}')\n"]
+                    + "la=open('/proc/loadavg').read().split()\n"
+                    + "print(f'{sum(v)} {v[3]+v[4]} {ram:.0f} {int(up//3600)}h{int(up%3600//60):02d} {os.getloadavg()[0]:.2f} {la[3]}')\n"]
                 stdout: SplitParser {
                     onRead: data => {
                         const p = data.trim().split(" ")
@@ -692,6 +700,7 @@ Item {
                             s.prevTotal = total; s.prevIdle = idle
                             s.ram = Number(p[2])
                             s.uptime = p[3]; s.load = p[4]
+                            s.procs = p.length >= 6 ? p[5] : ""
                         }
                     }
                 }
@@ -781,13 +790,19 @@ Item {
                             { glyph: "\uf017",
                               text: I18n.tr("Ligado há") + " " + s.uptime },
                             { glyph: "\uf0e4",
-                              text: I18n.tr("Carga") + " " + s.load }
+                              text: I18n.tr("Carga") + " " + s.load },
+                            // Bloco largo (tela inicial) mostra os
+                            // processos rodando/total, estilo htop.
+                            { glyph: "\uf0c9",
+                              text: I18n.tr("Processos") + " " + s.procs,
+                              wideOnly: true }
                         ]
                         delegate: Rectangle {
                             required property var modelData
                             width: sysChip.width + Design.space12 * 2
                             height: 26; radius: Design.radiusPill
                             color: Design.surface2
+                            visible: !modelData.wideOnly || root.width > 420
                             Row {
                                 id: sysChip
                                 anchors.centerIn: parent; spacing: Design.space4
@@ -1229,6 +1244,125 @@ Item {
                             onClicked: Quickshell.execDetached(
                                 ["qs", "-c", "sirius-shell", "ipc", "call",
                                  "sirius", "moon"])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ================= Fetch — resumo real do sistema (scripts/fetch.py)
+    Component {
+        id: fetchComp
+        Item {
+            id: f
+            property var info: null
+            property bool failed: false
+            function rows() {
+                const i = f.info || {}
+                const dash = "—"
+                const all = [
+                    { label: I18n.tr("Sistema"), value: i.os || dash },
+                    { label: I18n.tr("Kernel"), value: i.kernel || dash },
+                    { label: I18n.tr("Tempo ligado"), value: i.uptime || dash },
+                    { label: I18n.tr("Pacotes"),
+                      value: i.packages >= 0
+                          ? i.packages + (i.packageManager
+                              ? " (" + i.packageManager + ")" : "")
+                          : dash },
+                    { label: I18n.tr("Shell"), value: i.shell || dash },
+                    { label: "WM", value: i.wm || dash },
+                    { label: I18n.tr("Terminal"), value: i.terminal || dash }
+                ]
+                // Bloco de uma fileira nao comporta as sete linhas:
+                // mostra o essencial em vez de cortar no meio.
+                return root.compact ? all.slice(0, 3) : all
+            }
+            Process {
+                id: fetchProc
+                command: ["python3", Quickshell.shellDir + "/scripts/fetch.py",
+                          "--shell", Config.sysTermShell,
+                          "--terminal", Config.sysTermEmulator]
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        try { f.info = JSON.parse(text); f.failed = false }
+                        catch (e) { f.failed = true }
+                    }
+                }
+                onExited: (code, status) => { if (code !== 0) f.failed = true }
+            }
+            // Gated de verdade: sem widget o componente nem nasce;
+            // desktop desligado = nenhum processo. 60s basta pra
+            // uptime/pacotes (resolucao de minuto, sem polling).
+            Timer { interval: 60000; repeat: true; triggeredOnStart: true
+                    running: root.visible && Config.desktopEnabled
+                    onTriggered: if (!fetchProc.running) fetchProc.running = true }
+            Connections { target: Config
+                function onSysTermShellChanged() {
+                    if (root.visible && Config.desktopEnabled
+                            && !fetchProc.running) fetchProc.running = true }
+                function onSysTermEmulatorChanged() {
+                    if (root.visible && Config.desktopEnabled
+                            && !fetchProc.running) fetchProc.running = true } }
+            Row {
+                anchors.fill: parent
+                anchors.margins: Design.space16
+                spacing: Design.space20
+                Image {
+                    visible: root.width >= 480 && !root.compact
+                    width: visible ? Math.min(118, parent.height - 48) : 0
+                    height: width
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: Config.logoSource(Config.logoDistro)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    sourceSize.width: 236
+                    opacity: 0.92
+                }
+                Column {
+                    width: parent.width - (root.width >= 480 && !root.compact
+                        ? Math.min(118, parent.height - 48) + Design.space20 : 0)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 3
+                    Label {
+                        width: parent.width; elide: Text.ElideRight
+                        text: f.info && f.info.user
+                            ? f.info.user + "@" + (f.info.host || "")
+                            : f.failed ? I18n.tr("Sem dados")
+                                       : I18n.tr("Carregando…")
+                        color: Design.accent
+                        font.family: Config.sysMonoFont
+                        font.pixelSize: Design.textBody
+                        font.weight: Font.Bold
+                    }
+                    Rectangle {
+                        width: Math.min(parent.width, 190); height: 2
+                        radius: 1; color: Design.accent; opacity: 0.55
+                    }
+                    Repeater {
+                        model: f.rows()
+                        delegate: Row {
+                            required property var modelData
+                            width: parent.width
+                            spacing: Design.space8
+                            Label {
+                                width: root.width >= 480 ? 118 : 92
+                                text: modelData.label
+                                color: Design.muted
+                                font.family: Config.sysMonoFont
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                width: parent.width
+                                    - (root.width >= 480 ? 118 : 92)
+                                    - Design.space8
+                                text: modelData.value
+                                font.family: Config.sysMonoFont
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
                         }
                     }
                 }
