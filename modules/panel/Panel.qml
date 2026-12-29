@@ -125,7 +125,8 @@ PanelWindow {
         if (tab === "system") sysProc.running = true
         if (tab === "battery") batProc.running = true
         if (tab === "clipboard") clipProc.running = true
-        if (tab === "weather" && weatherData === "") weatherProc.running = true
+        if (tab === "weather" && (weatherData === "" || weatherData === "erro"))
+            weatherProc.running = true
     }
     onTabChanged: {
         const ids = tabs.map(t => t.id)
@@ -164,32 +165,44 @@ PanelWindow {
         command: ["curl", "-s", "--max-time", "6",
             "wttr.in/" + encodeURIComponent(Config.weatherCity)
             + "?format=%C|%t|%h|%w&lang=" + root.weatherLang]
-        stdout: StdioCollector { onStreamFinished: root.weatherData = text.trim() } }
+        // curl falhou (sem rede/timeout): sentinela "erro" em vez de
+        // "" eterno -- senao a aba fica em "Carregando..." pra sempre
+        // e nunca tenta de novo.
+        stdout: StdioCollector { onStreamFinished: {
+            const t = text.trim()
+            root.weatherData = t.indexOf("|") >= 0 ? t : "erro"
+        } } }
     // Wi-Fi: conectar com senha quando a rede e protegida e nova.
-    // A senha vai por stdin do nmcli? nmcli nao le senha de stdin;
-    // vai como argumento de processo filho (visivel so pro usuario
-    // em ps, mesmo nivel do nm-connection-editor) e nunca e salva
-    // pela shell -- quem guarda e o NetworkManager.
+    // A senha vai pelo stdin do nmcli --ask, nunca como argumento
+    // (argumento aparece no ps pra qualquer usuario) e nunca e
+    // salva pela shell -- quem guarda e o NetworkManager.
+    // Sucesso e o codigo de saida, nao texto localizado do nmcli.
     Process { id: wifiConnectProc
         property string ssid: ""
         property string password: ""
         command: password !== ""
-            ? ["nmcli", "device", "wifi", "connect", ssid, "password", password]
+            ? ["nmcli", "--ask", "device", "wifi", "connect", ssid]
             : ["nmcli", "device", "wifi", "connect", ssid]
-        stdout: StdioCollector { onStreamFinished: {
+        stdinEnabled: true
+        onStarted: { if (password !== "") write(password + "\n")
+            stdinEnabled = false }
+        stdout: StdioCollector { id: wifiOut }
+        onExited: (code, status) => {
+            stdinEnabled = true
             root.wifiConnecting = false
-            const out = text.trim()
-            if (out.indexOf("successfully") >= 0 || out.indexOf("sucesso") >= 0) {
+            if (code === 0) {
                 root.wifiPendingSsid = ""; root.wifiError = ""
+                wifiPasswordInput.text = ""
             } else {
                 root.wifiError = I18n.tr("Não consegui conectar. Confere a senha e tenta de novo.")
             }
             wifiConnectProc.password = ""
             root.refresh()
-        } } }
+        } }
     function wifiTap(net) {
         if (net.connected || root.wifiConnecting) return
         root.wifiError = ""
+        wifiPasswordInput.text = ""
         if (net.security !== "") {
             // Tenta primeiro sem senha (rede ja conhecida); se
             // falhar, o campo de senha aparece pra esta rede.
@@ -202,6 +215,9 @@ PanelWindow {
     }
     function wifiConnectWithPassword(password) {
         if (root.wifiPendingSsid === "" || password === "") return
+        // Campo limpo ja no envio: senha de uma rede nao fica
+        // esperando a proxima (nem em erro, nem em sucesso).
+        wifiPasswordInput.text = ""
         root.wifiConnecting = true
         root.wifiError = ""
         wifiConnectProc.ssid = root.wifiPendingSsid
@@ -1233,6 +1249,7 @@ PanelWindow {
     }
     function weatherCond() {
         if (weatherData === "") return I18n.tr("Carregando…")
+        if (weatherData === "erro") return I18n.tr("Sem dados")
         const f = weatherFields()
         return f.length > 1 ? f[0].trim() : weatherData
     }
