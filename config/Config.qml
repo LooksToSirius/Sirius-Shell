@@ -109,88 +109,77 @@ Singleton {
     property var widgetOrder: ["media","recording","tray","privacy","network","bluetooth","audio",
         "clipboard","battery","notifications","moon","clock","caffeine","session"]
     property bool dockEnabled: false
-    property string dockPosition: "bottom"
-    property int dockIconSize: 38
-    property real dockMagnification: 0.55
     property var pinned: []
-    // Estilos de dock: cada estilo guarda as proprias opcoes em
-    // dockStyleSettings[estilo]; dockOpt mescla com os padroes do estilo.
-    property string dockStyle: "capsula"
+    // Dock unica: a Base, barra inferior fundida de largura total
+    // (a barra de cima some e launcher/busca/apps/workspaces/
+    // status/tray/relogio/Moon vivem nela). dockStyle fica gravado
+    // so pra migracao: qualquer estilo antigo salvo (capsula, ilha,
+    // notch, grade, minima e os legados mac/orbita/windows/tarefas/
+    // trilho/pilula/prateleira/nuvem/lista/rotulos/transparente/
+    // minimalista/esquerda/direita, ou qualquer outro) cai pra Base
+    // em migrateDockStyle(), sem religar a dock.
+    property string dockStyle: "base"
+    // Opcoes da Base em dockStyleSettings["base"]; dockOpt mescla
+    // com dockDefaults. Chave fora de dockDefaults nao e opcao da
+    // Base (magnificacao/posicao/raio/rotulos eram dos estilos
+    // removidos) e nao entra nem pela migracao nem por setDockOpt.
     property var dockStyleSettings: ({})
-    // Nomes proprios, descritivos do comportamento (nada de outro
-    // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
-    // base=barra inferior fundida com a barra de cima
-    // de largura total (a barra de cima some e vive nela),
-    // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
-    readonly property var dockStyles: [
-        {id:"capsula",name:I18n.tr("Cápsula")},{id:"ilha",name:I18n.tr("Ilha")},
-        {id:"base",name:I18n.tr("Base")},
-        {id:"notch",name:I18n.tr("Notch")},{id:"grade",name:I18n.tr("Grade")},
-        {id:"minima",name:I18n.tr("Mínima")}]
-    // Estilos fundidos: a barra de cima some e os widgets dela
-    // vivem na dock (nunca nos dois lugares).
     readonly property bool dockFused: dockEnabled
-        && dockStyle === "base"
-    readonly property var dockStyleMigration: ({
-        "mac":"capsula","minimalista":"capsula","orbita":"capsula",
-        "prateleira":"capsula","esquerda":"base","direita":"base","trilho":"base",
-        "windows":"base","tarefas":"base","pilula":"capsula",
-        "transparente":"minima","nuvem":"minima","rotulos":"grade",
-        "lista":"grade" })
+    readonly property var dockDefaults: ({
+        iconSize:36,spacing:6,opacity:0.85,blur:true,
+        autohide:"off",autohideDelay:800,indicators:true,
+        pinned:true,showOpen:true,preview:true,trash:false,
+        widgets:true,winStart:true,winSearch:true,winTray:true,
+        winClock:true,winAlign:"center",winReserve:true })
     function migrateDockStyle() {
-        const map = dockStyleMigration
-        if (map[dockStyle]) set("dockStyle", map[dockStyle])
-        const all = {}; let changed = false
-        for (const k in dockStyleSettings) {
-            const nk = map[k] || k
-            if (nk !== k) changed = true
-            if (!all[nk]) all[nk] = dockStyleSettings[k]
+        const oldStyle = dockStyle
+        if (oldStyle !== "base") set("dockStyle", "base")
+        const src = dockStyleSettings || {}
+        // Destino existente vence chave a chave; depois o estilo
+        // que estava ativo, depois os demais buckets antigos.
+        // Nada sobrescreve o que a Base ja tinha salvo.
+        const order = ["base", oldStyle]
+        for (const k in src) if (order.indexOf(k) < 0) order.push(k)
+        const base = {}
+        for (const bucket of order) {
+            const opts = src[bucket] || {}
+            for (const k in opts)
+                if (dockDefaults[k] !== undefined && base[k] === undefined)
+                    base[k] = opts[k]
         }
-        if (changed) set("dockStyleSettings", all)
+        // Legado pre-estilos: dockIconSize solto no settings.json
+        // (a propriedade saiu; o valor continua em data).
+        if (base.iconSize === undefined && data
+                && data["dockIconSize"] !== undefined)
+            base.iconSize = data["dockIconSize"]
+        // Icone da Base tem teto 36 (winIconSize da Dock); valor
+        // maior herdado de outro estilo so desalinhava o slider.
+        if (base.iconSize !== undefined)
+            base.iconSize = Math.max(24, Math.min(36, base.iconSize))
+        const all = Object.keys(base).length > 0 ? ({ "base": base }) : ({})
+        if (JSON.stringify(all) !== JSON.stringify(src))
+            set("dockStyleSettings", all)
     }
-    readonly property var dockStyleDefaults: ({
-        "capsula": {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
-        "ilha":    {iconSize:42,magnification:0.35,spacing:6,opacity:0.55,blur:true,radius:28,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
-        "base":    {iconSize:38,magnification:0,spacing:6,opacity:0.85,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true,winStart:true,winSearch:true,winTray:true,winClock:true,winAlign:"center",winReserve:true},
-        "notch":   {iconSize:38,magnification:0,spacing:5,opacity:0.9,blur:true,radius:18,position:"bottom",autohide:"intellihide",autohideDelay:450,indicators:true,labels:false,pinned:false,showOpen:true,preview:true,trash:false},
-        "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
-        "minima":  {iconSize:44,magnification:0.35,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false}
-    })
-
     function dockOpt(key) {
-        const stored = (dockStyleSettings || {})[dockStyle] || {}
+        const stored = (dockStyleSettings || {})["base"] || {}
         if (stored[key] !== undefined) return stored[key]
-        // compat: Orbita herda os valores legados ja configurados
-        if (dockStyle === "capsula") {
-            if (key === "iconSize") return dockIconSize
-            if (key === "magnification") return dockMagnification
-            if (key === "position") return dockPosition
-        }
-        const d = dockStyleDefaults[dockStyle] || dockStyleDefaults["capsula"]
-        if (d[key] !== undefined) return d[key]
-        // chave de outro estilo (ex.: winStart fora do windows):
-        // padrao daquele estilo, nunca undefined pra UI
-        for (const s in dockStyleDefaults)
-            if (dockStyleDefaults[s][key] !== undefined)
-                return dockStyleDefaults[s][key]
-        return undefined
+        return dockDefaults[key]
     }
     function setDockOpt(key, value) {
+        if (dockDefaults[key] === undefined) return
         const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
-        const cur = {}; const prev = all[dockStyle] || {}
-        for (const k in prev) cur[k] = prev[k]
-        cur[key] = value; all[dockStyle] = cur
+        const cur = {}; const prev = all["base"] || {}
+        for (const k in prev)
+            if (dockDefaults[k] !== undefined) cur[k] = prev[k]
+        cur[key] = value; all["base"] = cur
         set("dockStyleSettings", all)
-        if (dockStyle === "capsula") { // mantem legado em sincronia
-            if (key === "iconSize") set("dockIconSize", value)
-            if (key === "magnification") set("dockMagnification", value)
-            if (key === "position") set("dockPosition", value)
-        }
     }
-    function setDockStyle(id) { set("dockStyle", dockStyleMigration[id] || id) }
-    function resetDockStyle() {
+    // Compat: IPC/scripts antigos pedindo um estilo qualquer
+    // caem na Base, a unica dock que existe.
+    function setDockStyle(id) { set("dockStyle", "base") }
+    function resetDock() {
         const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
-        delete all[dockStyle]; set("dockStyleSettings", all)
+        delete all["base"]; set("dockStyleSettings", all)
     }
     property real panelOpacity: 0.72
     property int panelRadius: 24
@@ -555,8 +544,7 @@ Singleton {
                     "customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","dockEnabled","dockPosition",
-                    "dockIconSize","dockMagnification","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
+                    "widgetVisibility","widgetOrder","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
                     "panelBlur","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",

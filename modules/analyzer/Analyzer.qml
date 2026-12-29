@@ -39,8 +39,7 @@ PanelWindow {
     // Dock Base: analisador integrado a barra inferior fundida, a
     // esquerda, sem duplicar cava/meter (e a mesma janela, so muda
     // a ancora).
-    readonly property bool winMode: Config.dockEnabled
-        && Config.dockStyle === "base"
+    readonly property bool winMode: Config.dockFused
     anchors.top: !winMode && Config.barPosition !== "bottom"
     anchors.bottom: winMode || Config.barPosition === "bottom"
     anchors.left: winMode
@@ -69,7 +68,7 @@ PanelWindow {
         : winMode ? Math.min(Config.analyzerWidth, 240)
         : Config.analyzerWidth
     implicitWidth: minimalFallback ? 166 : Config.analyzerTotalWidth(winMode)
-    implicitHeight: winMode ? Config.dockOpt("iconSize") + 28
+    implicitHeight: winMode ? Math.min(Config.dockOpt("iconSize"), 36) + 28
         : Config.barOpt("thickness")
     property var spectrum: []
     property var hold: []

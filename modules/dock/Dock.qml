@@ -4,161 +4,56 @@ import Quickshell.Io
 import Quickshell.Services.SystemTray
 import QtQuick.Effects
 import QtQuick
-import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../services"
 import "../../components"
 
-// Dock da Sirius: estilos selecionaveis nas configuracoes, cada um com
-// opcoes proprias persistidas (Config.dockStyleSettings[estilo]).
-// Estilos: capsula, ilha, base (inferior fundida), notch, grade,
-// minima. Clique direito abre menu do app;
-// arrastar um fixado reordena.
+// Dock da Sirius: so a Base, barra inferior fundida de largura
+// total. A barra de cima some (Config.dockFused) e launcher/busca/
+// apps/workspaces/status/tray/relogio/Moon vivem aqui, numa
+// superficie so. Opcoes em Config.dockOpt/setDockOpt (bucket
+// "base"). Clique direito abre menu do app; arrastar um fixado
+// reordena. Desligada por padrao (Config.dockEnabled).
 PanelWindow {
     id: root
-    visible: Config.dockEnabled && !emptyNotch
-    readonly property string style: Config.dockStyle || "capsula"
-    // Posicao efetiva: cada estilo tem a geometria que o define.
-    // Base/notch/grade/minima sao de base; capsula/ilha aceitam as
-    // quatro. Sem isso, uma posicao salva de outro estilo quebrava
-    // o estilo novo (grade vertical, notch flutuando).
-    readonly property string pos:
-        ["base","notch","grade","minima"].includes(style) ? "bottom"
-        : Config.dockOpt("position")
-    readonly property bool vertical: pos === "left" || pos === "right"
-    // Base: barra inferior fundida de largura total. A barra de
-    // cima some (Config.dockFused) e launcher/busca/apps/status/
-    // tray/relogio/Moon vivem aqui, numa superficie so.
-    readonly property bool tarefasMode: style === "base"
-    readonly property bool fullBar: tarefasMode
-    // Cada estilo tem comportamento proprio:
-    // orbita=vidro fixo, icone magnifica dentro do slot, lixeira;
-    // tarefas=barra completa com inicio/busca/bandeja/relogio;
-    // prateleira=colada na base, zoom empurra vizinhos;
-    // nuvem=sem fundo, so icones e sombra; lista=botoes com rotulo.
-    readonly property bool orbitaMode: style === "capsula" || style === "ilha"
-    readonly property bool ilhaMode: style === "ilha"
-    readonly property bool notchMode: style === "notch"
-    readonly property bool gradeMode: style === "grade"
-    readonly property bool minimaMode: style === "minima"
-    readonly property bool dashMode: false
-    readonly property bool prateleiraMode: style === "notch"
-    readonly property bool nuvemMode: style === "minima"
-    readonly property bool listaMode: style === "grade"
-    readonly property int iconSize: Math.max(24, Math.min(64, Config.dockOpt("iconSize") || 52))
-    // Barra de tarefas: icone tem teto proprio. iconSize guardado de outro
-    // estilo (ex.: 64 da Órbita) nao pode estourar a taskbar.
-    readonly property int winIconSize: Math.min(iconSize, 36)
+    visible: Config.dockEnabled
+    readonly property int iconSize: Math.max(24, Math.min(36, Config.dockOpt("iconSize") || 36))
+    readonly property int winIconSize: iconSize
     readonly property int winBarH: winIconSize + 28
-    readonly property real magnification: Math.max(0, Math.min(1, Config.dockOpt("magnification") || 0))
     readonly property int spacing: Config.dockOpt("spacing")
-    readonly property bool showLabels: gradeMode || Config.dockOpt("labels")
     readonly property bool showIndicators: Config.dockOpt("indicators")
     readonly property string autohideMode: Config.dockOpt("autohide")
-    readonly property int labelH: showLabels && !listaMode ? 15 : 0
-    // Grade: colunas pelo conteudo real (2 fileiras sempre), nao 6
-    // fixas — com poucos apps sobrava meia grade vazia e com muitos
-    // estourava pra terceira fileira fora da janela.
-    readonly property int gradeCount:
-        (Config.dockOpt("pinned") ? Config.pinned.length : 0)
-        + (Config.dockOpt("showOpen") ? openGroups().length : 0)
-        + (Config.dockOpt("trash") ? 1 : 0)
-    readonly property int gradeCols: Math.max(1, Math.ceil(gradeCount / 2))
-    // Notch sem nenhum app aberto (e sem fixados) nao mostra pilula
-    // vazia flutuando na base.
-    readonly property bool emptyNotch: notchMode
-        && openGroups().length === 0
-        && !(Config.dockOpt("pinned") && Config.pinned.length > 0)
-    readonly property int itemW: tarefasMode ? winIconSize + 20
-        : listaMode ? iconSize + 34
-        : dashMode ? iconSize + 18
-        : orbitaMode ? iconSize + 8 : iconSize + 12
-    readonly property int itemH: tarefasMode ? winBarH - 8
-        : listaMode ? iconSize + 30
-        : dashMode ? iconSize + 18
-        : orbitaMode ? iconSize + 24 : iconSize + 16 + labelH
-    readonly property int thickness: tarefasMode ? winBarH
-        : (vertical ? itemW : itemH) + (fullBar ? 10 : 16)
-    // Magnificacao: na Órbita o fundo/vidro e FIXO e o icone cresce
-    // dentro do slot (pedido do Rafael; vidro esticando tambem
-    // fazia os apps tremerem por feedback de layout). Nos outros
-    // estilos o item cresce empurrando os vizinhos. A janela guarda
-    // respiro fixo pro crescimento maximo + tooltip.
-    readonly property int magRoom: Math.ceil(iconSize * magnification)
-    readonly property int bgPadW: dashMode ? 16 : orbitaMode ? 18
-        : nuvemMode ? 8 : 22
-    readonly property int bgPadH: orbitaMode ? 10 : prateleiraMode ? 8
-        : nuvemMode ? 4 : 14
-    readonly property int bgGap: flushEdge ? 0 : Math.max(0, Math.round(
-        ((vertical ? thickness + 24 : thickness + 26)
-        - ((vertical ? itemW : itemH)
-        + (vertical ? bgPadW : bgPadH))) / 2))
+    readonly property int itemW: winIconSize + 20
+    readonly property int itemH: winBarH - 8
 
-    anchors.bottom: pos === "bottom" || fullBar && pos !== "top"
-    anchors.top: pos === "top"
-    anchors.left: pos === "left" || fullBar
-    anchors.right: pos === "right" || fullBar
-    margins.bottom: fullBar || prateleiraMode ? 0
-        : orbitaMode ? 8 : nuvemMode ? 16 : 10
-    margins.top: fullBar ? 0
-        : (Config.barPosition === "top" && pos === "top"
-        ? Config.barThickness + Config.barMargin + 10 : 10)
-    margins.left: fullBar ? 0 : 10
-    margins.right: fullBar ? 0 : 10
-    // Estilos que empurram vizinhos (fora mac/windows/rotulos, de
-    // slot fixo): o conteudo cresce ~1,4x magRoom no pico da
-    // gaussiana. Sem respiro reservado a JANELA redimensionava a
-    // cada frame do hover (configure do compositor + regiao de
-    // blur mudando). Reservar 2x magRoom no eixo do crescimento
-    // mantem a superficie fixa; o fundo continua crescendo dentro
-    // dela, mesma sensacao. Magnificacao 0 = magRoom 0, nada muda.
-    readonly property int magGrowRoom: (orbitaMode || tarefasMode
-        || listaMode || minimaMode) ? 0 : magRoom * 2
-    implicitWidth: vertical ? thickness + 24 + magRoom
-        : Math.max(content.implicitWidth + 40 + magGrowRoom, 120)
-    implicitHeight: vertical
-        ? Math.max(content.implicitHeight + 40 + magGrowRoom, 120)
-        : tarefasMode ? winBarH + 36 : thickness + 26 + magRoom + 28
+    anchors.bottom: true
+    anchors.left: true
+    anchors.right: true
+    margins.bottom: 0
+    margins.left: 0
+    margins.right: 0
+    implicitWidth: 120
+    // Altura guarda respiro acima da barra pros tooltips.
+    implicitHeight: winBarH + 36
     color: "transparent"
-    // Espaco exclusivo em todos os estilos: reserva da borda da tela
-    // ate a borda externa do fundo visual (bg), contando margem e o
-    // respiro da janela (magnificacao/tooltip). Autohide/intellihide
-    // ativo nao reserva: a dock sobrepoe ao revelar, sem empurrar a
-    // janela a cada hover. Barra de tarefas respeita a opcao winReserve.
-    readonly property bool flushEdge: tarefasMode || prateleiraMode
-    // O compositor soma a margem da borda ao exclusiveZone.
-    readonly property int reserveZone: {
-        const winT = vertical ? thickness + 24
-            : tarefasMode ? winBarH + 36 : thickness + 26
-        const bgT = vertical ? itemW + bgPadW
-            : tarefasMode ? winBarH : itemH + bgPadH
-        const pad = flushEdge ? 0 : Math.max(0, (winT - bgT) / 2)
-        return Math.round(pad + bgT)
-    }
+    // Espaco exclusivo: a altura da barra, salvo autohide/
+    // intellihide ativo ou winReserve desligado (sobrepoe ao
+    // revelar, sem empurrar a janela a cada hover).
     exclusiveZone: autohideMode !== "off" ? 0
-        : tarefasMode && !Config.dockOpt("winReserve") ? 0
-        : reserveZone
-    // Minima nao tem fundo: blur do compositor desenharia um
-    // retangulo fosco atras dos icones. Nunca blur nela.
-    WlrLayershell.namespace: !minimaMode && Config.dockOpt("blur")
+        : !Config.dockOpt("winReserve") ? 0
+        : winBarH
+    WlrLayershell.namespace: Config.dockOpt("blur")
         && Config.panelBlur ? "sirius:dock" : "siriusnoblur:dock"
 
     IpcHandler { target: "sirius-dock"
-        function style(name: string): void { Config.setDockStyle(name) }
         function toggle(): void { Config.set("dockEnabled", !Config.dockEnabled) }
-        // Debug de geometria: simula hover sem mover o mouse dele
-        function hover(pos: string): void {
-            root.hovered = true; root.mousePos = Number(pos) }
-        function hoveroff(): void {
-            root.hovered = false; root.mousePos = -999 }
         function opt(key: string, value: string): void {
             let v = value
             if (value === "true") v = true
             else if (value === "false") v = false
             else if (!isNaN(Number(value))) v = Number(value)
             Config.setDockOpt(key, v) } }
-    property real mousePos: -999
     property bool hovered: false
     property bool revealed: true
     readonly property bool hasActiveWindow: {
@@ -173,8 +68,6 @@ PanelWindow {
         hideTimer.restart()
     }
     Component.onCompleted: maybeHide()
-    onStyleChanged: { ctxAppId = ""; previewAppId = ""
-        revealed = true; maybeHide() }
     onHoveredChanged: hovered ? (revealed = true, hideTimer.stop()) : maybeHide()
     onAutohideModeChanged: maybeHide()
     onHasActiveWindowChanged: maybeHide()
@@ -258,24 +151,15 @@ PanelWindow {
     property var previewTop: null
     property real previewX: 0
     property var previewCandidate: null
-    // Coordenada de tela do item: mapToItem(bg) sozinho errava por
-    // toda a margem/centralizacao da janela — menu e previa abriam
-    // longe do icone em qualquer dock nao ancorada a esquerda.
+    // Coordenada de tela do item (menu e previa abrem sobre ele).
+    // Base ancorada esquerda+direita+base: janela comeca em x=0
+    // e encosta no rodape da tela.
     function screenXOf(item) {
-        const sw = screen ? screen.width : 1920
-        const winX = anchors.left && anchors.right ? 0
-            : anchors.left ? margins.left
-            : anchors.right ? sw - width - margins.right
-            : (sw - width) / 2
-        return winX + item.mapToItem(null, 0, 0).x + item.width / 2
+        return item.mapToItem(null, 0, 0).x + item.width / 2
     }
     function screenYOf(item) {
         const sh = screen ? screen.height : 1080
-        const winY = anchors.top && anchors.bottom ? 0
-            : anchors.top ? margins.top
-            : anchors.bottom ? sh - height - margins.bottom
-            : (sh - height) / 2
-        return winY + item.mapToItem(null, 0, 0).y
+        return sh - height + item.mapToItem(null, 0, 0).y
     }
     property real ctxY: 0
     property real previewY: 0
@@ -343,18 +227,17 @@ PanelWindow {
         Config.set("pinned", next)
     }
 
+
     // Faixa da borda: revela a dock escondida ao encostar o mouse.
-    // Faixa fina na borda (6px) quando escondida: antes a janela
+    // Faixa fina na base (6px) quando escondida: antes a janela
     // inteira revelava e bloqueava hover/clique da janela de tras
     // numa faixa de ~90px na base.
     MouseArea {
-        anchors.left: root.vertical && root.pos === "right" ? undefined : parent.left
-        anchors.right: root.vertical && root.pos === "left" ? undefined : parent.right
-        anchors.top: !root.vertical && root.pos === "bottom" ? undefined : parent.top
-        anchors.bottom: !root.vertical && root.pos === "top" ? undefined : parent.bottom
-        width: root.vertical ? (root.revealed ? parent.width : 6) : parent.width
-        height: root.vertical ? parent.height
-            : (root.revealed ? parent.height : 6)
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: root.revealed ? parent.height : 6
         hoverEnabled: true; z: 10
         acceptedButtons: Qt.NoButton
         onEntered: { root.revealed = true; hideTimer.stop() }
@@ -364,45 +247,18 @@ PanelWindow {
     Rectangle {
         id: bg
         readonly property real bgOpacity: Config.dockOpt("opacity")
-        x: root.tarefasMode ? 0
-            : root.vertical && root.pos === "left" ? root.bgGap
-            : root.vertical && root.pos === "right"
-                ? parent.width - width - root.bgGap
-            : (parent.width - width) / 2
-        y: root.tarefasMode || root.prateleiraMode ? parent.height - height
-            : root.vertical ? (parent.height - height) / 2
-            : root.pos === "top" ? root.bgGap
-            : parent.height - height - root.bgGap
-        width: root.fullBar && !root.vertical ? parent.width
-            : content.implicitWidth + root.bgPadW
-        height: root.tarefasMode ? root.winBarH
-            : content.implicitHeight + root.bgPadH
-        radius: root.tarefasMode ? 0
-            : root.prateleiraMode ? 18
-            : Math.min(Config.dockOpt("radius"), height / 2)
-        border.width: root.orbitaMode ? 1 : 0
-        border.color: root.orbitaMode ? Design.hairline
-            : Qt.rgba(1, 1, 1, 0.14)
-        color: root.orbitaMode
-            ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g,
-                      Theme.capsuleColor.b, Math.max(bgOpacity, 0.55))
-            : root.prateleiraMode ? Qt.rgba(Theme.capsuleColor.r,
-                      Theme.capsuleColor.g, Theme.capsuleColor.b,
-                      Math.max(bgOpacity, 0.45))
-            : Config.themeSource === "wallpaper" && !Theme.light
+        x: 0
+        y: parent.height - height
+        width: parent.width
+        height: root.winBarH
+        radius: 0
+        color: Config.themeSource === "wallpaper" && !Theme.light
             ? Qt.rgba(3/255, 3/255, 8/255, bgOpacity)
             : Qt.rgba(Theme.background.r, Theme.background.g,
                       Theme.background.b, bgOpacity)
         opacity: root.revealed ? 1 : 0
         transform: Translate {
-            x: root.revealed ? 0 : (root.pos === "left" ? -root.thickness
-                : root.pos === "right" ? root.thickness : 0)
-            y: root.revealed ? 0 : (root.pos === "top" ? -root.thickness
-                : root.pos === "bottom" ? root.thickness : 0)
-            Behavior on x { NumberAnimation {
-                duration: root.revealed ? Motion.enter : Motion.exit
-                easing.type: root.revealed ? Motion.easeReveal : Motion.easeExit
-                easing.overshoot: root.revealed ? Motion.overshoot : 0 } }
+            y: root.revealed ? 0 : root.winBarH
             Behavior on y { NumberAnimation {
                 duration: root.revealed ? Motion.enter : Motion.exit
                 easing.type: root.revealed ? Motion.easeReveal : Motion.easeExit
@@ -413,110 +269,22 @@ PanelWindow {
             easing.type: root.revealed ? Motion.easeOut : Motion.easeExit } }
         Behavior on color { ColorAnimation { duration: Motion.content
             easing.type: Motion.easeOut } }
-        Behavior on border.color { ColorAnimation { duration: Motion.content
-            easing.type: Motion.easeOut } }
-        Behavior on radius { NumberAnimation { duration: Motion.content
-            easing.type: Motion.easeSettle } }
 
-        // Acrilico Barra de tarefas: brilho superior + hairline no topo
-        Rectangle { visible: opacity > 0.01
-            opacity: root.tarefasMode ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+        // Acrilico da Base: brilho superior + hairline no topo
+        Rectangle {
             anchors.fill: parent
-            radius: parent.radius
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(1,1,1,0.07) }
                 GradientStop { position: 0.5; color: Qt.rgba(1,1,1,0.02) }
                 GradientStop { position: 1; color: Qt.rgba(0,0,0,0.05) } } }
-        Rectangle { visible: opacity > 0.01
-            opacity: root.tarefasMode ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+        Rectangle {
             anchors.top: parent.top; anchors.left: parent.left
             anchors.right: parent.right; height: 1
             color: Qt.rgba(1, 1, 1, 0.10) }
-        // Notch colada na base: cantos de baixo quadrados (o
-        // Rectangle arredonda os quatro; sem este preenchimento
-        // sobravam dois vaozinhos curvos contra a borda da tela).
-        Rectangle { visible: root.prateleiraMode
-            anchors.left: parent.left; anchors.right: parent.right
-            anchors.bottom: parent.bottom; height: parent.radius
-            color: parent.color }
-        // Brilho superior do vidro (Órbita) e do Prateleira
-        Rectangle { visible: opacity > 0.01
-            opacity: root.orbitaMode || root.prateleiraMode ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-            anchors.top: parent.top; anchors.topMargin: 1
-            anchors.left: parent.left; anchors.leftMargin: 14
-            anchors.right: parent.right; anchors.rightMargin: 14
-            height: 1
-            color: Qt.rgba(1, 1, 1, root.orbitaMode ? 0.18 : 0.28) }
 
-        GridLayout {
-            id: content
-            // Visibilidade pelo modo-alvo, nunca pela opacidade
-            // animada: com visible preso a opacity>0.01 a troca de
-            // estilo podia deixar o conteudo invisivel (pilula vazia
-            // na Órbita/Prateleira) mesmo com os slots no lugar.
-            visible: !root.tarefasMode
-            enabled: !root.tarefasMode
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
-            columns: root.vertical ? 1 : root.gradeMode ? root.gradeCols : 999
-            rows: root.vertical ? 999 : root.gradeMode ? 2 : 1
-            columnSpacing: root.spacing
-            rowSpacing: root.spacing
-
-            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "moon" }
-            ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "clock" }
-            Rectangle { visible: root.ilhaMode && Config.dockOpt("widgets")
-                Layout.preferredWidth: 1; Layout.preferredHeight: root.iconSize
-                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
-            Repeater {
-                model: Config.dockOpt("pinned") ? Config.pinned : []
-                DockItem {
-                    required property var modelData
-                    required property int index
-                    appId: modelData; pinned: true; pinIndex: index
-                    running: root.isRunning(modelData)
-                    activated: { const t = root.toplevelFor(modelData)
-                        return t ? t.activated : false }
-                    onActivatedApp: root.launchOrFocus(modelData)
-                }
-            }
-            Rectangle {
-                visible: Config.dockOpt("pinned") && Config.dockOpt("showOpen")
-                    && Config.pinned.length > 0
-                Layout.preferredWidth: root.vertical ? root.iconSize : 1
-                Layout.preferredHeight: root.vertical ? 1 : root.iconSize
-                Layout.alignment: Qt.AlignCenter
-                color: Design.hairline
-            }
-            Repeater {
-                model: Config.dockOpt("showOpen") ? root.openGroups() : []
-                DockItem {
-                    required property var modelData
-                    appId: modelData.appId; pinned: false
-                    running: true; activated: modelData.activated
-                    windowCount: modelData.count
-                    onActivatedApp: root.launchOrFocus(modelData.appId)
-                }
-            }
-            // Orbita/Prateleira: separador + Lixeira na ponta
-            Rectangle {
-                visible: root.orbitaMode
-                Layout.preferredWidth: root.vertical ? root.iconSize : 1
-                Layout.preferredHeight: root.vertical ? 1 : root.iconSize
-                Layout.alignment: Qt.AlignCenter
-                color: Qt.rgba(0, 0, 0, 0.22)
-            }
-            ExtraBtn { visible: Config.dockOpt("trash"); kind: "trash" }
-        }
-
-        // ===== Taskbar Barra de tarefas =====
+        // ===== Conteudo da Base =====
         Item {
             id: winContent
-            visible: root.tarefasMode
-            enabled: root.tarefasMode
             anchors.fill: parent
             SystemClock { id: winClockObj; precision: SystemClock.Minutes }
 
@@ -651,6 +419,13 @@ PanelWindow {
                         onActivatedApp: root.launchOrFocus(modelData.appId)
                     }
                 }
+                Rectangle {
+                    visible: Config.dockOpt("trash")
+                    width: 1; height: root.winIconSize
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Qt.rgba(1, 1, 1, 0.16)
+                }
+                ExtraBtn { visible: Config.dockOpt("trash") }
             }
 
             // Esquerda da Base: workspaces (a barra sumiu, eles
@@ -774,18 +549,10 @@ PanelWindow {
             }
         }
 
-        // HoverHandler (nao MouseArea): recebe a posicao mesmo sobre
-        // os itens, sem roubar clique deles. Com MouseArea atras do
-        // conteudo a magnificacao nunca disparava no hover real.
+        // HoverHandler (nao MouseArea): recebe o hover mesmo sobre
+        // os itens, sem roubar clique deles.
         HoverHandler {
-            onHoveredChanged: {
-                root.hovered = hovered
-                if (!hovered) root.mousePos = -999
-            }
-            // Round: deadband de 1px, sem tremor subpixel parado
-            onPointChanged: root.mousePos = Math.round(
-                (root.vertical ? point.position.y : point.position.x)
-                - (root.vertical ? content.y : content.x))
+            onHoveredChanged: root.hovered = hovered
         }
     }
 
@@ -798,94 +565,28 @@ PanelWindow {
         property bool activated: false
         property int windowCount: 1
         signal activatedApp()
-        // Órbita: slot FIXO — o fundo/vidro nao estica no hover;
-        // o icone cresce dentro do slot (sobre os vizinhos, z=mag).
-        // Slot movel criava feedback (centro anda -> dist muda ->
-        // mag oscila) e os apps tremiam parados no hover.
-        Layout.preferredWidth: root.itemW
-            + (root.tarefasMode || root.listaMode || root.orbitaMode
-               || root.minimaMode ? 0 : root.iconSize * (mag - 1))
-        Layout.preferredHeight: root.itemH
-            + (root.tarefasMode || root.listaMode || root.orbitaMode
-               || root.minimaMode ? 0 : root.iconSize * (mag - 1))
-        z: mag
-        implicitWidth: Layout.preferredWidth
-        implicitHeight: Layout.preferredHeight
-        Layout.minimumWidth: Layout.preferredWidth
-        Layout.maximumWidth: Layout.preferredWidth
-        Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumHeight: Layout.preferredHeight
-        Layout.alignment: root.vertical
-            ? (root.pos === "left" ? Qt.AlignLeft : Qt.AlignRight)
-            : (root.pos === "top" ? Qt.AlignTop : Qt.AlignBottom)
-        width: Layout.preferredWidth; height: Layout.preferredHeight
-        readonly property real center: (root.vertical ? y : x)
-            + (root.vertical ? height : width) / 2
-        readonly property real dist: Math.abs(root.mousePos - center)
-        readonly property real magTarget: !Motion.continuous
-                || root.tarefasMode || root.listaMode
-                || root.mousePos < -900 || !root.hovered
-            ? 1 : 1 + root.magnification * Math.exp(-(dist * dist)
-                / (2 * Math.pow(Math.max(34, root.itemW * 0.60), 2)))
-        // Suavizacao continua: segue o mouse sem salto e assenta
-        // macio ao sair, sem overshoot estourando o vidro.
-        property real mag: magTarget
-        // Tracking direto estilo Órbita: SmoothedAnimation nao
-        // reinicia a cada frame (o NumberAnimation de 110ms
-        // criava atraso/borracha); segue o mouse 1:1 com
-        // assentamento curto ao sair.
-        // Velocidade derivada do hover: 770/110 = 7 no suave (a
-        // sensacao aprovada nao muda), mais seca no rapida, mais
-        // macia no elastica. Minimalista/desligada: magTarget ja e
-        // 1, e o retorno tambem e instantaneo (sem vazamento de
-        // escala ao trocar de estilo com o mouse em cima).
-        // Token magVelocity pedido ao coordenador.
-        Behavior on mag { SmoothedAnimation {
-            velocity: Motion.magVelocity } }
+        width: root.itemW; height: root.itemH
         property bool itemHovered: false
         property bool suppressClick: false
 
         Rectangle {
-            visible: root.tarefasMode || root.dashMode || root.listaMode
             anchors.fill: parent; anchors.margins: 2
-            radius: root.dashMode ? 15 : root.listaMode ? 10 : 12
+            radius: 12
             color: Qt.rgba(1, 1, 1, item.itemHovered ? 0.16
-                : item.activated ? (root.listaMode ? 0.18 : 0.12)
-                : root.listaMode ? 0.06 : 0)
+                : item.activated ? 0.12 : 0)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-        }
-        // Flutuante: sombra eliptica sob o icone, sem fundo
-        Rectangle {
-            visible: root.nuvemMode
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 2
-            width: root.iconSize * item.mag * 0.8; height: 8; radius: 4
-            color: Qt.rgba(0, 0, 0, 0.45)
         }
         Image {
             id: appIcon
-            anchors.horizontalCenter: root.listaMode
-                ? undefined : parent.horizontalCenter
-            anchors.left: root.listaMode ? parent.left : undefined
-            anchors.leftMargin: root.listaMode ? 10 : 0
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: root.tarefasMode
-                ? (root.itemH - root.winIconSize) / 2 + 2
-                : root.listaMode ? (root.itemH - root.iconSize) / 2
-                : root.orbitaMode ? 15
-                : root.dashMode ? (root.itemH - root.iconSize) / 2
-                : 7 + root.labelH
-            // Barra de tarefas ignora mag: magnificacao herdada do estilo
-            // anterior nao pode inflar o icone da taskbar.
-            width: root.tarefasMode ? root.winIconSize
-                : root.iconSize * item.mag
+            anchors.bottomMargin: (root.itemH - root.winIconSize) / 2 + 2
+            width: root.winIconSize
             height: width
             sourceSize.width: root.iconSize * 3
             sourceSize.height: root.iconSize * 3
             scale: itemMa.pressed ? Motion.pressScale : 1
-            transformOrigin: root.pos === "top" ? Item.Top
-                : root.pos === "left" ? Item.Left
-                : root.pos === "right" ? Item.Right : Item.Bottom
+            transformOrigin: Item.Bottom
             property bool triedFallback: false
             source: root.iconSource(item.appId)
             onStatusChanged: {
@@ -900,49 +601,28 @@ PanelWindow {
                 duration: itemMa.pressed ? Motion.press : Motion.hover
                 easing.type: Motion.easeSettle } }
         }
-        // Reflexo sutil do icone no vidro (Órbita)
-        Image {
-            visible: root.orbitaMode
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-            width: root.iconSize * item.mag; height: 9
-            source: appIcon.source
-            fillMode: Image.PreserveAspectCrop
-            verticalAlignment: Image.AlignBottom
-            opacity: 0.14
-            transform: Scale { xScale: 1; yScale: -1; origin.y: 4.5 }
-        }
-        // Indicador de janela aberta: tamanho fixo + escala (transform),
-        // sem animar width/height nem empurrar os vizinhos.
+        // Indicador de janela aberta: tamanho fixo + escala
+        // (transform), sem animar width/height nem empurrar os
+        // vizinhos.
         Rectangle {
-            readonly property real targetW: root.tarefasMode
-                ? (item.activated ? 20 : 6)
-                : root.orbitaMode || root.dashMode ? 5
-                : item.activated ? 14 : 6
-            readonly property real targetH:
-                root.orbitaMode || root.dashMode ? 5 : 3
+            readonly property real targetW: item.activated ? 20 : 6
             visible: opacity > 0.01
-            opacity: root.showIndicators && item.running && !root.listaMode ? 1 : 0
+            opacity: root.showIndicators && item.running ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
             x: (parent.width - width) / 2
-            y: parent.height - height
-                - (root.tarefasMode ? 2 : root.orbitaMode ? 2
-                   : root.dashMode ? 3 : 1 + root.labelH)
+            y: parent.height - height - 2
             width: 22
             height: 5
             transformOrigin: Item.Bottom
-            scale: 1
             transform: Scale {
                 xScale: parent.targetW / parent.width
-                yScale: parent.targetH / parent.height
+                yScale: 3 / parent.height
                 Behavior on xScale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                 Behavior on yScale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             }
             radius: 2.5
-            color: root.orbitaMode ? Theme.primary
-                : root.dashMode ? Qt.rgba(1, 1, 1, 0.9)
-                : root.tarefasMode && !item.activated
-                ? Qt.rgba(1, 1, 1, 0.55) : Theme.primary
+            color: item.activated ? Theme.primary
+                : Qt.rgba(1, 1, 1, 0.55)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         }
         Rectangle {
@@ -956,40 +636,15 @@ PanelWindow {
                 font.family: Config.fontFamily; font.pixelSize: 10
                 font.weight: Font.Bold }
         }
-        // Rotulo fixo (Lista / toggle labels)
-        Text {
-            visible: opacity > 0.01
-            opacity: root.showLabels ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-            anchors.horizontalCenter: root.listaMode
-                ? undefined : parent.horizontalCenter
-            anchors.left: root.listaMode
-                ? appIcon.right : undefined
-            anchors.leftMargin: root.listaMode ? 10 : 0
-            anchors.bottom: root.listaMode ? undefined : parent.bottom
-            y: root.listaMode ? (parent.height - height) / 2 : 0
-            width: root.listaMode ? parent.width - root.iconSize - 28
-                : parent.width + 14
-            horizontalAlignment: root.listaMode
-                ? Text.AlignLeft : Text.AlignHCenter
-            elide: Text.ElideRight
-            text: root.prettyName(item.appId)
-            color: root.orbitaMode ? Theme.textColor
-                : (root.dashMode || root.prateleiraMode) ? "#f2f2f5"
-                : Theme.textColor
-            font.family: Config.fontFamily
-            font.pixelSize: root.listaMode ? 13 : 10
-        }
-        // Tooltip quando labels estao desligados
+        // Tooltip no hover (a previa ao vivo substitui em app aberto)
         Rectangle { id: itemTip
-            readonly property bool shown: item.itemHovered && !root.showLabels && root.revealed
+            readonly property bool shown: item.itemHovered && root.revealed
                 && !(item.running && Config.dockOpt("preview"))
             visible: opacity > 0.01
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.top
             width: tipText.implicitWidth + 16; height: 24; radius: 12
-            color: root.orbitaMode ? Qt.rgba(0.15, 0.15, 0.17, 0.88)
-                : Theme.panelColor
+            color: Theme.panelColor
             opacity: shown ? 1 : 0
             scale: shown ? 1 : Motion.exitScale
             anchors.bottomMargin: 4
@@ -999,9 +654,7 @@ PanelWindow {
             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             Text { id: tipText; anchors.centerIn: parent
                 text: root.prettyName(item.appId)
-                    + (root.tarefasMode || item.pinned ? ""
-                       : "  ·  " + I18n.tr("botão direito fixa"))
-                color: root.orbitaMode ? "white" : Theme.textColor
+                color: Theme.textColor
                 font.family: Config.fontFamily
                 font.pixelSize: 11 }
         }
@@ -1027,102 +680,37 @@ PanelWindow {
         DragHandler {
             enabled: item.pinned
             target: null
-            xAxis.enabled: !root.vertical
-            yAxis.enabled: root.vertical || root.gradeMode
+            yAxis.enabled: false
             onActiveChanged: {
                 if (active) return
-                const delta = root.vertical ? translation.y : translation.x
-                if (Math.abs(delta) > 10
-                    || (root.gradeMode && Math.abs(translation.y) > 10))
+                if (Math.abs(translation.x) > 10)
                     item.suppressClick = true
-                const step = (root.vertical ? item.height : item.width)
-                    + root.spacing
-                const shift = Math.round(delta / Math.max(1, step))
-                    + (root.gradeMode
-                        ? Math.round(translation.y
-                            / Math.max(1, item.height + root.spacing))
-                            * root.gradeCols : 0)
+                const step = item.width + root.spacing
+                const shift = Math.round(translation.x / Math.max(1, step))
                 if (shift !== 0)
                     root.movePinned(item.pinIndex, item.pinIndex + shift)
             }
         }
     }
 
-
-    // Botoes extras por estilo: lixeira, Moon e relogio (Ilha).
+    // Lixeira da Base (opcao trash): icone do tema, glifo se o
+    // tema nao tiver nenhum.
     component ExtraBtn: Item {
         id: extra
-        property string kind: "trash"
-        Layout.preferredWidth: root.itemW
-            + (root.orbitaMode || root.minimaMode ? 0
-               : root.iconSize * (mag - 1))
-        Layout.preferredHeight: root.itemH
-            + (root.orbitaMode || root.minimaMode ? 0
-               : root.iconSize * (mag - 1))
-        z: mag
-        implicitWidth: Layout.preferredWidth
-        implicitHeight: Layout.preferredHeight
-        Layout.minimumWidth: Layout.preferredWidth
-        Layout.maximumWidth: Layout.preferredWidth
-        Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumHeight: Layout.preferredHeight
-        Layout.alignment: root.vertical
-            ? (root.pos === "left" ? Qt.AlignLeft : Qt.AlignRight)
-            : (root.pos === "top" ? Qt.AlignTop : Qt.AlignBottom)
-        width: Layout.preferredWidth; height: Layout.preferredHeight
-        readonly property real center: (root.vertical ? y : x)
-            + (root.vertical ? height : width) / 2
-        readonly property real dist: Math.abs(root.mousePos - center)
-        readonly property real magTarget: !Motion.continuous
-                || root.mousePos < -900 || !root.hovered
-            ? 1 : 1 + root.magnification * Math.exp(-(dist * dist)
-                / (2 * Math.pow(Math.max(34, root.itemW * 0.60), 2)))
-        property real mag: magTarget
-        // Tracking direto estilo Órbita: SmoothedAnimation nao
-        // reinicia a cada frame (o NumberAnimation de 110ms
-        // criava atraso/borracha); segue o mouse 1:1 com
-        // assentamento curto ao sair.
-        // Velocidade derivada do hover: 770/110 = 7 no suave (a
-        // sensacao aprovada nao muda), mais seca no rapida, mais
-        // macia no elastica. Minimalista/desligada: magTarget ja e
-        // 1, e o retorno tambem e instantaneo (sem vazamento de
-        // escala ao trocar de estilo com o mouse em cima).
-        // Token magVelocity pedido ao coordenador.
-        Behavior on mag { SmoothedAnimation {
-            velocity: Motion.magVelocity } }
-        readonly property string tip: kind === "trash"
-            ? I18n.tr("Lixeira") : kind === "moon" ? "Moon"
-            : kind === "clock" ? I18n.tr("Calendário")
-            : "" 
-        SystemClock { id: extraClock; precision: SystemClock.Minutes }
-        Text { visible: extra.kind === "moon" || extra.kind === "clock"
-            anchors.centerIn: parent
-            text: extra.kind === "moon" ? "☾"
-                : Qt.formatDateTime(extraClock.date, "HH:mm")
-            color: extra.kind === "moon" ? Theme.primary : Theme.textColor
-            font.family: Config.fontFamily
-            font.pixelSize: extra.kind === "moon" ? 26 : 15
-            font.weight: Font.DemiBold }
+        width: root.itemW; height: root.itemH
         Rectangle {
-            visible: root.dashMode
-            anchors.fill: parent; anchors.margins: 2; radius: 14
+            anchors.fill: parent; anchors.margins: 2
+            radius: 12
             color: Qt.rgba(1, 1, 1, extraMa.containsMouse ? 0.16 : 0)
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         }
         Image {
-            visible: extra.kind !== "moon" && extra.kind !== "clock"
-                && !(extra.kind === "trash" && root.trashSource === "")
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: root.orbitaMode
-                ? undefined : parent.verticalCenter
-            anchors.bottom: root.orbitaMode ? parent.bottom : undefined
-            anchors.bottomMargin: root.orbitaMode ? 15 : 0
-            width: root.iconSize * extra.mag; height: width
+            visible: root.trashSource !== ""
+            anchors.centerIn: parent
+            width: root.winIconSize; height: width
             sourceSize.width: root.iconSize * 3
             sourceSize.height: root.iconSize * 3
-            source: extra.kind === "trash"
-                ? root.trashSource
-                : Config.logoSource(Config.logoDistro)
+            source: root.trashSource
             fillMode: Image.PreserveAspectFit
             scale: extraMa.pressed ? Motion.pressScale
                 : extraMa.containsMouse ? Motion.hoverScale : 1
@@ -1130,33 +718,18 @@ PanelWindow {
                 duration: extraMa.pressed ? Motion.press : Motion.hover
                 easing.type: Motion.easeSettle } }
         }
-        // Tema sem nenhum icone de lixeira: glifo, sem warning no log
-        // Glifo da lixeira: fonte FIXA e magnificacao por scale do
-        // wrapper. Antes font.pixelSize seguia a mag: relayout +
-        // re-rasterizacao do texto a cada frame do hover.
-        Item {
-            visible: extra.kind === "trash" && root.trashSource === ""
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: root.orbitaMode
-                ? undefined : parent.verticalCenter
-            anchors.bottom: root.orbitaMode ? parent.bottom : undefined
-            anchors.bottomMargin: root.orbitaMode ? 15 : 0
-            width: root.iconSize; height: root.iconSize
-            scale: extra.mag
-            transformOrigin: Item.Bottom
-            Text {
-                anchors.centerIn: parent
-                text: "\uf1f8"
-                color: root.orbitaMode ? Qt.rgba(0.15, 0.15, 0.17, 0.9)
-                    : Theme.textColor
-                font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: root.iconSize * 0.8
-                scale: extraMa.pressed ? Motion.pressScale
-                    : extraMa.containsMouse ? Motion.hoverScale : 1
-                Behavior on scale { NumberAnimation {
-                    duration: extraMa.pressed ? Motion.press : Motion.hover
-                    easing.type: Motion.easeSettle } }
-            }
+        Text {
+            visible: root.trashSource === ""
+            anchors.centerIn: parent
+            text: "\uf1f8"
+            color: Theme.textColor
+            font.family: "JetBrainsMono Nerd Font"
+            font.pixelSize: root.winIconSize * 0.8
+            scale: extraMa.pressed ? Motion.pressScale
+                : extraMa.containsMouse ? Motion.hoverScale : 1
+            Behavior on scale { NumberAnimation {
+                duration: extraMa.pressed ? Motion.press : Motion.hover
+                easing.type: Motion.easeSettle } }
         }
         Rectangle { id: extraTipBox
             readonly property bool shown: extraMa.containsMouse && root.revealed
@@ -1171,24 +744,17 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.top
             width: extraTip.implicitWidth + 16; height: 24; radius: 12
-            color: root.orbitaMode ? Qt.rgba(0.15, 0.15, 0.17, 0.88)
-                : Theme.panelColor
+            color: Theme.panelColor
             Text { id: extraTip; anchors.centerIn: parent
-                text: extra.tip
-                color: root.orbitaMode ? "white" : Theme.textColor
+                text: I18n.tr("Lixeira")
+                color: Theme.textColor
                 font.family: Config.fontFamily
-                    font.pixelSize: 11 }
+                font.pixelSize: 11 }
         }
         MouseArea { id: extraMa; anchors.fill: parent
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: extra.kind === "trash"
-                ? Quickshell.execDetached(["gio", "open", "trash://"])
-                : extra.kind === "moon" ? root.ipc(["moon"])
-                : extra.kind === "clock" ? root.ipc(["panel", "calendar"])
-                : root.ipc(["launcher"]) }
+            onClicked: Quickshell.execDetached(["gio", "open", "trash://"]) }
     }
-
-
 
     component CtxItem: Item {
         property string glyph: ""
@@ -1219,7 +785,7 @@ PanelWindow {
             onClicked: tapped() }
     }
 
-    // Previa ao vivo da janela (hover num app aberto, estilo Barra de tarefas)
+    // Previa ao vivo da janela (hover num app aberto)
     PanelWindow {
         id: previewWin
         property bool hovered: false
@@ -1282,7 +848,7 @@ PanelWindow {
         }
     }
 
-    // Menu de contexto do botao direito (estilo Barra de tarefas)
+    // Menu de contexto do botao direito
     PanelWindow {
         id: ctxWin
         readonly property bool shown: root.ctxAppId !== ""

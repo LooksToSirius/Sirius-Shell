@@ -8,7 +8,7 @@ nome; o botão do launcher é a logo da sua distro.
 ## O que é
 
 Uma shell para Hyprland em Quickshell/QML: barra em cápsulas, menu
-central único com configurações completas, dock em vários estilos,
+central único com configurações completas, dock Base fundida com a barra,
 launcher, notificações, lock, widgets de desktop, analisador de
 áudio com LUFS/true peak reais e a Moon, assistente integrada num
 painel da barra. Sete idiomas; instalação nova nasce em inglês.

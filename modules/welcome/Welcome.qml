@@ -311,29 +311,24 @@ PanelWindow {
                     Label { text: "12:00"; font.pixelSize: Design.textSmall
                         anchors.verticalCenter: parent.verticalCenter } } } }
     }
-    // ---- previa esquematica da dock ----
+    // ---- previa esquematica da dock (Base) ----
     component DockPreview: Rectangle {
         id: dp
-        property string styleId: Config.dockStyle
         Layout.fillWidth: true; height: 116; radius: Design.radiusMd
         color: Design.inset; clip: true
         Rectangle { id: dockBody
-            radius: dp.styleId === "base" ? 0
-                : dp.styleId === "capsula" ? 22 : 16
-            color: dp.styleId === "minima" ? "transparent" : Design.surface3
-            width: dp.styleId === "base" ? parent.width
-                : iconRow.implicitWidth + 28
-            height: dp.styleId === "base" ? 44 : 62
+            radius: 0
+            color: Design.surface3
+            width: parent.width
+            height: 44
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottomMargin: dp.styleId === "base" ? 0 : 10
             Row { id: iconRow; anchors.centerIn: parent; spacing: Design.space8
                 Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001", "\uf121", "\uf013"]
                     Column { required property string modelData
                         required property int index
                         spacing: Design.space2
-                        Rectangle { width: dp.styleId === "capsula"
-                                ? [34, 40, 46, 40, 34, 30][index] : 34
+                        Rectangle { width: 34
                             height: width; radius: Design.radiusSm
                             anchors.horizontalCenter: parent.horizontalCenter
                             color: index === 2 ? Theme.primary : Design.trackBg
@@ -345,18 +340,7 @@ PanelWindow {
                         Rectangle { width: 4; height: 4; radius: 2
                             anchors.horizontalCenter: parent.horizontalCenter
                             color: Theme.primary
-                            visible: index === 2 || index === 0 } } } }
-            Column { anchors.centerIn: parent; spacing: Design.space8
-                visible: !!dp.vertical
-                Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001"]
-                    Rectangle { required property string modelData
-                        required property int index
-                        width: 34; height: 34; radius: Design.radiusSm
-                        color: index === 2 ? Theme.primary : Design.trackBg
-                        Icon { anchors.centerIn: parent
-                            glyph: parent.modelData; font.pixelSize: Design.textTitle
-                            color: parent.index === 2
-                                ? Theme.onPrimaryColor : Design.ink } } } } }
+                            visible: index === 2 || index === 0 } } } } }
         Label { anchors.centerIn: parent
             visible: !Config.dockEnabled
             text: I18n.tr("Dock desligada"); font.pixelSize: Design.textBody
@@ -515,23 +499,19 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Cápsula magnifica, Ilha tem widgets, Base funde a barra na dock, Notch se esconde, Grade abre em duas fileiras e Mínima é só ícones.") }
+                        Explain { text: I18n.tr("A dock Base funde a barra de cima na barra inferior: workspaces, apps fixados e abertos, status, bandeja, relógio e Moon vivem nela. Botão direito abre o menu do app, arrastar reordena.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")
                                 on: Config.dockEnabled
                                 onTapped: Config.set("dockEnabled", !Config.dockEnabled) }
-                            SiriusChoiceRow { title: I18n.tr("Estilo da dock")
-                                current: Config.dockStyle
-                                model: Config.dockStyles
-                                onSelected: id => Config.setDockStyle(id) }
                             SiriusChoiceRow { title: I18n.tr("Ocultar automaticamente")
                                 current: Config.dockOpt("autohide")
                                 model: [{id:"off",name:I18n.tr("Nunca")},
                                         {id:"autohide",name:"Autohide"},
                                         {id:"intellihide",name:"Intellihide"}]
                                 onSelected: id => Config.setDockOpt("autohide", id) }
-                            Explain { text: I18n.tr("Autohide esconde até o mouse encostar na borda; intellihide só esconde quando uma janela encosta nela. Tamanho, magnificação e indicadores ficam em Configurações → Dock.") } } }
+                            Explain { text: I18n.tr("Autohide esconde até o mouse encostar na borda; intellihide só esconde quando uma janela encosta nela. Tamanho e indicadores ficam em Configurações → Dock.") } } }
 
                     // ===== 4 terminal e aplicativos =====
                     ColumnLayout { visible: root.step === 4
@@ -709,7 +689,7 @@ PanelWindow {
                                 value: root.onOff(Config.analyzerEnabled) }
                             SummaryRow { label: "Dock"
                                 value: Config.dockEnabled
-                                    ? root.nameOf(Config.dockStyles, Config.dockStyle)
+                                    ? I18n.tr("Base")
                                         + " · " + I18n.tr("Ocultar automaticamente")
                                         + ": " + (Config.dockOpt("autohide") === "off"
                                             ? I18n.tr("Nunca") : Config.dockOpt("autohide"))

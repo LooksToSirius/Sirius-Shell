@@ -50,8 +50,9 @@ modules/panel/Panel.qml   menu central ÚNICO: abas rápidas + seções de
                           menu de configurações.
 modules/settings/         SettingsContent (conteúdo) + ShortcutRow/Button.
                           Escreve só via Config; sistema via scripts/.
-modules/dock/Dock.qml     8 estilos; no estilo windows a barra some e a
-                          taskbar integra tudo (Bar.winMode/Analyzer.winMode).
+modules/dock/Dock.qml     so a Base: barra inferior fundida, a barra de
+                          cima some e ela integra tudo
+                          (Bar.winMode/Analyzer.winMode).
 modules/analyzer/         espectro + módulos laterais; cava/meter.py só
                           com Config.analyzerEnabled. Largura vem de
                           Config.analyzerTotalWidth (cápsula da barra e
@@ -88,7 +89,7 @@ assets/logos/             24 logos de distro (Config.logoDistros).
 - `sirius`: launcher, moon, notifications, powermenu, overview,
   settings, atalhos/keybinds, panel/section/menu <nome>, caffeine,
   dock, analyzer, lock, keybind <ação> <combo>, barStyle <id>
-- `sirius-dock`: style <nome>, opt <chave> <valor>, toggle
+- `sirius-dock`: opt <chave> <valor>, toggle
 - `sirius-desktop`: toggle, edit, menu, add <tipo>, organize,
   style <id>, reset, remove <uid>, closemenu
 - `sirius-lock`: lock (destravar só com senha via PAM)

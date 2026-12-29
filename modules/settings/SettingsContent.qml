@@ -288,7 +288,7 @@ Item {
     readonly property var sections: [
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
-        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock capsula ilha base notch grade minima fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
+        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base fundida inferior barra tamanho espacamento opacidade blur autohide intellihide indicadores fixados abertos icones lixeira previa widgets workspaces iniciar busca bandeja relogio alinhamento reservar espaco" },
         { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
@@ -668,7 +668,6 @@ Item {
                         SiriusSliderRow { title: I18n.tr("Raio"); min: 0; max: 40; step: 1; unit: " px"
                             value: Config.barOpt("radius"); onChanged: v => Config.setBarOpt("radius", Math.round(v)) }
                         SiriusSliderRow { title: I18n.tr("Opacidade do fundo"); min: 0; max: 1; step: 0.01; decimals: 2
-                            visible: Config.dockStyle !== "minima"
                             value: Config.barOpt("opacity"); onChanged: v => Config.setBarOpt("opacity", v) }
                         SiriusSwitchRow { title: I18n.tr("Restaurar padrão do estilo"); on: false
                             onTapped: Config.resetBarStyle() }
@@ -737,38 +736,19 @@ Item {
 
                 Section { sid: "dock"; title: "Dock"
                     SiriusCard {
-                        SiriusSwitchRow { title: "Dock"; sub: I18n.tr("Cada estilo guarda as próprias opções abaixo.")
+                        SiriusSwitchRow { title: "Dock"; sub: I18n.tr("Barra inferior fundida com a barra de cima.")
                             on: Config.dockEnabled
                             onTapped: Config.set("dockEnabled", !Config.dockEnabled) }
-                        SiriusChoiceRow { title: I18n.tr("Estilo"); current: Config.dockStyle
-                            model: Config.dockStyles
-                            onSelected: id => Config.setDockStyle(id) }
-                        SiriusChoiceRow { title: I18n.tr("Posição"); current: Config.dockOpt("position")
-                            // Base/notch/grade/minima sao de base por
-                            // definicao; capsula/ilha aceitam as quatro.
-                            visible: ["capsula","ilha"].includes(Config.dockStyle)
-                            model: [{id:"bottom",name:I18n.tr("Base")},{id:"top",name:I18n.tr("Topo")},
-                                   {id:"left",name:I18n.tr("Esquerda")},{id:"right",name:I18n.tr("Direita")}]
-                            onSelected: id => Config.setDockOpt("position", id) }
-                        SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 64; step: 1; unit: " px"
+                        SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 36; step: 1; unit: " px"
                             value: Config.dockOpt("iconSize")
                             onChanged: v => Config.setDockOpt("iconSize", Math.round(v)) }
-                        SiriusSliderRow { title: I18n.tr("Magnificação"); min: 0; max: 1; step: 0.01; decimals: 2
-                            visible: ["capsula","ilha","minima"].includes(Config.dockStyle)
-                            value: Config.dockOpt("magnification")
-                            onChanged: v => Config.setDockOpt("magnification", v) }
                         SiriusSliderRow { title: I18n.tr("Espaçamento"); min: 0; max: 24; step: 1; unit: " px"
                             value: Config.dockOpt("spacing")
                             onChanged: v => Config.setDockOpt("spacing", Math.round(v)) }
                         SiriusSliderRow { title: I18n.tr("Opacidade do fundo"); min: 0; max: 1; step: 0.01; decimals: 2
                             value: Config.dockOpt("opacity")
                             onChanged: v => Config.setDockOpt("opacity", v) }
-                        SiriusSliderRow { title: I18n.tr("Raio dos cantos"); min: 0; max: 40; step: 1; unit: " px"
-                            visible: !["minima","base"].includes(Config.dockStyle)
-                            value: Config.dockOpt("radius")
-                            onChanged: v => Config.setDockOpt("radius", Math.round(v)) }
                         SiriusSwitchRow { title: I18n.tr("Blur do compositor")
-                            visible: Config.dockStyle !== "minima"
                             on: Config.dockOpt("blur")
                             onTapped: Config.setDockOpt("blur", !Config.dockOpt("blur")) }
                         SiriusChoiceRow { title: I18n.tr("Ocultar automaticamente"); current: Config.dockOpt("autohide")
@@ -780,54 +760,41 @@ Item {
                             onChanged: v => Config.setDockOpt("autohideDelay", Math.round(v)) }
                         SiriusSwitchRow { title: I18n.tr("Indicadores de janela aberta"); on: Config.dockOpt("indicators")
                             onTapped: Config.setDockOpt("indicators", !Config.dockOpt("indicators")) }
-                        SiriusSwitchRow { title: I18n.tr("Rótulos"); sub: I18n.tr("Nome do app sempre visível; desligado, aparece no hover.")
-                            visible: !["grade","base"].includes(Config.dockStyle)
-                            on: Config.dockOpt("labels")
-                            onTapped: Config.setDockOpt("labels", !Config.dockOpt("labels")) }
                         SiriusSwitchRow { title: I18n.tr("Mostrar fixados")
                             sub: I18n.tr(I18n.tr("Botão direito num app aberto fixa; num fixado, desafixa. Arrastar fixado reordena."))
                             on: Config.dockOpt("pinned")
                             onTapped: Config.setDockOpt("pinned", !Config.dockOpt("pinned")) }
+                        SiriusSwitchRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
+                            onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
                         SiriusSwitchRow { title: I18n.tr("Prévia da janela no hover")
-                            visible: ["capsula","ilha","base","notch"].includes(Config.dockStyle)
                             on: Config.dockOpt("preview")
                             onTapped: Config.setDockOpt("preview", !Config.dockOpt("preview")) }
                         SiriusSwitchRow { title: I18n.tr("Lixeira")
-                            visible: ["capsula","base"].includes(Config.dockStyle)
                             on: Config.dockOpt("trash")
                             onTapped: Config.setDockOpt("trash", !Config.dockOpt("trash")) }
-                        SiriusSwitchRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
-                            onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
-                        SiriusSwitchRow { title: I18n.tr("Widgets na dock (relógio e Moon)")
-                            visible: ["ilha","base"].includes(Config.dockStyle)
+                        SiriusSwitchRow { title: I18n.tr("Workspaces na dock")
                             on: Config.dockOpt("widgets")
                             onTapped: Config.setDockOpt("widgets", !Config.dockOpt("widgets")) }
                         SiriusSwitchRow { title: I18n.tr("Botão iniciar (logo da distro)")
-                            visible: Config.dockStyle === "base"
                             on: Config.dockOpt("winStart")
                             onTapped: Config.setDockOpt("winStart", !Config.dockOpt("winStart")) }
                         SiriusSwitchRow { title: I18n.tr("Busca na dock")
-                            visible: Config.dockStyle === "base"
                             on: Config.dockOpt("winSearch")
                             onTapped: Config.setDockOpt("winSearch", !Config.dockOpt("winSearch")) }
                         SiriusSwitchRow { title: I18n.tr("Bandeja do sistema")
-                            visible: Config.dockStyle === "base"
                             on: Config.dockOpt("winTray")
                             onTapped: Config.setDockOpt("winTray", !Config.dockOpt("winTray")) }
                         SiriusSwitchRow { title: I18n.tr("Relógio e data")
-                            visible: Config.dockStyle === "base"
                             on: Config.dockOpt("winClock")
                             onTapped: Config.setDockOpt("winClock", !Config.dockOpt("winClock")) }
                         SiriusChoiceRow { title: I18n.tr("Alinhamento dos apps"); current: Config.dockOpt("winAlign")
-                            visible: Config.dockStyle === "base"
                             model: [{id:"center",name:I18n.tr("Centro")},{id:"left",name:I18n.tr("Esquerda")}]
                             onSelected: id => Config.setDockOpt("winAlign", id) }
                         SiriusSwitchRow { title: I18n.tr("Reservar espaço na tela")
-                            visible: Config.dockStyle === "base"
                             on: Config.dockOpt("winReserve")
                             onTapped: Config.setDockOpt("winReserve", !Config.dockOpt("winReserve")) }
-                        SiriusSwitchRow { title: I18n.tr("Restaurar padrão deste estilo"); on: false
-                            onTapped: Config.resetDockStyle() }
+                        SiriusSwitchRow { title: I18n.tr("Restaurar padrões"); on: false
+                            onTapped: Config.resetDock() }
                     }
                 }
 
@@ -2310,9 +2277,7 @@ Item {
                                 Config.set("barThickness", 46); Config.set("barMargin", 8)
                                 Config.set("barSideMargin", 10); Config.set("barSpacing", 8)
                                 Config.set("capsuleRadius", 17); Config.set("capsuleOpacity", 1)
-                                Config.set("dockEnabled", false); Config.set("dockStyle", "capsula")
-                                Config.set("dockPosition", "bottom")
-                                Config.set("dockIconSize", 38); Config.set("dockMagnification", 0.55)
+                                Config.set("dockEnabled", false); Config.set("dockStyle", "base")
                                 Config.set("panelOpacity", 0.72); Config.set("panelRadius", 24)
                                 Config.set("panelBlur", true); Config.set("fontFamily", "Geist")
                                 Config.set("fontScale", 1); Config.set("analyzerColorMode", "minimeters")

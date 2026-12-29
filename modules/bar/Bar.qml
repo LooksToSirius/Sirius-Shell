@@ -51,7 +51,7 @@ PanelWindow {
     }
     readonly property bool barHidden: winMode || fullscreenActive
     onFullscreenActiveChanged: if (fullscreenActive) closeOthers("")
-    // Ao esconder (Windows ou fullscreen), primeiro fade/slide da
+    // Ao esconder (dock Base ou fullscreen), primeiro fade/slide da
     // barra; so depois a janela encolhe. Ao voltar, expande e o
     // conteudo entra animado.
     property bool barCollapsed: false
@@ -64,8 +64,8 @@ PanelWindow {
     implicitHeight: barCollapsed ? 1 : Config.barOpt("thickness")
     // Espaco exclusivo: janelas nao ficam embaixo da barra, em
     // qualquer estilo. O compositor soma a margem ao exclusiveZone,
-    // entao aqui vai so a espessura. No modo Windows a barra sai e
-    // quem reserva e a taskbar da dock; em fullscreen ninguem reserva.
+    // entao aqui vai so a espessura. Com a dock Base a barra sai e
+    // quem reserva e a dock; em fullscreen ninguem reserva.
     exclusiveZone: barHidden ? 0 : Config.barOpt("thickness")
     color: "transparent"
     WlrLayershell.namespace: "sirius:bar"
@@ -622,7 +622,7 @@ PanelWindow {
                             // ja dizem "gravando", entao em
                             // minimalista/desligada o pulso para (ponto
                             // fixo) e com a barra escondida (fullscreen/
-                            // Windows) nao roda invisivel. Meio-ciclo
+                            // Base) nao roda invisivel. Meio-ciclo
                             // derivado do slow pra manter os 600ms do
                             // suave sem numero fora do Motion (token
                             // pulse pedido ao coordenador). Ao parar,
