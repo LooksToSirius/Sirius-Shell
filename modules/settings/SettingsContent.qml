@@ -2259,7 +2259,7 @@ Item {
 
                 Section { sid: "sistema"; title: I18n.tr("Sistema")
                     SiriusCard {
-                        SiriusWordmark { suffix: "Shell"; markHeight: 36; fontSize: Design.textHeading }
+                        SiriusLogo { markSize: 44; text: "Sirius Shell"; fontSize: Design.textHeading }
                         Label { text: I18n.tr("Shell de Hyprland com analisador de áudio profissional. Measured, not decorated.")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: I18n.tr("Autor: LooksToSirius · Licença GPL-3.0")
