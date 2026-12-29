@@ -20,8 +20,32 @@ Item {
     property var toasts: []
     property var leavingToasts: []
     property int nextToastId: 1
-    function dismissToast(item) {
+    // Anti-piscada: residente atualizado (bateria do KDE Connect
+    // fecha e reabre a cada poucos segundos) nao reabre toast
+    // dentro da janela de silencio; update vai so pro centro.
+    // Urgencia maior fura o silencio. Toast tambem tem tempo
+    // minimo de exibicao pra closed rapido nao piscar.
+    property var toastSilence: ({}) // chave -> {at, urgency}
+    readonly property int silenceMs: 10 * 60 * 1000
+    readonly property int minShowMs: 2500
+    property var deferredDismiss: []
+    Timer { id: deferTimer; interval: 500; repeat: true
+        running: root.deferredDismiss.length > 0
+        onTriggered: {
+            const now = Date.now()
+            const ready = root.deferredDismiss.filter(
+                t => now - (t.shownAt || 0) >= root.minShowMs)
+            root.deferredDismiss = root.deferredDismiss.filter(
+                t => now - (t.shownAt || 0) < root.minShowMs)
+            ready.forEach(t => root.dismissToast(t, true)) } }
+    function dismissToast(item, force) {
         if (!item || leavingToasts.includes(item.uid)) return
+        if (!force && item.shownAt
+                && Date.now() - item.shownAt < minShowMs) {
+            if (!deferredDismiss.includes(item))
+                deferredDismiss = deferredDismiss.concat([item])
+            return
+        }
         leavingToasts = leavingToasts.concat([item.uid])
         // Rede de seguranca: toast em saida nunca vira fantasma
         // apagado preso; remove em 600ms mesmo se a animacao travar.
@@ -72,19 +96,35 @@ Item {
         // some do toast e continua no centro/historico.
         const expire = (n.expireTimeout !== undefined) ? n.expireTimeout : -1
         const cap = expire === 0 ? 30 : (expire > 0 ? Math.min(expire, 30) : 0)
+        const now = Date.now()
+        const urgency = (n.urgency !== undefined) ? n.urgency : 1
         const item = { uid: nextToastId++, app: n.appName || "app",
             icon: n.appIcon || "",
             summary: n.summary || "", body: n.body || "",
             actions: n.actions || [], notif: n, capSeconds: cap,
+            shownAt: now,
             time: Qt.formatDateTime(new Date(), "HH:mm") }
-        // Replace/atualizacao do mesmo app+resumo substitui o
-        // toast anterior em vez de empilhar fantasmas.
-        toasts.filter(t => t.app === item.app && t.summary === item.summary)
-            .forEach(t => removeToast(t))
+        const key = item.app + "\n" + item.summary
+        const prev = toastSilence[key]
+        const alreadyShowing = toasts.some(
+            t => t.app === item.app && t.summary === item.summary
+                && !leavingToasts.includes(t.uid))
+        // Update de residente ja exibido/dispensado ha pouco:
+        // silencioso. So fura se a urgencia subir. Notificacao
+        // comum (timeout normal) e outro app/resumo nao entram.
+        const silent = expire === 0 && prev
+            && now - prev.at < silenceMs && urgency <= prev.urgency
         if (n.closed) n.closed.connect(() => {
-            toasts.filter(t => t.notif === n).forEach(t => dismissToast(t)) })
+            toasts.filter(t => t.notif === n)
+                .forEach(t => dismissToast(t, false)) })
         history = [item].concat(history.filter(
             h => !(h.app === item.app && h.summary === item.summary))).slice(0, 50)
+        if (alreadyShowing || silent) return
+        toastSilence[key] = { at: now, urgency: urgency }
+        const keys = Object.keys(toastSilence)
+        if (keys.length > 100) for (const k of keys)
+            if (now - toastSilence[k].at >= silenceMs)
+                delete toastSilence[k]
         if (!Config.dnd) {
             const next = [item].concat(toasts)
             // O 5o toast nao some de uma vez: sai animado como os
@@ -234,8 +274,9 @@ Item {
                                         ? Math.min(Config.notifTimeout, modelData.capSeconds)
                                         : modelData.capSeconds)
                                     : Config.notifTimeout
-                                if (toastItem.elapsedMs >= limit * 1000)
-                                    root.dismissToast(modelData)
+                                if (toastItem.elapsedMs
+                                        >= Math.max(limit * 1000, root.minShowMs))
+                                    root.dismissToast(modelData, true)
                             } }
                         // Barra de tempo restante: duracao real de
                         // notifTimeout, congela no hover. Sem timeout
@@ -254,7 +295,7 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => { if (mouse.button === Qt.RightButton) root.centerOpen = true
-                                root.dismissToast(modelData) } }
+                                root.dismissToast(modelData, true) } }
                     }
                 }
             }
