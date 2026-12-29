@@ -319,25 +319,25 @@ PanelWindow {
         Layout.fillWidth: true; height: 116; radius: Design.radiusMd
         color: Design.inset; clip: true
         Rectangle { id: dockBody
-            radius: dp.styleId === "tarefas" || dp.vertical ? 0
-                : dp.styleId === "orbita" ? 22 : 16
-            color: dp.styleId === "nuvem" ? "transparent" : Design.surface3
-            width: dp.styleId === "tarefas" ? parent.width
+            radius: dp.styleId === "base" || dp.vertical ? 0
+                : dp.styleId === "capsula" ? 22 : 16
+            color: dp.styleId === "minima" ? "transparent" : Design.surface3
+            width: dp.styleId === "base" ? parent.width
                 : dp.vertical ? 52 : iconRow.implicitWidth + 28
             height: dp.vertical ? parent.height
-                : dp.styleId === "tarefas" ? 44 : 62
+                : dp.styleId === "base" ? 44 : 62
             anchors.bottom: parent.bottom
             anchors.left: dp.vertical ? parent.left : undefined
             anchors.right: undefined
             anchors.horizontalCenter: dp.vertical ? undefined : parent.horizontalCenter
-            anchors.bottomMargin: dp.styleId === "tarefas" || dp.vertical ? 0 : 10
+            anchors.bottomMargin: dp.styleId === "base" || dp.vertical ? 0 : 10
             Row { id: iconRow; anchors.centerIn: parent; spacing: Design.space8
                 visible: !dp.vertical
                 Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001", "\uf121", "\uf013"]
                     Column { required property string modelData
                         required property int index
                         spacing: Design.space2
-                        Rectangle { width: dp.styleId === "orbita"
+                        Rectangle { width: dp.styleId === "capsula"
                                 ? [34, 40, 46, 40, 34, 30][index] : 34
                             height: width; radius: Design.radiusSm
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -508,8 +508,8 @@ PanelWindow {
                                 current: Config.barStyle
                                 model: Config.barStyles
                                 onSelected: id => Config.setBarStyle(id) }
-                            Explain { visible: Config.dockEnabled && Config.dockStyle === "tarefas"
-                                text: I18n.tr("A Ilha mistura apps com relógio e Moon; o Notch só aparece quando chamado.") } }
+                            Explain { visible: Config.dockFused
+                                text: I18n.tr("Com a dock Base ou Trilho, a barra de cima some e se funde na dock: workspaces, status, relógio e Moon vivem nela.") } }
                         SiriusCard {
                             SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                                 sub: I18n.tr("Espectro no centro da barra, com LUFS e true peak reais (EBU R128). Clique nele abre a aba de mídia.")
@@ -520,7 +520,7 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Cápsula magnifica, Ilha tem widgets, Trilho é vertical, Notch se esconde, Grade abre em duas fileiras e Mínima é só ícones.") }
+                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Cápsula magnifica, Ilha tem widgets, Base e Trilho fundem a barra na dock, Notch se esconde, Grade abre em duas fileiras e Mínima é só ícones.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")
@@ -707,9 +707,8 @@ PanelWindow {
                                 value: Config.panelOpacity.toFixed(2) }
                             SummaryRow { label: I18n.tr("Estilo da barra")
                                 value: root.nameOf(Config.barStyles, Config.barStyle)
-                                    + (Config.dockEnabled
-                                        && Config.dockStyle === "windows"
-                                        ? " · " + I18n.tr("oculta pela dock Windows")
+                                    + (Config.dockFused
+                                        ? " · " + I18n.tr("fundida na dock")
                                         : "") }
                             SummaryRow { label: I18n.tr("Analisador de espectro")
                                 value: root.onOff(Config.analyzerEnabled) }

@@ -36,15 +36,22 @@ PanelWindow {
     readonly property bool surfaceShown: (Config.analyzerEnabled
         || Config.analyzerDemo) && !fullscreenActive
     visible: surfaceShown || surface.opacity > 0.01
-    // Estilo Windows: analisador integrado a taskbar de baixo, a esquerda
+    // Dock Base: analisador integrado a barra inferior fundida, a
+    // esquerda, sem duplicar cava/meter (e a mesma janela, so muda
+    // a ancora). No Trilho ele volta pro topo da coluna? Nao: a
+    // barra some, entao sem Base o analisador fica onde a barra
+    // estava apenas se a dock nao estiver fundida; no Trilho ele
+    // ancora no topo, encostado na coluna.
     readonly property bool winMode: Config.dockEnabled
-        && Config.dockStyle === "tarefas"
+        && Config.dockStyle === "base"
+    readonly property bool trilhoMode: Config.dockEnabled
+        && Config.dockStyle === "trilho"
     anchors.top: !winMode && Config.barPosition !== "bottom"
     anchors.bottom: winMode || Config.barPosition === "bottom"
-    anchors.left: winMode
+    anchors.left: winMode || trilhoMode
     margins.top: Config.barOpt("margin")
     margins.bottom: winMode ? 0 : Config.barOpt("margin")
-    margins.left: winMode ? 12 : 0
+    margins.left: winMode ? 12 : trilhoMode ? Config.dockOpt("iconSize") + 42 : 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "sirius:analyzer"

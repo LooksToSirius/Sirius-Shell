@@ -30,10 +30,11 @@ PanelWindow {
     anchors.left: true; anchors.right: true
     margins.top: Config.barOpt("margin"); margins.bottom: Config.barOpt("margin")
     margins.left: Config.barOpt("sideMargin"); margins.right: Config.barOpt("sideMargin")
-    // Estilo Windows: a barra de cima sai e tudo integra na taskbar
-    // de baixo (Dock). Conteudo some; IPC e paineis continuam vivos.
-    readonly property bool winMode: Config.dockEnabled
-        && Config.dockStyle === "tarefas"
+    // Dock fundida (Base inferior ou Trilho vertical): a barra de
+    // cima sai e tudo integra na dock. Conteudo some; IPC e paineis
+    // continuam vivos. Sair do estilo restaura a barra como estava
+    // (nenhuma setting da barra e tocada).
+    readonly property bool winMode: Config.dockFused
     // Fullscreen de verdade (video, jogo) esconde a barra inteira e
     // libera o espaco exclusivo. Estado vem do toplevel Wayland
     // (evento, sem polling); maximizada nao e fullscreen e nao
@@ -334,7 +335,7 @@ PanelWindow {
     property var urgentWs: ({})
     Process {
         id: wsProc
-        running: true
+        running: !root.barHidden
         command: ["python3", Quickshell.shellDir + "/scripts/ws-events.py"]
         stdout: SplitParser {
             onRead: line => {
@@ -349,7 +350,7 @@ PanelWindow {
         }
         onExited: wsRestart.restart()
     }
-    Timer { id: wsRestart; interval: 2000; onTriggered: wsProc.running = true }
+    Timer { id: wsRestart; interval: 2000; onTriggered: if (!root.barHidden) wsProc.running = true }
     Component.onCompleted: {
         applyWidgetOrder()
         Hyprland.refreshWorkspaces()

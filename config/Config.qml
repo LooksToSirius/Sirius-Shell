@@ -118,17 +118,23 @@ Singleton {
     property string dockStyle: "capsula"
     property var dockStyleSettings: ({})
     // Nomes proprios, descritivos do comportamento (nada de outro
-    // sistema): orbita=magnifica no vidro fixo, trilho=vertical de
-    // altura total, tarefas=barra completa, prateleira=colada na
-    // base empurrando vizinhos, nuvem=sem fundo, lista=rotulos largos.
+    // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
+    // trilho=coluna fundida com a barra, base=barra inferior fundida
+    // de largura total (a barra de cima some e vive nela),
+    // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
     readonly property var dockStyles: [
         {id:"capsula",name:I18n.tr("Cápsula")},{id:"ilha",name:I18n.tr("Ilha")},
-        {id:"trilho",name:I18n.tr("Trilho")},{id:"notch",name:I18n.tr("Notch")},
-        {id:"grade",name:I18n.tr("Grade")},{id:"minima",name:I18n.tr("Mínima")}]
+        {id:"base",name:I18n.tr("Base")},{id:"trilho",name:I18n.tr("Trilho")},
+        {id:"notch",name:I18n.tr("Notch")},{id:"grade",name:I18n.tr("Grade")},
+        {id:"minima",name:I18n.tr("Mínima")}]
+    // Estilos fundidos: a barra de cima some e os widgets dela
+    // vivem na dock (nunca nos dois lugares).
+    readonly property bool dockFused: dockEnabled
+        && (dockStyle === "base" || dockStyle === "trilho")
     readonly property var dockStyleMigration: ({
         "mac":"capsula","minimalista":"capsula","orbita":"capsula",
         "prateleira":"capsula","esquerda":"trilho","direita":"trilho",
-        "windows":"ilha","tarefas":"ilha","pilula":"capsula",
+        "windows":"base","tarefas":"base","pilula":"capsula",
         "transparente":"minima","nuvem":"minima","rotulos":"grade",
         "lista":"grade" })
     function migrateDockStyle() {
@@ -145,9 +151,10 @@ Singleton {
     readonly property var dockStyleDefaults: ({
         "capsula": {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
         "ilha":    {iconSize:42,magnification:0.35,spacing:6,opacity:0.55,blur:true,radius:28,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
+        "base":    {iconSize:38,magnification:0,spacing:6,opacity:0.85,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true,winStart:true,winSearch:true,winTray:true,winClock:true,winAlign:"center",winReserve:true},
         "trilho":  {iconSize:40,magnification:0,spacing:8,opacity:0.85,blur:true,radius:0,position:"left",autohide:"intellihide",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
         "notch":   {iconSize:38,magnification:0,spacing:5,opacity:0.9,blur:true,radius:18,position:"bottom",autohide:"intellihide",autohideDelay:450,indicators:true,labels:false,pinned:false,showOpen:true,preview:true,trash:false},
-        "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"autohide",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
+        "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
         "minima":  {iconSize:44,magnification:0.35,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false}
     })
 

@@ -11,19 +11,28 @@ import "../../services"
 
 // Dock da Sirius: estilos selecionaveis nas configuracoes, cada um com
 // opcoes proprias persistidas (Config.dockStyleSettings[estilo]).
-// Estilos: orbita, trilho, tarefas, prateleira, nuvem, lista. Clique direito num app aberto fixa; num fixado,
-// desafixa. Arrastar um fixado reordena.
+// Estilos: capsula, ilha, base (inferior fundida), trilho (vertical
+// fundido), notch, grade, minima. Clique direito abre menu do app;
+// arrastar um fixado reordena.
 PanelWindow {
     id: root
-    visible: Config.dockEnabled
+    visible: Config.dockEnabled && !emptyNotch
     readonly property string style: Config.dockStyle || "capsula"
-    readonly property string pos: Config.dockOpt("position")
+    // Posicao efetiva: cada estilo tem a geometria que o define.
+    // Base/notch/grade/minima sao de base; trilho e vertical
+    // (esquerda/direita); capsula/ilha aceitam as quatro. Sem isso,
+    // uma posicao salva de outro estilo quebrava o estilo novo
+    // (grade vertical, notch flutuando, trilho horizontal).
+    readonly property string pos: style === "trilho"
+        ? (Config.dockOpt("position") === "right" ? "right" : "left")
+        : ["base","notch","grade","minima"].includes(style) ? "bottom"
+        : Config.dockOpt("position")
     readonly property bool vertical: pos === "left" || pos === "right"
-    readonly property bool fullBar: false
-    // Estilo Barra de tarefas: taskbar largura total estilo Barra de tarefas (Iniciar,
-    // busca, apps centralizados, bandeja + relogio a direita, previa
-    // ao vivo no hover, menu de contexto no botao direito).
-    readonly property bool tarefasMode: false
+    // Base: barra inferior fundida de largura total. A barra de
+    // cima some (Config.dockFused) e launcher/busca/apps/status/
+    // tray/relogio/Moon vivem aqui, numa superficie so.
+    readonly property bool tarefasMode: style === "base"
+    readonly property bool fullBar: tarefasMode
     // Cada estilo tem comportamento proprio:
     // orbita=vidro fixo, icone magnifica dentro do slot, lixeira;
     // trilho=vertical altura total, grade de apps no rodape;
@@ -37,7 +46,7 @@ PanelWindow {
     readonly property bool minimaMode: style === "minima"
     readonly property bool dashMode: false
     readonly property bool trilhoMode: style === "trilho"
-    readonly property bool painelMode: style === "trilho" && false
+    readonly property bool painelMode: trilhoMode
     readonly property bool prateleiraMode: style === "notch"
     readonly property bool nuvemMode: style === "minima"
     readonly property bool listaMode: style === "grade"
@@ -48,10 +57,23 @@ PanelWindow {
     readonly property int winBarH: winIconSize + 28
     readonly property real magnification: Math.max(0, Math.min(1, Config.dockOpt("magnification") || 0))
     readonly property int spacing: Config.dockOpt("spacing")
-    readonly property bool showLabels: Config.dockOpt("labels")
+    readonly property bool showLabels: gradeMode || Config.dockOpt("labels")
     readonly property bool showIndicators: Config.dockOpt("indicators")
     readonly property string autohideMode: Config.dockOpt("autohide")
     readonly property int labelH: showLabels && !listaMode ? 15 : 0
+    // Grade: colunas pelo conteudo real (2 fileiras sempre), nao 6
+    // fixas — com poucos apps sobrava meia grade vazia e com muitos
+    // estourava pra terceira fileira fora da janela.
+    readonly property int gradeCount:
+        (Config.dockOpt("pinned") ? Config.pinned.length : 0)
+        + (Config.dockOpt("showOpen") ? openGroups().length : 0)
+        + (Config.dockOpt("trash") ? 1 : 0)
+    readonly property int gradeCols: Math.max(1, Math.ceil(gradeCount / 2))
+    // Notch sem nenhum app aberto (e sem fixados) nao mostra pilula
+    // vazia flutuando na base.
+    readonly property bool emptyNotch: notchMode
+        && openGroups().length === 0
+        && !(Config.dockOpt("pinned") && Config.pinned.length > 0)
     readonly property int itemW: tarefasMode ? winIconSize + 20
         : listaMode ? iconSize + 34
         : dashMode || trilhoMode || painelMode ? iconSize + 18
@@ -97,7 +119,7 @@ PanelWindow {
     // mantem a superficie fixa; o fundo continua crescendo dentro
     // dela, mesma sensacao. Magnificacao 0 = magRoom 0, nada muda.
     readonly property int magGrowRoom: (orbitaMode || tarefasMode
-        || listaMode) ? 0 : magRoom * 2
+        || listaMode || minimaMode) ? 0 : magRoom * 2
     implicitWidth: vertical ? thickness + 24 + magRoom
         : Math.max(content.implicitWidth + 40 + magGrowRoom, 120)
     implicitHeight: vertical
@@ -123,8 +145,10 @@ PanelWindow {
     exclusiveZone: autohideMode !== "off" ? 0
         : tarefasMode && !Config.dockOpt("winReserve") ? 0
         : reserveZone
-    WlrLayershell.namespace: Config.dockOpt("blur") && Config.panelBlur
-        ? "sirius:dock" : "siriusnoblur:dock"
+    // Minima nao tem fundo: blur do compositor desenharia um
+    // retangulo fosco atras dos icones. Nunca blur nela.
+    WlrLayershell.namespace: !minimaMode && Config.dockOpt("blur")
+        && Config.panelBlur ? "sirius:dock" : "siriusnoblur:dock"
 
     IpcHandler { target: "sirius-dock"
         function style(name: string): void { Config.setDockStyle(name) }
@@ -154,6 +178,9 @@ PanelWindow {
         }
         hideTimer.restart()
     }
+    Component.onCompleted: maybeHide()
+    onStyleChanged: { ctxAppId = ""; previewAppId = ""
+        revealed = true; maybeHide() }
     onHoveredChanged: hovered ? (revealed = true, hideTimer.stop()) : maybeHide()
     onAutohideModeChanged: maybeHide()
     onHasActiveWindowChanged: maybeHide()
@@ -237,9 +264,30 @@ PanelWindow {
     property var previewTop: null
     property real previewX: 0
     property var previewCandidate: null
+    // Coordenada de tela do item: mapToItem(bg) sozinho errava por
+    // toda a margem/centralizacao da janela — menu e previa abriam
+    // longe do icone em qualquer dock nao ancorada a esquerda.
+    function screenXOf(item) {
+        const sw = screen ? screen.width : 1920
+        const winX = anchors.left && anchors.right ? 0
+            : anchors.left ? margins.left
+            : anchors.right ? sw - width - margins.right
+            : (sw - width) / 2
+        return winX + item.mapToItem(null, 0, 0).x + item.width / 2
+    }
+    function screenYOf(item) {
+        const sh = screen ? screen.height : 1080
+        const winY = anchors.top && anchors.bottom ? 0
+            : anchors.top ? margins.top
+            : anchors.bottom ? sh - height - margins.bottom
+            : (sh - height) / 2
+        return winY + item.mapToItem(null, 0, 0).y
+    }
+    property real ctxY: 0
+    property real previewY: 0
     function openCtx(item) {
         ctxAppId = ctxAppId === item.appId ? "" : item.appId
-        ctxX = item.mapToItem(bg, 0, 0).x + item.width / 2
+        ctxX = screenXOf(item); ctxY = screenYOf(item)
         previewAppId = ""
     }
     function schedulePreview(item) {
@@ -258,7 +306,8 @@ PanelWindow {
             root.previewTop = root.toplevelFor(it.appId)
             if (!root.previewTop) return
             root.previewAppId = it.appId
-            root.previewX = it.mapToItem(bg, 0, 0).x + it.width / 2
+            root.previewX = root.screenXOf(it)
+            root.previewY = root.screenYOf(it)
         } }
     Timer { id: previewHideTimer; interval: 280
         onTriggered: if (!previewWin.hovered) root.previewAppId = "" }
@@ -273,6 +322,24 @@ PanelWindow {
         }
         return order
     }
+    // Workspaces da fusao (Base/Trilho): mesmo ws-events.py da
+    // barra, mas so roda com a dock fundida — a barra desliga o
+    // dela ao esconder, nunca dois coletores.
+    property int focusedWsId: -1
+    property var occupiedWs: ({})
+    Process { id: wsProc
+        running: Config.dockFused
+        command: ["python3", Quickshell.shellDir + "/scripts/ws-events.py"]
+        stdout: SplitParser { onRead: line => {
+            try { const d = JSON.parse(line)
+                root.focusedWsId = d.active
+                const occ = {}
+                for (const id of d.occupied) occ[id] = true
+                root.occupiedWs = occ
+            } catch (e) {} } }
+        onExited: wsRestart.restart() }
+    Timer { id: wsRestart; interval: 2000
+        onTriggered: if (Config.dockFused) wsProc.running = true }
     function movePinned(from, to) {
         let next = Config.pinned.slice()
         if (from < 0 || from >= next.length) return
@@ -283,10 +350,21 @@ PanelWindow {
     }
 
     // Faixa da borda: revela a dock escondida ao encostar o mouse.
+    // Faixa fina na borda (6px) quando escondida: antes a janela
+    // inteira revelava e bloqueava hover/clique da janela de tras
+    // numa faixa de ~90px na base.
     MouseArea {
-        anchors.fill: parent; hoverEnabled: true
+        anchors.left: root.vertical && root.pos === "right" ? undefined : parent.left
+        anchors.right: root.vertical && root.pos === "left" ? undefined : parent.right
+        anchors.top: !root.vertical && root.pos === "bottom" ? undefined : parent.top
+        anchors.bottom: !root.vertical && root.pos === "top" ? undefined : parent.bottom
+        width: root.vertical ? (root.revealed ? parent.width : 6) : parent.width
+        height: root.vertical ? parent.height
+            : (root.revealed ? parent.height : 6)
+        hoverEnabled: true; z: 10
         acceptedButtons: Qt.NoButton
         onEntered: { root.revealed = true; hideTimer.stop() }
+        onExited: root.maybeHide()
     }
 
     Rectangle {
@@ -309,7 +387,8 @@ PanelWindow {
             : root.fullBar && root.vertical ? parent.height
             : content.implicitHeight + root.bgPadH
         radius: root.trilhoMode && root.vertical ? 0
-            : root.prateleiraMode ? 14
+            : root.tarefasMode ? 0
+            : root.prateleiraMode ? 18
             : Math.min(Config.dockOpt("radius"), height / 2)
         border.width: root.orbitaMode || root.painelMode ? 1 : 0
         border.color: root.orbitaMode ? Design.hairline
@@ -368,6 +447,13 @@ PanelWindow {
             anchors.top: parent.top; anchors.left: parent.left
             anchors.right: parent.right; height: 1
             color: Qt.rgba(1, 1, 1, 0.10) }
+        // Notch colada na base: cantos de baixo quadrados (o
+        // Rectangle arredonda os quatro; sem este preenchimento
+        // sobravam dois vaozinhos curvos contra a borda da tela).
+        Rectangle { visible: root.prateleiraMode
+            anchors.left: parent.left; anchors.right: parent.right
+            anchors.bottom: parent.bottom; height: parent.radius
+            color: parent.color }
         // Brilho superior do vidro (Órbita) e do Prateleira
         Rectangle { visible: opacity > 0.01
             opacity: root.orbitaMode || root.prateleiraMode ? 1 : 0
@@ -392,13 +478,46 @@ PanelWindow {
             anchors.top: root.trilhoMode && root.vertical
                 ? parent.top : undefined
             anchors.topMargin: root.trilhoMode && root.vertical ? 14 : 0
-            columns: root.vertical ? 1 : root.gradeMode ? 6 : 999
+            columns: root.vertical ? 1 : root.gradeMode ? root.gradeCols : 999
             rows: root.vertical ? 999 : root.gradeMode ? 2 : 1
             columnSpacing: root.spacing
             rowSpacing: root.spacing
 
-            // Trilho: botao Kickoff (logo) no inicio do painel
+            // Trilho fundido: logo, workspaces e status da barra
+            // vivem na coluna (a barra de cima some).
             ExtraBtn { visible: root.painelMode; kind: "logo" }
+            Repeater { model: root.painelMode && Config.dockOpt("widgets") ? 10 : 0
+                Item { required property int index
+                    readonly property int wsId: index + 1
+                    readonly property bool active: root.focusedWsId === wsId
+                    readonly property bool occupied: root.occupiedWs[wsId] === true
+                    Layout.preferredWidth: root.itemW
+                    Layout.preferredHeight: 26
+                    Layout.alignment: Qt.AlignHCenter
+                    Rectangle { anchors.centerIn: parent
+                        width: parent.active ? 40 : parent.occupied ? 32 : 24
+                        height: 24; radius: 12
+                        color: parent.active ? Theme.primary
+                            : parent.occupied ? Design.activeBgStrong
+                            : Design.surface2
+                        opacity: parent.active || parent.occupied ? 1 : 0.55
+                        Behavior on width { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+                    Text { anchors.centerIn: parent; text: parent.wsId
+                        color: parent.active ? Theme.onPrimaryColor
+                            : parent.occupied ? Design.ink : Design.faint
+                        font.family: Config.fontFamily
+                        font.pixelSize: Design.textCaption
+                        font.weight: parent.active || parent.occupied
+                            ? Design.weightStrong : Design.weightBody }
+                    MouseArea { anchors.fill: parent; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Quickshell.execDetached(["hyprctl",
+                            "dispatch", "hl.dsp.focus({ workspace = "
+                            + parent.wsId + " })"]) } } }
+            Rectangle { visible: root.painelMode && Config.dockOpt("widgets")
+                Layout.preferredWidth: root.iconSize; Layout.preferredHeight: 1
+                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
             ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "moon" }
             ExtraBtn { visible: root.ilhaMode && Config.dockOpt("widgets"); kind: "clock" }
             Rectangle { visible: root.ilhaMode && Config.dockOpt("widgets")
@@ -443,15 +562,37 @@ PanelWindow {
                 color: Qt.rgba(0, 0, 0, 0.22)
             }
             ExtraBtn { visible: Config.dockOpt("trash"); kind: "trash" }
-            // Trilho: grade "mostrar aplicativos" no fim da dash
-            ExtraBtn { visible: root.trilhoMode && !root.vertical; kind: "apps" }
+            Rectangle { visible: root.painelMode && Config.dockOpt("widgets")
+                Layout.preferredWidth: root.iconSize; Layout.preferredHeight: 1
+                Layout.alignment: Qt.AlignCenter; color: Design.hairline }
+            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+                glyph: "\uf1eb"; tip: I18n.tr("Rede")
+                onTapped: root.ipc(["panel", "network"]) }
+            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+                glyph: "\uf294"; tip: "Bluetooth"
+                onTapped: root.ipc(["panel", "bluetooth"]) }
+            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+                glyph: "\uf028"; tip: I18n.tr("Áudio")
+                onTapped: root.ipc(["panel", "audio"]) }
+            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+                glyph: "\uf0ea"; tip: "Clipboard"
+                onTapped: root.ipc(["panel", "clipboard"]) }
+            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+                glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
+                tip: I18n.tr("Notificações")
+                onTapped: root.ipc(["notifications"]) }
+            FusedBtn { visible: root.painelMode && Config.dockOpt("widgets")
+                glyph: "\uf0f4"; tip: I18n.tr("Cafeína")
+                glyphColor: Caffeine.active ? Theme.primary : Theme.textColor
+                onTapped: Caffeine.toggle() }
+            ExtraBtn { visible: root.painelMode && Config.dockOpt("widgets"); kind: "moon" }
+            ExtraBtn { visible: root.painelMode && Config.dockOpt("widgets"); kind: "clock" }
+            ExtraBtn { visible: root.trilhoMode; kind: "apps" }
         }
 
-        // Trilho: mostrar aplicativos fixo no rodape da barra
-        ExtraBtn { visible: root.trilhoMode && root.vertical
-            kind: "apps"
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 16 }
+        // (grade de apps do trilho vive no fluxo do content, no
+        // fim: ancorada no rodape ela sobrepunha status/relogio
+        // quando a coluna fundida enchia a altura)
 
 
         // ===== Taskbar Barra de tarefas =====
@@ -466,7 +607,10 @@ PanelWindow {
                 id: winRow
                 spacing: root.spacing
                 anchors.verticalCenter: parent.verticalCenter
-                x: Config.dockOpt("winAlign") === "left" ? 12
+                x: Config.dockOpt("winAlign") === "left"
+                    ? 12 + (Config.dockOpt("widgets") ? 330 : 0)
+                        + (Config.analyzerEnabled
+                            ? Config.analyzerTotalWidth(true) + 12 : 0)
                     : (parent.width - width) / 2
                 Behavior on x { NumberAnimation { duration: Motion.content
                     easing.type: Motion.easeSettle } }
@@ -520,7 +664,7 @@ PanelWindow {
                         width: startTip.implicitWidth + 16; height: 24
                         radius: 8; color: Qt.rgba(0,0,0,0.85)
                         Text { id: startTip; anchors.centerIn: parent
-                            text: "Iniciar"; color: Theme.textColor
+                            text: I18n.tr("Iniciar"); color: Theme.textColor
                             font.family: Config.fontFamily
                             font.pixelSize: 11 } }
                     MouseArea { id: startMa; anchors.fill: parent
@@ -547,7 +691,7 @@ PanelWindow {
                                 font.family: "JetBrainsMono Nerd Font"
                                 font.pixelSize: 13
                                 anchors.verticalCenter: parent.verticalCenter }
-                            Text { text: "Pesquisar"
+                            Text { text: I18n.tr("Pesquisar")
                                 color: Qt.rgba(Theme.textColor.r,
                                     Theme.textColor.g, Theme.textColor.b, 0.75)
                                 font.family: Config.fontFamily
@@ -558,7 +702,7 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.ipc(["launcher"]) }
                 }
-                WinBtn { glyph: "\uf24d"; tip: "Visão de tarefas"
+                WinBtn { glyph: "\uf24d"; tip: I18n.tr("Visão de tarefas")
                     onTapped: root.ipc(["overview"]) }
                 Repeater {
                     model: Config.dockOpt("pinned") ? Config.pinned : []
@@ -592,15 +736,56 @@ PanelWindow {
                 }
             }
 
-            // Direita: bandeja + relogio/data + mostrar area de trabalho
+            // Esquerda da Base: workspaces (a barra sumiu, eles
+            // vivem aqui; clique foca, nunca abre overview).
+            Row { visible: Config.dockOpt("widgets")
+                anchors.left: parent.left; anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                Repeater { model: 10
+                    Item { required property int index
+                        readonly property int wsId: index + 1
+                        readonly property bool active: root.focusedWsId === wsId
+                        readonly property bool occupied: root.occupiedWs[wsId] === true
+                        width: active ? 40 : occupied ? 28 : 22; height: 24
+                        anchors.verticalCenter: parent.verticalCenter
+                        Behavior on width { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+                        Rectangle { anchors.fill: parent; radius: 12
+                            color: parent.active ? Theme.primary
+                                : parent.occupied ? Design.activeBgStrong
+                                : Design.surface2
+                            opacity: parent.active || parent.occupied ? 1 : 0.55
+                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+                        Text { anchors.centerIn: parent; text: parent.wsId
+                            color: parent.active ? Theme.onPrimaryColor
+                                : parent.occupied ? Design.ink : Design.faint
+                            font.family: Config.fontFamily
+                            font.pixelSize: Design.textCaption
+                            font.weight: parent.active || parent.occupied
+                                ? Design.weightStrong : Design.weightBody }
+                        MouseArea { anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Quickshell.execDetached(["hyprctl",
+                                "dispatch", "hl.dsp.focus({ workspace = "
+                                + parent.wsId + " })"]) } } } }
+            // Direita: status + bandeja + relogio/data + desktop
             Row {
                 anchors.right: parent.right; anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
+                WinBtn { glyph: "\uf1eb"; tip: I18n.tr("Rede")
+                    onTapped: root.ipc(["panel", "network"]) }
+                WinBtn { glyph: "\uf294"; tip: "Bluetooth"
+                    onTapped: root.ipc(["panel", "bluetooth"]) }
+                WinBtn { glyph: "\uf028"; tip: I18n.tr("Áudio")
+                    onTapped: root.ipc(["panel", "audio"]) }
+                WinBtn { glyph: "\uf0ea"; tip: "Clipboard"
+                    onTapped: root.ipc(["panel", "clipboard"]) }
+                WinBtn { glyph: "\uf11b"; tip: I18n.tr("Bateria")
+                    onTapped: root.ipc(["panel", "battery"]) }
                 WinBtn { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
-                    tip: "Notificações"
+                    tip: I18n.tr("Notificações")
                     onTapped: root.ipc(["notifications"]) }
-                WinBtn { glyph: "\uf0f4"; tip: "Cafeína"
+                WinBtn { glyph: "\uf0f4"; tip: I18n.tr("Cafeína")
                     glyphColor: Caffeine.active ? Theme.primary
                         : Theme.textColor
                     onTapped: Caffeine.toggle() }
@@ -701,11 +886,11 @@ PanelWindow {
         // Slot movel criava feedback (centro anda -> dist muda ->
         // mag oscila) e os apps tremiam parados no hover.
         Layout.preferredWidth: root.itemW
-            + (root.tarefasMode || root.listaMode || root.orbitaMode ? 0
-               : root.iconSize * (mag - 1))
+            + (root.tarefasMode || root.listaMode || root.orbitaMode
+               || root.minimaMode ? 0 : root.iconSize * (mag - 1))
         Layout.preferredHeight: root.itemH
-            + (root.tarefasMode || root.listaMode || root.orbitaMode ? 0
-               : root.iconSize * (mag - 1))
+            + (root.tarefasMode || root.listaMode || root.orbitaMode
+               || root.minimaMode ? 0 : root.iconSize * (mag - 1))
         z: mag
         implicitWidth: Layout.preferredWidth
         implicitHeight: Layout.preferredHeight
@@ -906,7 +1091,7 @@ PanelWindow {
             Text { id: tipText; anchors.centerIn: parent
                 text: root.prettyName(item.appId)
                     + (root.tarefasMode || item.pinned ? ""
-                       : "  ·  botão direito fixa")
+                       : "  ·  " + I18n.tr("botão direito fixa"))
                 color: root.orbitaMode ? "white" : Theme.textColor
                 font.family: Config.fontFamily
                 font.pixelSize: 11 }
@@ -934,14 +1119,20 @@ PanelWindow {
             enabled: item.pinned
             target: null
             xAxis.enabled: !root.vertical
-            yAxis.enabled: root.vertical
+            yAxis.enabled: root.vertical || root.gradeMode
             onActiveChanged: {
                 if (active) return
                 const delta = root.vertical ? translation.y : translation.x
-                if (Math.abs(delta) > 10) item.suppressClick = true
+                if (Math.abs(delta) > 10
+                    || (root.gradeMode && Math.abs(translation.y) > 10))
+                    item.suppressClick = true
                 const step = (root.vertical ? item.height : item.width)
                     + root.spacing
                 const shift = Math.round(delta / Math.max(1, step))
+                    + (root.gradeMode
+                        ? Math.round(translation.y
+                            / Math.max(1, item.height + root.spacing))
+                            * root.gradeCols : 0)
                 if (shift !== 0)
                     root.movePinned(item.pinIndex, item.pinIndex + shift)
             }
@@ -955,9 +1146,12 @@ PanelWindow {
         id: extra
         property string kind: "apps"
         Layout.preferredWidth: root.itemW
-            + (root.orbitaMode ? 0 : root.iconSize * (mag - 1))
-        Layout.preferredHeight: root.itemH
-            + (root.orbitaMode ? 0 : root.iconSize * (mag - 1))
+            + (root.orbitaMode || root.minimaMode ? 0
+               : root.iconSize * (mag - 1))
+        Layout.preferredHeight: (root.painelMode
+                && (kind === "moon" || kind === "clock") ? 36 : root.itemH)
+            + (root.orbitaMode || root.minimaMode ? 0
+               : root.iconSize * (mag - 1))
         z: mag
         implicitWidth: Layout.preferredWidth
         implicitHeight: Layout.preferredHeight
@@ -1112,6 +1306,23 @@ PanelWindow {
                 : root.ipc(["launcher"]) }
     }
 
+    component FusedBtn: Item {
+        property string glyph: ""
+        property string tip: ""
+        property color glyphColor: Theme.textColor
+        signal tapped()
+        Layout.preferredWidth: root.itemW; Layout.preferredHeight: 34
+        Layout.alignment: Qt.AlignHCenter
+        Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 10
+            color: Qt.rgba(1,1,1, fusedMa.containsMouse ? 0.13 : 0)
+            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+        Text { anchors.centerIn: parent; text: glyph; color: glyphColor
+            font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16 }
+        MouseArea { id: fusedMa; anchors.fill: parent; hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tapped() }
+    }
+
     component WinBtn: Item {
         property string glyph: ""
         property string tip: ""
@@ -1185,7 +1396,7 @@ PanelWindow {
             && root.previewTop !== null
         visible: shown || previewCard.opacity > 0.01
         anchors.bottom: true; anchors.left: true
-        margins.bottom: root.winBarH + 10
+        margins.bottom: Math.max(8, (screen ? screen.height : 1080) - root.previewY + 10)
         margins.left: Math.max(8, Math.min(root.previewX - 132,
             (screen ? screen.width : 1920) - 272))
         implicitWidth: 264; implicitHeight: 196
@@ -1246,7 +1457,7 @@ PanelWindow {
         readonly property bool shown: root.ctxAppId !== ""
         visible: shown || ctxCard.opacity > 0.01
         anchors.bottom: true; anchors.left: true
-        margins.bottom: root.winBarH + 10
+        margins.bottom: Math.max(8, (screen ? screen.height : 1080) - root.ctxY + 10)
         margins.left: Math.max(8, Math.min(root.ctxX - 115,
             (screen ? screen.width : 1920) - 238))
         implicitWidth: 230
@@ -1281,19 +1492,19 @@ PanelWindow {
                 anchors.top: parent.top; anchors.margins: 8; spacing: 2
                 CtxItem { glyph: "\uf04b"
                     label: root.isRunning(root.ctxAppId)
-                        ? "Focar janela" : "Abrir"
+                        ? I18n.tr("Focar janela") : I18n.tr("Abrir")
                     onTapped: { root.launchOrFocus(root.ctxAppId)
                         root.ctxAppId = "" } }
                 CtxItem { glyph: "\uf08d"
                     label: root.isPinned(root.ctxAppId)
-                        ? "Desafixar da barra" : "Fixar na barra"
+                        ? I18n.tr("Desafixar da dock") : I18n.tr("Fixar na dock")
                     onTapped: { root.togglePin(root.ctxAppId)
                         root.ctxAppId = "" } }
                 Rectangle { visible: root.isRunning(root.ctxAppId)
                     width: parent.width; height: 1
                     color: Qt.rgba(1,1,1,0.12) }
                 CtxItem { visible: root.isRunning(root.ctxAppId)
-                    glyph: "\uf00d"; label: "Fechar janela"
+                    glyph: "\uf00d"; label: I18n.tr("Fechar janela")
                     onTapped: { const t = root.toplevelFor(root.ctxAppId)
                         if (t) t.close()
                         root.ctxAppId = "" } }
