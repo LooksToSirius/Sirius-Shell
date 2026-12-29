@@ -152,9 +152,11 @@ PanelWindow {
         {id:"latam:",name:I18n.tr("Espanhol (América Latina)")},
         {id:"fr:",name:I18n.tr("Francês")},
         {id:"de:",name:I18n.tr("Alemão")},
-        {id:"jp:",name:I18n.tr("Japonês")},
-        {id:"cn:",name:I18n.tr("Chinês")},
+        {id:"it:",name:I18n.tr("Italiano")},
         {id:"pt:",name:I18n.tr("Português (Portugal)")} ]
+    // jp/cn NAO sao layouts: sem IME (fcitx5), jp so muda pontuacao e
+    // cn digita igual ao us. Vivem na secao Metodo de entrada (IME)
+    // de Configuracoes -> Teclado (scripts/ime.py), nao nesta lista.
     function keyboardLayoutId() {
         return Config.sysKeyboardLayout === "sistema" ? "sistema"
             : Config.sysKeyboardLayout + ":" + Config.sysKeyboardVariant }
@@ -630,6 +632,7 @@ PanelWindow {
                                 current: root.keyboardLayoutId()
                                 model: root.keyboardLayouts
                                 onSelected: id => Config.setKeyboardLayout(id) } }
+                        Explain { text: I18n.tr("Japonês e chinês não são layouts: precisam do fcitx5 pra compor kana e hanzi. Sem ele, jp/cn digitam igual ao inglês — por isso saíram da lista de layouts.") }
                         SiriusCard {
                             Label { text: I18n.tr("Atalhos principais")
                                 font.pixelSize: Design.textBody; font.weight: Design.weightLabel }

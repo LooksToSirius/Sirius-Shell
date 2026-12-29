@@ -485,24 +485,42 @@ Singleton {
         { uid: "analyzer-1", type: "analyzer", col: 3, row: 4, w: 2, h: 1, style: "padrao", text: "" }
     ]
     property var desktopWidgets: []
-    // Tela inicial (layout da foto: relogio gigante topo-esquerda,
-    // sistema e fetch abaixo, cmatrix topo-direita, player mini a
-    // direita, espectro embaixo no centro; barra inferior e a que
-    // ja existe, nao mexe). Usuario novo nasce SEM (homeEnabled
-    // false, nenhum widget forcado). Ligar guarda o layout atual
-    // em homePreviousLayout (null = nada guardado, [] = desktop
-    // vazio de verdade) e o layout aplicado em homeLayout;
-    // desligar restaura o anterior guardado, nao um padrao.
-    property bool homeEnabled: false
-    property var homeLayout: []
-    property var homePreviousLayout: null
-    property bool homePreviousDesktopEnabled: true
-    // Posicoes da foto na grade do Desktop.qml (referencia
-    // 1920x1080 = 13x8 celulas), escaladas pra grade real:
-    // coluna esquerda larga, direita estreita, espectro centrado
-    // na ultima fileira. Sem sobreposicao nas grades reais
-    // (1366x768 = 9x5 pra cima; referencia 13x8).
-    function homeLayoutFor(cols, rows) {
+    // Dashboards: presets de layout do desktop com UM dono so
+    // (dashboardPreset). "" = nenhum (layout do usuario), ou
+    // "classico" | "terminal" | "musica" | "minimal" -- nunca dois
+    // ao mesmo tempo, sem flag por preset brigando pelo
+    // desktopWidgets. Usuario novo nasce SEM ("" e nenhum widget
+    // forcado). Ligar do zero guarda o layout atual em
+    // dashboardPreviousLayout (null = nada guardado, [] = desktop
+    // vazio de verdade) e o desktopEnabled em
+    // dashboardPreviousDesktopEnabled; trocar de preset ou
+    // reaplicar o mesmo NAO sobrescreve o guardado (reaplicar
+    // sobrescreve edicao manual dos widgets, semantica de
+    // seletor); "nenhum" restaura o guardado, nunca um padrao.
+    // Os *Enabled abaixo sao aliases somente-leitura do dono
+    // (compat: settings, IPC e nomes das frentes); nao persistem
+    // e ninguem escreve neles -- quem muda preset e
+    // setDashboardPreset, direto ou pelos wrappers set*Enabled.
+    property string dashboardPreset: ""
+    property var dashboardLayout: []
+    property var dashboardPreviousLayout: null
+    property bool dashboardPreviousDesktopEnabled: true
+    readonly property var dashboardPresets: ["classico", "terminal",
+                                             "musica", "minimal"]
+    readonly property bool homeEnabled: dashboardPreset === "classico"
+    readonly property bool dashClassicoEnabled: dashboardPreset === "classico"
+    readonly property bool dashTerminalEnabled: dashboardPreset === "terminal"
+    readonly property bool musicDashEnabled: dashboardPreset === "musica"
+    readonly property bool dashMinimalEnabled: dashboardPreset === "minimal"
+    // Layouts puros por preset (grade do Desktop.qml; referencia
+    // 1920x1080 = 13x8 celulas). Classico e o layout da foto azul
+    // (a antiga "tela inicial"): relogio gigante, sistema e fetch
+    // a esquerda, cmatrix e player a direita, espectro embaixo no
+    // centro; builder unico, uids canonicos dash-classico-* e
+    // home-* legados na mesma geometria. Grade minima sa do
+    // classico e 9x5; abaixo disso o espectro sobrepoe
+    // (limitacao herdada da tela inicial).
+    function _dashClassicoLayout(cols, rows, uids) {
         cols = Math.max(4, Math.round(cols) || 13)
         rows = Math.max(3, Math.round(rows) || 8)
         const leftW = Math.min(cols - 2, Math.max(2, Math.round(cols * 5 / 13)))
@@ -515,36 +533,249 @@ Singleton {
         const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
             col: col, row: row, w: ww, h: hh, style: "padrao", text: "" })
         return [
-            w("home-clock", "clock", 0, 0, leftW, blockH),
-            w("home-system", "system", 0, blockH, leftW, blockH),
-            w("home-fetch", "fetch", 0, blockH * 2, leftW, blockH),
-            w("home-cmatrix", "cmatrix", rightCol, 0, rightW, cmatrixH),
-            w("home-media", "media", rightCol, cmatrixH, rightW, blockH),
-            w("home-analyzer", "analyzer",
+            w(uids[0], "clock", 0, 0, leftW, blockH),
+            w(uids[1], "system", 0, blockH, leftW, blockH),
+            w(uids[2], "fetch", 0, blockH * 2, leftW, blockH),
+            w(uids[3], "cmatrix", rightCol, 0, rightW, cmatrixH),
+            w(uids[4], "media", rightCol, cmatrixH, rightW, blockH),
+            w(uids[5], "analyzer",
               Math.round((cols - analyzerW) / 2), rows - analyzerH,
               analyzerW, analyzerH)
         ]
     }
-    function setHomeEnabled(on, cols, rows) {
-        if (on === homeEnabled) return
-        if (on) {
-            const layout = homeLayoutFor(cols, rows)
-            set("homePreviousLayout", cloneValue(desktopWidgets))
-            set("homePreviousDesktopEnabled", desktopEnabled)
-            set("homeLayout", layout)
-            set("desktopWidgets", cloneValue(layout))
-            set("desktopEnabled", true)
-            set("homeEnabled", true)
-        } else {
-            // Sem anterior guardado (settings editado a mao), mantem
-            // o layout atual em vez de apagar os widgets do usuario.
-            if (homePreviousLayout !== null
-                    && homePreviousLayout !== undefined)
-                set("desktopWidgets", cloneValue(homePreviousLayout))
-            set("desktopEnabled", homePreviousDesktopEnabled)
-            set("homePreviousLayout", null)
-            set("homeEnabled", false)
+    function dashClassicoLayoutFor(cols, rows) {
+        return _dashClassicoLayout(cols, rows,
+            ["dash-classico-clock", "dash-classico-system", "dash-classico-fetch",
+             "dash-classico-cmatrix", "dash-classico-media", "dash-classico-analyzer"])
+    }
+    function homeLayoutFor(cols, rows) {
+        return _dashClassicoLayout(cols, rows,
+            ["home-clock", "home-system", "home-fetch",
+             "home-cmatrix", "home-media", "home-analyzer"])
+    }
+    // Terminal: tiling estilo tmux -- fetch e cmatrix em cima,
+    // htop grande e pipes embaixo, tudo em estilo solido (janela
+    // escura opaca) e fonte mono. Tiling cheio, sem buraco e sem
+    // sobreposicao em qualquer grade (larguras somam cols e
+    // alturas somam rows por construcao). Referencia 13x8:
+    // fetch 5x3, cmatrix 8x3, htop 8x5, pipes 5x5.
+    function dashTerminalLayoutFor(cols, rows) {
+        cols = Math.max(4, Math.round(cols) || 13)
+        rows = Math.max(3, Math.round(rows) || 8)
+        const leftW = Math.max(2, Math.min(cols - 2,
+                                           Math.round(cols * 5 / 13)))
+        const htopW = Math.max(2, Math.min(cols - 2,
+                                           Math.round(cols * 8 / 13)))
+        const topH = Math.max(1, Math.min(rows - 1,
+                                          Math.round(rows * 3 / 8)))
+        const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
+            col: col, row: row, w: ww, h: hh, style: "solido", text: "" })
+        return [
+            w("dash-terminal-fetch", "fetch", 0, 0, leftW, topH),
+            w("dash-terminal-cmatrix", "cmatrix", leftW, 0,
+              cols - leftW, topH),
+            w("dash-terminal-htop", "htop", 0, topH, htopW, rows - topH),
+            w("dash-terminal-pipes", "pipes", htopW, topH,
+              cols - htopW, rows - topH)
+        ]
+    }
+    // Musica: player com capa em destaque, espectro em faixa
+    // larga embaixo e relogio no topo-direita. Nao ha widget de
+    // letra no desktop (letra so no Player expandido), entao o
+    // preset usa media/analyzer/clock existentes. Referencia
+    // 13x8: media 8x5, relogio 5x2 (respiro abaixo dele) e
+    // espectro 13x3; escala sem sobreposicao de 4x3 pra cima.
+    function musicDashLayoutFor(cols, rows) {
+        cols = Math.max(4, Math.round(cols) || 13)
+        rows = Math.max(3, Math.round(rows) || 8)
+        const analyzerH = rows >= 7 ? 3 : rows >= 5 ? 2 : 1
+        const mainH = rows - analyzerH
+        const mediaW = Math.max(2, Math.min(cols - 2,
+                                            Math.round(cols * 8 / 13)))
+        const clockH = mainH <= 3 ? mainH : 2
+        const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
+            col: col, row: row, w: ww, h: hh, style: "padrao", text: "" })
+        return [
+            w("dash-musica-media", "media", 0, 0, mediaW, mainH),
+            w("dash-musica-clock", "clock", mediaW, 0,
+              cols - mediaW, clockH),
+            w("dash-musica-analyzer", "analyzer", 0, mainH,
+              cols, analyzerH)
+        ]
+    }
+    // Minimalista: so relogio e clima, centralizados e com muito
+    // respiro, feito pra print. Referencia 13x8: relogio 5x3
+    // centrado na fileira 1, uma fileira vazia, clima 3x2
+    // centrado na fileira 5; fileiras 0 e 7 e laterais vazias.
+    // Widgets no estilo "minimalista" (transparente, sem card),
+    // sem mexer no desktopStyle global do usuario.
+    function dashMinimalLayoutFor(cols, rows) {
+        cols = Math.max(4, Math.round(cols) || 13)
+        rows = Math.max(3, Math.round(rows) || 8)
+        const clockW = Math.max(3, Math.min(cols, Math.round(cols * 5 / 13)))
+        const clockH = rows >= 7 ? 3 : 2
+        const gap = rows >= clockH + 2 ? 1 : 0
+        const weatherW = Math.max(2, Math.min(cols, Math.round(cols * 3 / 13)))
+        const weatherH = Math.max(1, Math.min(2, rows - clockH - gap))
+        const clockRow = Math.max(0,
+            Math.floor((rows - clockH - gap - weatherH) / 2))
+        const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
+            col: col, row: row, w: ww, h: hh, style: "minimalista", text: "" })
+        return [
+            w("dash-minimal-clock", "clock",
+              Math.round((cols - clockW) / 2), clockRow, clockW, clockH),
+            w("dash-minimal-weather", "weather",
+              Math.round((cols - weatherW) / 2),
+              clockRow + clockH + gap, weatherW, weatherH)
+        ]
+    }
+    function dashboardLayoutFor(id, cols, rows) {
+        if (id === "classico") return dashClassicoLayoutFor(cols, rows)
+        if (id === "terminal") return dashTerminalLayoutFor(cols, rows)
+        if (id === "musica") return musicDashLayoutFor(cols, rows)
+        if (id === "minimal") return dashMinimalLayoutFor(cols, rows)
+        return null
+    }
+    // O dono unico: toda troca de preset passa por aqui.
+    // id "" = nenhum: restaura layout/desktopEnabled guardados
+    // (sem guardado -- settings editado a mao -- mantem o layout
+    // atual em vez de apagar os widgets do usuario).
+    function setDashboardPreset(id, cols, rows) {
+        if (id !== "" && dashboardPresets.indexOf(id) < 0) return
+        if (id === "") {
+            if (dashboardPreset === "") return
+            if (Array.isArray(dashboardPreviousLayout))
+                set("desktopWidgets",
+                    cloneValue(dashboardPreviousLayout))
+            set("desktopEnabled", dashboardPreviousDesktopEnabled)
+            set("dashboardPreviousLayout", null)
+            set("dashboardLayout", [])
+            set("dashboardPreset", "")
+            return
         }
+        const layout = dashboardLayoutFor(id, cols, rows)
+        if (dashboardPreset === "") {
+            // Saindo do layout do usuario: e ele que fica guardado
+            // pra volta. Troca entre presets e reaplicacao nao
+            // tocam no guardado.
+            set("dashboardPreviousLayout", cloneValue(desktopWidgets))
+            set("dashboardPreviousDesktopEnabled", desktopEnabled)
+        }
+        set("dashboardLayout", layout)
+        set("desktopWidgets", cloneValue(layout))
+        set("desktopEnabled", true)
+        set("dashboardPreset", id)
+    }
+    // Wrappers por preset (settings/IPC das frentes). Ligar troca
+    // ou reaplica; desligar so limpa se o ativo for ele mesmo --
+    // desligar um preset inativo nao restaura nada por cima do
+    // ativo.
+    function setDashClassicoEnabled(on, cols, rows) {
+        if (on) setDashboardPreset("classico", cols, rows)
+        else if (dashClassicoEnabled) setDashboardPreset("", cols, rows)
+    }
+    // "Tela inicial" e o nome antigo do Classico: mesmo preset,
+    // mesmo dono (uids novos ao aplicar sao dash-classico-*).
+    function setHomeEnabled(on, cols, rows) {
+        setDashClassicoEnabled(on, cols, rows)
+    }
+    function setDashTerminalEnabled(on, cols, rows) {
+        if (on) setDashboardPreset("terminal", cols, rows)
+        else if (dashTerminalEnabled) setDashboardPreset("", cols, rows)
+    }
+    function setMusicDashEnabled(on, cols, rows) {
+        if (on) setDashboardPreset("musica", cols, rows)
+        else if (musicDashEnabled) setDashboardPreset("", cols, rows)
+    }
+    function setDashMinimalEnabled(on, cols, rows) {
+        if (on) setDashboardPreset("minimal", cols, rows)
+        else if (dashMinimalEnabled) setDashboardPreset("", cols, rows)
+    }
+    // Migracao das chaves antigas (home* da tela inicial e as
+    // *Enabled/*Layout/*Previous* de cada frente isolada) pro
+    // dono unico. Roda na carga inicial e em edicao externa do
+    // settings.json: se o arquivo ainda nao tem dashboardPreset,
+    // o preset legado ligado (na ordem classico, terminal,
+    // musica, minimal) vira o ativo herdando layout guardado e
+    // desktopEnabled guardado dele -- no Terminal com tela
+    // inicial por baixo, o guardado e o pre-home, nao o layout
+    // da home. Com dashboardPreset presente (mesmo ""), chave
+    // legada e inerte: o config-save.py preserva chaves
+    // desconhecidas no arquivo, entao ela pode ficar la sem
+    // ressuscitar preset. Preset invalido (edicao a mao) vira "".
+    function migrateDashboardPreset(c) {
+        const legacyKeys = ["homeEnabled", "homeLayout",
+            "homePreviousLayout", "homePreviousDesktopEnabled",
+            "dashTerminalEnabled", "dashTerminalLayout",
+            "dashTerminalPreviousLayout",
+            "dashTerminalPreviousDesktopEnabled",
+            "dashTerminalPreviousHomeEnabled",
+            "musicDashEnabled", "musicDashLayout",
+            "musicDashPreviousLayout",
+            "musicDashPreviousDesktopEnabled",
+            "dashMinimalEnabled", "dashMinimalLayout",
+            "dashMinimalPreviousLayout",
+            "dashMinimalPreviousDesktopEnabled"]
+        let hasLegacy = false
+        for (const k of legacyKeys)
+            if (c[k] !== undefined) { hasLegacy = true; break }
+        let changed = false
+        if (c.dashboardPreset === undefined && hasLegacy) {
+            const pick = (id, layout, prev, prevDesktop) => {
+                root.dashboardPreset = id
+                root.dashboardLayout = Array.isArray(layout) ? layout : []
+                root.dashboardPreviousLayout =
+                    Array.isArray(prev) ? prev : null
+                root.dashboardPreviousDesktopEnabled =
+                    prevDesktop !== false
+            }
+            if (c.homeEnabled)
+                pick("classico", c.homeLayout, c.homePreviousLayout,
+                     c.homePreviousDesktopEnabled)
+            else if (c.dashTerminalEnabled
+                    && c.dashTerminalPreviousHomeEnabled
+                    && Array.isArray(c.homePreviousLayout))
+                pick("terminal", c.dashTerminalLayout,
+                     c.homePreviousLayout,
+                     c.homePreviousDesktopEnabled)
+            else if (c.dashTerminalEnabled)
+                pick("terminal", c.dashTerminalLayout,
+                     c.dashTerminalPreviousLayout,
+                     c.dashTerminalPreviousDesktopEnabled)
+            else if (c.musicDashEnabled)
+                pick("musica", c.musicDashLayout,
+                     c.musicDashPreviousLayout,
+                     c.musicDashPreviousDesktopEnabled)
+            else if (c.dashMinimalEnabled)
+                pick("minimal", c.dashMinimalLayout,
+                     c.dashMinimalPreviousLayout,
+                     c.dashMinimalPreviousDesktopEnabled)
+            else
+                // Arquivo legado sem nenhum ligado (ex.: backup
+                // antigo importado com a shell viva): nenhum.
+                pick("", [], null, true)
+            changed = true
+        }
+        if (root.dashboardPreset !== ""
+                && root.dashboardPresets.indexOf(root.dashboardPreset) < 0) {
+            root.dashboardPreset = ""
+            changed = true
+        }
+        if (hasLegacy || changed) {
+            const next = {}
+            for (const k in root.data)
+                if (legacyKeys.indexOf(k) < 0) next[k] = root.data[k]
+            if (changed) {
+                next.dashboardPreset = root.dashboardPreset
+                next.dashboardLayout = root.dashboardLayout
+                next.dashboardPreviousLayout =
+                    root.dashboardPreviousLayout
+                next.dashboardPreviousDesktopEnabled =
+                    root.dashboardPreviousDesktopEnabled
+            }
+            root.data = next
+        }
+        if (changed) saveTimer.restart()
     }
     // Widget cmatrix: cor (tema|verde), velocidade, densidade, tamanho
     property string cmatrixColor: "tema"
@@ -667,7 +898,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","homeEnabled","homeLayout","homePreviousLayout","homePreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {
@@ -849,6 +1080,7 @@ Singleton {
                     root.data = c
                     root.lastFileData = root.cloneValue(c)
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]
+                    root.migrateDashboardPreset(c)
                     root.loaded = true
                     root.normalizeWidgetOrder()
                 } else if (root.ownEchoIndex(c) >= 0) {
@@ -895,6 +1127,7 @@ Singleton {
                         next[k] = root.cloneValue(c[k])
                     }
                     root.data = next
+                    root.migrateDashboardPreset(c)
                     root.lastFileData = root.cloneValue(c)
                     // Disco avancou alem das nossas gravacoes: payload
                     // antigo nao pode mascarar edicao externa futura

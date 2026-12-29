@@ -46,7 +46,8 @@ Scope {
         { type: "moon",     glyph: "\uf186", name: "Moon",                 w: 3, h: 1 },
         { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2 },
         { type: "pipes",    glyph: "\uf0e8", name: I18n.tr("Canos"),        w: 2, h: 2 },
-        { type: "fetch",    glyph: "\uf05a", name: I18n.tr("Fetch do sistema"), w: 3, h: 2 }
+        { type: "fetch",    glyph: "\uf05a", name: I18n.tr("Fetch do sistema"), w: 3, h: 2 },
+        { type: "htop",     glyph: "\uf0c9", name: "htop",                 w: 4, h: 3 }
     ]
     readonly property var styles: [
         { id: "vidro",       name: I18n.tr("Vidro") },
@@ -125,9 +126,31 @@ Scope {
     IpcHandler {
         target: "sirius-desktop"
         function toggle() { Config.set("desktopEnabled", !Config.desktopEnabled) }
-        // Tela inicial: a grade real vem da janela do desktop
-        // (Configuracoes nao conhece o tamanho da tela).
+        // Dashboards: a grade real vem da janela do desktop
+        // (Configuracoes nao conhece o tamanho da tela). Um dono
+        // so no Config (dashboardPreset): cada toggle liga o seu
+        // ou volta pro layout guardado; dashboard <id> seleciona
+        // direto (classico|terminal|musica|minimal|nenhum).
         function home() { Config.setHomeEnabled(!Config.homeEnabled,
+                              root.cols(deskWin.width > 640 ? deskWin.width : 1920),
+                              root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
+        function classico() { Config.setDashClassicoEnabled(
+                              !Config.dashClassicoEnabled,
+                              root.cols(deskWin.width > 640 ? deskWin.width : 1920),
+                              root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
+        function terminal() { Config.setDashTerminalEnabled(
+                              !Config.dashTerminalEnabled,
+                              root.cols(deskWin.width > 640 ? deskWin.width : 1920),
+                              root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
+        function musica() { Config.setMusicDashEnabled(!Config.musicDashEnabled,
+                              root.cols(deskWin.width > 640 ? deskWin.width : 1920),
+                              root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
+        function dashminimal() { Config.setDashMinimalEnabled(
+                              !Config.dashMinimalEnabled,
+                              root.cols(deskWin.width > 640 ? deskWin.width : 1920),
+                              root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
+        function dashboard(id: string) { Config.setDashboardPreset(
+                              id === "nenhum" ? "" : id,
                               root.cols(deskWin.width > 640 ? deskWin.width : 1920),
                               root.rows(deskWin.height > 480 ? deskWin.height : 1080)) }
         function edit() { root.editMode = !root.editMode }
@@ -157,6 +180,7 @@ Scope {
         if (menuSection === "root") {
             items.push({ label: I18n.tr("Adicionar widget"), glyph: "\uf067", action: "go-add" })
             items.push({ label: I18n.tr("Estilo dos widgets"), glyph: "\uf042", action: "go-style" })
+            items.push({ label: I18n.tr("Dashboards"), glyph: "\uf009", action: "go-dashboards" })
             items.push({ label: editMode ? I18n.tr("Concluir edição")
                                          : I18n.tr("Editar widgets"),
                          glyph: "\uf044", action: "edit" })
@@ -168,6 +192,23 @@ Scope {
             items.push({ label: I18n.tr("Abrir terminal"), glyph: "\uf120", action: "terminal" })
             items.push({ label: I18n.tr("Configurações"), glyph: "\uf013", action: "settings" })
             items.push({ label: I18n.tr("Ocultar widgets"), glyph: "\uf070", action: "hide" })
+        } else if (menuSection === "dashboards") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
+            items.push({ label: I18n.tr("Clássico"), glyph: "\uf015",
+                         action: "dashboard:classico",
+                         check: Config.dashboardPreset === "classico" })
+            items.push({ label: I18n.tr("Terminal"), glyph: "\uf120",
+                         action: "dashboard:terminal",
+                         check: Config.dashboardPreset === "terminal" })
+            items.push({ label: I18n.tr("Música"), glyph: "\uf001",
+                         action: "dashboard:musica",
+                         check: Config.dashboardPreset === "musica" })
+            items.push({ label: I18n.tr("Minimalista"), glyph: "\uf017",
+                         action: "dashboard:minimal",
+                         check: Config.dashboardPreset === "minimal" })
+            items.push({ label: I18n.tr("Nenhum"), glyph: "\uf05e",
+                         action: "dashboard:nenhum",
+                         check: Config.dashboardPreset === "" })
         } else if (menuSection === "add") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
             for (const c of catalog)
@@ -178,6 +219,10 @@ Scope {
                 items.push({ label: s.name, glyph: "\uf042", action: "style:" + s.id,
                              check: Config.desktopStyle === s.id })
         } else if (menuSection === "widget") {
+            // Dashboards tambem daqui: preset que cobre a grade
+            // toda (Terminal) nao deixa vazio pra clicar com o
+            // botao direito, e o seletor nao pode ficar preso.
+            items.push({ label: I18n.tr("Dashboards"), glyph: "\uf009", action: "go-dashboards" })
             items.push({ label: I18n.tr("Estilo deste widget"), glyph: "\uf042", action: "go-widget-style" })
             items.push({ label: I18n.tr("Tamanho"), glyph: "\uf065", action: "go-widget-size" })
             items.push({ label: I18n.tr("Duplicar"), glyph: "\uf0c5", action: "duplicate" })
@@ -204,12 +249,19 @@ Scope {
     function menuAction(action, screenW, screenH) {
         if (action === "go-add") { menuSection = "add"; return }
         if (action === "go-style") { menuSection = "style"; return }
+        if (action === "go-dashboards") { menuSection = "dashboards"; return }
         if (action === "go-root") { menuSection = "root"; return }
         if (action === "go-widget") { menuSection = "widget"; return }
         if (action === "go-widget-style") { menuSection = "widget-style"; return }
         if (action === "go-widget-size") { menuSection = "widget-size"; return }
         menuOpen = false
-        if (action.startsWith("add:")) addWidget(action.slice(4), screenW, screenH)
+        if (action.startsWith("dashboard:")) {
+            const id = action.slice(10)
+            Config.setDashboardPreset(id === "nenhum" ? "" : id,
+                                      root.cols(screenW),
+                                      root.rows(screenH))
+        }
+        else if (action.startsWith("add:")) addWidget(action.slice(4), screenW, screenH)
         else if (action.startsWith("style:")) Config.set("desktopStyle", action.slice(6))
         else if (action.startsWith("wstyle:"))
             updateWidget(menuUid, { style: action.slice(7) })

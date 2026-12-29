@@ -91,7 +91,9 @@ assets/logos/             24 logos de distro (Config.logoDistros).
   dock, analyzer, lock, keybind <ação> <combo>, barStyle <id>
 - `sirius-dock`: opt <chave> <valor>, toggle
 - `sirius-desktop`: toggle, edit, menu, add <tipo>, organize,
-  style <id>, reset, remove <uid>, closemenu
+  style <id>, reset, remove <uid>, closemenu,
+  dashboard <classico|terminal|musica|minimal|nenhum> (preset de
+  layout; home/classico/terminal/musica/dashminimal alternam o seu)
 - `sirius-lock`: lock (destravar só com senha via PAM)
 - `sirius-notifications`: toggle, test <texto>
 - `sirius-osd`: volume, brightness, showValue <tipo> <pct>
@@ -128,7 +130,7 @@ roda o `doctor` sem enviar mensagem nem gastar crédito.
 2. Cor nova = token em Design/Theme. Hex solto só em paleta/preset e
    na rampa do analisador (cor por volume, aprovada).
 3. Animação nova = token do Motion (respeita o estilo escolhido).
-4. Texto novo = I18n.tr + tradução nos 7 idiomas (abaixo).
+4. Texto novo = I18n.tr + tradução nos 8 idiomas (abaixo).
 5. Superfície nova = instanciada uma vez (shell.qml ou Bar), entra no
    openOnly se for painel, namespace `sirius:<nome>` (blur) ou
    `siriusnoblur:<nome>` quando Config.panelBlur está desligado.
@@ -157,18 +159,31 @@ atalhos pelo símbolo da tecla, função do Caps Lock e tecla Compose.
 e vale o `hyprland.lua` do usuário; “Restaurar teclado do sistema”
 remove o bloco gerenciado e volta exatamente a ele (reversível).
 
+Japonês e chinês **não** são layouts: sem IME, `jp` só muda pontuação
+(sem kana) e `cn` digita idêntico ao `us` (sem hanzi), então saíram da
+lista de layouts. Eles vivem em Configurações → Teclado → **Método de
+entrada (IME)**: Japonês (fcitx5 + Mozc) e Chinês (fcitx5 + Rime), via
+`scripts/ime.py` (`status|install|enable|disable`, JSON). Instalar abre
+o terminal do usuário com `sudo pacman -S --needed fcitx5 fcitx5-mozc
+fcitx5-rime fcitx5-configtool` (a Sirius nunca vê a senha). Ativar grava
+`sirius-ime.lua` (`hl.env` de `GTK_IM_MODULE` etc. + autostart do
+fcitx5 no `hyprland.start`) e o `require` dele; vale pra próxima sessão
+e desativar remove os dois. Quem já tinha `jp`/`cn` como layout não
+perde a escolha num update (legado na allowlist do `system.py`), só não
+é mais oferecido como layout puro.
+
 ## i18n — regra obrigatória
 
 Idiomas: **en** (padrão pra instalação nova), **pt-BR** (fonte/fallback),
-**es**, **fr**, **de**, **ja**, **zh**. `settings.json` existente sempre vence
+**es**, **fr**, **de**, **it**, **ja**, **zh**. `settings.json` existente sempre vence
 (ex.: quem já usa pt-BR continua em pt-BR).
 Seletor em Configurações → Idioma, persistido em `config/settings.json`
 (`language`), troca imediata sem reiniciar.
 
-**Toda string nova de UI entra nos 7 idiomas:**
+**Toda string nova de UI entra nos 8 idiomas:**
 
 1. Escreva o texto em pt-BR como `I18n.tr("Texto")` (`config/I18n.qml`).
-2. Adicione a tradução nos 6 dicionários (`en/es/fr/de/ja/zh`) em `config/I18n.qml`.
+2. Adicione a tradução nos 7 dicionários (`en/es/fr/de/it/ja/zh`) em `config/I18n.qml`.
 3. Fallback é o próprio pt-BR — nunca quebra, mas string sem tradução
    é bug a corrigir, não estado final.
 4. Datas/horas via `I18n.locale` / `I18n.dateString()`, nunca formato pt fixo.

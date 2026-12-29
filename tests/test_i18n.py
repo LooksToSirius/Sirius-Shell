@@ -1,6 +1,6 @@
-"""i18n: os 6 dicionarios com exatamente o mesmo conjunto de chaves.
+"""i18n: os 7 dicionarios com exatamente o mesmo conjunto de chaves.
 
-String nova entra nos 7 idiomas (pt-BR e a fonte no codigo); este
+String nova entra nos 8 idiomas (pt-BR e a fonte no codigo); este
 teste transforma a contagem manual da auditoria em rede automatica.
 """
 import json
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LANGS = ("en", "es", "fr", "de", "ja", "zh")
+LANGS = ("en", "es", "fr", "de", "it", "ja", "zh")
 
 
 def load_dicts():

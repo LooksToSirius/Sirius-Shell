@@ -48,7 +48,11 @@ def run(*args):
 KEYBOARD_LAYOUTS = {
     ("br", "abnt2"), ("br", ""), ("us", ""), ("us", "intl"),
     ("gb", ""), ("es", ""), ("latam", ""), ("fr", ""), ("de", ""),
-    ("jp", ""), ("cn", ""), ("pt", ""),
+    ("it", ""), ("pt", ""),
+    # Legado: jp/cn sairam da lista da UI (sem IME nao compoem kana/
+    # hanzi; ver scripts/ime.py), mas quem ja tinha escolhido um
+    # deles nao perde o layout de repente num update.
+    ("jp", ""), ("cn", ""),
 }
 KEYBOARD_SWITCH = {
     "alt_shift": "grp:alt_shift_toggle",

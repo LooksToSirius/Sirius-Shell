@@ -57,6 +57,7 @@ O `scripts/doctor.py` imprime as versões encontradas para conferir.
 | `systemd-inhibit` | modo cafeína |
 | `pactl` | informações de sink de áudio |
 | kitty | terminal padrão e instalações que pedem senha (a Sirius nunca vê a senha) |
+| `fcitx5` + `fcitx5-mozc`/`fcitx5-rime`/`fcitx5-configtool` | método de entrada (IME) pra japonês/chinês em Configurações → Teclado; sem eles, jp/cn não compõem kana/hanzi e nem são oferecidos como layout |
 
 ## Instalação no Arch (referência, confira os nomes atuais)
 

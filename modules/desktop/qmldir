@@ -3,3 +3,4 @@ Desktop 1.0 Desktop.qml
 DesktopWidget 1.0 DesktopWidget.qml
 CmatrixWidget 1.0 CmatrixWidget.qml
 PipesWidget 1.0 PipesWidget.qml
+HtopWidget 1.0 HtopWidget.qml

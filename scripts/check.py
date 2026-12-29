@@ -4,7 +4,7 @@
 Roda na maquina do autor, na VM e no CI, sem rede:
   - testes Python (unittest discover em tests/)
   - sintaxe de todo .py do repo (compile em memoria, sem __pycache__)
-  - i18n: os 6 dicionarios com o mesmo conjunto de chaves
+  - i18n: os 7 dicionarios com o mesmo conjunto de chaves
   - estrela nunca e logo da Sirius (glifos f005/f006/f089, ✦, ★)
   - nenhum caminho pessoal nem nome real do autor no codigo
   - padroes de primeira execucao (ingles, sem widgets, sem cidade,
@@ -63,7 +63,7 @@ def i18n_dicts():
     text = (ROOT / "config" / "I18n.qml").read_text(encoding="utf-8")
     dicts = {}
     decoder = json.JSONDecoder()
-    for lang in ("en", "es", "fr", "de", "ja", "zh"):
+    for lang in ("en", "es", "fr", "de", "it", "ja", "zh"):
         marker = f'"{lang}": {{'
         i = text.index(marker) + len(marker) - 1
         obj, _ = decoder.raw_decode(text[i:])
@@ -83,7 +83,7 @@ def check_i18n():
     for lang, d in dicts.items():
         if set(d) != base:
             diffs.append(f"{lang}: faltam {sorted(base - set(d))[:3]} sobram {sorted(set(d) - base)[:3]}")
-    report(not diffs, "i18n chaves iguais nos 6 dicionarios",
+    report(not diffs, "i18n chaves iguais nos 7 dicionarios",
            ", ".join(f"{k}={v}" for k, v in counts.items()) + ("; " + "; ".join(diffs) if diffs else ""))
 
 
@@ -107,7 +107,7 @@ DEFAULTS = [
     (r'property string language: "en"', "idioma padrao ingles"),
     (r"property bool welcomeDone: false", "welcomeDone false"),
     (r"property var desktopWidgets: \[\]", "sem widgets por padrao"),
-    (r"property bool homeEnabled: false", "tela inicial desligada por padrao"),
+    (r'property string dashboardPreset: ""', "nenhum dashboard por padrao"),
     (r'property string weatherCity: ""', "clima sem cidade fixa"),
     (r'property string themeSource: "preset"', "tema preset sem wallpaper"),
     (r'"/Pictures/Wallpapers"', "wallpaperDir generico"),

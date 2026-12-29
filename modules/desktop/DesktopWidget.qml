@@ -26,6 +26,10 @@ Item {
     signal noteEdited(string text)
 
     readonly property bool compact: height < 150
+    // Minimalista (dashboard pra print): tipografia centralizada
+    // direto no wallpaper, sem decoracao nem movimento chamando
+    // atencao; os outros estilos mantem a identidade de sempre.
+    readonly property bool minimal: styleId === "minimalista"
     readonly property color base: Config.themeSource === "wallpaper" && !Theme.light
         ? Qt.rgba(3/255, 3/255, 8/255, 1) : Theme.background
 
@@ -70,11 +74,14 @@ Item {
                 GradientStop { position: 0.45; color: "transparent" }
             }
         }
-        // Realce sutil no hover / modo edicao (sem borda colorida)
+        // Realce sutil no hover / modo edicao (sem borda colorida).
+        // No minimalista nao ha veu nenhum fora da edicao: o print
+        // mostra so a tipografia sobre o wallpaper.
         Rectangle {
             anchors.fill: parent
             color: Design.surface1
-            opacity: dragArea.containsMouse || root.editMode ? 1 : 0.4
+            opacity: root.minimal ? (root.editMode ? 0.4 : 0)
+                : dragArea.containsMouse || root.editMode ? 1 : 0.4
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
         }
     }
@@ -111,6 +118,7 @@ Item {
             case "cmatrix": return cmatrixComp
             case "pipes": return pipesComp
             case "fetch": return fetchComp
+            case "htop": return htopComp
             default: return clockComp
             }
         }
@@ -134,8 +142,9 @@ Item {
                      : h < 12 ? I18n.tr("Bom dia")
                      : h < 18 ? I18n.tr("Boa tarde") : I18n.tr("Boa noite")
             }
-            // Dia da semana fantasma ao fundo
+            // Dia da semana fantasma ao fundo (some no minimalista)
             Label {
+                visible: !root.minimal
                 anchors.right: parent.right; anchors.bottom: parent.bottom
                 anchors.rightMargin: 34; anchors.bottomMargin: -26
                 text: I18n.locale.dayName(clock.date.getDay(),
@@ -145,11 +154,18 @@ Item {
                 color: Design.ink; opacity: 0.05
             }
             Column {
-                anchors.left: parent.left; anchors.bottom: parent.bottom
+                anchors.left: root.minimal ? undefined : parent.left
+                anchors.bottom: root.minimal ? undefined : parent.bottom
+                anchors.horizontalCenter: root.minimal
+                    ? parent.horizontalCenter : undefined
+                anchors.verticalCenter: root.minimal
+                    ? parent.verticalCenter : undefined
                 anchors.leftMargin: Design.space20
                 anchors.bottomMargin: Design.space16
                 spacing: 0
                 Row {
+                    anchors.horizontalCenter: root.minimal
+                        ? parent.horizontalCenter : undefined
                     spacing: Design.space8
                     Rectangle {
                         width: 7; height: 7; radius: 3.5; color: Design.accent
@@ -175,7 +191,9 @@ Item {
                         color: Design.accent
                         font.pixelSize: ck.digitSize
                         font.weight: Font.Light
-                        opacity: ck.secs % 2 === 0 ? 1 : 0.3
+                        // Minimalista: dois-pontos firmes, o print
+                        // nunca pega a piscada pela metade
+                        opacity: root.minimal || ck.secs % 2 === 0 ? 1 : 0.3
                         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                     }
                     Label {
@@ -185,13 +203,17 @@ Item {
                     }
                 }
                 Label {
+                    anchors.horizontalCenter: root.minimal
+                        ? parent.horizontalCenter : undefined
                     text: I18n.dateString(clock.date)
                     color: Design.muted; font.pixelSize: Design.textBody
                     font.capitalization: Font.Capitalize
                 }
             }
             // Trilho vertical de segundos na borda direita
+            // (some no minimalista: nada se mexendo no print)
             Item {
+                visible: !root.minimal
                 anchors.right: parent.right; anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: Design.space16
@@ -295,8 +317,9 @@ Item {
                     w.cond = Config.weatherCity ? I18n.tr("Carregando…") : I18n.tr("Sem dados")
                     if (Config.weatherCity) proc.running = true }
                 function onLanguageChanged() { if (Config.weatherCity) proc.running = true } }
-            // Halo de luz no canto superior direito
+            // Halo de luz no canto superior direito (some no minimalista)
             Rectangle {
+                visible: !root.minimal
                 width: 190; height: 190; radius: 95
                 anchors.right: parent.right; anchors.top: parent.top
                 anchors.rightMargin: -70; anchors.topMargin: -90
@@ -304,6 +327,7 @@ Item {
                                Theme.tertiary.b, 0.14)
             }
             Rectangle {
+                visible: !root.minimal
                 width: 110; height: 110; radius: 55
                 anchors.right: parent.right; anchors.top: parent.top
                 anchors.rightMargin: -30; anchors.topMargin: -50
@@ -311,20 +335,30 @@ Item {
                                Theme.tertiary.b, 0.12)
             }
             Column {
-                anchors.fill: parent
+                anchors.left: parent.left; anchors.right: parent.right
+                anchors.top: root.minimal ? undefined : parent.top
+                anchors.bottom: root.minimal ? undefined : parent.bottom
+                anchors.verticalCenter: root.minimal
+                    ? parent.verticalCenter : undefined
                 anchors.margins: Design.space16
                 spacing: 0
                 Row {
-                    width: parent.width
+                    anchors.horizontalCenter: root.minimal
+                        ? parent.horizontalCenter : undefined
+                    width: root.minimal ? cityLabel.implicitWidth
+                                        : parent.width
                     Label {
+                        id: cityLabel
                         text: Config.weatherCity ? Config.weatherCity.toUpperCase() : I18n.tr("Cidade").toUpperCase()
                         color: Design.muted
                         font.pixelSize: Design.textCaption
                         font.weight: Font.Bold; font.letterSpacing: 2
                         anchors.verticalCenter: parent.verticalCenter
                     }
-                    Item { width: parent.width - 150; height: 1 }
+                    Item { visible: !root.minimal
+                           width: parent.width - 150; height: 1 }
                     Rectangle {
+                        visible: !root.minimal
                         width: 34; height: 34; radius: 17
                         color: Design.activeBg
                         Icon { glyph: w.glyph; color: Design.accent
@@ -332,10 +366,13 @@ Item {
                     }
                 }
                 Row {
+                    anchors.horizontalCenter: root.minimal
+                        ? parent.horizontalCenter : undefined
                     spacing: Design.space12
                     Label {
                         text: w.temp
-                        font.pixelSize: (root.compact ? 40 : 54) * Config.fontScale
+                        font.pixelSize: (root.compact ? 40
+                            : root.minimal ? 64 : 54) * Config.fontScale
                         font.weight: Font.Light
                     }
                     Column {
@@ -352,7 +389,10 @@ Item {
                         }
                     }
                 }
+                // Chips e horas somem no minimalista: so cidade,
+                // temperatura e condicao, com respiro em volta
                 Row {
+                    visible: !root.minimal
                     spacing: Design.space8
                     topPadding: Design.space8
                     Repeater {
@@ -383,11 +423,11 @@ Item {
                         }
                     }
                 }
-                Item { width: 1; height: Design.space8 }
+                Item { width: 1; height: root.minimal ? 0 : Design.space8 }
                 // Previsao das proximas horas
                 Row {
                     width: parent.width
-                    visible: !root.compact && w.hours.length > 0
+                    visible: !root.minimal && !root.compact && w.hours.length > 0
                     Repeater {
                         model: w.hours
                         delegate: Column {
@@ -1371,13 +1411,42 @@ Item {
         }
     }
 
-    // ================= Cmatrix — chuva Matrix (componente proprio)
+    // ================= Cmatrix/pipes/htop — janelas de terminal
+    // Prompt mono no canto: sao brinquedos de terminal rodando no
+    // desktop, o rotulo diz qual comando e (vibe do dashboard
+    // Terminal sem esconder o que cada widget e).
     Component {
         id: cmatrixComp
-        CmatrixWidget { anchors.fill: parent }
+        Item {
+            CmatrixWidget { anchors.fill: parent }
+            Rectangle {
+                x: Design.space8; y: Design.space8
+                width: promptC.width + Design.space8 * 2; height: 22
+                radius: 6; color: Qt.rgba(0, 0, 0, 0.55)
+                Label { id: promptC; anchors.centerIn: parent
+                        text: "$ cmatrix"; color: Design.accent
+                        font.family: Config.sysMonoFont
+                        font.pixelSize: 12; font.weight: Font.Bold }
+            }
+        }
     }
     Component {
         id: pipesComp
-        PipesWidget { anchors.fill: parent }
+        Item {
+            PipesWidget { anchors.fill: parent }
+            Rectangle {
+                x: Design.space8; y: Design.space8
+                width: promptP.width + Design.space8 * 2; height: 22
+                radius: 6; color: Qt.rgba(0, 0, 0, 0.55)
+                Label { id: promptP; anchors.centerIn: parent
+                        text: "$ pipes.sh"; color: Design.accent
+                        font.family: Config.sysMonoFont
+                        font.pixelSize: 12; font.weight: Font.Bold }
+            }
+        }
+    }
+    Component {
+        id: htopComp
+        HtopWidget { anchors.fill: parent }
     }
 }

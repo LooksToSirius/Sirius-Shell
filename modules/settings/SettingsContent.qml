@@ -16,7 +16,7 @@ Item {
     property bool open: false
     signal closeRequested()
     signal welcomeRequested()
-    function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true; captureStatusProc.running = true }
+    function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true; captureStatusProc.running = true; imeStatusProc.running = true }
     property var captureTools: ({})
     property string captureResolvedDir: ""
     Process { id: captureStatusProc
@@ -38,6 +38,35 @@ Item {
         root.closeRequested()
         Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc",
             "call", "sirius", action])
+    }
+    // ---- Metodo de entrada (IME fcitx5) via scripts/ime.py ----
+    // Estado honesto: instalado != rodando != ativado pela Sirius.
+    property var imeStatus: ({ installed: {}, missing: [], running: false, enabled: false })
+    property string imeMsg: ""
+    Process { id: imeStatusProc
+        command: ["python3", Quickshell.shellDir + "/scripts/ime.py", "status"]
+        stdout: StdioCollector { onStreamFinished: {
+            try { root.imeStatus = JSON.parse(text) } catch(e) {} } } }
+    Process { id: imeProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}
+            try { r = JSON.parse(text) } catch(e) {}
+            if (r.error === "not-installed")
+                root.imeMsg = I18n.tr("Instale o fcitx5 antes de ativar.")
+            else if (r.error === "no-terminal" || r.error === "no-pacman")
+                root.imeMsg = I18n.tr("Não consegui abrir um terminal. Instale com: sudo pacman -S fcitx5 fcitx5-mozc fcitx5-rime fcitx5-configtool")
+            else if (r.pacman)
+                root.imeMsg = I18n.tr("Terminal aberto com o pacman — a instalação só termina lá.")
+            else if (r.enabled === true)
+                root.imeMsg = I18n.tr("Ativado. Reinicie a sessão (saia e entre de novo) pra valer.")
+            else if (r.enabled === false)
+                root.imeMsg = I18n.tr("Desativado. O arquivo gerenciado foi removido; vale na próxima sessão.")
+            imeStatusProc.running = true } } }
+    function imeRun(action) {
+        imeMsg = ""
+        imeProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/ime.py", action]
+        imeProc.running = true
     }
     property string section: "tema"
     property string query: ""
@@ -103,9 +132,11 @@ Item {
         {id:"latam:",name:I18n.tr("Espanhol (América Latina)")},
         {id:"fr:",name:I18n.tr("Francês")},
         {id:"de:",name:I18n.tr("Alemão")},
-        {id:"jp:",name:I18n.tr("Japonês")},
-        {id:"cn:",name:I18n.tr("Chinês")},
+        {id:"it:",name:I18n.tr("Italiano")},
         {id:"pt:",name:I18n.tr("Português (Portugal)")} ]
+    // jp/cn NAO sao layouts: sem IME (fcitx5), jp so muda pontuacao e
+    // cn digita igual ao us. Vivem na secao Metodo de entrada (IME)
+    // de Configuracoes -> Teclado (scripts/ime.py), nao nesta lista.
     function keyboardLayoutId() {
         return Config.sysKeyboardLayout === "sistema" ? "sistema"
             : Config.sysKeyboardLayout + ":" + Config.sysKeyboardVariant }
@@ -289,11 +320,11 @@ Item {
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
-        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema" },
+        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "idioma", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
-        { id: "teclado", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland" },
+        { id: "teclado", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
         { id: "analisador", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
         { id: "animacoes", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
         { id: "transparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
@@ -855,10 +886,22 @@ Item {
 
                 Section { sid: "desktop"; title: I18n.tr("Desktop")
                     SiriusCard {
-                        SiriusSwitchRow { title: I18n.tr("Tela inicial")
+                        SiriusSwitchRow { title: I18n.tr("Dashboard Clássico")
                             sub: I18n.tr("Relógio gigante, sistema, fetch, cmatrix, player e espectro nas posições da foto. Desligar restaura seu layout anterior.")
-                            on: Config.homeEnabled
-                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","home"]) }
+                            on: Config.dashClassicoEnabled
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","classico"]) }
+                        SiriusSwitchRow { title: I18n.tr("Dashboard Terminal")
+                            sub: I18n.tr("Fetch, cmatrix, htop e pipes em janelas de terminal lado a lado. Desligar restaura seu layout anterior.")
+                            on: Config.dashTerminalEnabled
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","terminal"]) }
+                        SiriusSwitchRow { title: I18n.tr("Dashboard Música")
+                            sub: I18n.tr("Player com capa em destaque, espectro em faixa larga e relógio. Desligar restaura seu layout anterior.")
+                            on: Config.musicDashEnabled
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","musica"]) }
+                        SiriusSwitchRow { title: I18n.tr("Dashboard Minimalista")
+                            sub: I18n.tr("Só relógio e clima, centralizados e com muito respiro — feito pra print. Desligar restaura seu layout anterior.")
+                            on: Config.dashMinimalEnabled
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","dashminimal"]) }
                         SiriusSwitchRow { title: I18n.tr("Widgets no desktop")
                             sub: I18n.tr("Botão direito no desktop abre o menu de widgets.")
                             on: Config.desktopEnabled
@@ -1071,6 +1114,53 @@ Item {
                             font.pixelSize: Design.textSmall; font.weight: Design.weightLabel; color: Theme.primary }
                         Label { text: I18n.tr("Aplicado no Hyprland pelo arquivo gerenciado da Sirius. “Sistema” não sobrescreve seu hyprland.lua.")
                             font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Método de entrada (IME)")
+                            font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: I18n.tr("Japonês e chinês não são layouts: precisam do fcitx5 pra compor kana e hanzi. Sem ele, jp/cn digitam igual ao inglês — por isso saíram da lista de layouts.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Repeater { model: [
+                                {key:"fcitx5", name:"fcitx5"},
+                                {key:"mozc", name:I18n.tr("Japonês (fcitx5 + Mozc)")},
+                                {key:"rime", name:I18n.tr("Chinês (fcitx5 + Rime)")}]
+                            RowLayout { required property var modelData
+                                Layout.fillWidth: true; spacing: Design.space10
+                                Label { text: modelData.name
+                                    Layout.fillWidth: true; font.pixelSize: Design.textBody }
+                                Label { text: (root.imeStatus.installed || {})[modelData.key]
+                                        ? I18n.tr("Instalado") : I18n.tr("Não instalado")
+                                    font.pixelSize: Design.textCaption; color: Design.muted } } }
+                        Label { text: (root.imeStatus.running
+                                    ? I18n.tr("Rodando") : I18n.tr("Não está rodando"))
+                                + " · " + (root.imeStatus.enabled
+                                    ? I18n.tr("Ativado pela Sirius — vale na próxima sessão")
+                                    : I18n.tr("Não ativado pela Sirius"))
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Flow { Layout.fillWidth: true; spacing: Design.space8
+                            SiriusButton { text: I18n.tr("Instalar"); primary: true
+                                visible: (root.imeStatus.missing || []).length > 0
+                                onTapped: root.imeRun("install") }
+                            SiriusButton { text: root.imeStatus.enabled
+                                    ? I18n.tr("Desativar") : I18n.tr("Ativar")
+                                primary: !root.imeStatus.enabled
+                                enabledBtn: root.imeStatus.enabled
+                                    || !!(root.imeStatus.installed || {}).fcitx5
+                                onTapped: root.imeRun(root.imeStatus.enabled
+                                    ? "disable" : "enable") }
+                            SiriusButton { text: I18n.tr("Verificar de novo")
+                                onTapped: imeStatusProc.running = true } }
+                        Label { text: I18n.tr("Instalar abre o terminal com o pacman pra você digitar a senha. Depois de instalar, toque em Verificar de novo.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Label { text: I18n.tr("Ativar grava as variáveis de ambiente (GTK_IM_MODULE etc.) e o autostart do fcitx5 no arquivo gerenciado da Sirius. Saia e entre de novo na sessão pra valer em todos os apps. Desativar remove os dois.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Label { visible: root.imeMsg !== ""; text: root.imeMsg
+                            font.pixelSize: Design.textCaption; color: Theme.primary
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
                     SiriusCard {

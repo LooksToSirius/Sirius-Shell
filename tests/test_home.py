@@ -1,6 +1,8 @@
-"""Tela inicial (layout da foto): opt-in, reversivel, gated.
+"""Dashboard Classico (antiga tela inicial, layout da foto).
 
-Usuario novo nasce sem (homeEnabled false, desktopWidgets []);
+Opt-in, reversivel, gated. Usuario novo nasce sem
+(dashboardPreset "", desktopWidgets []); homeEnabled e alias
+somente-leitura do dono unico de preset;
 ligar guarda o layout anterior e aplica relogio gigante/
 sistema/fetch a esquerda, cmatrix/player a direita e espectro
 embaixo no centro; desligar restaura o anterior guardado.
@@ -17,6 +19,11 @@ WIDGET = (ROOT / "modules" / "desktop" / "DesktopWidget.qml").read_text(
     encoding="utf-8")
 SETTINGS = (ROOT / "modules" / "settings" / "SettingsContent.qml"
             ).read_text(encoding="utf-8")
+
+def known_keys():
+    """Segmento knownKeys do Config (chaves persistidas)."""
+    return CONFIG.split("knownKeys:",1)[1].split("]",1)[0]
+
 
 
 def home_layout(cols, rows):
@@ -42,15 +49,22 @@ def home_layout(cols, rows):
 
 class HomeDefaults(unittest.TestCase):
     def test_new_user_without_home(self):
-        self.assertRegex(CONFIG, r"property bool homeEnabled: false")
+        self.assertRegex(CONFIG, r'property string dashboardPreset: ""')
         self.assertRegex(CONFIG, r"property var desktopWidgets: \[\]")
-        self.assertRegex(CONFIG, r"property var homeLayout: \[\]")
-        self.assertRegex(CONFIG, r"property var homePreviousLayout: null")
+        self.assertRegex(CONFIG, r"property var dashboardLayout: \[\]")
+        self.assertRegex(
+            CONFIG, r"property var dashboardPreviousLayout: null")
+        self.assertIn(
+            'readonly property bool homeEnabled: '
+            'dashboardPreset === "classico"', CONFIG)
 
     def test_keys_persist(self):
-        for key in ("homeEnabled", "homeLayout", "homePreviousLayout",
-                    "homePreviousDesktopEnabled"):
-            self.assertIn(f'"{key}"', CONFIG)
+        for key in ("dashboardPreset", "dashboardLayout",
+                    "dashboardPreviousLayout",
+                    "dashboardPreviousDesktopEnabled"):
+            self.assertIn(f'"{key}"', known_keys())
+        # Alias nao persiste: chave legada so vive na migracao.
+        self.assertNotIn('"homeEnabled"', known_keys())
 
 
 class HomeLayoutGeometry(unittest.TestCase):
@@ -80,19 +94,19 @@ class HomeLayoutGeometry(unittest.TestCase):
 
 class HomeWiring(unittest.TestCase):
     def test_toggle_saves_and_restores_previous(self):
-        self.assertIn('set("homePreviousLayout", cloneValue(desktopWidgets))',
-                      CONFIG)
-        self.assertIn('set("desktopWidgets", cloneValue(homePreviousLayout))',
-                      CONFIG)
-        self.assertIn('set("homeLayout", layout)', CONFIG)
+        self.assertIn(
+            'set("dashboardPreviousLayout", cloneValue(desktopWidgets))',
+            CONFIG)
+        self.assertIn("cloneValue(dashboardPreviousLayout)", CONFIG)
+        self.assertIn('set("dashboardLayout", layout)', CONFIG)
         for uid in ("home-clock", "home-system", "home-fetch",
                     "home-cmatrix", "home-media", "home-analyzer"):
             self.assertIn(uid, CONFIG)
 
     def test_settings_toggle_and_ipc_with_real_grid(self):
-        self.assertIn('I18n.tr("Tela inicial")', SETTINGS)
-        self.assertIn("on: Config.homeEnabled", SETTINGS)
-        self.assertIn('"sirius-desktop","home"', SETTINGS)
+        self.assertIn('I18n.tr("Dashboard Clássico")', SETTINGS)
+        self.assertIn("on: Config.dashClassicoEnabled", SETTINGS)
+        self.assertIn('"sirius-desktop","classico"', SETTINGS)
         self.assertIn("function home()", DESKTOP)
         self.assertIn("root.cols(deskWin.width > 640", DESKTOP)
 
