@@ -560,6 +560,7 @@ PanelWindow {
         Capsule {
             objectName: "analyzer"; island: Config.barStyle === "ilhas"
             visible: Config.widgetVisible("analyzer") && Config.analyzerEnabled
+                && PlayerState.morph <= 0.02
             width: Config.analyzerTotalWidth(false)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter

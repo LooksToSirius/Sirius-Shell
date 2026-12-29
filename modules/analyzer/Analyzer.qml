@@ -34,8 +34,12 @@ PanelWindow {
         }
         return false
     }
+    // Player aberto: este analisador migrou pra direita da capa;
+    // a barra fica sem espectro no centro. Volta so no fim do
+    // fechamento (morph <= 0.02), nunca dois legiveis.
+    readonly property bool migrated: PlayerState.morph > 0.02
     readonly property bool surfaceShown: (Config.analyzerEnabled
-        || Config.analyzerDemo) && !fullscreenActive
+        || Config.analyzerDemo) && !fullscreenActive && !migrated
     visible: surfaceShown || surface.opacity > 0.01
     // Dock Base: analisador integrado a barra inferior fundida, a
     // esquerda, sem duplicar cava/meter (e a mesma janela, so muda

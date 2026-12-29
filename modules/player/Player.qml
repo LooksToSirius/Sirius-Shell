@@ -94,6 +94,7 @@ PanelWindow {
         easing.type: Motion.easeReveal
         easing.overshoot: Motion.overshoot } }
     onOpenChanged: p = open ? 1 : 0
+    onPChanged: Services.PlayerState.morph = p
     // Minimalista: sem morfose de geometria, so fade do conjunto.
     readonly property real gp: Motion.continuous ? p : (open ? 1 : 0)
     readonly property real morphW: capW + (expW - capW) * gp
@@ -169,7 +170,9 @@ PanelWindow {
             height: parent.height
                 + ((root.stageMode ? parent.height * 0.52 : 420)
                    - parent.height) * root.gp
-            opacity: 0.35 + 0.65 * root.born(root.p, 0.10)
+            // Crossfade curto com o analisador da barra: este espectro
+            // so legivel quando o central ja migrou (p > 0.02).
+            opacity: Math.min(1, Math.max(0, (root.p - 0.02) / 0.08))
         }
 
         RowLayout {

@@ -8,6 +8,9 @@ Singleton {
     id: root
     property bool open: false
     property bool stage: false
+    // Progresso da morfose (0 barra, 1 player): o analisador central
+    // le isto pra migrar — um espectro so na tela.
+    property real morph: 0
     signal opened()
     signal closed()
     function toggle() { open ? close() : show() }
