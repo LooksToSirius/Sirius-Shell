@@ -40,15 +40,18 @@ PanelWindow {
     readonly property bool plankMode: style === "pilula"
     readonly property bool floatMode: style === "transparente"
     readonly property bool classicMode: style === "rotulos"
-    readonly property int winBarH: iconSize + 28
     readonly property int iconSize: Math.max(24, Math.min(64, Config.dockOpt("iconSize") || 52))
+    // Windows: icone tem teto proprio. iconSize guardado de outro
+    // estilo (ex.: 64 do mac) nao pode estourar a taskbar.
+    readonly property int winIconSize: Math.min(iconSize, 36)
+    readonly property int winBarH: winIconSize + 28
     readonly property real magnification: Math.max(0, Math.min(1, Config.dockOpt("magnification") || 0))
     readonly property int spacing: Config.dockOpt("spacing")
     readonly property bool showLabels: Config.dockOpt("labels")
     readonly property bool showIndicators: Config.dockOpt("indicators")
     readonly property string autohideMode: Config.dockOpt("autohide")
     readonly property int labelH: showLabels && !classicMode ? 15 : 0
-    readonly property int itemW: winMode ? iconSize + 20
+    readonly property int itemW: winMode ? winIconSize + 20
         : classicMode ? iconSize + 104
         : gnomeMode || ubuntuMode || kdeMode ? iconSize + 18
         : macMode ? iconSize + 8 : iconSize + 12
@@ -151,6 +154,20 @@ PanelWindow {
         if (!id) return ""
         let s = String(id).split(".").pop().replace(/[-_]/g, " ")
         return s.charAt(0).toUpperCase() + s.slice(1)
+    }
+    // Resolucao de icone robusta: id com/sem ".desktop", caixa
+    // diferente, icone como caminho absoluto ou nome de tema.
+    function iconSource(appId) {
+        const id = String(appId || "")
+        const entry = DesktopEntries.byId(id)
+            || DesktopEntries.byId(id + ".desktop")
+            || DesktopEntries.byId(id.toLowerCase())
+            || DesktopEntries.byId(id.toLowerCase() + ".desktop")
+        const icon = entry && entry.icon ? String(entry.icon) : id
+        if (icon.startsWith("/") ) return "file://" + icon
+        if (icon.startsWith("file:") || icon.startsWith("image:"))
+            return icon
+        return Quickshell.iconPath(icon, "application-x-executable")
     }
     function isPinned(appId) {
         return Config.pinned.some(p => String(p).toLowerCase()
@@ -322,12 +339,12 @@ PanelWindow {
 
         GridLayout {
             id: content
-            visible: opacity > 0.01
+            // Visibilidade pelo modo-alvo, nunca pela opacidade
+            // animada: com visible preso a opacity>0.01 a troca de
+            // estilo podia deixar o conteudo invisivel (pilula vazia
+            // no mac/GNOME/Plank) mesmo com os slots no lugar.
+            visible: !root.winMode
             enabled: !root.winMode
-            opacity: root.winMode ? 0 : 1
-            scale: root.winMode ? Motion.exitScale : 1
-            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-            Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: root.ubuntuMode && root.vertical
                 ? undefined : parent.verticalCenter
@@ -395,12 +412,8 @@ PanelWindow {
         // ===== Taskbar Windows 11 =====
         Item {
             id: winContent
-            visible: opacity > 0.01
+            visible: root.winMode
             enabled: root.winMode
-            opacity: root.winMode ? 1 : 0
-            scale: root.winMode ? 1 : Motion.exitScale
-            Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-            Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
             anchors.fill: parent
             SystemClock { id: winClockObj; precision: SystemClock.Minutes }
 
@@ -423,7 +436,7 @@ PanelWindow {
                         Behavior on color { ColorAnimation {
                             duration: Motion.fast; easing.type: Motion.easeOut } } }
                     Item {
-                        width: root.iconSize; height: root.iconSize
+                        width: root.winIconSize; height: root.winIconSize
                         anchors.centerIn: parent
                         readonly property bool tinted:
                             Config.logoColorMode !== "original"
@@ -517,7 +530,7 @@ PanelWindow {
                     visible: Config.dockOpt("pinned")
                         && Config.dockOpt("showOpen")
                         && Config.pinned.length > 0
-                    width: 1; height: root.iconSize
+                    width: 1; height: root.winIconSize
                     anchors.verticalCenter: parent.verticalCenter
                     color: Qt.rgba(1, 1, 1, 0.16)
                 }
@@ -704,22 +717,33 @@ PanelWindow {
             anchors.leftMargin: root.classicMode ? 10 : 0
             anchors.bottom: parent.bottom
             anchors.bottomMargin: root.winMode
-                ? (root.itemH - root.iconSize) / 2 + 2
+                ? (root.itemH - root.winIconSize) / 2 + 2
                 : root.classicMode ? (root.itemH - root.iconSize) / 2
                 : root.macMode ? 15
                 : root.gnomeMode || root.ubuntuMode || root.kdeMode
                     ? (root.itemH - root.iconSize) / 2
                 : 7 + root.labelH
-            width: root.iconSize * item.mag; height: width
+            // Windows ignora mag: magnificacao herdada do estilo
+            // anterior nao pode inflar o icone da taskbar.
+            width: root.winMode ? root.winIconSize
+                : root.iconSize * item.mag
+            height: width
             sourceSize.width: root.iconSize * 3
             sourceSize.height: root.iconSize * 3
             scale: itemMa.pressed ? Motion.pressScale : 1
             transformOrigin: root.pos === "top" ? Item.Top
                 : root.pos === "left" ? Item.Left
                 : root.pos === "right" ? Item.Right : Item.Bottom
-            source: { const e = DesktopEntries.byId(item.appId)
-                return Quickshell.iconPath(e ? e.icon : item.appId,
-                    "application-x-executable") }
+            property bool triedFallback: false
+            source: root.iconSource(item.appId)
+            onStatusChanged: {
+                if (status === Image.Error && !triedFallback) {
+                    triedFallback = true
+                    source = Quickshell.iconPath(
+                        "application-x-executable",
+                        "application-x-executable")
+                }
+            }
             fillMode: Image.PreserveAspectFit
             Behavior on scale { NumberAnimation { duration: Motion.hover
                 easing.type: Motion.easeSettle } }
@@ -916,7 +940,8 @@ PanelWindow {
             sourceSize.width: root.iconSize * 3
             sourceSize.height: root.iconSize * 3
             source: extra.kind === "trash"
-                ? "file:///usr/share/icons/Papirus/64x64/places/user-trash.svg"
+                ? Quickshell.iconPath("user-trash",
+                    "application-x-executable")
                 : Config.logoSource(Config.logoDistro)
             fillMode: Image.PreserveAspectFit
             scale: extraMa.pressed ? Motion.pressScale
@@ -1064,11 +1089,7 @@ PanelWindow {
                 Row { spacing: 8
                     Image { width: 18; height: 18
                         anchors.verticalCenter: parent.verticalCenter
-                        source: { const e =
-                            DesktopEntries.byId(root.previewAppId)
-                            return Quickshell.iconPath(
-                                e ? e.icon : root.previewAppId,
-                                "application-x-executable") }
+                        source: root.iconSource(root.previewAppId)
                         fillMode: Image.PreserveAspectFit }
                     Text { width: 210; elide: Text.ElideRight
                         anchors.verticalCenter: parent.verticalCenter
