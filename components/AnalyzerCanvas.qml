@@ -59,7 +59,6 @@ Canvas {
     onStyleChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
-    id: canvas
     renderStrategy: Canvas.Threaded
     onPaint: {
         const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)
