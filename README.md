@@ -96,6 +96,8 @@ assets/logos/             24 logos de distro (Config.logoDistros).
 - `sirius-notifications`: toggle, test <texto>
 - `sirius-osd`: volume, brightness, showValue <tipo> <pct>
 - `sirius-caffeine`: toggle, on, off, status
+- `sirius-analyzer`: toggle, show, hide
+- `sirius-player`: toggle, open, close
 - `sirius-games`: toggle, on, off, status, refresh, launch <cmd...>
 
 ### Moon
