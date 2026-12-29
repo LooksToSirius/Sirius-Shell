@@ -7,7 +7,7 @@ Rectangle {
     property string glyph: ""
     property string tip: ""
     signal tapped()
-    implicitWidth: 36; implicitHeight: 36; radius: 18
+    implicitWidth: 36; implicitHeight: 36; radius: Design.radiusPill
     color: btnHover.hovered ? Design.surface3 : Design.surface1
     scale: btnMa.pressed ? Motion.pressScale : 1
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -16,7 +16,7 @@ Rectangle {
     Accessible.name: tip
     HoverHandler { id: btnHover }
     Text { anchors.centerIn: parent; text: btn.glyph; color: Design.ink
-        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14 }
+        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.textBodyLg }
     MouseArea { id: btnMa; anchors.fill: parent
         cursorShape: Qt.PointingHandCursor; onClicked: btn.tapped() }
 }

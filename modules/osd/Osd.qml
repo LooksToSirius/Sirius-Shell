@@ -96,7 +96,7 @@ Item {
 
         Rectangle {
             id: osdRect
-            anchors.fill: parent; radius: 32
+            anchors.fill: parent; radius: Design.radiusPill
             color: Theme.panelColor   // preto translucido, sem borda colorida
             border.width: 1; border.color: Design.hairline
             opacity: root.shown ? 1 : 0
@@ -117,12 +117,12 @@ Item {
                 easing.type: root.shown ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: root.shown ? Motion.overshoot : 0 } }
             Row {
-                anchors.centerIn: parent; spacing: 14
+                anchors.centerIn: parent; spacing: Design.space14
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.kind === "brightness" ? "\uf0eb"
                         : root.muted ? "\uf026" : root.value < 0.34 ? "\uf027" : "\uf028"
-                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 20
+                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.iconXl
                     color: Design.ink
                 }
                 Rectangle {
@@ -139,7 +139,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 46
                     text: root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
-                    font.family: Config.fontFamily; font.pixelSize: 14; font.weight: Font.Medium; color: Design.ink
+                    font.family: Config.fontFamily; font.pixelSize: Design.textBodyLg; font.weight: Design.weightLabel; color: Design.ink
+                    tabular: true; horizontalAlignment: Text.AlignRight
                 }
             }
         }

@@ -9,13 +9,13 @@ Rectangle {
     property string text: ""
     property bool primary: false
     signal tapped()
-    width: btnLabel.implicitWidth + 24; height: 34; radius: 11
+    width: btnLabel.implicitWidth + 24; height: 34; radius: Design.radiusMd
     Layout.alignment: Qt.AlignVCenter
     color: primary
         ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.38)
-        : Design.veil(0.07)
+        : Design.surface2
     Label { id: btnLabel; anchors.centerIn: parent
-        text: btn.text; font.pixelSize: 12; font.weight: Font.Medium }
+        text: btn.text; font.pixelSize: Design.textSmall; font.weight: Design.weightLabel }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
         preventStealing: true; onClicked: btn.tapped() }
 }

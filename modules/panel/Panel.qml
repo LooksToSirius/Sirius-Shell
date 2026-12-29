@@ -22,6 +22,7 @@ PanelWindow {
         if (open) enteredOnce = true
         else { root.tele = null; root.cpuHist = []; root.ramHist = [] }
     }
+    property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property string tab: "home"
     property int tabDir: 1
     property string prevTab: "home"
@@ -30,8 +31,14 @@ PanelWindow {
     signal welcomeRequested()
     visible: open || panel.opacity > 0.01
     anchors.top: true; anchors.left: true
-    margins.top: 64; margins.left: 470
-    implicitWidth: 980; implicitHeight: 800
+    // Geometria derivada da tela (centra em qualquer monitor;
+    // em 1920x1080 da exatamente 470/980x800 de antes)
+    readonly property int screenW: root.screen ? root.screen.width : 1920
+    readonly property int screenH: root.screen ? root.screen.height : 1080
+    margins.top: Design.surfaceTop
+    margins.left: Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
+    implicitWidth: Math.min(Design.widthPanel, screenW - Design.space24 * 2)
+    implicitHeight: Math.min(800, screenH - Design.surfaceTop - Design.space24)
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -333,124 +340,8 @@ PanelWindow {
         onTriggered: if (root.player) root.player.positionChanged() }
 
     // ================= componentes =================
-    component SectionLabel: Label {
-        font.pixelSize: 11; font.weight: Font.DemiBold; color: root.muted
-        font.letterSpacing: 1.2; Layout.fillWidth: true; Layout.topMargin: 2
-    }
-    component Card: Rectangle {
-        default property alias items: cardCol.data
-        property int pad: 16
-        Layout.fillWidth: true; radius: Design.radiusLg; color: root.cardBg
-        implicitHeight: cardCol.implicitHeight + pad * 2
-        ColumnLayout { id: cardCol
-            anchors.fill: parent; anchors.margins: parent.pad; spacing: 12 }
-    }
-    component ListCard: Rectangle {
-        default property alias items: listCol.data
-        Layout.fillWidth: true; radius: Design.radiusLg; color: root.cardBg
-        implicitHeight: listCol.implicitHeight + 12
-        ColumnLayout { id: listCol
-            anchors.fill: parent; anchors.margins: 6; spacing: 2 }
-    }
-    component Divider: Rectangle {
-        Layout.fillWidth: true; height: 1; color: Design.hairline
-    }
-    component IconBadge: Rectangle {
-        property string glyph: ""; property bool active: false; property int size: 38
-        width: size; height: size; radius: size * 0.34
-        color: active ? Theme.primary : Design.surface2
-        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-        Icon { anchors.centerIn: parent; glyph: parent.glyph; font.pixelSize: 15
-            color: parent.active ? Theme.onPrimaryColor : root.ink }
-    }
-    component SwitchPill: Rectangle {
-        property bool on: false
-        width: 46; height: 26; radius: 13
-        color: on ? Theme.primary : Design.trackBg
-        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-        Rectangle { width: 20; height: 20; radius: 10
-            anchors.verticalCenter: parent.verticalCenter
-            x: 3
-            transform: Translate { x: parent.parent.on ? 20 : 0
-                Behavior on x { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
-            color: parent.on ? Theme.onPrimaryColor : Design.ink
-            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-    }
-    component SignalBars: Row {
-        id: signalRoot
-        property int signal: 0
-        spacing: 2.5
-        Repeater { model: 4
-            Rectangle { required property int index
-                width: 3.5; radius: 1.75
-                height: 4 + index * 3
-                y: 13 - height
-                color: signalRoot.signal > index * 25 ? Theme.primary : Design.veil(0.18)
-                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } } }
-    }
     // Linha de lista densa: icone, titulo, subtitulo, trailing (check/chevron/sinal)
-    component RowBtn: Rectangle {
-        property string glyph: ""; property string text: ""; property string subtitle: ""
-        property string trailing: ""; property string trailingGlyph: ""
-        property bool active: false; property bool chevron: false; property bool check: false
-        property int signal: -1; property bool badgeActive: false
-        signal tapped()
-        Layout.fillWidth: true; height: subtitle !== "" ? 56 : Design.rowH; radius: Design.radiusMd
-        color: active ? root.activeBg : hover.hovered ? root.cardHover : "transparent"
-        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-        scale: ma.pressed ? Motion.rowPressScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
-        HoverHandler { id: hover }
-        RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 14; spacing: 12
-            IconBadge { glyph: parent.parent.glyph; visible: parent.parent.glyph !== ""
-                active: parent.parent.badgeActive || parent.parent.active }
-            ColumnLayout { Layout.fillWidth: true; spacing: 1
-                Label { text: parent.parent.parent.text; font.pixelSize: 13
-                    font.weight: Font.Medium; color: root.ink
-                    elide: Text.ElideRight; Layout.fillWidth: true }
-                Label { text: parent.parent.parent.subtitle; visible: text !== ""
-                    font.pixelSize: 11; color: root.muted
-                    elide: Text.ElideRight; Layout.fillWidth: true } }
-            Label { text: parent.parent.trailing; visible: text !== ""
-                font.pixelSize: 12; color: root.muted }
-            SignalBars { signal: parent.parent.signal; visible: parent.parent.signal >= 0
-                Layout.alignment: Qt.AlignVCenter }
-            Icon { glyph: "\uf00c"; visible: parent.parent.check
-                color: Theme.primary; font.pixelSize: 13 }
-            Icon { glyph: parent.parent.trailingGlyph; visible: parent.parent.trailingGlyph !== ""
-                color: root.faint; font.pixelSize: 12 }
-            Icon { glyph: "\uf054"; visible: parent.parent.chevron
-                color: root.faint; font.pixelSize: 11 }
-        }
-        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-            onClicked: parent.tapped() }
-    }
     // Linha com switch (liga/desliga) — clique em qualquer lugar alterna
-    component SwitchRow: Rectangle {
-        property string glyph: ""; property string text: ""; property string subtitle: ""
-        property bool on: false
-        signal tapped()
-        Layout.fillWidth: true; height: subtitle !== "" ? 60 : 52; radius: Design.radiusMd
-        color: hover.hovered ? root.cardHover : "transparent"
-        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-        scale: ma.pressed ? Motion.rowPressScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
-        HoverHandler { id: hover }
-        RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 14; spacing: 12
-            IconBadge { glyph: parent.parent.glyph; visible: parent.parent.glyph !== ""
-                active: parent.parent.on }
-            ColumnLayout { Layout.fillWidth: true; spacing: 1
-                Label { text: parent.parent.parent.text; font.pixelSize: 13
-                    font.weight: Font.Medium; color: root.ink
-                    elide: Text.ElideRight; Layout.fillWidth: true }
-                Label { text: parent.parent.parent.subtitle; visible: text !== ""
-                    font.pixelSize: 11; color: root.muted
-                    elide: Text.ElideRight; Layout.fillWidth: true } }
-            SwitchPill { on: parent.parent.on }
-        }
-        MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-            onClicked: parent.tapped() }
-    }
     // Tile de acesso rapido (grade do Inicio)
     component Toggle: Rectangle {
         property string glyph: ""; property string title: ""; property string state: ""
@@ -462,12 +353,12 @@ PanelWindow {
         scale: ma.pressed ? Motion.cardPressScale : hover.hovered ? Motion.cardHoverScale : 1
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
         HoverHandler { id: hover }
-        ColumnLayout { anchors.fill: parent; anchors.margins: 14; spacing: 0
-            IconBadge { glyph: parent.parent.glyph; active: parent.parent.on }
+        ColumnLayout { anchors.fill: parent; anchors.margins: Design.space14; spacing: 0
+            SiriusIconBadge { glyph: parent.parent.glyph; active: parent.parent.on }
             Item { Layout.fillHeight: true }
-            Label { text: parent.parent.title; font.pixelSize: 13
-                font.weight: Font.DemiBold; color: root.ink }
-            Label { text: parent.parent.state; font.pixelSize: 11
+            Label { text: parent.parent.title; font.pixelSize: Design.textBody
+                font.weight: Design.weightStrong; color: root.ink }
+            Label { text: parent.parent.state; font.pixelSize: Design.textCaption
                 color: parent.parent.on ? Theme.primary : root.muted
                 elide: Text.ElideRight; Layout.fillWidth: true }
         }
@@ -475,39 +366,6 @@ PanelWindow {
             onClicked: parent.tapped() }
     }
     // Slider arrastavel: icone, nome + valor, trilho grosso com thumb
-    component SliderRow: RowLayout {
-        id: sliderRoot
-        property string glyph: ""; property string name: ""; property real value: 0
-        signal moved(real v)
-        spacing: 12
-        IconBadge { glyph: sliderRoot.glyph; visible: sliderRoot.glyph !== "" }
-        ColumnLayout { Layout.fillWidth: true; spacing: 5
-            RowLayout { Layout.fillWidth: true
-                Label { text: sliderRoot.name; font.pixelSize: 13
-                    font.weight: Font.Medium; color: root.ink
-                    elide: Text.ElideRight; Layout.fillWidth: true }
-                Label { text: Math.round(sliderRoot.value * 100) + "%"
-                    font.pixelSize: 12; color: root.muted } }
-            Rectangle { id: track; Layout.fillWidth: true; height: 20; color: "transparent"
-                Rectangle { anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width; height: 8; radius: 4; color: Design.veil(0.09)
-                    Rectangle { height: parent.height; radius: 4; color: Theme.primary
-                        width: parent.width; transformOrigin: Item.Left
-                        scale: Math.max(0, Math.min(1, sliderRoot.value))
-                        Behavior on scale { NumberAnimation { duration: dragArea.pressed ? 0 : Motion.hover
-                            easing.type: Motion.easeSettle } } } }
-                Rectangle { width: 16; height: 16; radius: 8; color: Design.ink
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: Math.max(0, Math.min(parent.width - 16,
-                        parent.width * Math.max(0, Math.min(1, sliderRoot.value)) - 8))
-                    scale: dragArea.pressed ? 1 + (1 - Motion.pressScale) * 3 : dragArea.containsMouse ? Motion.hoverScale : 1
-                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
-                MouseArea { id: dragArea; anchors.fill: parent; hoverEnabled: true; preventStealing: true
-                    cursorShape: Qt.PointingHandCursor
-                    function setFromX(x) { sliderRoot.moved(Math.max(0, Math.min(1, x / width))) }
-                    onPressed: mouse => setFromX(mouse.x)
-                    onPositionChanged: mouse => { if (pressed) setFromX(mouse.x) } } } }
-    }
     component TransportBtn: Rectangle {
         property string glyph: ""; property bool primary: false; property bool active: false
         signal tapped()
@@ -524,35 +382,21 @@ PanelWindow {
         MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
             onClicked: parent.tapped() }
     }
-    component EmptyState: ColumnLayout {
-        property string glyph: ""; property string text: ""; property string subtitle: ""
-        property int minH: 168
-        Layout.fillWidth: true; Layout.minimumHeight: minH; spacing: 9
-        Item { Layout.fillHeight: true }
-        IconBadge { glyph: parent.glyph; size: 56; Layout.alignment: Qt.AlignHCenter }
-        Label { text: parent.text; font.pixelSize: 14; font.weight: Font.DemiBold
-            color: root.ink; Layout.alignment: Qt.AlignHCenter }
-        Label { text: parent.subtitle; visible: text !== ""; font.pixelSize: 12
-            color: root.muted; Layout.alignment: Qt.AlignHCenter
-            horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-            Layout.fillWidth: true; Layout.leftMargin: 36; Layout.rightMargin: 36 }
-        Item { Layout.fillHeight: true }
-    }
     component StatTile: Rectangle {
         property string glyph: ""; property string label: ""; property string value: ""
         property real pct: -1
         Layout.fillWidth: true; height: 96; radius: Design.radiusLg; color: root.cardBg
-        ColumnLayout { anchors.fill: parent; anchors.margins: 14; spacing: 4
-            RowLayout { spacing: 7
-                Icon { glyph: parent.parent.parent.glyph; font.pixelSize: 12; color: root.muted }
-                Label { text: parent.parent.parent.label; font.pixelSize: 11
-                    font.weight: Font.DemiBold; color: root.muted; font.letterSpacing: 1 } }
-            Label { text: parent.parent.value; font.pixelSize: 24
-                font.weight: Font.DemiBold; color: root.ink
+        ColumnLayout { anchors.fill: parent; anchors.margins: Design.space14; spacing: Design.space4
+            RowLayout { spacing: Design.space7
+                Icon { glyph: parent.parent.parent.glyph; font.pixelSize: Design.textSmall; color: root.muted }
+                Label { text: parent.parent.parent.label; font.pixelSize: Design.textCaption
+                    font.weight: Design.weightStrong; color: root.muted; font.letterSpacing: Design.letterSpacingEyebrow } }
+            Label { text: parent.parent.value; font.pixelSize: Design.textStat; tabular: true
+                font.weight: Design.weightStrong; color: root.ink
                 elide: Text.ElideRight; Layout.fillWidth: true }
             Item { Layout.fillHeight: true }
             Rectangle { Layout.fillWidth: true; height: 5; radius: 2.5
-                color: Design.veil(0.09); visible: parent.parent.pct >= 0
+                color: Design.surface3; visible: parent.parent.pct >= 0
                 Rectangle { height: parent.height; radius: 2.5; color: Theme.primary
                     width: parent.width; transformOrigin: Item.Left
                     scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100))
@@ -563,105 +407,101 @@ PanelWindow {
     // quando o historico muda. Escala fixa 0-100, sem maquiagem.
     component InfoRow: RowLayout {
         property string label: ""; property string value: ""
-        Layout.fillWidth: true; spacing: 12
-        Label { text: parent.label; font.pixelSize: 13; color: root.muted
+        Layout.fillWidth: true; spacing: Design.space12
+        Label { text: parent.label; font.pixelSize: Design.textBody; color: root.muted
             Layout.preferredWidth: 130 }
-        Label { text: parent.value; font.pixelSize: 13; font.weight: Font.Medium
+        Label { text: parent.value; font.pixelSize: Design.textBody; font.weight: Design.weightLabel; tabular: true
             color: root.ink; elide: Text.ElideRight; Layout.fillWidth: true
             horizontalAlignment: Text.AlignRight }
     }
     component IconBtn: Rectangle {
         property string glyph: ""
         signal tapped()
-        width: 34; height: 34; radius: 11
+        width: 34; height: 34; radius: Design.radiusMd
         color: hover.hovered ? root.cardHover : root.cardBg
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
         HoverHandler { id: hover }
-        Icon { anchors.centerIn: parent; glyph: parent.glyph; font.pixelSize: 13; color: root.ink }
+        Icon { anchors.centerIn: parent; glyph: parent.glyph; font.pixelSize: Design.textBody; color: root.ink }
         MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
             onClicked: parent.tapped() }
     }
 
-    Rectangle {
+    SiriusSurface {
         id: panel
-        anchors.fill: parent; radius: Config.panelRadius; color: Theme.panelColor
+        anchors.fill: parent
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
         transformOrigin: Item.Top
-        transform: Translate { y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+        transform: Translate {
+            x: root.open ? 0 : Motion.triggerShift(root.triggerX, root.margins.left + root.implicitWidth / 2)
+            y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+            Behavior on x { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
             Behavior on y { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } } }
         Behavior on opacity { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
         Behavior on scale { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
 
         RowLayout {
-            anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space5
+            anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space20
             // NAVEGACAO unica no estilo das configuracoes completas:
             // busca + lista texto com icone, grupos Menu e Configuracoes
             ColumnLayout {
-                Layout.preferredWidth: 214; Layout.maximumWidth: 214
-                Layout.fillHeight: true; spacing: 6
-                RowLayout { spacing: Design.space2
+                Layout.preferredWidth: 224; Layout.maximumWidth: 224
+                Layout.fillHeight: true; spacing: Design.space6
+                RowLayout { spacing: Design.space8
                     Image { source: Config.logoSource(Config.logoDistro)
                         width: 19; height: 19; sourceSize.width: 38
                         fillMode: Image.PreserveAspectFit }
-                    Label { text: "Sirius"; font.pixelSize: 18; font.weight: Font.DemiBold; color: root.ink } }
-                Rectangle { Layout.fillWidth: true; height: 38; radius: Design.radiusMd; color: Design.inset
-                    Icon { glyph: "\uf002"; font.pixelSize: 12; color: root.faint
-                        anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter }
-                    TextInput { id: navSearch; anchors.fill: parent; anchors.leftMargin: 34; anchors.rightMargin: 10
-                        verticalAlignment: TextInput.AlignVCenter; color: root.ink
-                        font.family: Config.fontFamily; font.pixelSize: 13
-                        onTextChanged: root.searchQuery = text
-                        onAccepted: if (root.searchResults.length > 0)
-                            root.goSearchResult(root.searchResults[0])
-                        Label { anchors.verticalCenter: parent.verticalCenter
-                            visible: opacity > 0.01; opacity: navSearch.text === "" ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                            text: I18n.tr("Buscar…"); color: root.muted } } }
+                    Label { text: "Sirius"; font.pixelSize: Design.textHeadingSm; font.weight: Design.weightStrong; color: root.ink } }
+                // Busca unificada (menu + configuracoes) no campo unico
+                SiriusSearchField { id: navSearch; fieldH: 38
+                    placeholder: I18n.tr("Buscar…")
+                    onEdited: root.searchQuery = navSearch.text
+                    onAccepted: if (root.searchResults.length > 0)
+                        root.goSearchResult(root.searchResults[0]) }
                 Item { Layout.fillWidth: true; Layout.fillHeight: true
-                Flickable { id: navFlick; anchors.fill: parent; anchors.rightMargin: 8; clip: true
+                Flickable { id: navFlick; anchors.fill: parent; anchors.rightMargin: Design.space8; clip: true
                     contentHeight: navCol.implicitHeight; boundsBehavior: Flickable.StopAtBounds
-                    ColumnLayout { id: navCol; width: parent.width; spacing: 2
+                    ColumnLayout { id: navCol; width: parent.width; spacing: Design.space2
                         Label { text: root.searchQuery.trim() !== "" ? I18n.tr("RESULTADOS") : "MENU"
-                            font.pixelSize: 10; font.weight: Font.DemiBold
-                            color: root.faint; font.letterSpacing: 1.2; Layout.topMargin: 6; Layout.bottomMargin: 2 }
+                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                            color: root.faint; font.letterSpacing: Design.letterSpacingEyebrow; Layout.topMargin: Design.space6; Layout.bottomMargin: Design.space2 }
                         // Resultados da busca unificada: lista unica,
                         // grupo como rotulo discreto a direita.
                         Repeater { model: root.searchQuery.trim() !== "" ? root.searchResults : []
                             Rectangle { required property var modelData
                                 required property int index
-                                Layout.fillWidth: true; height: 40; radius: 13
+                                Layout.fillWidth: true; height: 40; radius: Design.radiusMd
                                 readonly property bool active: root.tab === modelData.id
                                 color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
-                                     : resHover.hovered ? Design.veil(0.07) : "transparent"
+                                     : resHover.hovered ? Design.surface2 : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: resMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
                                 HoverHandler { id: resHover }
-                                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10; spacing: 10
-                                    Icon { glyph: modelData.glyph; font.pixelSize: 14; color: active ? Theme.primary : root.muted }
-                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight }
-                                    Label { text: modelData.group; font.pixelSize: 10; color: root.faint } }
+                                RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space12; anchors.rightMargin: Design.space10; spacing: Design.space10
+                                    Icon { glyph: modelData.glyph; font.pixelSize: Design.textBodyLg; color: active ? Theme.primary : root.muted }
+                                    Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+                                    Label { text: modelData.group; font.pixelSize: Design.textMicro; color: root.faint } }
                                 MouseArea { id: resMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: root.goSearchResult(modelData) } } }
                         ColumnLayout { visible: root.searchQuery.trim() !== "" && root.searchResults.length === 0
-                            Layout.fillWidth: true; Layout.topMargin: 18; spacing: 6
-                            Icon { glyph: "\uf002"; font.pixelSize: 18; color: root.faint
+                            Layout.fillWidth: true; Layout.topMargin: Design.space18; spacing: Design.space6
+                            Icon { glyph: "\uf002"; font.pixelSize: Design.textHeadingSm; color: root.faint
                                 Layout.alignment: Qt.AlignHCenter }
-                            Label { text: I18n.tr("Nada encontrado"); font.pixelSize: 13
-                                font.weight: Font.Medium; color: root.muted
+                            Label { text: I18n.tr("Nada encontrado"); font.pixelSize: Design.textBody
+                                font.weight: Design.weightLabel; color: root.muted
                                 Layout.alignment: Qt.AlignHCenter }
-                            Label { text: I18n.tr("Tenta outro termo."); font.pixelSize: 12
+                            Label { text: I18n.tr("Tenta outro termo."); font.pixelSize: Design.textSmall
                                 color: root.faint; Layout.alignment: Qt.AlignHCenter } }
                         Repeater { model: root.searchQuery.trim() === "" ? root.tabs : []
                             Rectangle { required property var modelData
                                 required property int index
-                                Layout.fillWidth: true; height: 40; radius: 13
+                                Layout.fillWidth: true; height: 40; radius: Design.radiusMd
                                 readonly property bool active: root.tab === modelData.id
                                 color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
-                                     : navHover.hovered ? Design.veil(0.07) : "transparent"
+                                     : navHover.hovered ? Design.surface2 : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: navMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
@@ -676,22 +516,22 @@ PanelWindow {
                                     NumberAnimation { duration: root.open ? Motion.content : Motion.exit
                                         easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
                                 HoverHandler { id: navHover }
-                                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; spacing: 10
-                                    Icon { glyph: modelData.glyph; font.pixelSize: 14; color: active ? Theme.primary : root.muted }
-                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
+                                RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space12; spacing: Design.space10
+                                    Icon { glyph: modelData.glyph; font.pixelSize: Design.textBodyLg; color: active ? Theme.primary : root.muted }
+                                    Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
                                 MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
                         Label { visible: root.searchQuery.trim() === ""
-                            text: I18n.tr("CONFIGURAÇÕES"); font.pixelSize: 10; font.weight: Font.DemiBold
-                            color: root.faint; font.letterSpacing: 1.2; Layout.topMargin: 12; Layout.bottomMargin: 2 }
+                            text: I18n.tr("CONFIGURAÇÕES"); font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                            color: root.faint; font.letterSpacing: Design.letterSpacingEyebrow; Layout.topMargin: Design.space12; Layout.bottomMargin: Design.space2 }
                         Repeater { model: root.searchQuery.trim() === "" ? settingsContent.sections : []
                             Rectangle { required property var modelData
                                 required property int index
-                                Layout.fillWidth: true; height: 40; radius: 13
+                                Layout.fillWidth: true; height: 40; radius: Design.radiusMd
                                 visible: true
                                 readonly property bool active: root.tab === "cfg:" + modelData.id
                                 color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
-                                     : cfgHover.hovered ? Design.veil(0.07) : "transparent"
+                                     : cfgHover.hovered ? Design.surface2 : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: cfgMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
@@ -706,30 +546,22 @@ PanelWindow {
                                     NumberAnimation { duration: root.open ? Motion.content : Motion.exit
                                         easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
                                 HoverHandler { id: cfgHover }
-                                RowLayout { anchors.fill: parent; anchors.leftMargin: 12; spacing: 10
-                                    Icon { glyph: modelData.glyph; font.pixelSize: 14; color: active ? Theme.primary : root.muted }
-                                    Label { text: modelData.title; font.pixelSize: 13; font.weight: active ? Font.Medium : Font.Normal; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
+                                RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space12; spacing: Design.space10
+                                    Icon { glyph: modelData.glyph; font.pixelSize: Design.textBodyLg; color: active ? Theme.primary : root.muted }
+                                    Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true } }
                                 MouseArea { id: cfgMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
                     } }
                 // Affordance de rolagem: trilho + thumb e fades nas
                 // pontas enquanto houver itens fora da dobra.
-                Rectangle { anchors.right: parent.right; anchors.top: parent.top
-                    anchors.bottom: parent.bottom; width: 4; radius: 2
-                    color: Design.veil(0.05)
-                    visible: opacity > 0.01
-                    opacity: navFlick.contentHeight > navFlick.height ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                    Rectangle { width: parent.width; radius: 2; color: Design.veil(0.24)
-                        height: Math.max(28, parent.height * navFlick.visibleArea.heightRatio)
-                        y: (parent.height - height) * (navFlick.contentHeight > navFlick.height
-                            ? navFlick.contentY / (navFlick.contentHeight - navFlick.height) : 0) } }
+                SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
+                    anchors.bottom: parent.bottom; target: navFlick }
                 Rectangle { anchors.left: parent.left; anchors.right: parent.right
                     anchors.top: parent.top; height: 22
                     visible: opacity > 0.01
                     opacity: navFlick.contentY > 4 ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                    gradient: Gradient { GradientStop { position: 0; color: Design.veil(0.10) }
+                    gradient: Gradient { GradientStop { position: 0; color: Design.surface3 }
                         GradientStop { position: 1; color: "transparent" } } }
                 Rectangle { anchors.left: parent.left; anchors.right: parent.right
                     anchors.bottom: parent.bottom; height: 26
@@ -738,22 +570,22 @@ PanelWindow {
                         && navFlick.contentY < navFlick.contentHeight - navFlick.height - 4 ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                     gradient: Gradient { GradientStop { position: 0; color: "transparent" }
-                        GradientStop { position: 1; color: Design.veil(0.12) } }
-                    Icon { glyph: "\uf078"; font.pixelSize: 10; color: root.muted
+                        GradientStop { position: 1; color: Design.surface3 } }
+                    Icon { glyph: "\uf078"; font.pixelSize: Design.textMicro; color: root.muted
                         anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom; anchors.bottomMargin: 2 } }
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: Design.space2 } }
                 }
                 Label { text: "Sirius Shell"; font.pixelSize: Design.textCaption; color: root.faint }
             }
             Rectangle { Layout.fillHeight: true; width: 1; color: Design.hairline }
             // CONTEUDO
             ColumnLayout {
-                Layout.fillWidth: true; Layout.fillHeight: true; spacing: 14
-                RowLayout { Layout.fillWidth: true; spacing: 12
-                    ColumnLayout { id: headerCol; spacing: 1
+                Layout.fillWidth: true; Layout.fillHeight: true; spacing: Design.space14
+                RowLayout { Layout.fillWidth: true; spacing: Design.space12
+                    ColumnLayout { id: headerCol; spacing: Design.space1
                         transform: Translate { id: headerShift }
                         Label { text: root.titleFor(root.tab); font.pixelSize: Design.textHeading
-                            font.weight: Font.DemiBold; color: root.ink }
+                            font.weight: Design.weightStrong; color: root.ink }
                         Label { text: root.subFor(root.tab); font.pixelSize: Design.textSmall; color: root.muted } }
                     Item { Layout.fillWidth: true }
                     IconBtn { glyph: "\uf00d"; onTapped: root.close() }
@@ -763,7 +595,7 @@ PanelWindow {
                     Flickable {
                         id: flick
                         visible: !root.isCfg
-                        anchors.fill: parent; anchors.rightMargin: 10
+                        anchors.fill: parent; anchors.rightMargin: Design.space10
                         contentHeight: content.implicitHeight; clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         opacity: 1
@@ -786,11 +618,11 @@ PanelWindow {
                                 duration: Motion.content; easing.type: Motion.easeSettle } }
                         ColumnLayout {
                             id: content
-                            width: flick.width; spacing: 14
+                            width: flick.width; spacing: Design.space14
 
                             // INICIO
-                            ColumnLayout { visible: root.tab === "home"; spacing: 14; Layout.fillWidth: true
-                                SectionLabel { text: I18n.tr("ACESSO RÁPIDO") }
+                            ColumnLayout { visible: root.tab === "home"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusSectionLabel { text: I18n.tr("ACESSO RÁPIDO") }
                                 GridLayout { columns: 3; columnSpacing: 10; rowSpacing: 10; Layout.fillWidth: true
                                     Toggle { glyph: "\uf1eb"; title: "Wi-Fi"; on: root.wifiState === "enabled"
                                         state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
@@ -813,73 +645,73 @@ PanelWindow {
                                         state: root.player ? (root.player.trackTitle || "Pausado") : I18n.tr("Nada tocando")
                                         onTapped: root.tab = "media" }
                                 }
-                                SectionLabel { text: I18n.tr("SOM E TELA") }
-                                Card {
-                                    SliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
+                                SiriusSectionLabel { text: I18n.tr("SOM E TELA") }
+                                SiriusCard {
+                                    SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
                                         value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                         onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
-                                    Divider { visible: root.brightness >= 0 }
-                                    SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
+                                    SiriusDivider { visible: root.brightness >= 0 }
+                                    SiriusSliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
                                         visible: root.brightness >= 0
                                         value: root.brightness >= 0 ? root.brightness / 100 : 0
                                         onMoved: v => { root.brightness = Math.round(v * 100)
                                             Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
                                     Label { visible: root.brightness === -1
                                         text: I18n.tr("Brilho indisponível neste monitor")
-                                        font.pixelSize: 11; color: root.muted; Layout.fillWidth: true }
+                                        font.pixelSize: Design.textCaption; color: root.muted; Layout.fillWidth: true }
                                 }
-                                ListCard {
-                                    RowBtn { glyph: "\uf013"; text: I18n.tr("Configurações completas")
+                                SiriusListCard {
+                                    SiriusRow { glyph: "\uf013"; text: I18n.tr("Configurações completas")
                                         subtitle: I18n.tr("Wallpaper, temas e aparência"); chevron: true
                                         onTapped: root.tab = "cfg:tema" }
                                 }
                             }
                             // MIDIA
-                            ColumnLayout { visible: root.tab === "media"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 18
-                                    RowLayout { spacing: 18; Layout.fillWidth: true
-                                        Rectangle { width: 128; height: 128; radius: 18
+                            ColumnLayout { visible: root.tab === "media"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusCard { pad: 18
+                                    RowLayout { spacing: Design.space18; Layout.fillWidth: true
+                                        Rectangle { width: 128; height: 128; radius: Design.radiusLg
                                             color: root.insetBg; clip: true
                                             Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop
                                                 source: root.player ? (root.player.trackArtUrl || "") : ""
                                                 visible: source !== "" }
                                             Icon { anchors.centerIn: parent; glyph: "\uf001"
-                                                font.pixelSize: 34; color: root.faint
+                                                font.pixelSize: Design.iconDisplay; color: root.faint
                                                 visible: !root.player || !root.player.trackArtUrl } }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: 5
-                                            Rectangle { radius: 8; color: root.activeBg
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space5
+                                            Rectangle { radius: Design.radiusXs; color: root.activeBg
                                                 implicitWidth: appLabel.implicitWidth + 16; implicitHeight: 22
                                                 visible: !!(root.player && root.player.identity)
                                                 Label { id: appLabel; anchors.centerIn: parent
                                                     text: root.player ? (root.player.identity || "") : ""
-                                                    font.pixelSize: 11; font.weight: Font.DemiBold
+                                                    font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
                                                     color: Theme.primary } }
                                             Label { text: root.player ? (root.player.trackTitle || I18n.tr("Nada Reproduzindo")) : I18n.tr("Nada Reproduzindo")
-                                                font.pixelSize: 19; font.weight: Font.DemiBold; color: root.ink
+                                                font.pixelSize: Design.textHeading; font.weight: Design.weightStrong; color: root.ink
                                                 elide: Text.ElideRight; Layout.fillWidth: true }
                                             Label { text: root.player ? (root.player.trackArtist || "") : I18n.tr("Iniciar reprodução em um app MPRIS")
-                                                font.pixelSize: 13; color: root.muted
+                                                font.pixelSize: Design.textBody; color: root.muted
                                                 elide: Text.ElideRight; Layout.fillWidth: true }
                                             Label { text: root.player ? (root.player.trackAlbum || "") : ""
-                                                visible: text !== ""; font.pixelSize: 12; color: root.faint
+                                                visible: text !== ""; font.pixelSize: Design.textSmall; color: root.faint
                                                 elide: Text.ElideRight; Layout.fillWidth: true }
                                             Item { Layout.fillHeight: true }
-                                            Label { font.pixelSize: 12; color: root.muted
+                                            Label { font.pixelSize: Design.textSmall; color: root.muted
                                                 text: root.player && root.player.isPlaying ? I18n.tr("Tocando agora") : I18n.tr("Pausado") }
                                         }
                                     }
-                                    ColumnLayout { spacing: 4; Layout.fillWidth: true
+                                    ColumnLayout { spacing: Design.space4; Layout.fillWidth: true
                                         Rectangle { Layout.fillWidth: true; height: 22; color: "transparent"
                                             Rectangle { anchors.verticalCenter: parent.verticalCenter
                                                 width: parent.width; height: 7; radius: 3.5
-                                                color: Design.veil(0.09)
+                                                color: Design.surface3
                                                 Rectangle { height: parent.height; radius: 3.5; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
                                                     scale: root.player && root.player.length > 0
                                                         ? Math.min(1, root.player.position / root.player.length) : 0
                                                     Behavior on scale { NumberAnimation { duration: seekArea.pressed ? 0 : Motion.hover
                                                         easing.type: Motion.easeSettle } } } }
-                                            Rectangle { width: 14; height: 14; radius: 7; color: root.ink
+                                            Rectangle { width: 14; height: 14; radius: Design.radiusPill; color: root.ink
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 visible: !!(root.player && root.player.length > 0)
                                                 x: Math.max(0, Math.min(parent.width - 14,
@@ -895,12 +727,12 @@ PanelWindow {
                                                 onPositionChanged: mouse => { if (pressed) seek(mouse.x) } } }
                                         RowLayout { Layout.fillWidth: true
                                             Label { text: root.fmtTime(root.player ? root.player.position : 0)
-                                                font.pixelSize: 11; color: root.muted }
+                                                font.pixelSize: Design.textCaption; color: root.muted }
                                             Item { Layout.fillWidth: true }
                                             Label { text: root.fmtTime(root.player ? root.player.length : 0)
-                                                font.pixelSize: 11; color: root.muted } }
+                                                font.pixelSize: Design.textCaption; color: root.muted } }
                                     }
-                                    RowLayout { Layout.alignment: Qt.AlignHCenter; spacing: 10
+                                    RowLayout { Layout.alignment: Qt.AlignHCenter; spacing: Design.space10
                                         TransportBtn { glyph: "\uf074"
                                             active: !!(root.player && root.player.shuffle)
                                             onTapped: if (root.player && root.player.shuffleSupported)
@@ -918,64 +750,64 @@ PanelWindow {
                                                 root.player.loopState = root.player.loopState === 0 ? 2 : 0 }
                                     }
                                 }
-                                Card {
-                                    SliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
+                                SiriusCard {
+                                    SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
                                         value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                         onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
                                 }
                             }
                             // AUDIO
-                            ColumnLayout { visible: root.tab === "audio"; spacing: 14; Layout.fillWidth: true
-                                SectionLabel { text: I18n.tr("SAÍDA") }
-                                Card {
-                                    RowLayout { spacing: 12; Layout.fillWidth: true
-                                        IconBadge { glyph: "\uf028"
+                            ColumnLayout { visible: root.tab === "audio"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusSectionLabel { text: I18n.tr("SAÍDA") }
+                                SiriusCard {
+                                    RowLayout { spacing: Design.space12; Layout.fillWidth: true
+                                        SiriusIconBadge { glyph: "\uf028"
                                             active: !!(root.sink && root.sink.audio && !root.sink.audio.muted) }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: 1
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space1
                                             Label { text: root.sink ? (root.sink.description || root.sink.name || "") : I18n.tr("Sem dispositivo")
-                                                font.pixelSize: 13; font.weight: Font.Medium; color: root.ink
+                                                font.pixelSize: Design.textBody; font.weight: Design.weightLabel; color: root.ink
                                                 elide: Text.ElideRight; Layout.fillWidth: true }
-                                            Label { text: I18n.tr("Saída padrão"); font.pixelSize: 11; color: root.muted } }
+                                            Label { text: I18n.tr("Saída padrão"); font.pixelSize: Design.textCaption; color: root.muted } }
                                     }
-                                    SliderRow { glyph: ""; name: I18n.tr("Volume"); Layout.fillWidth: true
+                                    SiriusSliderRow { glyph: ""; name: I18n.tr("Volume"); Layout.fillWidth: true
                                         value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                         onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
-                                    Divider {}
-                                    SwitchRow { glyph: "\uf026"; text: I18n.tr("Mutar saída")
+                                    SiriusDivider {}
+                                    SiriusSwitchRow { glyph: "\uf026"; text: I18n.tr("Mutar saída")
                                         subtitle: root.sink && root.sink.audio && root.sink.audio.muted ? I18n.tr("Som silenciado") : I18n.tr("Som ativo")
                                         on: !!(root.sink && root.sink.audio && root.sink.audio.muted)
                                         onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted }
                                 }
-                                SectionLabel { text: I18n.tr("ENTRADA") }
-                                Card {
-                                    SwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
+                                SiriusSectionLabel { text: I18n.tr("ENTRADA") }
+                                SiriusCard {
+                                    SiriusSwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
                                         subtitle: root.source ? (root.source.description || root.source.name || I18n.tr("Microfone padrão")) : I18n.tr("Sem microfone")
                                         on: !!(root.source && root.source.audio && root.source.audio.muted)
                                         onTapped: if (root.source && root.source.audio) root.source.audio.muted = !root.source.audio.muted }
                                 }
-                                SectionLabel { text: I18n.tr("APPS TOCANDO") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("APPS TOCANDO") }
+                                SiriusCard {
                                     Repeater { model: Pipewire.nodes.values.filter(n => n.isStream && n.audio)
-                                        SliderRow { required property var modelData; glyph: "\uf001"; Layout.fillWidth: true
+                                        SiriusSliderRow { required property var modelData; glyph: "\uf001"; Layout.fillWidth: true
                                             name: modelData.description || modelData.name || "stream"
                                             value: modelData.audio ? modelData.audio.volume : 0
                                             onMoved: v => { if (modelData.audio) modelData.audio.volume = v } } }
-                                    EmptyState { glyph: "\uf001"; text: I18n.tr("Nenhum app tocando")
+                                    SiriusEmptyState { glyph: "\uf001"; text: I18n.tr("Nenhum app tocando")
                                         subtitle: I18n.tr("Streams de áudio aparecem aqui")
                                         visible: Pipewire.nodes.values.filter(n => n.isStream && n.audio).length === 0 }
                                 }
                             }
                             // TELA
-                            ColumnLayout { visible: root.tab === "display"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 20
-                                    RowLayout { spacing: 18; Layout.fillWidth: true
-                                        IconBadge { glyph: "\uf108"; size: 64; active: root.night }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: 3
-                                            Label { text: I18n.tr("Tela"); font.pixelSize: 20
-                                                font.weight: Font.DemiBold; color: root.ink }
+                            ColumnLayout { visible: root.tab === "display"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusCard { pad: 20
+                                    RowLayout { spacing: Design.space18; Layout.fillWidth: true
+                                        SiriusIconBadge { glyph: "\uf108"; size: 64; active: root.night }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space3
+                                            Label { text: I18n.tr("Tela"); font.pixelSize: Design.textHeading
+                                                font.weight: Design.weightStrong; color: root.ink }
                                             Label { text: I18n.tr("Brilho e modo noturno")
-                                                font.pixelSize: 12; color: root.muted }
-                                            Label { font.pixelSize: 12; color: Theme.primary
+                                                font.pixelSize: Design.textSmall; color: root.muted }
+                                            Label { font.pixelSize: Design.textSmall; color: Theme.primary
                                                 text: (root.brightness >= 0
                                                         ? I18n.tr("Brilho") + " " + root.brightness + "%"
                                                         : I18n.tr("Brilho indisponível neste monitor"))
@@ -983,26 +815,26 @@ PanelWindow {
                                                     + (root.night ? I18n.tr("Ligado") : I18n.tr("Desligado")) } }
                                     }
                                 }
-                                SectionLabel { text: I18n.tr("BRILHO") }
-                                Card {
-                                    SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
+                                SiriusSectionLabel { text: I18n.tr("BRILHO") }
+                                SiriusCard {
+                                    SiriusSliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
                                         visible: root.brightness >= 0
                                         value: root.brightness >= 0 ? root.brightness / 100 : 0
                                         onMoved: v => { root.brightness = Math.round(v * 100)
                                             Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
                                     Label { visible: root.brightness === -1
                                         text: I18n.tr("Brilho indisponível neste monitor")
-                                        font.pixelSize: 11; color: root.muted; Layout.fillWidth: true }
+                                        font.pixelSize: Design.textCaption; color: root.muted; Layout.fillWidth: true }
                                 }
-                                SectionLabel { text: I18n.tr("APARÊNCIA") }
-                                ListCard {
-                                    SwitchRow { glyph: "\uf186"; text: I18n.tr("Modo noturno")
+                                SiriusSectionLabel { text: I18n.tr("APARÊNCIA") }
+                                SiriusListCard {
+                                    SiriusSwitchRow { glyph: "\uf186"; text: I18n.tr("Modo noturno")
                                         subtitle: I18n.tr("Temperatura quente (3500K)")
                                         on: root.night
                                         onTapped: { root.night = !root.night
                                             if (root.night) Quickshell.execDetached(["hyprsunset", "-t", "3500"])
                                             else Quickshell.execDetached(["pkill", "-x", "hyprsunset"]) } }
-                                    RowBtn { glyph: "\uf03e"; text: I18n.tr("Wallpaper e temas")
+                                    SiriusRow { glyph: "\uf03e"; text: I18n.tr("Wallpaper e temas")
                                         subtitle: I18n.tr("Trocar papel de parede e esquema de cores"); chevron: true
                                         onTapped: root.tab = "cfg:tema" }
                                 }
@@ -1010,8 +842,8 @@ PanelWindow {
                             // SISTEMA: telemetria ao vivo (1 Hz, so com
                             // a aba aberta; sem botao Atualizar, o
                             // stream e o relogio)
-                            ColumnLayout { visible: root.tab === "system"; spacing: 14; Layout.fillWidth: true
-                                RowLayout { spacing: 10; Layout.fillWidth: true
+                            ColumnLayout { visible: root.tab === "system"; spacing: Design.space14; Layout.fillWidth: true
+                                RowLayout { spacing: Design.space10; Layout.fillWidth: true
                                     StatTile { glyph: "\uf2db"; label: "CPU"
                                         value: root.fmtPct(root.tele ? root.tele.cpu : null)
                                         pct: root.tele && root.tele.cpu !== null ? root.tele.cpu : -1 }
@@ -1026,26 +858,26 @@ PanelWindow {
                                         value: root.gpuTileValue()
                                         pct: root.gpuTilePct() }
                                 }
-                                SectionLabel { text: I18n.tr("HISTÓRICO (60S)") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("HISTÓRICO (60S)") }
+                                SiriusCard {
                                     RowLayout { Layout.fillWidth: true
-                                        Label { text: "CPU"; font.pixelSize: 11; font.weight: Font.DemiBold
+                                        Label { text: "CPU"; font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
                                             color: root.muted; Layout.fillWidth: true }
                                         Label { text: I18n.tr("Pico") + " " + root.histPeak(root.cpuHist)
-                                            font.pixelSize: 11; color: root.muted } }
+                                            font.pixelSize: Design.textCaption; color: root.muted } }
                                     Sparkline { values: root.cpuHist }
                                     RowLayout { Layout.fillWidth: true
-                                        Label { text: "RAM"; font.pixelSize: 11; font.weight: Font.DemiBold
+                                        Label { text: "RAM"; font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
                                             color: root.muted; Layout.fillWidth: true }
                                         Label { text: I18n.tr("Pico") + " " + root.histPeak(root.ramHist)
-                                            font.pixelSize: 11; color: root.muted } }
+                                            font.pixelSize: Design.textCaption; color: root.muted } }
                                     Sparkline { values: root.ramHist
                                         lineColor: Theme.secondary }
                                 }
-                                SectionLabel { text: I18n.tr("NÚCLEOS") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("NÚCLEOS") }
+                                SiriusCard {
                                     Label { visible: !root.tele || !root.tele.cores || root.tele.cores.length === 0
-                                        text: I18n.tr("indisponível"); font.pixelSize: 12; color: root.muted }
+                                        text: I18n.tr("indisponível"); font.pixelSize: Design.textSmall; color: root.muted }
                                     GridLayout { columns: 2; columnSpacing: 22; rowSpacing: 7
                                         Layout.fillWidth: true
                                         visible: !!(root.tele && root.tele.cores && root.tele.cores.length > 0)
@@ -1070,40 +902,40 @@ PanelWindow {
                                             && root.tele.cpu_temp !== undefined
                                             ? root.tele.cpu_temp.toFixed(1) + " °C" : "—" }
                                 }
-                                SectionLabel { text: I18n.tr("MEMÓRIA") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("MEMÓRIA") }
+                                SiriusCard {
                                     MeterRow { label: I18n.tr("Usada")
                                         pct: root.tele && root.tele.mem ? root.tele.mem.pct : -1
                                         value: root.tele && root.tele.mem
                                             ? root.fmtBytes(root.tele.mem.used) + " / " + root.fmtBytes(root.tele.mem.total) : "—" }
                                     InfoRow { label: "Cache"
                                         value: root.tele && root.tele.mem ? root.fmtBytes(root.tele.mem.cache) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: "Buffers"
                                         value: root.tele && root.tele.mem ? root.fmtBytes(root.tele.mem.buffers) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Disponível")
                                         value: root.tele && root.tele.mem ? root.fmtBytes(root.tele.mem.available) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: "Swap / zram"
                                         value: root.tele && root.tele.mem && root.tele.mem.swap_total > 0
                                             ? root.fmtBytes(root.tele.mem.swap_used) + " / " + root.fmtBytes(root.tele.mem.swap_total)
                                             : I18n.tr("indisponível") }
                                 }
-                                SectionLabel { text: "GPU" }
-                                Card {
+                                SiriusSectionLabel { text: "GPU" }
+                                SiriusCard {
                                     Label { visible: !root.tele || !root.tele.gpu
                                         text: I18n.tr("indisponível")
-                                        font.pixelSize: 12; color: root.muted }
+                                        font.pixelSize: Design.textSmall; color: root.muted }
                                     ColumnLayout { visible: !!(root.tele && root.tele.gpu)
-                                        Layout.fillWidth: true; spacing: 12
+                                        Layout.fillWidth: true; spacing: Design.space12
                                         InfoRow { label: I18n.tr("Ocupação")
                                             value: root.tele && root.tele.gpu
                                                 && root.tele.gpu.busy !== null
                                                 && root.tele.gpu.busy !== undefined
                                                 ? root.tele.gpu.busy + "%"
                                                 : I18n.tr("indisponível") }
-                                        Divider {}
+                                        SiriusDivider {}
                                         MeterRow { label: "VRAM"
                                             pct: root.tele && root.tele.gpu
                                                 && root.tele.gpu.vram_pct !== null
@@ -1114,7 +946,7 @@ PanelWindow {
                                                 ? root.fmtBytes(root.tele.gpu.vram_used)
                                                   + " / " + root.fmtBytes(root.tele.gpu.vram_total)
                                                 : I18n.tr("indisponível") }
-                                        Divider {}
+                                        SiriusDivider {}
                                         MeterRow { label: "GTT"
                                             pct: root.tele && root.tele.gpu
                                                 && root.tele.gpu.gtt_pct !== null
@@ -1125,7 +957,7 @@ PanelWindow {
                                                 ? root.fmtBytes(root.tele.gpu.gtt_used)
                                                   + " / " + root.fmtBytes(root.tele.gpu.gtt_total)
                                                 : I18n.tr("indisponível") }
-                                        Divider {}
+                                        SiriusDivider {}
                                         InfoRow { label: I18n.tr("Temperatura")
                                             value: root.tele && root.tele.gpu
                                                 && root.tele.gpu.temp_c !== null
@@ -1134,25 +966,25 @@ PanelWindow {
                                                 : I18n.tr("indisponível") }
                                     }
                                 }
-                                SectionLabel { text: I18n.tr("REDE") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("REDE") }
+                                SiriusCard {
                                     InfoRow { label: I18n.tr("Interface")
                                         value: root.tele && root.tele.net ? root.tele.net.iface : I18n.tr("indisponível") }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: "↓ Download"
                                         value: root.tele && root.tele.net ? root.fmtRate(root.tele.net.down_bps) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: "↑ Upload"
                                         value: root.tele && root.tele.net ? root.fmtRate(root.tele.net.up_bps) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Total recebido")
                                         value: root.tele && root.tele.net ? root.fmtBytes(root.tele.net.rx_total) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Total enviado")
                                         value: root.tele && root.tele.net ? root.fmtBytes(root.tele.net.tx_total) : "—" }
                                 }
-                                SectionLabel { text: I18n.tr("DISCO") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("DISCO") }
+                                SiriusCard {
                                     MeterRow { label: root.tele && root.tele.disk && root.tele.disk.device
                                             ? root.tele.disk.device : "/"
                                         pct: root.tele && root.tele.disk ? root.tele.disk.pct : -1
@@ -1160,52 +992,52 @@ PanelWindow {
                                             ? root.fmtBytes(root.tele.disk.used) + " / " + root.fmtBytes(root.tele.disk.total) : "—" }
                                     InfoRow { label: I18n.tr("Leitura")
                                         value: root.tele && root.tele.disk ? root.fmtRate(root.tele.disk.read_bps) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Escrita")
                                         value: root.tele && root.tele.disk ? root.fmtRate(root.tele.disk.write_bps) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Livre")
                                         value: root.tele && root.tele.disk ? root.fmtBytes(root.tele.disk.free) : "—" }
                                 }
-                                SectionLabel { text: I18n.tr("SENSORES") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("SENSORES") }
+                                SiriusCard {
                                     Label { visible: !root.tele || !root.tele.temps || root.tele.temps.length === 0
                                         text: I18n.tr("Nenhum sensor de temperatura exposto nesta máquina.")
-                                        font.pixelSize: 12; color: root.muted
+                                        font.pixelSize: Design.textSmall; color: root.muted
                                         wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                     Repeater { model: root.tele && root.tele.temps ? root.tele.temps : []
                                         ColumnLayout { required property var modelData
                                             required property int index
-                                            Layout.fillWidth: true; spacing: 12
-                                            Divider { visible: index > 0 }
+                                            Layout.fillWidth: true; spacing: Design.space12
+                                            SiriusDivider { visible: index > 0 }
                                             InfoRow { label: modelData.name
                                                 value: modelData.celsius.toFixed(1) + " °C" } } }
                                 }
-                                SectionLabel { text: I18n.tr("DETALHES") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("DETALHES") }
+                                SiriusCard {
                                     InfoRow { label: I18n.tr("Carga média")
                                         value: root.tele && root.tele.load
                                             ? root.tele.load.map(v => v.toFixed(2)).join("  ") : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Processos")
                                         value: root.tele && root.tele.processes !== null && root.tele.processes !== undefined
                                             ? String(root.tele.processes) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: "Threads"
                                         value: root.tele && root.tele.threads !== null && root.tele.threads !== undefined
                                             ? root.tele.running + " " + I18n.tr("rodando") + " / " + root.tele.threads : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Tempo ligado")
                                         value: root.tele ? root.fmtUptime(root.tele.uptime) : "—" }
-                                    Divider {}
+                                    SiriusDivider {}
                                     InfoRow { label: I18n.tr("Kernel")
                                         value: root.tele ? root.tele.kernel : "—" }
                                 }
                             }
                             // REDE
-                            ColumnLayout { visible: root.tab === "network"; spacing: 14; Layout.fillWidth: true
-                                ListCard {
-                                    SwitchRow { glyph: "\uf1eb"; text: "Wi-Fi"
+                            ColumnLayout { visible: root.tab === "network"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusListCard {
+                                    SiriusSwitchRow { glyph: "\uf1eb"; text: "Wi-Fi"
                                         subtitle: root.wifiState === "enabled"
                                             ? (root.connectedSsid() !== "" ? I18n.tr("Conectado a ") + root.connectedSsid() : I18n.tr("Ligado, sem conexão"))
                                             : I18n.tr("Desligado")
@@ -1213,25 +1045,17 @@ PanelWindow {
                                         onTapped: { Quickshell.execDetached(["nmcli", "radio", "wifi", root.wifiState === "enabled" ? "off" : "on"]); refreshTimer.restart() } }
                                 }
                                 RowLayout { Layout.fillWidth: true
-                                    SectionLabel { text: I18n.tr("REDES DISPONÍVEIS") }
+                                    SiriusSectionLabel { text: I18n.tr("REDES DISPONÍVEIS") }
                                     IconBtn { glyph: "\uf021"; onTapped: root.wifiScan(true) } }
-                                ListCard {
-                                    RowLayout { visible: root.wifiScanning
-                                        Layout.fillWidth: true; spacing: 10
-                                        Label { text: "\uf021"; font.family: "JetBrainsMono Nerd Font"
-                                            font.pixelSize: 13; color: root.muted
-                                            RotationAnimation on rotation {
-                                                from: 0; to: 360; duration: 900
-                                                loops: Animation.Infinite
-                                                running: root.wifiScanning } }
-                                        Label { text: I18n.tr("Procurando redes…")
-                                            font.pixelSize: 13; color: root.muted } }
+                                SiriusListCard {
+                                    SiriusLoading { visible: root.wifiScanning
+                                        text: I18n.tr("Procurando redes…") }
                                     Label { visible: root.wifiScanDenied
                                         text: I18n.tr("A busca de redes foi negada pelo sistema; mostrando só o que já era conhecido.")
-                                        font.pixelSize: 12; color: Theme.error
+                                        font.pixelSize: Design.textSmall; color: Theme.error
                                         wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                     Repeater { model: root.wifiNetworks()
-                                        RowBtn { required property var modelData
+                                        SiriusRow { required property var modelData
                                             glyph: "\uf1eb"
                                             text: modelData.hidden ? I18n.tr("Rede oculta") : modelData.ssid
                                             subtitle: (modelData.connected
@@ -1244,53 +1068,53 @@ PanelWindow {
                                             check: modelData.connected
                                             active: modelData.connected
                                             onTapped: root.wifiTap(modelData) } }
-                                    EmptyState { glyph: "\uf1eb"; text: I18n.tr("Nenhuma rede encontrada")
+                                    SiriusEmptyState { glyph: "\uf1eb"; text: I18n.tr("Nenhuma rede encontrada")
                                         subtitle: root.wifiState === "enabled" ? I18n.tr("Toque em atualizar pra reescanear") : I18n.tr("Ligue o Wi-Fi pra ver redes")
                                         visible: root.wifiNetworks().length === 0 && !root.wifiScanning }
                                 }
-                                Card { visible: root.wifiPendingSsid !== ""
+                                SiriusCard { visible: root.wifiPendingSsid !== ""
                                     Label { text: I18n.tr("Senha de ") + root.wifiPendingSsid
-                                        font.pixelSize: 13; font.weight: Font.DemiBold; color: root.ink }
-                                    RowLayout { spacing: 10; Layout.fillWidth: true
-                                        Rectangle { Layout.fillWidth: true; height: 44; radius: 12
+                                        font.pixelSize: Design.textBody; font.weight: Design.weightStrong; color: root.ink }
+                                    RowLayout { spacing: Design.space10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 44; radius: Design.radiusMd
                                             color: root.insetBg
                                             TextInput { id: wifiPasswordInput
                                                 anchors.fill: parent
-                                                anchors.leftMargin: 14; anchors.rightMargin: 14
+                                                anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space14
                                                 verticalAlignment: TextInput.AlignVCenter
                                                 echoMode: TextInput.Password
-                                                color: root.ink; font.pixelSize: 14
+                                                color: root.ink; font.pixelSize: Design.textBodyLg
                                                 onAccepted: root.wifiConnectWithPassword(text) }
-                                            Label { anchors.left: parent.left; anchors.leftMargin: 14
+                                            Label { anchors.left: parent.left; anchors.leftMargin: Design.space14
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 visible: wifiPasswordInput.text === ""
                                                 text: I18n.tr("Senha da rede")
-                                                color: root.faint; font.pixelSize: 13 } }
-                                        Rectangle { width: 110; height: 44; radius: 12
+                                                color: root.faint; font.pixelSize: Design.textBody } }
+                                        Rectangle { width: 110; height: 44; radius: Design.radiusMd
                                             color: Theme.primary
                                             Label { anchors.centerIn: parent
                                                 text: root.wifiConnecting ? "…" : I18n.tr("Conectar")
                                                 color: Theme.onPrimaryColor
-                                                font.pixelSize: 13; font.weight: Font.DemiBold }
+                                                font.pixelSize: Design.textBody; font.weight: Design.weightStrong }
                                             MouseArea { anchors.fill: parent
                                                 onClicked: root.wifiConnectWithPassword(wifiPasswordInput.text) } } }
                                     Label { visible: root.wifiError !== ""
                                         text: root.wifiError; color: Theme.error
-                                        font.pixelSize: 12; wrapMode: Text.WordWrap
+                                        font.pixelSize: Design.textSmall; wrapMode: Text.WordWrap
                                         Layout.fillWidth: true } }
                             }
                             // BLUETOOTH
-                            ColumnLayout { visible: root.tab === "bluetooth"; spacing: 14; Layout.fillWidth: true
-                                ListCard {
-                                    SwitchRow { glyph: "\uf294"; text: "Bluetooth"
+                            ColumnLayout { visible: root.tab === "bluetooth"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusListCard {
+                                    SiriusSwitchRow { glyph: "\uf294"; text: "Bluetooth"
                                         subtitle: root.btState === "yes" ? I18n.tr("Ligado") : I18n.tr("Desligado")
                                         on: root.btState === "yes"
                                         onTapped: { Quickshell.execDetached(["bluetoothctl", "power", root.btState === "yes" ? "off" : "on"]); refreshTimer.restart() } }
                                 }
-                                SectionLabel { text: I18n.tr("DISPOSITIVOS PAREADOS") }
-                                ListCard {
+                                SiriusSectionLabel { text: I18n.tr("DISPOSITIVOS PAREADOS") }
+                                SiriusListCard {
                                     Repeater { model: root.btDevices()
-                                        RowBtn { required property var modelData
+                                        SiriusRow { required property var modelData
                                             glyph: "\uf294"; text: modelData.name
                                             subtitle: modelData.connected ? I18n.tr("Conectado") : modelData.paired ? I18n.tr("Pareado") : I18n.tr("Disponível — toque pra parear")
                                             check: modelData.connected
@@ -1302,99 +1126,99 @@ PanelWindow {
                                                     "bluetoothctl pair \"$1\" && bluetoothctl trust \"$1\"; bluetoothctl connect \"$1\"",
                                                     "sh", modelData.mac])
                                                 refreshTimer.restart() } } }
-                                    EmptyState { glyph: "\uf294"; text: I18n.tr("Nenhum dispositivo pareado")
+                                    SiriusEmptyState { glyph: "\uf294"; text: I18n.tr("Nenhum dispositivo pareado")
                                         subtitle: I18n.tr("Busque dispositivos pra parear")
                                         visible: root.btDevices().length === 0 }
                                 }
-                                ListCard {
-                                    RowBtn { glyph: "\uf002"; text: I18n.tr("Buscar dispositivos")
+                                SiriusListCard {
+                                    SiriusRow { glyph: "\uf002"; text: I18n.tr("Buscar dispositivos")
                                         subtitle: I18n.tr("Scan de 8 segundos"); chevron: true
                                         onTapped: { Quickshell.execDetached(["sh", "-c", "bluetoothctl --timeout 8 scan on"]); scanTimer.restart() } }
                                 }
                             }
                             // CLIMA
-                            ColumnLayout { visible: root.tab === "weather"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 20
-                                    RowLayout { spacing: 18; Layout.fillWidth: true
-                                        IconBadge { glyph: "\uf0c2"; size: 64; active: true }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: 2
+                            ColumnLayout { visible: root.tab === "weather"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusCard { pad: 20
+                                    RowLayout { spacing: Design.space18; Layout.fillWidth: true
+                                        SiriusIconBadge { glyph: "\uf0c2"; size: 64; active: true }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
                                             Label { text: root.weatherTemp()
-                                                font.pixelSize: 38; font.weight: Font.DemiBold; color: root.ink }
-                                            Label { text: root.weatherCond(); font.pixelSize: 13
+                                                font.pixelSize: Design.textDisplayMd; font.weight: Design.weightStrong; color: root.ink }
+                                            Label { text: root.weatherCond(); font.pixelSize: Design.textBody
                                                 color: root.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                             Label { text: Config.weatherCity; visible: Config.weatherCity !== ""
-                                                font.pixelSize: 12; color: root.faint } }
+                                                font.pixelSize: Design.textSmall; color: root.faint } }
                                     }
-                                    RowLayout { spacing: 10; Layout.fillWidth: true
-                                        Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
-                                            ColumnLayout { anchors.centerIn: parent; spacing: 1
-                                                Label { text: I18n.tr("UMIDADE"); font.pixelSize: 10; font.weight: Font.DemiBold
-                                                    color: root.muted; font.letterSpacing: 1
+                                    RowLayout { spacing: Design.space10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 52; radius: Design.radiusMd; color: root.insetBg
+                                            ColumnLayout { anchors.centerIn: parent; spacing: Design.space1
+                                                Label { text: I18n.tr("UMIDADE"); font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                                                    color: root.muted; font.letterSpacing: Design.letterSpacingEyebrow
                                                     Layout.alignment: Qt.AlignHCenter }
-                                                Label { text: root.weatherPart(2); font.pixelSize: 14
-                                                    font.weight: Font.DemiBold; color: root.ink
+                                                Label { text: root.weatherPart(2); font.pixelSize: Design.textBodyLg
+                                                    font.weight: Design.weightStrong; color: root.ink
                                                     Layout.alignment: Qt.AlignHCenter } } }
-                                        Rectangle { Layout.fillWidth: true; height: 52; radius: 14; color: root.insetBg
-                                            ColumnLayout { anchors.centerIn: parent; spacing: 1
-                                                Label { text: I18n.tr("VENTO"); font.pixelSize: 10; font.weight: Font.DemiBold
-                                                    color: root.muted; font.letterSpacing: 1
+                                        Rectangle { Layout.fillWidth: true; height: 52; radius: Design.radiusMd; color: root.insetBg
+                                            ColumnLayout { anchors.centerIn: parent; spacing: Design.space1
+                                                Label { text: I18n.tr("VENTO"); font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                                                    color: root.muted; font.letterSpacing: Design.letterSpacingEyebrow
                                                     Layout.alignment: Qt.AlignHCenter }
-                                                Label { text: root.weatherPart(3); font.pixelSize: 14
-                                                    font.weight: Font.DemiBold; color: root.ink
+                                                Label { text: root.weatherPart(3); font.pixelSize: Design.textBodyLg
+                                                    font.weight: Design.weightStrong; color: root.ink
                                                     Layout.alignment: Qt.AlignHCenter } } }
                                     }
                                 }
-                                Card {
+                                SiriusCard {
                                     Label { text: I18n.tr("Cidade")
-                                        font.pixelSize: 13; font.weight: Font.DemiBold; color: root.ink }
-                                    RowLayout { spacing: 10; Layout.fillWidth: true
-                                        Rectangle { Layout.fillWidth: true; height: 44; radius: 12
+                                        font.pixelSize: Design.textBody; font.weight: Design.weightStrong; color: root.ink }
+                                    RowLayout { spacing: Design.space10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 44; radius: Design.radiusMd
                                             color: root.insetBg
                                             TextInput { id: weatherCityInput
                                                 anchors.fill: parent
-                                                anchors.leftMargin: 14; anchors.rightMargin: 14
+                                                anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space14
                                                 verticalAlignment: TextInput.AlignVCenter
                                                 text: Config.weatherCity
-                                                color: root.ink; font.pixelSize: 14
+                                                color: root.ink; font.pixelSize: Design.textBodyLg
                                                 onAccepted: {
                                                     Config.set("weatherCity", text.trim())
                                                     root.weatherData = ""
                                                     if (text.trim() !== "")
                                                         weatherProc.running = true } } }
-                                        Rectangle { width: 110; height: 44; radius: 12
+                                        Rectangle { width: 110; height: 44; radius: Design.radiusMd
                                             color: Theme.primary
                                             Label { anchors.centerIn: parent
                                                 text: I18n.tr("Aplicar")
                                                 color: Theme.onPrimaryColor
-                                                font.pixelSize: 13; font.weight: Font.DemiBold }
+                                                font.pixelSize: Design.textBody; font.weight: Design.weightStrong }
                                             MouseArea { anchors.fill: parent
                                                 onClicked: weatherCityInput.accepted() } } } }
-                                ListCard {
-                                    RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
+                                SiriusListCard {
+                                    SiriusRow { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
                                         visible: Config.weatherCity.trim() !== ""
                                         onTapped: { root.weatherData = ""; weatherProc.running = true } }
                                 }
                             }
                             // CALENDARIO
-                            ColumnLayout { visible: root.tab === "calendar"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 18
-                                    RowLayout { Layout.fillWidth: true; spacing: 10
+                            ColumnLayout { visible: root.tab === "calendar"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusCard { pad: 18
+                                    RowLayout { Layout.fillWidth: true; spacing: Design.space10
                                         IconBtn { glyph: "\uf053"; onTapped: root.calOffset-- }
                                         Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
-                                            font.pixelSize: 16; font.weight: Font.DemiBold; color: root.ink
+                                            font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong; color: root.ink
                                             text: root.calTitle() }
                                         IconBtn { glyph: "\uf054"; onTapped: root.calOffset++ }
                                     }
                                     GridLayout { columns: 7; columnSpacing: 4; rowSpacing: 4; Layout.fillWidth: true
                                         Repeater { model: ["D","S","T","Q","Q","S","S"]
                                             Label { required property string modelData; required property int index
-                                                text: modelData; font.pixelSize: 11
-                                                font.weight: Font.DemiBold; font.letterSpacing: 1
+                                                text: modelData; font.pixelSize: Design.textCaption
+                                                font.weight: Design.weightStrong; font.letterSpacing: Design.letterSpacingEyebrow
                                                 color: index === 0 || index === 6 ? root.faint : root.muted
                                                 Layout.alignment: Qt.AlignHCenter } }
                                         Repeater { model: root.calendarCells()
                                             Rectangle { required property var modelData; required property int index
-                                                Layout.fillWidth: true; height: 44; radius: 14
+                                                Layout.fillWidth: true; height: 44; radius: Design.radiusMd
                                                 color: modelData.today ? Theme.primary
                                                      : dayHover.hovered && modelData.day !== "" ? root.cardHover : "transparent"
                                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -1402,121 +1226,121 @@ PanelWindow {
                                                 Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                                                 HoverHandler { id: dayHover }
                                                 Label { anchors.centerIn: parent; text: modelData.day || ""
-                                                    font.pixelSize: 13
-                                                    font.weight: modelData.today ? Font.DemiBold : Font.Normal
+                                                    font.pixelSize: Design.textBody
+                                                    font.weight: modelData.today ? Design.weightStrong : Design.weightBody
                                                     color: modelData.today ? Theme.onPrimaryColor
                                                          : index % 7 === 0 || index % 7 === 6 ? root.muted : root.ink }
                                                 MouseArea { id: dayMa; anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: if (modelData.day !== "") root.calOffset = 0 } } } }
                                 }
-                                ListCard { visible: root.calOffset !== 0
-                                    RowBtn { glyph: "\uf073"
+                                SiriusListCard { visible: root.calOffset !== 0
+                                    SiriusRow { glyph: "\uf073"
                                         text: I18n.tr("Voltar pra hoje"); onTapped: root.calOffset = 0 }
                                 }
                             }
                             // NOTIFICACOES
-                            ColumnLayout { visible: root.tab === "notifications"; spacing: 14; Layout.fillWidth: true
-                                ListCard {
-                                    SwitchRow { glyph: "\uf1f6"; text: I18n.tr("Não perturbe")
+                            ColumnLayout { visible: root.tab === "notifications"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusListCard {
+                                    SiriusSwitchRow { glyph: "\uf1f6"; text: I18n.tr("Não perturbe")
                                         subtitle: Config.dnd ? I18n.tr("Alertas silenciados") : I18n.tr("Alertas ativos")
                                         on: Config.dnd; onTapped: Config.set("dnd", !Config.dnd) }
                                 }
-                                SectionLabel { text: I18n.tr("HISTÓRICO") }
-                                ColumnLayout { spacing: 8; Layout.fillWidth: true
+                                SiriusSectionLabel { text: I18n.tr("HISTÓRICO") }
+                                ColumnLayout { spacing: Design.space8; Layout.fillWidth: true
                                     Repeater { model: root.notifHistory
                                         Rectangle { required property var modelData
-                                            Layout.fillWidth: true; radius: 16; color: root.cardBg
+                                            Layout.fillWidth: true; radius: Design.radiusLg; color: root.cardBg
                                             implicitHeight: notifRow.implicitHeight + 24
-                                            RowLayout { id: notifRow; spacing: 12
-                                                anchors.fill: parent; anchors.margins: 12
-                                                IconBadge { glyph: "\uf0f3" }
-                                                ColumnLayout { Layout.fillWidth: true; spacing: 2
+                                            RowLayout { id: notifRow; spacing: Design.space12
+                                                anchors.fill: parent; anchors.margins: Design.space12
+                                                SiriusIconBadge { glyph: "\uf0f3" }
+                                                ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
                                                     Label { text: modelData.app || I18n.tr("App")
-                                                        font.pixelSize: 11; font.weight: Font.DemiBold
-                                                        color: root.muted; font.letterSpacing: 0.8
+                                                        font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
+                                                        color: root.muted; font.letterSpacing: Design.letterSpacingEyebrow
                                                         elide: Text.ElideRight; Layout.fillWidth: true }
                                                     Label { text: modelData.summary || ""
-                                                        font.pixelSize: 13; font.weight: Font.Medium; color: root.ink
+                                                        font.pixelSize: Design.textBody; font.weight: Design.weightLabel; color: root.ink
                                                         wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                                     Label { text: modelData.body || ""; visible: text !== ""
-                                                        font.pixelSize: 12; color: root.muted
+                                                        font.pixelSize: Design.textSmall; color: root.muted
                                                         wrapMode: Text.WordWrap; Layout.fillWidth: true } } } } }
-                                    Card { visible: root.notifHistory.length === 0
-                                        EmptyState { glyph: "\uf0f3"; text: I18n.tr("Nenhuma notificação")
+                                    SiriusCard { visible: root.notifHistory.length === 0
+                                        SiriusEmptyState { glyph: "\uf0f3"; text: I18n.tr("Nenhuma notificação")
                                             subtitle: Config.notificationsEnabled ? I18n.tr("Tudo limpo por aqui")
                                                 : I18n.tr("Servidor da Sirius desligado — notificações via Noctalia por enquanto")
                                             visible: root.notifHistory.length === 0 }
                                     }
                                 }
-                                ListCard { visible: root.notifHistory.length > 0
-                                    RowBtn { glyph: "\uf1f8"
+                                SiriusListCard { visible: root.notifHistory.length > 0
+                                    SiriusRow { glyph: "\uf1f8"
                                         text: I18n.tr("Limpar tudo"); onTapped: root.clearNotifications() }
                                 }
                             }
                             // CLIPBOARD
-                            ColumnLayout { visible: root.tab === "clipboard"; spacing: 14; Layout.fillWidth: true
+                            ColumnLayout { visible: root.tab === "clipboard"; spacing: Design.space14; Layout.fillWidth: true
                                 RowLayout { Layout.fillWidth: true
-                                    SectionLabel { text: I18n.tr("HISTÓRICO DE CÓPIAS") }
+                                    SiriusSectionLabel { text: I18n.tr("HISTÓRICO DE CÓPIAS") }
                                     IconBtn { glyph: "\uf021"; onTapped: clipProc.running = true } }
-                                ListCard {
+                                SiriusListCard {
                                     Repeater { model: root.clipData === "" ? [] : root.clipData.split("\n")
-                                        RowBtn { required property string modelData
+                                        SiriusRow { required property string modelData
                                             glyph: "\uf0ea"
                                             text: modelData.replace(/^\d+\t/, "")
                                             trailingGlyph: "\uf0c5"
                                             onTapped: { Quickshell.execDetached(["sh", "-c",
                                                 "printf %s \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() } } }
-                                    EmptyState { glyph: "\uf0ea"; minH: 300; text: I18n.tr("Histórico vazio")
+                                    SiriusEmptyState { glyph: "\uf0ea"; minH: 300; text: I18n.tr("Histórico vazio")
                                         subtitle: I18n.tr("Copie algo e ele aparece aqui")
                                         visible: root.clipData === "" }
                                 }
                             }
                             // BATERIA
-                            ColumnLayout { visible: root.tab === "battery"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 24
-                                    RowLayout { spacing: 20; Layout.fillWidth: true
-                                        IconBadge { glyph: "\uf240"; size: 72
+                            ColumnLayout { visible: root.tab === "battery"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusCard { pad: 24
+                                    RowLayout { spacing: Design.space20; Layout.fillWidth: true
+                                        SiriusIconBadge { glyph: "\uf240"; size: 72
                                             active: root.batPercent() >= 0 }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: 6
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space6
                                             Label { text: root.batPercent() >= 0 ? root.batPercent() + "%" : "—"
-                                                font.pixelSize: 42; font.weight: Font.DemiBold; color: root.ink }
+                                                font.pixelSize: Design.textDisplayLg; font.weight: Design.weightStrong; color: root.ink }
                                             Rectangle { Layout.fillWidth: true; height: 8; radius: 4
-                                                color: Design.veil(0.09)
+                                                color: Design.surface3
                                                 Rectangle { height: parent.height; radius: 4; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
                                                     scale: Math.max(0, Math.min(1, root.batPercent() / 100))
                                                     Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
-                                            Label { text: root.batModel(); font.pixelSize: 12; color: root.muted
+                                            Label { text: root.batModel(); font.pixelSize: Design.textSmall; color: root.muted
                                                 elide: Text.ElideRight; Layout.fillWidth: true } }
                                     }
                                 }
-                                SectionLabel { text: I18n.tr("DETALHES") }
-                                Card {
+                                SiriusSectionLabel { text: I18n.tr("DETALHES") }
+                                SiriusCard {
                                     Repeater { model: root.batRows()
                                         InfoRow { required property var modelData
                                             label: modelData.label; value: modelData.value } }
-                                    EmptyState { glyph: "\uf240"; minH: 220; text: I18n.tr("Nenhum dispositivo")
+                                    SiriusEmptyState { glyph: "\uf240"; minH: 220; text: I18n.tr("Nenhum dispositivo")
                                         subtitle: I18n.tr("Controle ou bateria aparecem aqui")
                                         visible: root.batRows().length === 0 }
                                 }
-                                ListCard {
-                                    RowBtn { glyph: "\uf021"; text: I18n.tr("Atualizar")
+                                SiriusListCard {
+                                    SiriusRow { glyph: "\uf021"; text: I18n.tr("Atualizar")
                                         onTapped: batProc.running = true }
                                 }
                             }
                             // PRIVACIDADE
-                            ColumnLayout { visible: root.tab === "privacy"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 20
-                                    RowLayout { spacing: 18; Layout.fillWidth: true
-                                        IconBadge { glyph: "\uf06e"; size: 64
+                            ColumnLayout { visible: root.tab === "privacy"; spacing: Design.space14; Layout.fillWidth: true
+                                SiriusCard { pad: 20
+                                    RowLayout { spacing: Design.space18; Layout.fillWidth: true
+                                        SiriusIconBadge { glyph: "\uf06e"; size: 64
                                             active: !!(root.source && root.source.audio && root.source.audio.muted) }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: 3
-                                            Label { text: I18n.tr("Privacidade"); font.pixelSize: 20
-                                                font.weight: Font.DemiBold; color: root.ink }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space3
+                                            Label { text: I18n.tr("Privacidade"); font.pixelSize: Design.textHeading
+                                                font.weight: Design.weightStrong; color: root.ink }
                                             Label { text: I18n.tr("Microfone e alertas")
-                                                font.pixelSize: 12; color: root.muted }
-                                            Label { font.pixelSize: 12; color: Theme.primary
+                                                font.pixelSize: Design.textSmall; color: root.muted }
+                                            Label { font.pixelSize: Design.textSmall; color: Theme.primary
                                                 text: (root.source && root.source.audio && root.source.audio.muted
                                                         ? I18n.tr("Ninguém te ouve agora")
                                                         : I18n.tr("Microfone ativo"))
@@ -1525,20 +1349,20 @@ PanelWindow {
                                                         : I18n.tr("Alertas ativos")) } }
                                     }
                                 }
-                                SectionLabel { text: I18n.tr("MICROFONE") }
-                                ListCard {
-                                    SwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
+                                SiriusSectionLabel { text: I18n.tr("MICROFONE") }
+                                SiriusListCard {
+                                    SiriusSwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
                                         subtitle: root.source && root.source.audio && root.source.audio.muted
                                             ? I18n.tr("Ninguém te ouve agora") : I18n.tr("Microfone ativo")
                                         on: !!(root.source && root.source.audio && root.source.audio.muted)
                                         onTapped: if (root.source && root.source.audio) root.source.audio.muted = !root.source.audio.muted }
                                 }
-                                SectionLabel { text: I18n.tr("ALERTAS") }
-                                ListCard {
-                                    SwitchRow { glyph: "\uf1f6"; text: I18n.tr("Não perturbe")
+                                SiriusSectionLabel { text: I18n.tr("ALERTAS") }
+                                SiriusListCard {
+                                    SiriusSwitchRow { glyph: "\uf1f6"; text: I18n.tr("Não perturbe")
                                         subtitle: Config.dnd ? I18n.tr("Alertas silenciados") : I18n.tr("Alertas ativos")
                                         on: Config.dnd; onTapped: Config.set("dnd", !Config.dnd) }
-                                    SwitchRow { glyph: "\uf0f3"; text: I18n.tr("Servidor da Sirius")
+                                    SiriusSwitchRow { glyph: "\uf0f3"; text: I18n.tr("Servidor da Sirius")
                                         subtitle: Config.notificationsEnabled
                                             ? I18n.tr("Sirius recebe as notificações")
                                             : I18n.tr("Servidor da Sirius desligado")
@@ -1561,16 +1385,9 @@ PanelWindow {
                         onCloseRequested: root.open = false
                     }
                     // indicador de rolagem discreto
-                    Rectangle { anchors.right: parent.right; anchors.top: parent.top
-                        anchors.bottom: parent.bottom; width: 4; radius: 2
-                        color: Design.veil(0.05)
-                        visible: opacity > 0.01
-                        opacity: !root.isCfg && flick.contentHeight > flick.height ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                        Rectangle { width: parent.width; radius: 2
-                            color: Design.veil(0.22)
-                            height: parent.height * flick.visibleArea.heightRatio
-                            y: parent.height * flick.visibleArea.yPosition } }
+                    SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
+                        anchors.bottom: parent.bottom; target: flick
+                        shown: !root.isCfg }
                 }
             }
         }

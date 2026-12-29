@@ -5,7 +5,7 @@ Rectangle {
     id: btn
     signal tapped()
     width: 32; height: 32; radius: Design.radiusSm; z: 100
-    anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Design.space4
+    anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Design.space16
     color: hover.hovered ? Design.surface3 : Design.surface1
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
     scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1

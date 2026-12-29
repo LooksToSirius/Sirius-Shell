@@ -28,7 +28,7 @@ ColumnLayout {
     signal replaceRequested()
     signal restoreRequested()
     Layout.fillWidth: true
-    spacing: 8
+    spacing: Design.space8
 
     function comboFromEvent(event) {
         const mods = []
@@ -64,11 +64,11 @@ ColumnLayout {
 
 
     RowLayout {
-        Layout.fillWidth: true; spacing: 12
+        Layout.fillWidth: true; spacing: Design.space12
         ColumnLayout {
-            Layout.fillWidth: true; spacing: 1
-            Label { text: kbRow.title; font.pixelSize: 13
-                font.weight: Font.Medium; Layout.fillWidth: true }
+            Layout.fillWidth: true; spacing: Design.space1
+            Label { text: kbRow.title; font.pixelSize: Design.textBody
+                font.weight: Design.weightLabel; Layout.fillWidth: true }
             Label {
                 text: kbRow.overridden
                     ? I18n.tr("Substituindo a antiga: ") + kbRow.replacedAction
@@ -77,9 +77,9 @@ ColumnLayout {
                     ? "Conflito: " + kbRow.conflict + " — não aplicado"
                     : kbRow.combo === "" ? "Sem atalho"
                     : kbRow.applied ? I18n.tr("Ativo via GlobalShortcut") : kbRow.sub
-                font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                font.pixelSize: Design.textCaption; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 color: kbRow.conflict && !kbRow.overridden
-                    ? "#f7768e" : Theme.textVariant }
+                    ? "#f7768e" : Design.muted }
         }
         ShortcutButton {
             visible: kbRow.conflict !== "" && kbRow.conflictAction !== ""
@@ -94,11 +94,11 @@ ColumnLayout {
         }
         Rectangle {
             id: comboBox
-            width: 190; height: 36; radius: 12
+            width: 190; height: 36; radius: Design.radiusMd
             color: kbRow.capturing
                 ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                : Design.veil(0.07)
-            Label { anchors.centerIn: parent; font.pixelSize: 12
+                : Design.surface2
+            Label { anchors.centerIn: parent; font.pixelSize: Design.textSmall
                 font.family: "JetBrainsMono Nerd Font"
                 text: kbRow.capturing ? "Pressione as teclas…" : kbRow.combo || "—" }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -119,9 +119,9 @@ ColumnLayout {
             }
         }
         Rectangle {
-            width: 34; height: 34; radius: 11; color: Design.veil(0.06)
+            width: 34; height: 34; radius: Design.radiusMd; color: Design.veilFaint
             Layout.alignment: Qt.AlignVCenter
-            Icon { anchors.centerIn: parent; glyph: "\uf00d"; font.pixelSize: 12 }
+            Icon { anchors.centerIn: parent; glyph: "\uf00d"; font.pixelSize: Design.textSmall }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                 preventStealing: true; onClicked: kbRow.cleared() }
         }
@@ -130,17 +130,17 @@ ColumnLayout {
     // Confirmacao da substituicao: mostra exatamente o que sai.
     Rectangle {
         visible: kbRow.confirmingReplace
-        Layout.fillWidth: true; radius: 14
-        color: Design.veil(0.05)
+        Layout.fillWidth: true; radius: Design.radiusMd
+        color: Design.veilFaint
         implicitHeight: confirmCol.implicitHeight + 24
         ColumnLayout { id: confirmCol
-            anchors.fill: parent; anchors.margins: 12; spacing: 10
+            anchors.fill: parent; anchors.margins: Design.space12; spacing: Design.space10
             Label {
                 text: I18n.tr("Desativar o atalho atual") + " " + kbRow.combo
                     + " (" + kbRow.conflictAction + ") "
                     + I18n.tr("e usar pra Sirius? A bind antiga fica guardada e dá pra restaurar aqui.")
-                font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            RowLayout { spacing: 8; Layout.alignment: Qt.AlignRight
+                font.pixelSize: Design.textSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            RowLayout { spacing: Design.space8; Layout.alignment: Qt.AlignRight
                 ShortcutButton { text: I18n.tr("Cancelar")
                     onTapped: kbRow.confirmingReplace = false }
                 ShortcutButton { text: I18n.tr("Substituir"); primary: true

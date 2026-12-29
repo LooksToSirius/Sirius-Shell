@@ -138,11 +138,11 @@ Item {
             }
             Column {
                 anchors.left: parent.left; anchors.bottom: parent.bottom
-                anchors.leftMargin: Design.space5
-                anchors.bottomMargin: Design.space4
+                anchors.leftMargin: Design.space20
+                anchors.bottomMargin: Design.space16
                 spacing: 0
                 Row {
-                    spacing: Design.space2
+                    spacing: Design.space8
                     Rectangle {
                         width: 7; height: 7; radius: 3.5; color: Design.accent
                         anchors.verticalCenter: parent.verticalCenter
@@ -186,14 +186,14 @@ Item {
             Item {
                 anchors.right: parent.right; anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                anchors.rightMargin: Design.space4
-                anchors.topMargin: Design.space5
-                anchors.bottomMargin: Design.space4
+                anchors.rightMargin: Design.space16
+                anchors.topMargin: Design.space20
+                anchors.bottomMargin: Design.space16
                 width: 14
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.bottom: secLabel.top
-                    anchors.bottomMargin: Design.space2
+                    anchors.bottomMargin: Design.space8
                     width: 3; radius: 1.5; color: Design.trackBg
                     Rectangle {
                         anchors.fill: parent
@@ -303,7 +303,7 @@ Item {
             }
             Column {
                 anchors.fill: parent
-                anchors.margins: Design.space4
+                anchors.margins: Design.space16
                 spacing: 0
                 Row {
                     width: parent.width
@@ -323,7 +323,7 @@ Item {
                     }
                 }
                 Row {
-                    spacing: Design.space3
+                    spacing: Design.space12
                     Label {
                         text: w.temp
                         font.pixelSize: (root.compact ? 40 : 54) * Config.fontScale
@@ -344,8 +344,8 @@ Item {
                     }
                 }
                 Row {
-                    spacing: Design.space2
-                    topPadding: Design.space2
+                    spacing: Design.space8
+                    topPadding: Design.space8
                     Repeater {
                         model: [
                             { glyph: "\uf043", text: w.humidity,
@@ -355,13 +355,13 @@ Item {
                         ]
                         delegate: Rectangle {
                             required property var modelData
-                            width: chipRow.width + Design.space3 * 2
+                            width: chipRow.width + Design.space12 * 2
                             height: 26; radius: Design.radiusPill
                             color: Design.surface2
                             visible: modelData.text !== ""
                             Row {
                                 id: chipRow
-                                anchors.centerIn: parent; spacing: Design.space1
+                                anchors.centerIn: parent; spacing: Design.space4
                                 Icon { glyph: modelData.glyph; color: Design.accent
                                        visible: modelData.glyph !== ""
                                        font.pixelSize: 11
@@ -374,7 +374,7 @@ Item {
                         }
                     }
                 }
-                Item { width: 1; height: Design.space2 }
+                Item { width: 1; height: Design.space8 }
                 // Previsao das proximas horas
                 Row {
                     width: parent.width
@@ -461,8 +461,8 @@ Item {
             }
             Row {
                 anchors.fill: parent
-                anchors.margins: Design.space4
-                spacing: Design.space4
+                anchors.margins: Design.space16
+                spacing: Design.space16
                 // Disco de vinil
                 Item {
                     id: disc
@@ -529,9 +529,9 @@ Item {
                     }
                 }
                 Column {
-                    width: parent.width - disc.width - Design.space4
+                    width: parent.width - disc.width - Design.space16
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Design.space2
+                    spacing: Design.space8
                     Label {
                         text: (m.player && m.player.identity
                                ? m.player.identity : I18n.tr("Mídia")).toUpperCase()
@@ -553,7 +553,7 @@ Item {
                         color: Design.muted; font.pixelSize: Design.textBody
                         visible: text !== ""
                     }
-                    Item { width: 1; height: Design.space1 }
+                    Item { width: 1; height: Design.space4 }
                     // Progresso com tempos
                     Column {
                         width: parent.width; spacing: 3
@@ -594,13 +594,13 @@ Item {
                     }
                     // Transporte em pilula
                     Rectangle {
-                        width: transport.width + Design.space4
+                        width: transport.width + Design.space16
                         height: 44; radius: Design.radiusPill
                         color: Design.surface2
                         Row {
                             id: transport
                             anchors.centerIn: parent
-                            spacing: Design.space2
+                            spacing: Design.space8
                             Repeater {
                                 model: ["\uf048",
                                         m.playing ? "\uf04c" : "\uf04b",
@@ -692,8 +692,8 @@ Item {
                     onTriggered: if (!proc.running) proc.running = true }
             Column {
                 anchors.fill: parent
-                anchors.margins: Design.space4
-                spacing: Design.space3
+                anchors.margins: Design.space16
+                spacing: Design.space12
                 Row {
                     width: parent.width
                     Repeater {
@@ -760,7 +760,7 @@ Item {
                 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: Design.space2
+                    spacing: Design.space8
                     visible: !root.compact
                     Repeater {
                         model: [
@@ -771,12 +771,12 @@ Item {
                         ]
                         delegate: Rectangle {
                             required property var modelData
-                            width: sysChip.width + Design.space3 * 2
+                            width: sysChip.width + Design.space12 * 2
                             height: 26; radius: Design.radiusPill
                             color: Design.surface2
                             Row {
                                 id: sysChip
-                                anchors.centerIn: parent; spacing: Design.space1
+                                anchors.centerIn: parent; spacing: Design.space4
                                 Icon { glyph: modelData.glyph
                                        color: Design.accent; font.pixelSize: 11
                                        anchors.verticalCenter: parent.verticalCenter }
@@ -805,8 +805,8 @@ Item {
             readonly property int days: new Date(year, month + 1, 0).getDate()
             Row {
                 anchors.fill: parent
-                anchors.margins: Design.space4
-                spacing: Design.space3
+                anchors.margins: Design.space16
+                spacing: Design.space12
                 Column {
                     width: 76
                     anchors.verticalCenter: parent.verticalCenter
@@ -833,12 +833,12 @@ Item {
                     }
                 }
                 Rectangle {
-                    width: 1; height: parent.height - Design.space4
+                    width: 1; height: parent.height - Design.space16
                     anchors.verticalCenter: parent.verticalCenter
                     color: Design.hairline
                 }
                 Column {
-                    width: parent.width - 76 - Design.space3 * 2 - 1
+                    width: parent.width - 76 - Design.space12 * 2 - 1
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
                     Grid {
@@ -871,7 +871,7 @@ Item {
                                     valid && day === cal.today.getDate()
                                 width: parent.width / 7
                                 height: Math.max(17,
-                                    (cal.height - Design.space4 * 2 - 22) / 6)
+                                    (cal.height - Design.space16 * 2 - 22) / 6)
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: 23; height: 23; radius: 11.5
@@ -934,7 +934,7 @@ Item {
                 id: edit
                 anchors.fill: parent
                 anchors.leftMargin: 46
-                anchors.rightMargin: Design.space3
+                anchors.rightMargin: Design.space12
                 anchors.topMargin: 34
                 anchors.bottomMargin: 24
                 text: root.noteText
@@ -958,9 +958,9 @@ Item {
             }
             Row {
                 anchors.right: parent.right; anchors.bottom: parent.bottom
-                anchors.rightMargin: Design.space3
-                anchors.bottomMargin: Design.space2
-                spacing: Design.space1
+                anchors.rightMargin: Design.space12
+                anchors.bottomMargin: Design.space8
+                spacing: Design.space4
                 Icon { glyph: "\uf040"; color: Design.faint; font.pixelSize: 10
                        anchors.verticalCenter: parent.verticalCenter }
                 Label {
@@ -1024,8 +1024,8 @@ Item {
                 } }
             Label {
                 anchors.left: parent.left; anchors.top: parent.top
-                anchors.leftMargin: Design.space3
-                anchors.topMargin: Design.space2
+                anchors.leftMargin: Design.space12
+                anchors.topMargin: Design.space8
                 text: I18n.tr("Analisador").toUpperCase()
                 color: Design.muted
                 font.pixelSize: Design.textCaption
@@ -1036,8 +1036,8 @@ Item {
                 anchors.fill: parent
                 anchors.topMargin: 26
                 anchors.bottomMargin: 18
-                anchors.leftMargin: Design.space3
-                anchors.rightMargin: Design.space3
+                anchors.leftMargin: Design.space12
+                anchors.rightMargin: Design.space12
                 onPaint: {
                     const ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
@@ -1074,14 +1074,14 @@ Item {
             }
             Label {
                 anchors.left: parent.left; anchors.bottom: parent.bottom
-                anchors.leftMargin: Design.space3
+                anchors.leftMargin: Design.space12
                 anchors.bottomMargin: 3
                 text: "20 Hz"; color: Design.faint
                 font.pixelSize: Design.textCaption
             }
             Label {
                 anchors.right: parent.right; anchors.bottom: parent.bottom
-                anchors.rightMargin: Design.space3
+                anchors.rightMargin: Design.space12
                 anchors.bottomMargin: 3
                 text: "20 kHz"; color: Design.faint
                 font.pixelSize: Design.textCaption
@@ -1109,8 +1109,8 @@ Item {
             }
             Row {
                 anchors.fill: parent
-                anchors.margins: Design.space3
-                spacing: Design.space4
+                anchors.margins: Design.space12
+                spacing: Design.space16
                 Item {
                     width: 88; height: 88
                     anchors.verticalCenter: parent.verticalCenter
@@ -1153,11 +1153,11 @@ Item {
                     }
                 }
                 Column {
-                    width: parent.width - 88 - Design.space4
+                    width: parent.width - 88 - Design.space16
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Design.space1
+                    spacing: Design.space4
                     Row {
-                        spacing: Design.space2
+                        spacing: Design.space8
                         Label {
                             text: "Moon"
                             font.pixelSize: Design.textHeading
@@ -1186,7 +1186,7 @@ Item {
                     }
                     Item { width: 1; height: 2 }
                     Rectangle {
-                        width: talkLabel.width + Design.space5
+                        width: talkLabel.width + Design.space20
                         height: 30; radius: Design.radiusPill
                         color: talkArea.containsMouse
                             ? Design.activeBgStrong : Design.accent

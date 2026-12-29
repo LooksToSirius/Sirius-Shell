@@ -7,7 +7,7 @@ Rectangle {
     id: root
     default property alias content: inner.data
     property int thickness: Config.barThickness
-    property int hPad: Design.space3
+    property int hPad: Design.space12
     signal clicked(var mouse)
     signal wheel(var wheel)
     // Estilo da barra: capsulas tem fundo proprio; nos outros estilos o
@@ -32,12 +32,13 @@ Rectangle {
     // (icone de tray, label) envenenaria a largura da ilha e da fileira
     // inteira da direita (x = largura - NaN), sumindo com tudo sem erro.
     width: (isFinite(inner.implicitWidth) ? inner.implicitWidth : 0) + hPad * 2
-    Row { id: inner; spacing: Design.space2
+    Row { id: inner; spacing: Design.space8
         x: (parent.width - width) / 2; y: (parent.height - height) / 2 }
     HoverHandler { id: hover }
     MouseArea {
         id: ma; z: -1 // abaixo do conteudo: pills/tray recebem o clique
         anchors.fill: parent; hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: mouse => root.clicked(mouse)
         onWheel: wheel => root.wheel(wheel)

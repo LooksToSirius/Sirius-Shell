@@ -201,20 +201,20 @@ Item {
                 visible: sel.hasSel
                 x: Math.max(8, Math.min(sel.sx, parent.width - width - 8))
                 y: sel.sy > 44 ? sel.sy - 40 : sel.sy + sel.sh + 8
-                width: dimLabel.implicitWidth + 24; height: 32; radius: 16
+                width: dimLabel.implicitWidth + 24; height: 32; radius: Design.radiusPill
                 color: Theme.panelColor
                 Label { id: dimLabel; anchors.centerIn: parent
                     text: Math.round(sel.sw) + " × " + Math.round(sel.sh)
-                    font.pixelSize: 12; font.weight: Font.Medium }
+                    font.pixelSize: Design.textSmall; font.weight: Design.weightLabel }
             }
             Rectangle {
                 visible: !sel.dragging
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 72; width: hintLabel.implicitWidth + 32; height: 40
-                radius: 20; color: Theme.panelColor
+                radius: Design.radiusLg; color: Theme.panelColor
                 Label { id: hintLabel; anchors.centerIn: parent
                     text: I18n.tr("Arraste para selecionar · Esc cancela")
-                    font.pixelSize: 13 }
+                    font.pixelSize: Design.textBody }
             }
             MouseArea {
                 anchors.fill: parent
@@ -269,22 +269,22 @@ Item {
         anchors.top: true; anchors.right: true
         margins.top: Config.barPosition === "bottom" ? 16
             : Config.barOpt("thickness") + Config.barOpt("margin") + 12
-        margins.right: 12
+        margins.right: Design.surfaceSide
         implicitWidth: 380
         implicitHeight: toastCard.implicitHeight
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur
             ? "sirius:capture-toast" : "siriusnoblur:capture-toast"
         WlrLayershell.layer: WlrLayer.Overlay
-        Rectangle {
+        SiriusSurface {
             id: toastCard
             anchors.fill: parent
-            radius: Design.radiusLg; color: Theme.panelColor
+            radius: Design.radiusLg
             implicitHeight: toastCol.implicitHeight + 28
             ColumnLayout {
                 id: toastCol
-                anchors.fill: parent; anchors.margins: 14; spacing: 10
-                RowLayout { Layout.fillWidth: true; spacing: 12
+                anchors.fill: parent; anchors.margins: Design.space14; spacing: Design.space10
+                RowLayout { Layout.fillWidth: true; spacing: Design.space12
                     Rectangle {
                         Layout.preferredWidth: 96; Layout.preferredHeight: 60
                         radius: Design.radiusSm; color: Design.inset
@@ -299,33 +299,33 @@ Item {
                             asynchronous: true; cache: false
                         }
                     }
-                    ColumnLayout { Layout.fillWidth: true; spacing: 2
+                    ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
                         Label { text: root.toast ? root.toast.title : ""
-                            font.pixelSize: 14; font.weight: Font.Medium
+                            font.pixelSize: Design.textBodyLg; font.weight: Design.weightLabel
                             elide: Text.ElideRight; Layout.fillWidth: true }
                         Label {
                             text: root.toast && root.toast.ok
                                 ? (root.toast.path || "")
                                 : (root.toast ? (root.toast.body || "") : "")
-                            color: Design.muted; font.pixelSize: 11
+                            color: Design.muted; font.pixelSize: Design.textCaption
                             elide: Text.ElideMiddle; Layout.fillWidth: true }
                         Label {
                             visible: root.toast && root.toast.copied
                             text: I18n.tr("Copiada para a área de transferência")
-                            color: Design.muted; font.pixelSize: 11 }
+                            color: Design.muted; font.pixelSize: Design.textCaption }
                     }
-                    Rectangle { width: 28; height: 28; radius: 14
+                    Rectangle { width: 28; height: 28; radius: Design.radiusPill
                         color: closeMa.containsMouse ? Design.surface3
                             : Design.inset
                         Label { anchors.centerIn: parent; text: "×"
-                            font.pixelSize: 14 }
+                            font.pixelSize: Design.textBodyLg }
                         MouseArea { id: closeMa; anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.hideToast() }
                     }
                 }
-                RowLayout { Layout.fillWidth: true; spacing: 8
+                RowLayout { Layout.fillWidth: true; spacing: Design.space8
                     visible: root.toast && (root.toast.ok
                         || root.toast.missing)
                     Rectangle {
@@ -333,7 +333,7 @@ Item {
                         Layout.fillWidth: true; height: 36
                         radius: Design.radiusMd; color: Design.surface2
                         Label { anchors.centerIn: parent
-                            text: I18n.tr("Abrir"); font.pixelSize: 12 }
+                            text: I18n.tr("Abrir"); font.pixelSize: Design.textSmall }
                         MouseArea { anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -349,7 +349,7 @@ Item {
                         Layout.fillWidth: true; height: 36
                         radius: Design.radiusMd; color: Design.activeBg
                         Label { anchors.centerIn: parent
-                            text: I18n.tr("Anotar"); font.pixelSize: 12 }
+                            text: I18n.tr("Anotar"); font.pixelSize: Design.textSmall }
                         MouseArea { anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -366,7 +366,7 @@ Item {
                         radius: Design.radiusMd; color: Design.surface2
                         Label { anchors.centerIn: parent
                             text: I18n.tr("Instalar satty")
-                            font.pixelSize: 12 }
+                            font.pixelSize: Design.textSmall }
                         MouseArea { anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -382,7 +382,7 @@ Item {
                         Label { anchors.centerIn: parent
                             text: I18n.tr("Instalar") + " "
                                 + (root.toast ? root.toast.missing : "")
-                            font.pixelSize: 12 }
+                            font.pixelSize: Design.textSmall }
                         MouseArea { anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {

@@ -13,12 +13,15 @@ PanelWindow {
     onOpenChanged: if (open) enteredOnce = true
     visible: open || panel.opacity > 0.01
     anchors.top: true
-    margins.top: 64
-    implicitWidth: 620
+    margins.top: Design.surfaceTop
+    implicitWidth: Math.min(Design.widthLauncher,
+        (root.screen ? root.screen.width : 1920) - Design.space24)
     // Altura fixa: filtrar/calc nao redimensiona a janela (sem salto);
     // a lista rola dentro da area reservada.
-    implicitHeight: Design.panelPad * 2 + Design.controlH + 12
-        + 52 + 12 + 8 * 56 + 28
+    implicitHeight: Math.min(Design.panelPad * 2 + Design.controlH + 12
+        + 52 + 12 + 8 * 56 + 28,
+        (root.screen ? root.screen.height : 1080) - Design.surfaceTop - Design.space48)
+    property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property int selected: 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -78,33 +81,37 @@ PanelWindow {
     }
     onSelectedChanged: if (list.count > 0)
         list.positionViewAtIndex(Math.min(selected, list.count - 1), ListView.Contain)
-    Rectangle {
-        anchors.fill: parent; radius: Config.panelRadius; color: Theme.panelColor
+    SiriusSurface {
+        anchors.fill: parent
         id: panel
         opacity: root.open ? 1 : 0
         scale: root.open ? 1 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
         transformOrigin: Item.Top
-        transform: Translate { y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+        transform: Translate {
+            x: root.open ? 0 : Motion.triggerShift(root.triggerX,
+                (root.screen ? root.screen.width : 1920) / 2)
+            y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+            Behavior on x { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
             Behavior on y { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } } }
         Behavior on opacity { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
         Behavior on scale { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
         CloseButton { onTapped: root.open = false }
 
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: Design.panelPad; spacing: 12
+            anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space12
             Rectangle {
                 Layout.fillWidth: true; Layout.rightMargin: 42; height: Design.controlH
                 radius: Design.radiusMd; color: Design.inset
                 Icon {
-                    anchors.left: parent.left; anchors.leftMargin: 16
+                    anchors.left: parent.left; anchors.leftMargin: Design.space16
                     anchors.verticalCenter: parent.verticalCenter
-                    glyph: "\uf002"; color: Design.muted; font.pixelSize: 15
+                    glyph: "\uf002"; color: Design.muted; font.pixelSize: Design.textTitle
                 }
                 TextInput {
                     id: query
-                    anchors.fill: parent; anchors.leftMargin: 46; anchors.rightMargin: 16
+                    anchors.fill: parent; anchors.leftMargin: 46; anchors.rightMargin: Design.space16
                     verticalAlignment: TextInput.AlignVCenter
-                    color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 16
+                    color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textTitleLg
                     onAccepted: {
                         if (root.calcResult !== "") { Quickshell.execDetached(["wl-copy", root.calcResult.slice(2)]); root.open = false; return }
                         if (text.trim().startsWith(">")) {
@@ -132,7 +139,7 @@ PanelWindow {
                     visible: opacity > 0.01; opacity: query.text === "" ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                     text: I18n.tr("Buscar app, calcular ou > comando")
-                    color: Design.muted; font.family: Config.fontFamily; font.pixelSize: 15 }
+                    color: Design.muted; font.family: Config.fontFamily; font.pixelSize: Design.textTitle }
             }
             Text {
                 visible: opacity > 0.01
@@ -141,10 +148,10 @@ PanelWindow {
                 transformOrigin: Item.Left
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-                Layout.leftMargin: 4; Layout.preferredHeight: 40
+                Layout.leftMargin: Design.space4; Layout.preferredHeight: 40
                 verticalAlignment: Text.AlignVCenter
                 text: root.calcResult; color: Theme.primary
-                font.family: Config.fontFamily; font.pixelSize: 28; font.bold: true
+                font.family: Config.fontFamily; font.pixelSize: Design.textDisplay; font.weight: Design.weightStrong
             }
             Item {
                 Layout.fillWidth: true
@@ -155,7 +162,7 @@ PanelWindow {
                     anchors.rightMargin: list.contentHeight > list.height ? 10 : 0
                     model: root.results
                     clip: true
-                    spacing: 4
+                    spacing: Design.space4
                     boundsBehavior: Flickable.StopAtBounds
                     flickDeceleration: 2500
                     maximumFlickVelocity: 4000
@@ -172,7 +179,7 @@ PanelWindow {
                         required property var modelData
                         required property int index
                         width: list.width; height: 52; radius: Design.radiusMd
-                        color: index === root.selected ? Design.hoverBg : "transparent"
+                        color: index === root.selected ? Design.activeBg : "transparent"
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         // Stagger so na abertura: filtrar cria delegates ja
                         // abertos (opacity inicial 1), sem reanimar a cada tecla.
@@ -190,10 +197,10 @@ PanelWindow {
                         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10; anchors.rightMargin: 14
-                            spacing: 12
+                            anchors.leftMargin: Design.space10; anchors.rightMargin: Design.space14
+                            spacing: Design.space12
                             Rectangle {
-                                width: 36; height: 36; radius: 10; color: Design.surface2
+                                width: 36; height: 36; radius: Design.radiusSm; color: Design.surface2
                                 Layout.alignment: Qt.AlignVCenter
                                 Image {
                                     anchors.centerIn: parent; width: 24; height: 24
@@ -203,11 +210,11 @@ PanelWindow {
                                 }
                             }
                             ColumnLayout {
-                                Layout.fillWidth: true; spacing: 1
+                                Layout.fillWidth: true; spacing: Design.space1
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.name; color: Design.ink
-                                    font.family: Config.fontFamily; font.pixelSize: 15
+                                    font.family: Config.fontFamily; font.pixelSize: Design.textTitle
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -215,12 +222,12 @@ PanelWindow {
                                     visible: text !== ""
                                     text: modelData.genericName || modelData.comment || ""
                                     color: Design.muted
-                                    font.family: Config.fontFamily; font.pixelSize: 12
+                                    font.family: Config.fontFamily; font.pixelSize: Design.textSmall
                                     elide: Text.ElideRight
                                 }
                             }
                             Icon {
-                                glyph: "\uf054"; font.pixelSize: 11
+                                glyph: "\uf054"; font.pixelSize: Design.textCaption
                                 color: Theme.primary
                                 opacity: index === root.selected ? 1 : 0
                                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
@@ -228,40 +235,28 @@ PanelWindow {
                             }
                         }
                         MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onEntered: root.selected = index
                             onClicked: { Config.launchApp(modelData); root.open = false } }
                     }
                 }
-                Rectangle {
-                    visible: opacity > 0.01
-                    opacity: list.contentHeight > list.height ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                    anchors.right: parent.right; anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: 4; radius: 2; color: Design.surface2
-                    Rectangle {
-                        width: parent.width; radius: 2; color: Design.muted
-                        opacity: 0.55
-                        height: Math.max(28, parent.height * list.height / list.contentHeight)
-                        y: (parent.height - height) * list.contentY
-                            / Math.max(1, list.contentHeight - list.height)
-                    }
-                }
+                SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
+                    anchors.bottom: parent.bottom; target: list }
             }
             RowLayout {
                 Layout.fillWidth: true
                 visible: opacity > 0.01
                 opacity: root.results.length > 0 ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                Layout.leftMargin: 4; Layout.rightMargin: 4
+                Layout.leftMargin: Design.space4; Layout.rightMargin: Design.space4
                 Text {
                     text: root.results.length + " " + I18n.tr("Apps")
-                    color: Design.muted; font.family: Config.fontFamily; font.pixelSize: 11
+                    color: Design.muted; font.family: Config.fontFamily; font.pixelSize: Design.textCaption
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     text: "↑↓ · PgUp/PgDn · Enter · Esc"
-                    color: Design.muted; font.family: Config.fontFamily; font.pixelSize: 11
+                    color: Design.muted; font.family: Config.fontFamily; font.pixelSize: Design.textCaption
                 }
             }
             Item { Layout.fillHeight: true }

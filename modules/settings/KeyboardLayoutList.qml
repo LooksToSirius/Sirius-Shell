@@ -11,26 +11,26 @@ ColumnLayout {
     property string title: ""; property var model: []
     property string current: ""; property string query: ""
     signal selected(string id)
-    Layout.fillWidth: true; spacing: 8
+    Layout.fillWidth: true; spacing: Design.space8
     function fold(t) { return t.toLowerCase() }
     function visibleItems() {
         const q = fold(query.trim())
         if (q === "") return model
         return model.filter(m => fold(m.name + " " + m.id).includes(q)) }
-    Label { text: layoutList.title; font.pixelSize: 13
-        font.weight: Font.Medium }
+    Label { text: layoutList.title; font.pixelSize: Design.textBody
+        font.weight: Design.weightLabel }
     Rectangle { Layout.fillWidth: true; height: 40
         radius: Design.radiusMd; color: Design.inset
         border.width: 1; border.color: Design.hairline
-        RowLayout { anchors.fill: parent; anchors.leftMargin: 12
-            anchors.rightMargin: 12; spacing: 8
+        RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space12
+            anchors.rightMargin: Design.space12; spacing: Design.space8
             Label { text: "\uf002"
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 13; color: Theme.textVariant }
+                font.pixelSize: Design.textBody; color: Design.muted }
             TextInput { id: layoutSearch; Layout.fillWidth: true
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.textColor; font.family: Config.fontFamily
-                font.pixelSize: 13; clip: true
+                font.pixelSize: Design.textBody; clip: true
                 onTextChanged: layoutList.query = text.trim()
                 Label { anchors.verticalCenter: parent.verticalCenter
                     visible: opacity > 0.01
@@ -39,9 +39,9 @@ ColumnLayout {
                         duration: Motion.hover
                         easing.type: Motion.easeOut } }
                     text: I18n.tr("Buscar layout…")
-                    color: Theme.textVariant
-                    font.pixelSize: 13 } } } }
-    ColumnLayout { Layout.fillWidth: true; spacing: 2
+                    color: Design.muted
+                    font.pixelSize: Design.textBody } } } }
+    ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
         Repeater { model: layoutList.visibleItems()
             Rectangle { required property var modelData
                 readonly property bool selected:
@@ -49,7 +49,7 @@ ColumnLayout {
                 Layout.fillWidth: true; height: 38
                 radius: Design.radiusMd
                 color: selected ? Design.activeBg
-                    : rowHover.hovered ? Design.veil(0.08) : "transparent"
+                    : rowHover.hovered ? Design.hairline : "transparent"
                 Behavior on color { ColorAnimation {
                     duration: Motion.fast; easing.type: Motion.easeOut } }
                 Accessible.role: Accessible.RadioButton
@@ -57,17 +57,17 @@ ColumnLayout {
                 Accessible.checked: selected
                 HoverHandler { id: rowHover }
                 RowLayout { anchors.fill: parent
-                    anchors.leftMargin: 12; anchors.rightMargin: 12
+                    anchors.leftMargin: Design.space12; anchors.rightMargin: Design.space12
                     Label { text: parent.parent.modelData.name
-                        Layout.fillWidth: true; font.pixelSize: 13
+                        Layout.fillWidth: true; font.pixelSize: Design.textBody
                         font.weight: parent.parent.selected
-                            ? Font.DemiBold : Font.Normal
+                            ? Design.weightStrong : Design.weightBody
                         color: parent.parent.selected
                             ? Theme.primary : Design.ink }
                     Label { visible: parent.parent.selected
                         text: "\uf00c"
                         font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: 12; color: Theme.primary } }
+                        font.pixelSize: Design.textSmall; color: Theme.primary } }
                 MouseArea { anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     preventStealing: true
@@ -75,5 +75,5 @@ ColumnLayout {
                         parent.modelData.id) } } }
         Label { visible: layoutList.visibleItems().length === 0
             text: I18n.tr("Nenhum layout encontrado.")
-            font.pixelSize: 12; color: Design.muted } }
+            font.pixelSize: Design.textSmall; color: Design.muted } }
 }

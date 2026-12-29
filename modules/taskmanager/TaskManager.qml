@@ -257,13 +257,11 @@ PanelWindow {
             easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
 
-        Rectangle {
+        SiriusSurface {
             id: card
             width: Math.min(920, parent.width - 96)
             height: Math.min(660, parent.height - 120)
             anchors.centerIn: parent
-            radius: Config.panelRadius; color: Theme.panelColor
-            border.width: 1; border.color: Design.hairline
             opacity: root.open ? 1 : 0
             scale: root.open ? 1
                 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
@@ -279,30 +277,30 @@ PanelWindow {
 
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: Design.panelPad
-                spacing: 12
-                RowLayout { Layout.fillWidth: true; spacing: 16
+                spacing: Design.space12
+                RowLayout { Layout.fillWidth: true; spacing: Design.space16
                     Label { text: I18n.tr("Gerenciador de tarefas")
-                        font.pixelSize: Design.textHeading; font.bold: true }
+                        font.pixelSize: Design.textHeading; font.weight: Design.weightStrong }
                     Rectangle { Layout.preferredWidth: 300; height: 40
-                        radius: 20; color: Design.inset
+                        radius: Design.radiusLg; color: Design.inset
                         RowLayout { anchors.fill: parent
-                            anchors.leftMargin: 14; anchors.rightMargin: 14
-                            spacing: 8
-                            Icon { glyph: "\uf002"; font.pixelSize: 12
+                            anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space14
+                            spacing: Design.space8
+                            Icon { glyph: "\uf002"; font.pixelSize: Design.textSmall
                                 color: Design.muted }
                             TextInput { id: searchInput; Layout.fillWidth: true
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: Design.ink
                                 font.family: Config.fontFamily
-                                font.pixelSize: 13
+                                font.pixelSize: Design.textBody
                                 onTextChanged: root.query = text.trim()
                                 Label { anchors.verticalCenter: parent.verticalCenter
                                     visible: searchInput.text === ""
                                     text: I18n.tr("Buscar processo")
-                                    color: Design.muted; font.pixelSize: 13 } } } }
+                                    color: Design.muted; font.pixelSize: Design.textBody } } } }
                     Item { Layout.fillWidth: true } }
                 // Topo: numeros reais do snapshot, 1 Hz com a janela aberta
-                RowLayout { Layout.fillWidth: true; spacing: 12
+                RowLayout { Layout.fillWidth: true; spacing: Design.space12
                     Repeater { model: [
                         { label: "CPU", value: root.snap
                             ? Math.round(root.snap.cpuTotal) + "%" : "—" },
@@ -315,14 +313,14 @@ PanelWindow {
                             Layout.fillWidth: true; height: 62
                             radius: Design.radiusMd; color: Design.surface1
                             border.width: 1; border.color: Design.hairline
-                            ColumnLayout { anchors.centerIn: parent; spacing: 2
+                            ColumnLayout { anchors.centerIn: parent; spacing: Design.space2
                                 Label { text: modelData.label
                                     font.pixelSize: Design.textCaption
                                     color: Design.muted
                                     Layout.alignment: Qt.AlignHCenter }
                                 Label { text: modelData.value
                                     font.pixelSize: Design.textTitle
-                                    font.weight: Font.DemiBold
+                                    font.weight: Design.weightStrong
                                     Layout.alignment: Qt.AlignHCenter }
                                 Label { text: modelData.sub || ""
                                     visible: (modelData.sub || "") !== ""
@@ -330,8 +328,8 @@ PanelWindow {
                                     color: Design.muted
                                     Layout.alignment: Qt.AlignHCenter } } } } }
                 // Cabecalho ordenavel
-                RowLayout { Layout.fillWidth: true; spacing: 12
-                    Layout.leftMargin: 12; Layout.rightMargin: 12
+                RowLayout { Layout.fillWidth: true; spacing: Design.space12
+                    Layout.leftMargin: Design.space12; Layout.rightMargin: Design.space12
                     Repeater { model: [
                         { key: "name", label: I18n.tr("Nome"), w: 0 },
                         { key: "cpu", label: "CPU", w: 90 },
@@ -344,7 +342,7 @@ PanelWindow {
                                 + (root.sortKey === modelData.key
                                     ? (root.sortDesc ? " ▾" : " ▴") : "")
                                 font.pixelSize: Design.textCaption
-                                font.weight: Font.DemiBold
+                                font.weight: Design.weightStrong
                                 color: Design.muted }
                             MouseArea { anchors.fill: parent
                                 enabled: modelData.key !== "pid"
@@ -358,15 +356,15 @@ PanelWindow {
                 ListView {
                     id: list
                     Layout.fillWidth: true; Layout.fillHeight: true
-                    clip: true; model: root.rows; spacing: 2
+                    clip: true; model: root.rows; spacing: Design.space2
                     section.property: "app"
                     section.delegate: Label {
                         required property bool section
                         text: section ? I18n.tr("Aplicativos")
                                       : I18n.tr("Processos em segundo plano")
                         font.pixelSize: Design.textCaption
-                        font.weight: Font.DemiBold; color: Design.muted
-                        topPadding: 10; bottomPadding: 4; leftPadding: 12 }
+                        font.weight: Design.weightStrong; color: Design.muted
+                        topPadding: Design.space10; bottomPadding: Design.space4; leftPadding: Design.space12 }
                     delegate: Rectangle {
                         required property var modelData
                         width: list.width; height: 44
@@ -386,14 +384,14 @@ PanelWindow {
                             duration: Motion.fast
                             easing.type: Motion.easeOut } }
                         HoverHandler { id: rowHover }
-                        RowLayout { anchors.fill: parent; spacing: 12
+                        RowLayout { anchors.fill: parent; spacing: Design.space12
                             anchors.leftMargin: modelData.child ? 44 : 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: Design.space12
                             Icon { visible: modelData.group
                                     && modelData.count > 1
                                 glyph: modelData.expanded
                                     ? "\uf078" : "\uf054"
-                                color: Design.muted; font.pixelSize: 11
+                                color: Design.muted; font.pixelSize: Design.textCaption
                                 Layout.preferredWidth: 16
                                 horizontalAlignment: Text.AlignHCenter
                                 MouseArea { anchors.fill: parent
@@ -412,7 +410,7 @@ PanelWindow {
                                         "application-x-executable") : "" }
                             Icon { visible: modelData.icon === ""
                                 glyph: modelData.app ? "\uf2d0" : "\uf013"
-                                color: Design.muted; font.pixelSize: 14
+                                color: Design.muted; font.pixelSize: Design.textBodyLg
                                 Layout.preferredWidth: 24
                                 horizontalAlignment: Text.AlignHCenter }
                             ColumnLayout { Layout.fillWidth: true; spacing: 0
@@ -423,7 +421,7 @@ PanelWindow {
                                         ? "  ·  " + I18n.tr("crítico") : "")
                                     font.pixelSize: Design.textBody
                                     font.weight: modelData.app
-                                        ? Font.DemiBold : Font.Normal
+                                        ? Design.weightStrong : Design.weightBody
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true }
                                 Label { visible: modelData.title !== ""
@@ -440,18 +438,19 @@ PanelWindow {
                                     .replace(".", ",") + "%"
                                 font.pixelSize: Design.textBody }
                             Label { Layout.preferredWidth: 110
-                                text: root.fmtMem(modelData.rss)
+                                text: root.fmtMem(modelData.rss); tabular: true
                                 font.pixelSize: Design.textBody }
                             Label { Layout.preferredWidth: 70
-                                text: modelData.pid
+                                text: modelData.pid; tabular: true
                                 font.pixelSize: Design.textBody
                                 color: Design.muted } }
                         MouseArea { anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: root.selected = modelData } }
                 }
                 Label { visible: root.notice !== ""; text: root.notice
                     color: Design.danger; font.pixelSize: Design.textSmall }
-                RowLayout { Layout.fillWidth: true; spacing: 10
+                RowLayout { Layout.fillWidth: true; spacing: Design.space10
                     Repeater { model: [
                         { id: "kill", label: I18n.tr("Finalizar tarefa"),
                           danger: true },
@@ -475,7 +474,7 @@ PanelWindow {
                             Label { id: btnLabel; anchors.centerIn: parent
                                 text: modelData.label
                                 font.pixelSize: Design.textBody
-                                font.weight: Font.DemiBold
+                                font.weight: Design.weightStrong
                                 color: modelData.danger
                                     ? Theme.background : Design.ink }
                             MouseArea { anchors.fill: parent
@@ -511,10 +510,10 @@ PanelWindow {
                     border.width: 1; border.color: Design.hairline
                     MouseArea { anchors.fill: parent }
                     ColumnLayout { id: confirmCol
-                        anchors.fill: parent; anchors.margins: 20; spacing: 12
+                        anchors.fill: parent; anchors.margins: Design.space20; spacing: Design.space12
                         Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
                             font.pixelSize: Design.textTitle
-                            font.weight: Font.DemiBold
+                            font.weight: Design.weightStrong
                             text: root.pendingKill
                                 ? (root.pendingKill.force
                                     ? I18n.tr("Forçar o encerramento de")
@@ -531,7 +530,7 @@ PanelWindow {
                                 : root.pendingKill && root.pendingKill.force
                                 ? I18n.tr("O processo ignorou o pedido de encerramento. Forçar pode perder dados não salvos.")
                                 : I18n.tr("Trabalho não salvo neste processo pode ser perdido.") }
-                        RowLayout { Layout.fillWidth: true; spacing: 10
+                        RowLayout { Layout.fillWidth: true; spacing: Design.space10
                             Item { Layout.fillWidth: true }
                             Rectangle { height: 40; radius: Design.radiusMd
                                 width: cancelLabel.implicitWidth + 28
@@ -553,7 +552,7 @@ PanelWindow {
                                         ? I18n.tr("Forçar encerramento")
                                         : I18n.tr("Finalizar tarefa")
                                     font.pixelSize: Design.textBody
-                                    font.weight: Font.DemiBold
+                                    font.weight: Design.weightStrong
                                     color: Theme.background }
                                 MouseArea { anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor

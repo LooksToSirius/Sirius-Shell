@@ -1,0 +1,20 @@
+import QtQuick
+import "../theme"
+import "../config"
+// Badge de icone: 38, raio proporcional (size * 0.34), ativo = primary.
+Rectangle {
+    id: root
+    property string glyph: ""
+    property bool active: false
+    property int size: Design.badgeSize
+    width: size; height: size
+    radius: size * 0.34
+    color: active ? Theme.primary : Design.surface2
+    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+    Icon {
+        anchors.centerIn: parent
+        glyph: root.glyph
+        font.pixelSize: Design.textTitle
+        color: root.active ? Theme.onPrimaryColor : Design.ink
+    }
+}

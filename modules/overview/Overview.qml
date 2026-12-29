@@ -11,6 +11,7 @@ import "../../components"
 PanelWindow {
     id: root
     property bool open: false
+    property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property bool enteredOnce: false
     property string query: ""
     readonly property int winCount: ToplevelManager.toplevels.values.length
@@ -57,14 +58,20 @@ PanelWindow {
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
         ColumnLayout {
             // Abaixo da barra (nada de titulo/X sobre a barra desfocada)
-            anchors.fill: parent; spacing: 18
-            anchors.leftMargin: 48; anchors.rightMargin: 48
-            anchors.bottomMargin: 48
+            anchors.fill: parent; spacing: Design.space18
+            anchors.leftMargin: Design.space48; anchors.rightMargin: Design.space48
+            anchors.bottomMargin: Design.space48
             anchors.topMargin: Config.barPosition === "bottom" ? 48
                 : Config.barOpt("thickness") + Config.barOpt("margin") + 28
             scale: root.open ? 1
                 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
             transform: Translate {
+                x: root.open ? 0 : Motion.triggerShift(root.triggerX,
+                    (root.screen ? root.screen.width : 1920) / 2)
+                Behavior on x { NumberAnimation {
+                    duration: root.open ? Motion.slow : Motion.exit
+                    easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+                    easing.overshoot: root.open ? Motion.overshoot : 0 } }
                 y: root.open ? 0
                     : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
                 Behavior on y { NumberAnimation {
@@ -75,16 +82,16 @@ PanelWindow {
                 duration: root.open ? Motion.slow : Motion.exit
                 easing.type: root.open ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: root.open ? Motion.overshoot : 0 } }
-            RowLayout { Layout.fillWidth: true; spacing: 16
-            Label { text: I18n.tr("Visão geral"); font.pixelSize: 20; font.bold: true; color: Design.ink }
-            Rectangle { Layout.preferredWidth: 320; height: 40; radius: 20
+            RowLayout { Layout.fillWidth: true; spacing: Design.space16
+            Label { text: I18n.tr("Visão geral"); font.pixelSize: Design.textHeading; font.weight: Design.weightStrong; color: Design.ink }
+            Rectangle { Layout.preferredWidth: 320; height: 40; radius: Design.radiusPill
                 color: Design.inset
-                RowLayout { anchors.fill: parent; anchors.leftMargin: 14
-                    anchors.rightMargin: 14; spacing: 8
-                    Icon { glyph: "\uf002"; font.pixelSize: 12; color: Design.muted }
+                RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space14
+                    anchors.rightMargin: Design.space14; spacing: Design.space8
+                    Icon { glyph: "\uf002"; font.pixelSize: Design.textSmall; color: Design.muted }
                     TextInput { id: searchInput; Layout.fillWidth: true
                         verticalAlignment: TextInput.AlignVCenter
-                        color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13
+                        color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBody
                         onTextChanged: root.query = text.trim()
                         onAccepted: { const tops = ToplevelManager.toplevels.values
                             for (const t of tops) if (root.matches(t)) {
@@ -94,12 +101,12 @@ PanelWindow {
                             opacity: searchInput.text === "" ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                             text: I18n.tr("Buscar janela")
-                            color: Design.muted; font.pixelSize: 13 } } } }
+                            color: Design.muted; font.pixelSize: Design.textBody } } } }
             Item { Layout.fillWidth: true }
-            Row { spacing: 8
+            Row { spacing: Design.space8
                 Repeater { model: 10
                     Rectangle { required property int index
-                        width: 40; height: 30; radius: 15
+                        width: 40; height: 30; radius: Design.radiusPill
                         color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1
                             ? Design.ink : wsMa.containsMouse ? Design.surface3 : Design.inset
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -114,11 +121,12 @@ PanelWindow {
                         Behavior on opacity { SequentialAnimation {
                             PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
                             NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
-                        Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: 12
+                        Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: Design.textSmall
                             color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? Theme.background : Design.ink }
                         MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: { Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })"); root.open = false } } } } }
-            Rectangle { width: 36; height: 36; radius: 18
+            Rectangle { width: 36; height: 36; radius: Design.radiusPill
                 Layout.alignment: Qt.AlignVCenter
                 color: closeHover.hovered ? Design.surface3 : Design.inset
                 Behavior on color { ColorAnimation { duration: Motion.fast
@@ -133,7 +141,7 @@ PanelWindow {
                 Text { anchors.centerIn: parent; text: "\uf00d"
                     color: Design.ink
                     font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 13 }
+                    font.pixelSize: Design.textBody }
                 MouseArea { id: closeMa; anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.open = false } } }
@@ -197,8 +205,8 @@ PanelWindow {
                         Behavior on color { ColorAnimation {
                             duration: Motion.hover; easing.type: Motion.easeOut } }
                         RowLayout {
-                            anchors.fill: parent; spacing: 10
-                            anchors.leftMargin: 14; anchors.rightMargin: 12
+                            anchors.fill: parent; spacing: Design.space10
+                            anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space12
                             Image {
                                 Layout.preferredWidth: 22; Layout.preferredHeight: 22
                                 sourceSize.width: 44; sourceSize.height: 44
@@ -212,7 +220,7 @@ PanelWindow {
                                 text: parent.parent.parent.modelData.title
                                     || parent.parent.parent.modelData.appId
                                     || I18n.tr("Janela")
-                                font.pixelSize: Design.textBody; font.bold: true
+                                font.pixelSize: Design.textBody; font.weight: Design.weightStrong
                                 elide: Text.ElideRight
                             }
                             Rectangle {
@@ -220,7 +228,7 @@ PanelWindow {
                                     root.workspaceOf(parent.parent.parent.modelData)
                                 visible: ws > 0
                                 width: wsLabel.implicitWidth + 16; height: 24
-                                radius: 12; color: Design.inset
+                                radius: Design.radiusMd; color: Design.inset
                                 Label { id: wsLabel; anchors.centerIn: parent
                                     text: parent.ws; font.pixelSize: Design.textSmall
                                     color: Design.muted }
@@ -228,6 +236,7 @@ PanelWindow {
                         }
                     }
                     MouseArea { id: cardMa; anchors.fill: parent; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: { parent.modelData.activate(); root.open = false } }
                 }
                     }
@@ -235,13 +244,13 @@ PanelWindow {
             // Estado vazio desenhado no centro da area da grade (strings
             // ja existentes; nenhuma nova para o I18n).
             Column {
-                anchors.centerIn: parent; spacing: 12
+                anchors.centerIn: parent; spacing: Design.space12
                 visible: opacity > 0.01
                 opacity: root.matchCount === 0 ? 1 : 0
                 Behavior on opacity { NumberAnimation {
                     duration: Motion.content; easing.type: Motion.easeOut } }
                 Icon { anchors.horizontalCenter: parent.horizontalCenter
-                    glyph: "\uf24d"; font.pixelSize: 28; color: Design.muted }
+                    glyph: "\uf24d"; font.pixelSize: Design.textDisplay; color: Design.muted }
                 Label { anchors.horizontalCenter: parent.horizontalCenter
                     text: root.winCount === 0 ? I18n.tr("Nenhuma janela aberta")
                         : I18n.tr("Nenhuma janela encontrada")

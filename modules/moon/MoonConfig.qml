@@ -11,7 +11,7 @@ import "../../components"
 ColumnLayout {
     id: root
     Layout.fillWidth: true
-    spacing: 14
+    spacing: Design.space14
 
     property var status: ({})
     property bool testing: false
@@ -146,8 +146,6 @@ ColumnLayout {
         radius: Design.radiusLg
         color: selected ? Design.activeBg
             : cardHover.hovered ? Design.surface2 : Design.surface1
-        border.width: 1
-        border.color: Design.hairline
         scale: cardMa.pressed ? Motion.cardPressScale : 1
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
@@ -158,39 +156,39 @@ ColumnLayout {
         Accessible.checked: selected
         HoverHandler { id: cardHover }
         RowLayout { id: cardRow
-            anchors.fill: parent; anchors.margins: 16; spacing: 14
+            anchors.fill: parent; anchors.margins: Design.space16; spacing: Design.space14
             Rectangle {
                 Layout.preferredWidth: 46; Layout.preferredHeight: 46
-                radius: 23
+                radius: Design.radiusXl
                 color: card.selected ? Design.activeBgStrong : Design.surface2
                 Text { anchors.centerIn: parent; text: card.glyph
                     color: Theme.primary
-                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 18 }
+                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.textHeadingSm }
             }
-            ColumnLayout { Layout.fillWidth: true; spacing: 3
-                RowLayout { Layout.fillWidth: true; spacing: 8
-                    Label { text: card.title; font.pixelSize: 15
-                        font.weight: Font.DemiBold; Layout.fillWidth: true
+            ColumnLayout { Layout.fillWidth: true; spacing: Design.space3
+                RowLayout { Layout.fillWidth: true; spacing: Design.space8
+                    Label { text: card.title; font.pixelSize: Design.textTitle
+                        font.weight: Design.weightStrong; Layout.fillWidth: true
                         wrapMode: Text.WordWrap }
                     Rectangle { visible: card.badge !== ""
                         implicitWidth: badgeLabel.implicitWidth + 16
-                        implicitHeight: 22; radius: 11
+                        implicitHeight: 22; radius: Design.radiusPill
                         color: Design.activeBgStrong
                         Label { id: badgeLabel; anchors.centerIn: parent
-                            text: card.badge; font.pixelSize: 10
+                            text: card.badge; font.pixelSize: Design.textMicro
                             font.weight: Font.Bold; color: Theme.primary } }
                 }
-                Label { text: card.desc; font.pixelSize: 13
+                Label { text: card.desc; font.pixelSize: Design.textBody
                     color: Design.muted; Layout.fillWidth: true
-                    wrapMode: Text.WordWrap; lineHeight: 1.35 }
+                    wrapMode: Text.WordWrap; lineHeight: Design.lineHeightBody }
             }
             Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 12
+                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: Design.radiusMd
                 color: card.selected ? Theme.primary : Design.surface3
                 Text { anchors.centerIn: parent
                     text: card.selected ? "\uf00c" : ""
                     color: Theme.onPrimaryColor
-                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.textCaption }
             }
         }
         MouseArea { id: cardMa; anchors.fill: parent
@@ -207,15 +205,15 @@ ColumnLayout {
         property bool password: false
         property alias currentText: fieldInput.text
         signal edited(string v)
-        Layout.fillWidth: true; spacing: 6
-        Label { text: field.title; font.pixelSize: 14; font.weight: Font.Medium }
+        Layout.fillWidth: true; spacing: Design.space6
+        Label { text: field.title; font.pixelSize: Design.textBodyLg; font.weight: Design.weightLabel }
         Rectangle { Layout.fillWidth: true; implicitHeight: 48
             radius: Design.radiusMd; color: Design.inset
             border.width: 1; border.color: Design.hairline
             TextInput { id: fieldInput
-                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                anchors.fill: parent; anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space14
                 verticalAlignment: TextInput.AlignVCenter; clip: true
-                color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 14
+                color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBodyLg
                 echoMode: field.password ? TextInput.Password : TextInput.Normal
                 text: field.value
                 Component.onCompleted: text = field.value
@@ -229,14 +227,14 @@ ColumnLayout {
                 Accessible.role: Accessible.EditableText
                 Accessible.name: field.title
             }
-            Label { anchors.left: parent.left; anchors.leftMargin: 14
+            Label { anchors.left: parent.left; anchors.leftMargin: Design.space14
                 anchors.verticalCenter: parent.verticalCenter
                 visible: fieldInput.text === ""; text: field.placeholder
-                color: Design.faint; font.pixelSize: 14 }
+                color: Design.faint; font.pixelSize: Design.textBodyLg }
         }
         Label { visible: field.help !== ""; text: field.help
-            font.pixelSize: 12; color: Design.muted
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.35 }
+            font.pixelSize: Design.textSmall; color: Design.muted
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: Design.lineHeightBody }
     }
 
     component ActionButton: Rectangle {
@@ -246,7 +244,7 @@ ColumnLayout {
         property bool enabledBtn: true
         signal tapped()
         implicitWidth: btnLabel.implicitWidth + 32; implicitHeight: 42
-        radius: 21
+        radius: Design.radiusLg
         opacity: enabledBtn ? 1 : 0.45
         color: primary ? Design.activeBgStrong
             : btnHover.hovered && enabledBtn ? Design.surface3 : Design.surface2
@@ -257,7 +255,7 @@ ColumnLayout {
         Accessible.name: text
         HoverHandler { id: btnHover }
         Label { id: btnLabel; anchors.centerIn: parent; text: btn.text
-            font.pixelSize: 13; font.weight: Font.DemiBold
+            font.pixelSize: Design.textBody; font.weight: Design.weightStrong
             color: btn.primary ? Theme.primary : Design.ink }
         MouseArea { id: btnMa; anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
@@ -268,18 +266,17 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: summaryRow.implicitHeight + 32
         radius: Design.radiusLg; color: Design.surface1
-        border.width: 1; border.color: Design.hairline
         RowLayout { id: summaryRow
-            anchors.fill: parent; anchors.margins: 16; spacing: 12
+            anchors.fill: parent; anchors.margins: Design.space16; spacing: Design.space12
             Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10
                 radius: 5
                 color: root.missing.length > 0 ? Theme.error : Theme.primary }
-            ColumnLayout { Layout.fillWidth: true; spacing: 2
-                Label { text: root.summaryText(); font.pixelSize: 15
-                    font.weight: Font.DemiBold; Layout.fillWidth: true
+            ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
+                Label { text: root.summaryText(); font.pixelSize: Design.textTitle
+                    font.weight: Design.weightStrong; Layout.fillWidth: true
                     wrapMode: Text.WordWrap }
-                Label { font.pixelSize: 13; color: Design.muted
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.35
+                Label { font.pixelSize: Design.textBody; color: Design.muted
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: Design.lineHeightBody
                     text: root.backend === "bridge"
                         ? I18n.tr("Sem chave e sem outro modelo: a mensagem entra na fila, eu acordo e respondo neste painel.")
                         : I18n.tr("Isto troca quem responde. Pra falar comigo, a Muse, usa a ponte.") }
@@ -287,8 +284,8 @@ ColumnLayout {
         }
     }
 
-    Label { text: I18n.tr("Quem responde?"); font.pixelSize: 16
-        font.weight: Font.DemiBold }
+    Label { text: I18n.tr("Quem responde?"); font.pixelSize: Design.textTitleLg
+        font.weight: Design.weightStrong }
     BackendCard {
         backendId: "bridge"; glyph: "\uf186"
         title: I18n.tr("Moon (Muse)")
@@ -310,28 +307,27 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: detailCol.implicitHeight + 32
         radius: Design.radiusLg; color: Design.surface1
-        border.width: 1; border.color: Design.hairline
         ColumnLayout { id: detailCol
-            anchors.fill: parent; anchors.margins: 16; spacing: 14
+            anchors.fill: parent; anchors.margins: Design.space16; spacing: Design.space14
 
             ColumnLayout { visible: root.backend === "bridge"
-                Layout.fillWidth: true; spacing: 10
+                Layout.fillWidth: true; spacing: Design.space10
                 Label { text: I18n.tr("Como a ponte funciona")
-                    font.pixelSize: 14; font.weight: Font.DemiBold }
+                    font.pixelSize: Design.textBodyLg; font.weight: Design.weightStrong }
                 Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    font.pixelSize: 12; color: Design.muted; lineHeight: 1.35
+                    font.pixelSize: Design.textSmall; color: Design.muted; lineHeight: Design.lineHeightBody
                     text: I18n.tr("1. Tu escreve aqui.\n2. A Sirius guarda a mensagem na fila do teu PC.\n3. Um aviso me acorda na Muse.\n4. Eu leio, respondo e a resposta aparece neste painel.") }
                 Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    font.pixelSize: 12; color: Design.muted; lineHeight: 1.35
+                    font.pixelSize: Design.textSmall; color: Design.muted; lineHeight: Design.lineHeightBody
                     text: root.status.pending > 0
                         ? I18n.tr("Agora tem mensagem esperando por mim na fila.")
                         : I18n.tr("Não precisa configurar mais nada. Se eu estiver ocupada, a mensagem fica na fila sem fingir que estou digitando.") }
             }
 
             ColumnLayout { visible: root.backend === "api"
-                Layout.fillWidth: true; spacing: 12
+                Layout.fillWidth: true; spacing: Design.space12
                 Label { text: I18n.tr("Dados da API")
-                    font.pixelSize: 14; font.weight: Font.DemiBold }
+                    font.pixelSize: Design.textBodyLg; font.weight: Design.weightStrong }
                 Field { title: I18n.tr("Endereço da API")
                     value: Config.moonApiEndpoint
                     placeholder: "https://api.openai.com/v1"
@@ -351,7 +347,7 @@ ColumnLayout {
                         : I18n.tr("Cola a chave aqui")
                     help: I18n.tr("A chave fica só num arquivo protegido do teu PC, nunca nas configurações nem no GitHub.")
                     onEdited: v => { root.saveKey(v); keyField.currentText = "" } }
-                RowLayout { spacing: 8
+                RowLayout { spacing: Design.space8
                     ActionButton { text: root.status.keyPresent
                             ? I18n.tr("Trocar chave") : I18n.tr("Salvar chave")
                         primary: true; enabledBtn: !root.keyBusy
@@ -364,15 +360,15 @@ ColumnLayout {
             }
 
             ColumnLayout { visible: root.backend === "command"
-                Layout.fillWidth: true; spacing: 12
+                Layout.fillWidth: true; spacing: Design.space12
                 Label { text: I18n.tr("Comando local")
-                    font.pixelSize: 14; font.weight: Font.DemiBold }
+                    font.pixelSize: Design.textBodyLg; font.weight: Design.weightStrong }
                 Field { title: I18n.tr("Comando")
                     value: Config.moonCommand
                     placeholder: "ollama run llama3.2"
                     help: I18n.tr("A Sirius envia tua mensagem pro programa e mostra o que ele responder. O programa precisa estar instalado.")
                     onEdited: v => { Config.set("moonCommand", v); root.refresh() } }
-                RowLayout { spacing: 8
+                RowLayout { spacing: Design.space8
                     ActionButton { text: "Ollama"
                         onTapped: { Config.set("moonCommand", "ollama run llama3.2"); root.refresh() } }
                     ActionButton { text: I18n.tr("Limpar comando")
@@ -381,13 +377,13 @@ ColumnLayout {
             }
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Design.hairline }
-            RowLayout { Layout.fillWidth: true; spacing: 10
+            RowLayout { Layout.fillWidth: true; spacing: Design.space10
                 ActionButton {
                     text: root.testing ? I18n.tr("Testando…") : I18n.tr("Testar agora")
                     primary: true; enabledBtn: !root.testing
                     onTapped: root.test() }
                 Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    font.pixelSize: 12; lineHeight: 1.3
+                    font.pixelSize: Design.textSmall; lineHeight: 1.3
                     color: root.testMessage === "" ? Design.muted
                         : root.testOk ? Theme.primary : Theme.error
                     text: root.testMessage !== "" ? root.testMessage
@@ -396,9 +392,9 @@ ColumnLayout {
         }
     }
 
-    RowLayout { Layout.fillWidth: true; spacing: 8
+    RowLayout { Layout.fillWidth: true; spacing: Design.space8
         Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
-            font.pixelSize: 11; color: Design.faint; lineHeight: 1.3
+            font.pixelSize: Design.textCaption; color: Design.faint; lineHeight: 1.3
             text: I18n.tr("Automático é o modo antigo: usa API ou comando se estiverem prontos; senão, a ponte comigo.") }
         ActionButton { text: I18n.tr("Automático")
             primary: root.mode === "auto"

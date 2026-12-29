@@ -533,7 +533,7 @@ Scope {
         Rectangle {
             id: menuCard
             width: 268
-            height: menuCol.height + Design.space2 * 2
+            height: menuCol.height + Design.space8 * 2
             Behavior on height { NumberAnimation { duration: Motion.content
                 easing.type: Motion.easeSettle } }
             radius: Design.radiusLg
@@ -559,7 +559,7 @@ Scope {
             Column {
                 id: menuCol
                 anchors.left: parent.left; anchors.right: parent.right
-                anchors.top: parent.top; anchors.margins: Design.space2
+                anchors.top: parent.top; anchors.margins: Design.space8
                 spacing: 2
                 Repeater {
                     model: root.menuItems()
@@ -589,9 +589,9 @@ Scope {
                         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
                         Row {
                             anchors.fill: parent
-                            anchors.leftMargin: Design.space3
-                            anchors.rightMargin: Design.space3
-                            spacing: Design.space3
+                            anchors.leftMargin: Design.space12
+                            anchors.rightMargin: Design.space12
+                            spacing: Design.space12
                             Icon { glyph: modelData.glyph; color: Design.muted
                                    anchors.verticalCenter: parent.verticalCenter }
                             Label {

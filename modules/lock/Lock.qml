@@ -59,7 +59,7 @@ Scope {
             Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } } }
         SystemClock { id: clock; precision: SystemClock.Minutes }
         Column {
-            anchors.centerIn: parent; width: 420; spacing: 14
+            anchors.centerIn: parent; width: 420; spacing: Design.space16
             opacity: content.entered ? 1 : 0
             scale: content.entered ? 1 : Motion.revealScale
             transform: [
@@ -92,18 +92,20 @@ Scope {
             Label {
                 width: 420; height: 110; horizontalAlignment: Text.AlignHCenter
                 text: Qt.formatTime(clock.date, "HH:mm")
-                font.pixelSize: 96; font.weight: Font.Light; color: Design.ink
+                font.pixelSize: Design.textLockClock; font.weight: Font.Light; color: Design.ink
+                tabular: true
             }
             Label {
                 width: 420; height: 24; horizontalAlignment: Text.AlignHCenter
                 text: I18n.dateString(clock.date)
-                font.pixelSize: 16; color: Design.muted
+                font.pixelSize: Design.textSmall; color: Design.muted
             }
             Item { width: 1; height: 18 }
             Rectangle {
                 x: 40; width: 340; height: 300; radius: Design.radiusXl; color: Theme.panelColor
+                border.width: 1; border.color: Design.hairline
                 ColumnLayout {
-                    anchors.centerIn: parent; width: 260; spacing: 12
+                    anchors.centerIn: parent; width: 260; spacing: Design.space12
                     Item {
                         Layout.alignment: Qt.AlignHCenter
                         width: 88; height: 88
@@ -118,17 +120,17 @@ Scope {
                             layer.effect: MultiEffect { maskEnabled: true; maskSource: mask }
                         }
                         Item { id: mask; width: 88; height: 88; layer.enabled: true; visible: false
-                            Rectangle { anchors.fill: parent; radius: 44; color: "white" } }
+                            Rectangle { anchors.fill: parent; radius: Design.radiusPill; color: "white" } }
                     }
-                    Label { Layout.alignment: Qt.AlignHCenter; text: "LooksToSirius"; font.pixelSize: 17; color: Design.ink }
+                    Label { Layout.alignment: Qt.AlignHCenter; text: "LooksToSirius"; font.pixelSize: Design.textTitleLg; color: Design.ink }
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
-                        width: 250; height: 44; radius: 22; color: Design.surface2
+                        width: 250; height: 44; radius: Design.radiusPill; color: Design.surface2
                         TextInput {
                             id: input
-                            anchors.fill: parent; anchors.margins: 14
+                            anchors.fill: parent; anchors.margins: Design.space14
                             echoMode: TextInput.Password
-                            color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 14
+                            color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBodyLg
                             horizontalAlignment: TextInput.AlignHCenter
                             text: root.password
                             onTextChanged: root.password = text
@@ -139,10 +141,10 @@ Scope {
                             anchors.centerIn: parent; visible: opacity > 0.01
                             opacity: !input.text ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                            text: I18n.tr("Senha"); color: Design.muted; font.pixelSize: 13
+                            text: I18n.tr("Senha"); color: Design.muted; font.pixelSize: Design.textBody
                         }
                     }
-                    Label { Layout.alignment: Qt.AlignHCenter; text: root.status; color: Theme.error; font.pixelSize: 12
+                    Label { Layout.alignment: Qt.AlignHCenter; text: root.status; color: Theme.error; font.pixelSize: Design.textSmall
                         opacity: root.status.length > 0 ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
                 }
@@ -150,7 +152,7 @@ Scope {
         }
         Row {
             anchors.right: parent.right; anchors.bottom: parent.bottom
-            anchors.margins: 24; spacing: 10
+            anchors.margins: Design.space24; spacing: Design.space10
             opacity: content.entered ? 1 : 0
             transform: Translate { y: content.entered ? 0 : -Motion.revealShift
                 Behavior on y { SequentialAnimation {
@@ -163,7 +165,8 @@ Scope {
             Repeater {
                 model: [["\uf186", ["systemctl","suspend"]], ["\uf021", ["systemctl","reboot"]], ["\uf011", ["systemctl","poweroff"]]]
                 Rectangle {
-                    width: 42; height: 42; radius: 21
+                    width: 42; height: 42; radius: Design.radiusPill
+                    border.width: 1; border.color: Design.hairline
                     color: powerMa.containsMouse ? Design.surface3 : Theme.panelColor
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                     scale: powerMa.pressed ? Motion.pressScale
@@ -171,6 +174,7 @@ Scope {
                     Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                     Icon { anchors.centerIn: parent; glyph: modelData[0] }
                     MouseArea { id: powerMa; anchors.fill: parent; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: Quickshell.execDetached(modelData[1]) }
                 }
             }

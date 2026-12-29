@@ -732,7 +732,7 @@ PanelWindow {
             Item { anchors.fill: parent; visible: mod === "tp"
                 Text { anchors.centerIn: parent; text: root.tp.toFixed(1)
                     color: root.meterStatus !== "ok" || root.tp > -1 ? "#ff3b30" : Theme.textColor
-                    font.family: Config.fontFamily; font.pixelSize: 16; font.bold: true }
+                    font.family: Config.fontFamily; font.pixelSize: 16; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
                     text: "TP"; color: root.accent; font.family: Config.fontFamily
@@ -752,32 +752,32 @@ PanelWindow {
                 Text { anchors.right: parent.right; anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.lufs.toFixed(0); color: Theme.textColor
-                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true } }
+                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) } }
             Item { anchors.fill: parent; visible: mod === "lufs-i"
                 Column { anchors.centerIn: parent; spacing: 1
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "I " + root.lufsI.toFixed(1)
                         color: root.meterStatus === "ok" ? Theme.textColor : "#ff3b30"
-                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
+                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "LRA " + root.lra.toFixed(1)
                         color: Theme.textVariant
-                        font.family: Config.fontFamily; font.pixelSize: 10 } } }
+                        font.family: Config.fontFamily; font.pixelSize: 10; font.features: ({ "tnum": 1 }) } } }
             Item { anchors.fill: parent; visible: mod === "lufs-m"
                 Column { anchors.centerIn: parent; spacing: 1
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "M " + root.lufsM.toFixed(1)
                         color: root.meterStatus === "ok" ? Theme.textColor : "#ff3b30"
-                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
+                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "S " + root.lufs.toFixed(1)
                         color: Theme.textVariant
-                        font.family: Config.fontFamily; font.pixelSize: 10 } } }
+                        font.family: Config.fontFamily; font.pixelSize: 10; font.features: ({ "tnum": 1 }) } } }
             Item { anchors.fill: parent; visible: mod === "correlacao"
                 Text { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.topMargin: 5
                     text: root.corr.toFixed(2); color: root.corr < 0 ? "#ff3b30" : Theme.textColor
-                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
+                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Rectangle { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 9
                     width: 56; height: 4; radius: 2; color: Design.trackBg
@@ -804,7 +804,7 @@ PanelWindow {
                                          : modelData > -12 ? "#ffd60a" : "#30d158" } } } } } }
             Item { anchors.fill: parent; visible: mod === "rms"
                 Text { anchors.centerIn: parent; text: root.rms.toFixed(0)
-                    color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 15; font.bold: true }
+                    color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 15; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: "RMS"; color: root.accent; font.family: Config.fontFamily

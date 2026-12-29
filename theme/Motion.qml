@@ -58,4 +58,12 @@ Singleton {
     readonly property real cardHoverScale: 1 + (hoverScale - 1) * 0.55
     readonly property real cardPressScale: 1 + (pressScale - 1) * 0.65
     readonly property bool continuous: style !== "minimalista" && style !== "desligada"
+    // Continuidade espacial: superficie nasce deslocada em direcao ao
+    // centro do widget que abriu (12% da distancia, teto 48px) e
+    // assenta no lugar. Minimalista/desligada: deslocamento 0.
+    // triggerX < 0 (teclado/IPC) mantem o centro-topo de sempre.
+    function triggerShift(triggerX, centerX) {
+        if (!continuous || triggerX < 0) return 0
+        return Math.max(-48, Math.min(48, (triggerX - centerX) * 0.12))
+    }
 }

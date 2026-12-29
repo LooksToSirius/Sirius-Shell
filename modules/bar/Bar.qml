@@ -93,7 +93,14 @@ PanelWindow {
         if (except !== "welcome") welcome.open = false
         if (except !== "tasks") taskManager.open = false
     }
+    // Origem espacial (D7): centro da capsula clicada, consumido
+    // uma vez; teclado/IPC abrem sem gatilho (centro-topo).
+    property real pendingTriggerX: -1
     function openOnly(name) {
+        const tx = pendingTriggerX; pendingTriggerX = -1
+        panel.triggerX = tx; launcher.triggerX = tx
+        moonPanel.triggerX = tx; notifications.triggerX = tx
+        powerMenu.triggerX = tx; overview.triggerX = tx
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado","moon"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
@@ -198,6 +205,10 @@ PanelWindow {
         const g = mouse.button === Qt.RightButton ? "right"
             : mouse.button === Qt.MiddleButton ? "middle" : "left"
         lastCapsule = item || null
+        pendingTriggerX = item
+            ? item.mapToItem(null, item.width / 2, 0).x
+                + Config.barOpt("sideMargin")
+            : -1
         runAction(Config.actionFor(widget, g))
     }
     property string networkName: ""
@@ -447,7 +458,7 @@ PanelWindow {
                     if (mouse.button !== Qt.LeftButton)
                         root.act("workspaces", mouse, this)
                 }
-                Row { spacing: 4
+                Row { spacing: Design.space4
                 Repeater { model: 10
                     Item { required property int index
                         readonly property int wsId: index + 1
@@ -457,7 +468,7 @@ PanelWindow {
                         width: 30; height: 20
                         // Atual: pilula cheia na cor do tema. Ocupado:
                         // fundo forte + ponto embaixo. Vazio: discreto.
-                        Rectangle { anchors.fill: parent; radius: 10
+                        Rectangle { anchors.fill: parent; radius: Design.radiusSm
                             color: parent.active ? Theme.primary
                                 : (parent.occupied || parent.urgent)
                                   ? Design.activeBgStrong : Design.surface2
@@ -479,11 +490,11 @@ PanelWindow {
                             opacity: parent.active || parent.occupied
                                 || parent.urgent ? 1 : 0.75
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                            font.family: Config.fontFamily; font.pixelSize: 11
-                            font.bold: parent.active || parent.occupied }
+                            font.family: Config.fontFamily; font.pixelSize: Design.textCaption
+                            font.weight: parent.active || parent.occupied ? Design.weightStrong : Design.weightBody }
                         Rectangle { width: 4; height: 4; radius: 2
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: Design.space2
                             visible: (parent.occupied || parent.urgent)
                                 && !parent.active
                             color: parent.urgent ? Theme.error : Theme.primary }
@@ -495,19 +506,19 @@ PanelWindow {
                                 "hl.dsp.focus({ workspace = " + parent.wsId + " })"]) } } } } }
             Capsule { objectName: "appname"
                 visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
-                Label { font.pixelSize: 12; font.bold: Config.barStyle === "macos"
+                Label { font.pixelSize: Design.textSmall; font.weight: Config.barStyle === "macos" ? Design.weightStrong : Design.weightBody
                     width: Math.min(implicitWidth, 180); elide: Text.ElideRight
                     text: { const tops = ToplevelManager.toplevels.values || []
                         for (const t of tops) if (t.activated) return t.title || ""
                         return "Sirius" } } }
             Capsule { objectName: "system"; visible: Config.widgetVisible("system")
                 onClicked: mouse => root.act("system", mouse, this)
-                Icon { glyph: "\uf2db"; font.pixelSize: 12 }
-                Label { text: root.cpuInfo; font.pixelSize: 11 }
-                Icon { glyph: "\uf1c0"; font.pixelSize: 11 }
-                Label { text: root.ramInfo; font.pixelSize: 11 }
-                Icon { glyph: "\uf26c"; font.pixelSize: 11; visible: root.gpuInfo !== "" }
-                Label { text: root.gpuInfo; font.pixelSize: 11; visible: root.gpuInfo !== "" } }
+                Icon { glyph: "\uf2db"; font.pixelSize: Design.textSmall }
+                Label { text: root.cpuInfo; font.pixelSize: Design.textCaption; tabular: true }
+                Icon { glyph: "\uf1c0"; font.pixelSize: Design.iconSm }
+                Label { text: root.ramInfo; font.pixelSize: Design.textCaption; tabular: true }
+                Icon { glyph: "\uf26c"; font.pixelSize: Design.iconSm; visible: root.gpuInfo !== "" }
+                Label { text: root.gpuInfo; font.pixelSize: Design.textCaption; tabular: true; visible: root.gpuInfo !== "" } }
         }
         Capsule {
             objectName: "analyzer"; island: Config.barStyle === "ilhas"
@@ -519,7 +530,7 @@ PanelWindow {
             Text { visible: opacity > 0.01
                 opacity: Config.analyzerEnabled ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                text: I18n.tr("analisador"); color: Design.faint; font.family: Config.fontFamily; font.pixelSize: 12 }
+                text: I18n.tr("analisador"); color: Design.faint; font.family: Config.fontFamily; font.pixelSize: Design.textSmall }
         }
         // Barra direita em 3 ilhas: midia | status | relogio/energia.
         // Segmentos planos dentro da ilha; nos estilos de faixa as
@@ -540,8 +551,8 @@ PanelWindow {
                     Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
                         onClicked: mouse => root.act("media", mouse, this)
                         Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
-                            color: Theme.primary; font.pixelSize: 12 }
-                        Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: 12
+                            color: Theme.primary; font.pixelSize: Design.textSmall }
+                        Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: Design.textSmall
                             width: Math.min(implicitWidth, 120); elide: Text.ElideRight } }
                 }
             }
@@ -556,7 +567,7 @@ PanelWindow {
                 Row { id: statusRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
                     Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && root.trayHasVisible
-                        Row { spacing: 6
+                        Row { spacing: Design.space6
                             Repeater { model: SystemTray.items
                                 Image { required property var modelData
                                     visible: !root.trayItemHidden(modelData)
@@ -578,9 +589,22 @@ PanelWindow {
                                 running: capture.recording; loops: Animation.Infinite
                                 NumberAnimation { to: 0.25; duration: 600 }
                                 NumberAnimation { to: 1; duration: 600 } } }
-                        Label { font.pixelSize: 11; font.bold: true
+                        Label { font.pixelSize: Design.textCaption; font.bold: true
+                            tabular: true
                             text: Math.floor(capture.recordSeconds / 60) + ":"
                                 + String(capture.recordSeconds % 60).padStart(2, "0") } }
+                    // Separador de grupo semantico (tray | conectividade
+                    // | bateria/notificacao): filete neutro interno, sem
+                    // borda ao redor. objectName duplicado de proposito:
+                    // applyWidgetOrder ordena por objectName e o filete
+                    // precisa ficar colado no grupo anterior.
+                    Rectangle { objectName: "tray"; width: 1; height: 18
+                        y: ((parent ? parent.height : 0) - height) / 2; color: Design.hairline
+                        visible: ((Config.widgetVisible("tray") && root.trayHasVisible)
+                            || capture.recording)
+                            && (Config.widgetVisible("privacy") || Config.widgetVisible("network")
+                            || Config.widgetVisible("bluetooth") || Config.widgetVisible("audio")
+                            || Config.widgetVisible("clipboard")) }
                     Capsule { id: privacyCap; grouped: true; hPad: 10; objectName: "privacy"; visible: Config.widgetVisible("privacy")
                         onClicked: mouse => root.act("privacy", mouse, this)
                         Icon { glyph: "\uf06e"; color: Design.muted } }
@@ -599,10 +623,18 @@ PanelWindow {
                     Capsule { id: clipboardCap; grouped: true; hPad: 10; objectName: "clipboard"; visible: Config.widgetVisible("clipboard")
                         onClicked: mouse => root.act("clipboard", mouse, this)
                         Icon { glyph: "\uf0ea" } }
+                    Rectangle { objectName: "clipboard"; width: 1; height: 18
+                        y: ((parent ? parent.height : 0) - height) / 2; color: Design.hairline
+                        visible: (Config.widgetVisible("privacy") || Config.widgetVisible("network")
+                            || Config.widgetVisible("bluetooth") || Config.widgetVisible("audio")
+                            || Config.widgetVisible("clipboard"))
+                            && (Config.widgetVisible("battery")
+                            || Config.widgetVisible("notifications")) }
                     Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"; visible: Config.widgetVisible("battery")
                         onClicked: mouse => root.act("battery", mouse, this)
-                        Icon { glyph: "\uf11b"; font.pixelSize: 12 }
-                        Label { font.pixelSize: 11; font.bold: true
+                        Icon { glyph: "\uf11b"; font.pixelSize: Design.textSmall }
+                        Label { font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
+                            tabular: true
                             text: root.batteryDevice
                                 ? Math.round(root.batteryDevice.percentage * 100) + "%"
                                 : root.batteryInfo } }
@@ -625,10 +657,11 @@ PanelWindow {
                     Capsule { id: moonCap; grouped: true; hPad: 10; objectName: "moon"; visible: Config.widgetVisible("moon")
                         onClicked: mouse => root.act("moon", mouse, this)
                         Text { text: "☾"; color: Theme.primary; font.family: Config.fontFamily
-                            font.pixelSize: 14 } }
+                            font.pixelSize: Design.textBodyLg } }
                     Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
                         onClicked: mouse => root.act("clock", mouse, this)
-                        Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13; font.weight: Font.Medium
+                        Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBody; font.weight: Design.weightLabel
+                            font.features: ({ "tnum": 1 })
                             text: {
                                 const fmt = Config.clockFormat === "12"
                                     ? (Config.clockShowSeconds ? "h:mm:ss AP" : "h:mm AP")
