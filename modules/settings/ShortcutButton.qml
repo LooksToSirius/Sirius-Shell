@@ -13,7 +13,7 @@ Rectangle {
     Layout.alignment: Qt.AlignVCenter
     color: primary
         ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.38)
-        : Qt.rgba(1, 1, 1, 0.07)
+        : Design.veil(0.07)
     Label { id: btnLabel; anchors.centerIn: parent
         text: btn.text; font.pixelSize: 12; font.weight: Font.Medium }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor

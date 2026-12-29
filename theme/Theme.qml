@@ -8,48 +8,55 @@ import "../config"
 // A paleta efetiva troca na hora conforme Config.themeSource.
 Singleton {
     id: root
-    property var wallpaperPalette: ({
-        background: "#141218", surface: "#211f26", surfaceVariant: "#49454f",
-        primary: "#d0bcff", onPrimary: "#381e72", secondary: "#ccc2dc",
-        tertiary: "#efb8c8", text: "#e6e0e9", textVariant: "#cac4d0",
-        outline: "#938f99", error: "#f2b8b5"
-    })
+    property var rawColors: null
+    readonly property var wallpaperPalette: {
+        const c = rawColors
+        const pick = (k, fb) => c && c[k] ? (c[k][Config.mode] || c[k].dark || c[k].default || c[k]) : fb
+        return {
+            background: pick("background", "#141218"), surface: pick("surface", "#211f26"),
+            surfaceVariant: pick("surface_variant", "#49454f"),
+            primary: pick("primary", "#d0bcff"), onPrimary: pick("on_primary", "#381e72"),
+            secondary: pick("secondary", "#ccc2dc"), tertiary: pick("tertiary", "#efb8c8"),
+            text: pick("on_surface", "#e6e0e9"), textVariant: pick("on_surface_variant", "#cac4d0"),
+            outline: pick("outline", "#938f99"), error: pick("error", "#f2b8b5")
+        }
+    }
     readonly property var presets: [
         { id: "sirius-noite", name: "Sirius Noite", desc: I18n.tr("Preto quente, coral e dourado"),
           background: "#100d10", surface: "#1d181d", surfaceVariant: "#3a323a",
           primary: "#ffb4a3", onPrimary: "#4a1f14", secondary: "#e7bdb4",
           tertiary: "#dbc58c", text: "#f3e9e6", textVariant: "#cbb8b2",
-          outline: "#8d7d7a", error: "#ffb4ab" },
+          outline: "#8d7d7a", error: "#ffb4ab" , light: { background: "#faf3ef", surface: "#fffaf7", surfaceVariant: "#ead9d2", primary: "#b3543f", onPrimary: "#ffffff", secondary: "#8a5a4e", tertiary: "#8a6d1f", text: "#2b1d19", textVariant: "#6f554d", outline: "#a68a82", error: "#ba1a1a" }},
         { id: "rain-world", name: "Rain World", desc: I18n.tr("Azul profundo e ciano de iterador"),
           background: "#071018", surface: "#0e1c28", surfaceVariant: "#24404f",
           primary: "#7ee7e0", onPrimary: "#06333a", secondary: "#9fc7e8",
           tertiary: "#f2d492", text: "#e6f4f6", textVariant: "#a9c4cc",
-          outline: "#5d7d88", error: "#ff9d8a" },
+          outline: "#5d7d88", error: "#ff9d8a" , light: { background: "#e8f2f4", surface: "#f4fafb", surfaceVariant: "#c3dde3", primary: "#0e7c86", onPrimary: "#ffffff", secondary: "#33658a", tertiary: "#9a7414", text: "#10262e", textVariant: "#47636e", outline: "#7d9aa3", error: "#b3261e" }},
         { id: "gruvbox", name: "Gruvbox", desc: I18n.tr("Terroso, quente, retro"),
           background: "#1d2021", surface: "#282828", surfaceVariant: "#504945",
           primary: "#fabd2f", onPrimary: "#3c2a05", secondary: "#b8bb26",
           tertiary: "#fe8019", text: "#ebdbb2", textVariant: "#bdae93",
-          outline: "#928374", error: "#fb4934" },
+          outline: "#928374", error: "#fb4934" , light: { background: "#fbf1c7", surface: "#f2e5bc", surfaceVariant: "#d5c4a1", primary: "#b57614", onPrimary: "#ffffff", secondary: "#79740e", tertiary: "#af3a03", text: "#3c3836", textVariant: "#665c54", outline: "#928374", error: "#9d0006" }},
         { id: "catppuccin", name: "Catppuccin", desc: I18n.tr("Mocha suave, malva e rosa"),
           background: "#11111b", surface: "#1e1e2e", surfaceVariant: "#45475a",
           primary: "#cba6f7", onPrimary: "#2a1a4a", secondary: "#89b4fa",
           tertiary: "#f5c2e7", text: "#cdd6f4", textVariant: "#a6adc8",
-          outline: "#7f849c", error: "#f38ba8" },
+          outline: "#7f849c", error: "#f38ba8" , light: { background: "#eff1f5", surface: "#e6e9ef", surfaceVariant: "#ccd0da", primary: "#8839ef", onPrimary: "#ffffff", secondary: "#1e66f5", tertiary: "#d20f9e", text: "#4c4f69", textVariant: "#6c6f85", outline: "#9ca0b0", error: "#d20f39" }},
         { id: "tokyo-night", name: "Tokyo Night", desc: I18n.tr("Azul neon de madrugada"),
           background: "#16161e", surface: "#1a1b26", surfaceVariant: "#3b4261",
           primary: "#7aa2f7", onPrimary: "#101a38", secondary: "#bb9af7",
           tertiary: "#7dcfff", text: "#c0caf5", textVariant: "#9aa5ce",
-          outline: "#565f89", error: "#f7768e" },
+          outline: "#565f89", error: "#f7768e" , light: { background: "#e1e2e7", surface: "#d5d6db", surfaceVariant: "#b4b5b9", primary: "#2e7de9", onPrimary: "#ffffff", secondary: "#9854f1", tertiary: "#007197", text: "#343b58", textVariant: "#6172b0", outline: "#9699a3", error: "#f52a65" }},
         { id: "nord", name: "Nord", desc: I18n.tr("Frio, limpo, polar"),
           background: "#242933", surface: "#2e3440", surfaceVariant: "#4c566a",
           primary: "#88c0d0", onPrimary: "#17303a", secondary: "#81a1c1",
           tertiary: "#a3be8c", text: "#eceff4", textVariant: "#d8dee9",
-          outline: "#7b88a1", error: "#bf616a" },
+          outline: "#7b88a1", error: "#bf616a" , light: { background: "#eceff4", surface: "#e5e9f0", surfaceVariant: "#d8dee9", primary: "#5e81ac", onPrimary: "#ffffff", secondary: "#4c7396", tertiary: "#6d8f5a", text: "#2e3440", textVariant: "#4c566a", outline: "#7b88a1", error: "#bf616a" }},
         { id: "rose-pine", name: "Rosé Pine", desc: I18n.tr("Rosa empoeirado e pinho"),
           background: "#191724", surface: "#1f1d2e", surfaceVariant: "#403d52",
           primary: "#ebbcba", onPrimary: "#4a2523", secondary: "#9ccfd8",
           tertiary: "#f6c177", text: "#e0def4", textVariant: "#908caa",
-          outline: "#6e6a86", error: "#eb6f92" }
+          outline: "#6e6a86", error: "#eb6f92" , light: { background: "#faf4ed", surface: "#fffaf3", surfaceVariant: "#f2e9e1", primary: "#b4637a", onPrimary: "#ffffff", secondary: "#286983", tertiary: "#b97a1e", text: "#575279", textVariant: "#797593", outline: "#9893a5", error: "#c14d6d" }}
     ]
     function presetById(id) {
         for (const p of presets) if (p.id === id) return p
@@ -58,19 +65,31 @@ Singleton {
     readonly property var customPalette: ({
         background: Config.customColors.background || "#141013",
         surface: Config.customColors.surface || "#211a1e",
-        surfaceVariant: Qt.lighter(Config.customColors.surface || "#211a1e", 1.7),
+        surfaceVariant: lum(Config.customColors.background || "#141013") > 0.55
+            ? Qt.darker(Config.customColors.surface || "#211a1e", 1.12)
+            : Qt.lighter(Config.customColors.surface || "#211a1e", 1.7),
         primary: Config.customColors.primary || "#ffb4a3",
         onPrimary: Config.customColors.background || "#141013",
         secondary: Config.customColors.accent || "#dbc58c",
         tertiary: Config.customColors.accent || "#dbc58c",
         text: Config.customColors.text || "#f1e6e2",
         textVariant: Qt.darker(Config.customColors.text || "#f1e6e2", 1.35),
-        outline: Qt.lighter(Config.customColors.surface || "#211a1e", 2.2),
+        outline: lum(Config.customColors.background || "#141013") > 0.55
+            ? Qt.darker(Config.customColors.surface || "#211a1e", 1.45)
+            : Qt.lighter(Config.customColors.surface || "#211a1e", 2.2),
         error: "#ffb4ab"
     })
+    function lum(hex) {
+        const c = Qt.color(hex)
+        return 0.2126*c.r + 0.7152*c.g + 0.0722*c.b
+    }
     readonly property var palette: Config.themeSource === "preset"
-        ? presetById(Config.themePreset)
+        ? (Config.mode === "light" && presetById(Config.themePreset).light
+            ? presetById(Config.themePreset).light : presetById(Config.themePreset))
         : Config.themeSource === "custom" ? customPalette : wallpaperPalette
+    // Tema claro de verdade: derivado da paleta efetiva (wallpaper via
+    // matugen --mode light, preset com variante clara, custom pela cor).
+    readonly property bool light: lum(palette.background) > 0.55
 
     property color background: palette.background
     property color surface: palette.surface
@@ -85,12 +104,20 @@ Singleton {
     property color error: palette.error
     // Superficies translucidas dos paineis/capsulas (opacidade configuravel).
     // No tema wallpaper mantem o preto aprovado #030308; preset/custom tinge.
-    readonly property color panelColor: Config.themeSource === "wallpaper"
+    readonly property color panelColor: light
+        ? Qt.rgba(background.r, background.g, background.b, Math.max(Config.panelOpacity, 0.84))
+        : Config.themeSource === "wallpaper"
         ? Qt.rgba(3/255, 3/255, 8/255, Config.panelOpacity)
         : Qt.rgba(background.r, background.g, background.b, Config.panelOpacity)
-    readonly property color capsuleColor: Config.themeSource === "wallpaper"
+    readonly property color capsuleColor: light
+        ? Qt.rgba(background.r, background.g, background.b, Config.capsuleOpacity)
+        : Config.themeSource === "wallpaper"
         ? Qt.rgba(3/255, 3/255, 8/255, Config.capsuleOpacity)
         : Qt.rgba(background.r, background.g, background.b, Config.capsuleOpacity)
+    // Veu de tela cheia (overview/lock): claro no claro, preto no escuro.
+    readonly property color scrim: light
+        ? Qt.rgba(background.r, background.g, background.b, 0.55)
+        : Qt.rgba(3/255, 3/255, 8/255, 0.6)
 
     Behavior on background { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
     Behavior on surface { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
@@ -103,23 +130,8 @@ Singleton {
         path: Quickshell.env("HOME") + "/.local/state/sirius-shell/colors.json"
         watchChanges: true
         onLoaded: {
-            try {
-                const c = JSON.parse(text()).colors
-                const pick = k => c[k] && (c[k][Config.mode] || c[k].dark || c[k].default || c[k])
-                root.wallpaperPalette = {
-                    background: pick("background") || "#141218",
-                    surface: pick("surface") || "#211f26",
-                    surfaceVariant: pick("surface_variant") || "#49454f",
-                    primary: pick("primary") || "#d0bcff",
-                    onPrimary: pick("on_primary") || "#381e72",
-                    secondary: pick("secondary") || "#ccc2dc",
-                    tertiary: pick("tertiary") || "#efb8c8",
-                    text: pick("on_surface") || "#e6e0e9",
-                    textVariant: pick("on_surface_variant") || "#cac4d0",
-                    outline: pick("outline") || "#938f99",
-                    error: pick("error") || "#f2b8b5"
-                }
-            } catch(e) { console.warn("Theme:", e) }
+            try { root.rawColors = JSON.parse(text()).colors }
+            catch(e) { console.warn("Theme:", e) }
         }
     }
 }

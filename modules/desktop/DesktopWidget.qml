@@ -25,7 +25,7 @@ Item {
     signal noteEdited(string text)
 
     readonly property bool compact: height < 150
-    readonly property color base: Config.themeSource === "wallpaper"
+    readonly property color base: Config.themeSource === "wallpaper" && !Theme.light
         ? Qt.rgba(3/255, 3/255, 8/255, 1) : Theme.background
 
     // ---------- superficie compartilhada (5 estilos) ----------
@@ -65,7 +65,7 @@ Item {
             opacity: root.styleId !== "minimalista" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.055) }
+                GradientStop { position: 0; color: Design.veil(0.055) }
                 GradientStop { position: 0.45; color: "transparent" }
             }
         }
@@ -503,7 +503,7 @@ Item {
                                 width: disc.width * modelData; height: width
                                 radius: width / 2; color: "transparent"
                                 border.width: 1
-                                border.color: Qt.rgba(1, 1, 1, 0.07)
+                                border.color: Design.veil(0.07)
                             }
                         }
                     }
@@ -704,7 +704,7 @@ Item {
                                     const sweep = Math.PI * 1.5
                                     ctx.lineWidth = 8
                                     ctx.lineCap = "round"
-                                    ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.12)
+                                    ctx.strokeStyle = Design.veil(0.12)
                                     ctx.beginPath()
                                     ctx.arc(cx, cy, r, start, start + sweep)
                                     ctx.stroke()
@@ -907,7 +907,7 @@ Item {
                     anchors.horizontalCenterOffset: -2
                     anchors.verticalCenterOffset: -2
                     width: 4; height: 4; radius: 2
-                    color: Qt.rgba(1, 1, 1, 0.75)
+                    color: Design.veil(0.75)
                 }
             }
             TextEdit {
@@ -1015,7 +1015,7 @@ Item {
                     if (n === 0) return
                     const base = height * 0.8
                     // linhas de grade pontilhadas
-                    ctx.fillStyle = Qt.rgba(1, 1, 1, 0.10)
+                    ctx.fillStyle = Design.veil(0.10)
                     for (let g = 1; g <= 3; g++)
                         for (let x = 0; x < width; x += 7)
                             ctx.fillRect(x, base * g / 4, 2, 1)
@@ -1033,12 +1033,12 @@ Item {
                         // peak hold
                         const pv = a.peaks[i] || 0
                         if (pv > 0.04) {
-                            ctx.fillStyle = Qt.rgba(1, 1, 1, 0.85)
+                            ctx.fillStyle = Design.veil(0.85)
                             ctx.fillRect(i * bw + 1, base - pv * base - 2,
                                          bw - 2, 2)
                         }
                     }
-                    ctx.fillStyle = Qt.rgba(1, 1, 1, 0.22)
+                    ctx.fillStyle = Design.veil(0.22)
                     ctx.fillRect(0, base, width, 1)
                 }
             }

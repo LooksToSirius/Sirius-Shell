@@ -182,7 +182,7 @@ Singleton {
     property string analyzerScale: "db42"
     property int analyzerGain: 100
     property bool analyzerAgc: true
-    property string analyzerBackground: "preto"
+    property string analyzerBackground: "automatico"
     property int analyzerBgOpacity: 100
     property int analyzerLowFreq: 20
     property int analyzerHighFreq: 20000
@@ -348,6 +348,15 @@ Singleton {
     property bool notificationsEnabled: false
     property bool dnd: false
     property string animationStyle: "suave"
+    // Backend da Moon (scripts/moon.py): auto = API se configurada,
+    // senao comando local, senao ponte por arquivo. A chave da API
+    // nunca fica aqui/settings.json: env MOON_API_KEY ou arquivo.
+    property string moonBackend: "auto"
+    property string moonApiEndpoint: "https://api.openai.com/v1"
+    property string moonApiModel: ""
+    property string moonApiKeyFile: "~/.config/sirius-shell/moon.key"
+    property string moonCommand: ""
+    property string moonSystemPrompt: ""
     // Atalhos globais da Sirius (scripts/keybinds.py gera o arquivo
     // do Hyprland; conflito nao e aplicado, salvo substituicao
     // confirmada em keybindOverrides: unbind reversivel da antiga).
@@ -477,7 +486,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","dnd","animationStyle","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","dnd","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp"]
                 if (!root.loaded) {
                     root.data = c
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]

@@ -216,6 +216,7 @@ Item {
         { id: "otimizacoes", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador hyprland conflito" },
+        { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon assistente chat conversa api modelo chave ponte comando ia inteligencia" },
         { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes" }
     ]
     function sectionVisible(s) {
@@ -316,6 +317,7 @@ Item {
             otimizacoes: I18n.tr("Performance versus qualidade visual."),
             tela: I18n.tr("Resolução, escala e luz noturna do monitor."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
+            moon: I18n.tr("Conversa com a Moon: ponte, API ou comando local."),
             sistema: I18n.tr("Notificações, cafeína e restauração.")
         })[sid] || ""
         ColumnLayout { spacing: 2
@@ -346,7 +348,7 @@ Item {
                     color: Theme.textVariant; Layout.fillWidth: true; wrapMode: Text.WordWrap } }
             Rectangle { width: 46; height: 26; radius: 13
                 Layout.alignment: Qt.AlignVCenter
-                color: trow.on ? Theme.primary : Qt.rgba(1,1,1,0.14)
+                color: trow.on ? Theme.primary : Design.veil(0.14)
                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                 Rectangle { width: 20; height: 20; radius: 10
                     color: trow.on ? Theme.onPrimaryColor : Theme.textColor
@@ -370,7 +372,7 @@ Item {
             Label { text: parent.parent.value.toFixed(parent.parent.decimals) + parent.parent.unit
                 font.pixelSize: 12; color: Theme.textVariant } }
         Rectangle { id: track; Layout.fillWidth: true; height: 22; radius: 11
-            color: Qt.rgba(1,1,1,0.08)
+            color: Design.veil(0.08)
             Rectangle { height: parent.height; radius: 11; color: Theme.primary
                 width: parent.width; transformOrigin: Item.Left
                 scale: Math.max(parent.width > 0 ? 22 / parent.width : 0,
@@ -399,7 +401,7 @@ Item {
                     width: chipLabel.implicitWidth + 24; height: 32; radius: 16
                     color: parent.parent.current === modelData.id
                         ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                        : Qt.rgba(1,1,1,0.06)
+                        : Design.veil(0.06)
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                     scale: chipMa.pressed ? Motion.pressScale : chipHover.hovered ? Motion.hoverScale : 1
                     Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
@@ -430,7 +432,7 @@ Item {
                     MouseArea { id: swatchMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
                         preventStealing: true
                         onClicked: crow.changed(modelData) } } } }
-        Rectangle { width: 92; height: 32; radius: 10; color: Qt.rgba(0,0,0,0.3)
+        Rectangle { width: 92; height: 32; radius: 10; color: Design.inset
             TextInput { id: hexInput; anchors.fill: parent; anchors.leftMargin: 10
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.textColor
@@ -472,7 +474,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
         color: primary ? Qt.rgba(Theme.primary.r, Theme.primary.g,
                     Theme.primary.b, 0.34)
-            : btnMa.containsMouse && enabledBtn ? Qt.rgba(1,1,1,0.12) : Qt.rgba(1,1,1,0.07)
+            : btnMa.containsMouse && enabledBtn ? Design.veil(0.12) : Design.veil(0.07)
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: btnMa.pressed && enabledBtn ? Motion.pressScale
             : btnMa.containsMouse && enabledBtn ? Motion.cardHoverScale : 1
@@ -501,10 +503,10 @@ Item {
                             onSelected: id => { Config.set("scheme", id)
                                 if (Wallpaper.current) Wallpaper.set(Wallpaper.current) } }
                         ChoiceRow { title: I18n.tr("Aparência"); current: Config.mode
-                            visible: Config.themeSource === "wallpaper"
                             model: [{id:"dark",name:I18n.tr("Escuro")},{id:"light",name:I18n.tr("Claro")}]
                             onSelected: id => { Config.set("mode", id)
-                                if (Wallpaper.current) Wallpaper.set(Wallpaper.current) } }
+                                if (Config.themeSource === "wallpaper" && Wallpaper.current)
+                                    Wallpaper.set(Wallpaper.current) } }
                     }
                     Card { // wallpaper independe da fonte do tema
                         RowLayout { Layout.fillWidth: true
@@ -522,7 +524,7 @@ Item {
                         Label { text: I18n.tr("Pasta de wallpapers") + " · " + I18n.tr("Subpastas incluídas")
                             font.pixelSize: 11; color: Theme.textVariant }
                         RowLayout { Layout.fillWidth: true; spacing: 8
-                            Rectangle { Layout.fillWidth: true; height: 34; radius: 10; color: Qt.rgba(0,0,0,0.3)
+                            Rectangle { Layout.fillWidth: true; height: 34; radius: 10; color: Design.inset
                                 TextInput { id: wallpaperDirInput; anchors.fill: parent
                                     anchors.leftMargin: 10; anchors.rightMargin: 10
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
@@ -537,7 +539,7 @@ Item {
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                                     onClicked: root.setWallpaperDir(wallpaperDirInput.text) } }
                             Rectangle { width: pickDirLabel.implicitWidth + 24; height: 34; radius: 17
-                                color: Qt.rgba(1,1,1,0.06)
+                                color: Design.veil(0.06)
                                 Label { id: pickDirLabel; anchors.centerIn: parent
                                     text: I18n.tr("Escolher pasta"); font.pixelSize: 12 }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
@@ -551,7 +553,7 @@ Item {
                                     width: recentLabel.implicitWidth + 20; height: 28; radius: 14
                                     color: Config.wallpaperDir === modelData
                                         ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                                        : Qt.rgba(1,1,1,0.06)
+                                        : Design.veil(0.06)
                                     Label { id: recentLabel; anchors.centerIn: parent; font.pixelSize: 11
                                         text: modelData.replace(Quickshell.env("HOME"), "~") }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
@@ -587,7 +589,7 @@ Item {
                                 Layout.fillWidth: true; height: 58; radius: 14
                                 color: Config.themePreset === modelData.id
                                     ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.22)
-                                    : Qt.rgba(1,1,1,0.05)
+                                    : Design.veil(0.05)
                                 RowLayout { anchors.fill: parent; anchors.margins: 12; spacing: 12
                                     Row { spacing: 4
                                         Repeater { model: [modelData.background, modelData.surface, modelData.primary, modelData.tertiary, modelData.text]
@@ -679,12 +681,12 @@ Item {
                                     on: Config.widgetVisible(modelData)
                                     onTapped: Config.setWidgetVisible(modelData, !Config.widgetVisible(modelData)) }
                                 Rectangle { width: 30; height: 30; radius: 15
-                                    color: Qt.rgba(1,1,1,0.06); Layout.alignment: Qt.AlignVCenter
+                                    color: Design.veil(0.06); Layout.alignment: Qt.AlignVCenter
                                     Label { anchors.centerIn: parent; text: "↑"; font.pixelSize: 15 }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                                         onClicked: Config.moveWidget(modelData, -1) } }
                                 Rectangle { width: 30; height: 30; radius: 15
-                                    color: Qt.rgba(1,1,1,0.06); Layout.alignment: Qt.AlignVCenter
+                                    color: Design.veil(0.06); Layout.alignment: Qt.AlignVCenter
                                     Label { anchors.centerIn: parent; text: "↓"; font.pixelSize: 15 }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                                         onClicked: Config.moveWidget(modelData, 1) } } } }
@@ -850,7 +852,7 @@ Item {
                                     color: root.currentFont() === modelData.family
                                         ? Qt.rgba(Theme.primary.r, Theme.primary.g,
                                             Theme.primary.b, 0.34)
-                                        : Qt.rgba(1,1,1,0.06)
+                                        : Design.veil(0.06)
                                     Label { id: instLabel; anchors.centerIn: parent
                                         text: modelData.family + (modelData.mono ? " · mono" : "")
                                         font.family: modelData.family; font.pixelSize: 12 }
@@ -883,7 +885,7 @@ Item {
                                 .slice(0, root.fontLimit)
                             Rectangle { required property var modelData
                                 Layout.fillWidth: true; radius: Design.radiusMd
-                                color: Qt.rgba(1,1,1,0.04)
+                                color: Design.veil(0.04)
                                 implicitHeight: fontRow.implicitHeight + 20
                                 FontLoader { id: previewLoader
                                     source: modelData.installed ? "" : modelData.preview }
@@ -985,7 +987,7 @@ Item {
                             model: [{id:"12000",name:"12 kHz"},{id:"16000",name:"16 kHz"},{id:"20000",name:"20 kHz"}]
                             onSelected: id => Config.set("analyzerHighFreq", parseInt(id)) }
                         ChoiceRow { title: I18n.tr("Fundo do analisador"); current: Config.analyzerBackground
-                            model: [{id:"preto",name:I18n.tr("Preto")},{id:"tema",name:I18n.tr("Do tema")},
+                            model: [{id:"automatico",name:I18n.tr("Automático")},{id:"preto",name:I18n.tr("Preto")},{id:"tema",name:I18n.tr("Do tema")},
                                     {id:"transparente",name:I18n.tr("Transparente")}]
                             onSelected: id => Config.set("analyzerBackground", id) }
                         SliderRow { title: I18n.tr("Opacidade do fundo"); min: 0; max: 100; step: 5; unit: "%"
@@ -1001,7 +1003,7 @@ Item {
                                         ? "esq" : Config.analyzerModulesRight.includes(modelData.id) ? "dir" : ""
                                     width: modLabel.implicitWidth + 24; height: 32; radius: 16
                                     color: side !== "" ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                                        : Qt.rgba(1,1,1,0.06)
+                                        : Design.veil(0.06)
                                     Label { id: modLabel; anchors.centerIn: parent; font.pixelSize: 12
                                         text: modelData.name + (parent.side ? " · " + parent.side : "") }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
@@ -1047,7 +1049,7 @@ Item {
                                     width: animLabel.implicitWidth + 24; height: 34; radius: 17
                                     color: Config.animationStyle === modelData.id
                                         ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                                        : Qt.rgba(1,1,1,0.06)
+                                        : Design.veil(0.06)
                                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                     scale: animMa.pressed ? Motion.pressScale
                                         : animMa.containsMouse ? Motion.hoverScale : 1
@@ -1285,7 +1287,7 @@ Item {
                                 color: active
                                     ? Qt.rgba(Theme.primary.r, Theme.primary.g,
                                         Theme.primary.b, 0.18)
-                                    : Qt.rgba(1, 1, 1, 0.04)
+                                    : Design.veil(0.04)
                                 implicitHeight: themeRow.implicitHeight + 20
                                 RowLayout { id: themeRow; anchors.fill: parent
                                     anchors.margins: 10; spacing: 12
@@ -1373,7 +1375,7 @@ Item {
                                 .slice(0, root.termFontLimit)
                             Rectangle { required property var modelData
                                 Layout.fillWidth: true; radius: Design.radiusMd
-                                color: Qt.rgba(1, 1, 1, 0.04)
+                                color: Design.veil(0.04)
                                 implicitHeight: termFontRow.implicitHeight + 20
                                 FontLoader { id: termPreviewLoader
                                     source: modelData.installed
@@ -1526,7 +1528,7 @@ Item {
                                         ? Qt.rgba(Theme.primary.r,
                                             Theme.primary.g, Theme.primary.b,
                                             0.32)
-                                        : Qt.rgba(1, 1, 1, 0.06)
+                                        : Design.veil(0.06)
                                     opacity: root.termBusy === "" ? 1 : 0.55
                                     Label { id: presetLabel
                                         anchors.centerIn: parent
@@ -1648,7 +1650,7 @@ Item {
                         Repeater { model: root.iconCatalog
                             Rectangle { required property var modelData
                                 Layout.fillWidth: true; radius: Design.radiusMd
-                                color: Qt.rgba(1,1,1,0.04)
+                                color: Design.veil(0.04)
                                 implicitHeight: iconRow.implicitHeight + 20
                                 RowLayout { id: iconRow; anchors.fill: parent
                                     anchors.margins: 10; spacing: 12
@@ -1858,7 +1860,7 @@ Item {
                         Label { text: "Lidos de ~/.dotfiles/hypr/keybinds.lua — somente leitura, igual ao menu Super+H."
                             font.pixelSize: 11; color: Theme.textVariant
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Rectangle { Layout.fillWidth: true; height: 38; radius: 12; color: Qt.rgba(0,0,0,0.28)
+                        Rectangle { Layout.fillWidth: true; height: 38; radius: 12; color: Design.inset
                             TextInput { id: hyprSearch; anchors.fill: parent
                                 anchors.leftMargin: 12; anchors.rightMargin: 12
                                 verticalAlignment: TextInput.AlignVCenter
@@ -1879,6 +1881,47 @@ Item {
                         Label { visible: root.filteredHyprBinds.length === 0
                             text: "Nenhum atalho encontrado."
                             font.pixelSize: 11; color: Theme.textVariant }
+                    }
+                }
+
+                Section { sid: "moon"; title: "Moon"
+                    Card {
+                        ChoiceRow { title: I18n.tr("Backend da Moon")
+                            current: Config.moonBackend
+                            model: [{id:"auto",name:I18n.tr("Automático")},
+                                {id:"bridge",name:I18n.tr("Ponte (fila pra Moon)")},
+                                {id:"api",name:I18n.tr("API (OpenAI-compatível)")},
+                                {id:"command",name:I18n.tr("Comando local")}]
+                            onSelected: id => Config.set("moonBackend", id) }
+                        Label { font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            text: I18n.tr("Automático usa a API se estiver configurada, senão o comando local, senão a ponte: a mensagem entra na fila e a Moon responde quando estiver por perto. O histórico fica em ~/.local/state/sirius-shell/moon/.") }
+                    }
+                    Card {
+                        MoonTextRow { title: I18n.tr("Endpoint da API")
+                            value: Config.moonApiEndpoint
+                            placeholder: "https://api.openai.com/v1"
+                            onEdited: v => Config.set("moonApiEndpoint", v) }
+                        MoonTextRow { title: I18n.tr("Modelo")
+                            value: Config.moonApiModel
+                            placeholder: "gpt-4o-mini"
+                            onEdited: v => Config.set("moonApiModel", v) }
+                        MoonTextRow { title: I18n.tr("Arquivo da chave")
+                            value: Config.moonApiKeyFile
+                            placeholder: "~/.config/sirius-shell/moon.key"
+                            onEdited: v => Config.set("moonApiKeyFile", v) }
+                        Label { font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            text: I18n.tr("A chave nunca fica no settings.json: salve só a chave nesse arquivo (chmod 600) ou na variável MOON_API_KEY. Qualquer API compatível com OpenAI funciona, inclusive local (Ollama, LM Studio).") }
+                    }
+                    Card {
+                        MoonTextRow { title: I18n.tr("Comando local")
+                            value: Config.moonCommand
+                            placeholder: "ollama run llama3.2"
+                            onEdited: v => Config.set("moonCommand", v) }
+                        Label { font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            text: I18n.tr("O comando recebe a mensagem no stdin e a resposta é o que ele imprimir no stdout.") }
                     }
                 }
 
@@ -1935,7 +1978,7 @@ Item {
                                 Config.set("analyzerFps", 60); Config.set("analyzerBands", 96)
                                 Config.set("analyzerSmoothing", 55); Config.set("analyzerGain", 100)
                                 Config.set("analyzerAgc", true); Config.set("analyzerPeakHold", true)
-                                Config.set("analyzerScale", "db42"); Config.set("analyzerBackground", "preto")
+                                Config.set("analyzerScale", "db42"); Config.set("analyzerBackground", "automatico")
                                 Config.set("analyzerBgOpacity", 100); Config.set("analyzerLowFreq", 20)
                                 Config.set("analyzerHighFreq", 20000); Config.set("analyzerStyle", "espectro")
                                 Config.set("widgetVisibility", {})

@@ -97,7 +97,7 @@ ColumnLayout {
             width: 190; height: 36; radius: 12
             color: kbRow.capturing
                 ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                : Qt.rgba(1, 1, 1, 0.07)
+                : Design.veil(0.07)
             Label { anchors.centerIn: parent; font.pixelSize: 12
                 font.family: "JetBrainsMono Nerd Font"
                 text: kbRow.capturing ? "Pressione as teclas…" : kbRow.combo || "—" }
@@ -119,7 +119,7 @@ ColumnLayout {
             }
         }
         Rectangle {
-            width: 34; height: 34; radius: 11; color: Qt.rgba(1, 1, 1, 0.06)
+            width: 34; height: 34; radius: 11; color: Design.veil(0.06)
             Layout.alignment: Qt.AlignVCenter
             Icon { anchors.centerIn: parent; glyph: "\uf00d"; font.pixelSize: 12 }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -131,7 +131,7 @@ ColumnLayout {
     Rectangle {
         visible: kbRow.confirmingReplace
         Layout.fillWidth: true; radius: 14
-        color: Qt.rgba(1, 1, 1, 0.05)
+        color: Design.veil(0.05)
         implicitHeight: confirmCol.implicitHeight + 24
         ColumnLayout { id: confirmCol
             anchors.fill: parent; anchors.margins: 12; spacing: 10

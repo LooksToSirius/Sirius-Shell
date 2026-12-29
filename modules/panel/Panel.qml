@@ -205,7 +205,7 @@ PanelWindow {
                 width: 3.5; radius: 1.75
                 height: 4 + index * 3
                 y: 13 - height
-                color: signalRoot.signal > index * 25 ? Theme.primary : Qt.rgba(1, 1, 1, 0.18)
+                color: signalRoot.signal > index * 25 ? Theme.primary : Design.veil(0.18)
                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } } }
     }
     // Linha de lista densa: icone, titulo, subtitulo, trailing (check/chevron/sinal)
@@ -310,7 +310,7 @@ PanelWindow {
                     font.pixelSize: 12; color: root.muted } }
             Rectangle { id: track; Layout.fillWidth: true; height: 20; color: "transparent"
                 Rectangle { anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width; height: 8; radius: 4; color: Qt.rgba(1, 1, 1, 0.09)
+                    width: parent.width; height: 8; radius: 4; color: Design.veil(0.09)
                     Rectangle { height: parent.height; radius: 4; color: Theme.primary
                         width: parent.width; transformOrigin: Item.Left
                         scale: Math.max(0, Math.min(1, sliderRoot.value))
@@ -371,7 +371,7 @@ PanelWindow {
                 elide: Text.ElideRight; Layout.fillWidth: true }
             Item { Layout.fillHeight: true }
             Rectangle { Layout.fillWidth: true; height: 5; radius: 2.5
-                color: Qt.rgba(1, 1, 1, 0.09); visible: parent.parent.pct >= 0
+                color: Design.veil(0.09); visible: parent.parent.pct >= 0
                 Rectangle { height: parent.height; radius: 2.5; color: Theme.primary
                     width: parent.width; transformOrigin: Item.Left
                     scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100))
@@ -444,7 +444,7 @@ PanelWindow {
                                 Layout.fillWidth: true; height: 40; radius: 13
                                 readonly property bool active: root.tab === modelData.id
                                 color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
-                                     : navHover.hovered ? Qt.rgba(1,1,1,0.07) : "transparent"
+                                     : navHover.hovered ? Design.veil(0.07) : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: navMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
@@ -473,7 +473,7 @@ PanelWindow {
                                 visible: settingsContent.query === "" || settingsContent.sectionVisible(modelData)
                                 readonly property bool active: root.tab === "cfg:" + modelData.id
                                 color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
-                                     : cfgHover.hovered ? Qt.rgba(1,1,1,0.07) : "transparent"
+                                     : cfgHover.hovered ? Design.veil(0.07) : "transparent"
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: cfgMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
@@ -619,7 +619,7 @@ PanelWindow {
                                         Rectangle { Layout.fillWidth: true; height: 22; color: "transparent"
                                             Rectangle { anchors.verticalCenter: parent.verticalCenter
                                                 width: parent.width; height: 7; radius: 3.5
-                                                color: Qt.rgba(1, 1, 1, 0.09)
+                                                color: Design.veil(0.09)
                                                 Rectangle { height: parent.height; radius: 3.5; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
                                                     scale: root.player && root.player.length > 0
@@ -969,7 +969,7 @@ PanelWindow {
                                             Label { text: root.batPercent() >= 0 ? root.batPercent() + "%" : "—"
                                                 font.pixelSize: 36; font.weight: Font.DemiBold; color: root.ink }
                                             Rectangle { Layout.fillWidth: true; height: 8; radius: 4
-                                                color: Qt.rgba(1, 1, 1, 0.09)
+                                                color: Design.veil(0.09)
                                                 Rectangle { height: parent.height; radius: 4; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
                                                     scale: Math.max(0, Math.min(1, root.batPercent() / 100))
@@ -1030,12 +1030,12 @@ PanelWindow {
                     // indicador de rolagem discreto
                     Rectangle { anchors.right: parent.right; anchors.top: parent.top
                         anchors.bottom: parent.bottom; width: 4; radius: 2
-                        color: Qt.rgba(1, 1, 1, 0.05)
+                        color: Design.veil(0.05)
                         visible: opacity > 0.01
                         opacity: !root.isCfg && flick.contentHeight > flick.height ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                         Rectangle { width: parent.width; radius: 2
-                            color: Qt.rgba(1, 1, 1, 0.22)
+                            color: Design.veil(0.22)
                             height: parent.height * flick.visibleArea.heightRatio
                             y: parent.height * flick.visibleArea.yPosition } }
                 }

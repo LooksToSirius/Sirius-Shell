@@ -265,7 +265,7 @@ PanelWindow {
             : root.gnomeMode ? Qt.rgba(0.12, 0.12, 0.14, Math.max(bgOpacity, 0.85))
             : root.ubuntuMode ? Qt.rgba(0.15, 0.10, 0.13, Math.max(bgOpacity, 0.9))
             : root.plankMode ? Qt.rgba(0.07, 0.07, 0.09, Math.max(bgOpacity, 0.45))
-            : Config.themeSource === "wallpaper"
+            : Config.themeSource === "wallpaper" && !Theme.light
             ? Qt.rgba(3/255, 3/255, 8/255, bgOpacity)
             : Qt.rgba(Theme.background.r, Theme.background.g,
                       Theme.background.b, bgOpacity)
@@ -793,7 +793,9 @@ PanelWindow {
                 ? Text.AlignLeft : Text.AlignHCenter
             elide: Text.ElideRight
             text: root.prettyName(item.appId)
-            color: root.macMode ? Qt.rgba(0, 0, 0, 0.8) : Theme.textColor
+            color: root.macMode ? Qt.rgba(0, 0, 0, 0.8)
+                : (root.gnomeMode || root.ubuntuMode || root.plankMode) ? "#f2f2f5"
+                : Theme.textColor
             font.family: Config.fontFamily
             font.pixelSize: root.classicMode ? 13 : 10
         }

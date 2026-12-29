@@ -304,7 +304,7 @@ Scope {
                 onPaint: {
                     const ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
-                    ctx.fillStyle = Qt.rgba(1, 1, 1, 0.22)
+                    ctx.fillStyle = Design.veil(0.22)
                     const cs = root.cols(width), rs = root.rows(height)
                     for (let c = 0; c <= cs; c++)
                         for (let r = 0; r <= rs; r++) {

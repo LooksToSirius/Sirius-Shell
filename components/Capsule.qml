@@ -20,7 +20,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
     Rectangle {
         anchors.fill: parent; radius: parent.radius
-        color: "#ffffff"
+        color: Theme.light ? "#000000" : "#ffffff"
         opacity: ma.pressed ? 0.11 : ma.containsMouse ? 0.07 : 0
         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
     }

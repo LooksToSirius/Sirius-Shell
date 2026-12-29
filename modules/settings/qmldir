@@ -2,3 +2,4 @@ module settings
 SettingsContent 1.0 SettingsContent.qml
 ShortcutRow 1.0 ShortcutRow.qml
 ShortcutButton 1.0 ShortcutButton.qml
+MoonTextRow 1.0 MoonTextRow.qml

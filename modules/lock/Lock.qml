@@ -65,7 +65,7 @@ Scope {
             layer.enabled: true
             layer.effect: MultiEffect { blurEnabled: true; blur: 0.7; blurMax: 64 }
         }
-        Rectangle { anchors.fill: parent; color: "#66030308"
+        Rectangle { anchors.fill: parent; color: Theme.scrim
             opacity: content.entered ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } } }
         SystemClock { id: clock; precision: SystemClock.Minutes }
@@ -192,7 +192,7 @@ Scope {
         id: sessionLock
         locked: false
         WlSessionLockSurface {
-            color: "#030308"
+            color: Theme.background
             LockContent { anchors.fill: parent }
         }
     }

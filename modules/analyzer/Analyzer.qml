@@ -31,6 +31,14 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "sirius:analyzer"
     readonly property string style: Config.analyzerStyle
+    // Fundo efetivo: automatico segue a aparencia (escuro = preto
+    // aprovado #030308, claro = transparente); escolha manual vence.
+    readonly property string effectiveBackground:
+        Config.analyzerBackground === "automatico"
+            ? (Theme.light ? "transparente" : "preto")
+            : Config.analyzerBackground
+    readonly property string markerColor:
+        effectiveBackground === "preto" ? "#f1dedd" : String(Theme.textColor)
     readonly property bool minimal: style === "minimalista"
     // Minimalista = so modulos; se nao ha modulo visivel (medidores
     // desligados/removidos) mostra LUFS/TP compacto em vez de sumir.
@@ -274,15 +282,16 @@ PanelWindow {
                 // fundo proprio so em capsulas/ilhas; nos outros estilos
                 // a faixa/pilula da barra ja esta atras
                 // fundo preto #030308 do aprovado (configuravel)
-                color: Config.analyzerBackground === "transparente" ? "transparent"
-                    : Config.analyzerBackground === "tema"
+                color: root.effectiveBackground === "transparente" ? "transparent"
+                    : root.effectiveBackground === "tema"
                     ? ((Config.barStyle === "capsulas" || Config.barStyle === "ilhas")
                         ? Theme.capsuleColor : "transparent")
                     : "#030308"
                 opacity: Config.analyzerBgOpacity / 100 }
             Text { anchors.centerIn: parent; visible: root.minimalFallback
                 text: "LUFS " + root.lufs.toFixed(0) + "  ·  TP " + root.tp.toFixed(1)
-                color: "#f1dedd"; font.family: Config.fontFamily
+                color: root.effectiveBackground === "preto" ? "#f1dedd" : Theme.textColor
+                font.family: Config.fontFamily
                 font.pixelSize: 13; font.bold: true }
             Canvas {
                 id: canvas; anchors.fill: parent; visible: !root.minimalFallback
@@ -359,7 +368,7 @@ PanelWindow {
                         ctx.fillRect(x + 1, height - 4 - h, bw - 2, h)
                         if (Config.analyzerPeakHold) {
                             const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (height - 8)
-                            ctx.fillStyle = "#f1dedd"
+                            ctx.fillStyle = root.markerColor
                             ctx.fillRect(x + 1, height - 6 - pk, bw - 2, 2)
                         }
                     }
@@ -378,7 +387,7 @@ PanelWindow {
                         ctx.lineTo(cx + Math.cos(ang)*rx1, cy + Math.sin(ang)*ry1)
                         ctx.stroke()
                     }
-                    ctx.fillStyle = "#f1dedd"
+                    ctx.fillStyle = root.markerColor
                     ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, Math.PI*2); ctx.fill()
                 }
                 function paintFft(ctx, spec) {
@@ -404,7 +413,7 @@ PanelWindow {
                         ctx.fillRect(12 + i*bw + 1, mid - h, bw - 2, h * 2)
                         if (Config.analyzerPeakHold) {
                             const pk = root.lvlOf(bucket(root.barPeak, i, n)) * (mid - 4)
-                            ctx.fillStyle = "#f1dedd"
+                            ctx.fillStyle = root.markerColor
                             ctx.fillRect(12 + i*bw + 1, mid - pk - 2, bw - 2, 2)
                             ctx.fillRect(12 + i*bw + 1, mid + pk, bw - 2, 2)
                         }
@@ -507,7 +516,7 @@ PanelWindow {
                     ? Theme.capsuleColor : "transparent" }
             Item { anchors.fill: parent; visible: mod === "tp"
                 Text { anchors.centerIn: parent; text: root.tp.toFixed(1)
-                    color: root.tp > -1 ? "#ff3b30" : "#f1dedd"
+                    color: root.tp > -1 ? "#ff3b30" : Theme.textColor
                     font.family: Config.fontFamily; font.pixelSize: 16; font.bold: true }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
@@ -521,23 +530,23 @@ PanelWindow {
                             readonly property real lvl: -3 - index * 1.9
                             color: root.shown >= lvl
                                 ? (lvl > -9 ? "#ff3b30" : lvl > -18 ? "#ffd60a" : "#30d158")
-                                : "#2a2a2a" } } }
+                                : Design.trackBg } } }
                 Rectangle { anchors.left: parent.left; anchors.leftMargin: 11
-                    width: 8; height: 2; radius: 1; color: "#f1dedd"
+                    width: 8; height: 2; radius: 1; color: Theme.textColor
                     y: parent.height - 4 - Math.max(2, Math.min(38, (root.peak+30)/30*38)) }
                 Text { anchors.right: parent.right; anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.lufs.toFixed(0); color: "#f1dedd"
+                    text: root.lufs.toFixed(0); color: Theme.textColor
                     font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true } }
             Item { anchors.fill: parent; visible: mod === "correlacao"
                 Text { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.topMargin: 5
-                    text: root.corr.toFixed(2); color: root.corr < 0 ? "#ff3b30" : "#f1dedd"
+                    text: root.corr.toFixed(2); color: root.corr < 0 ? "#ff3b30" : Theme.textColor
                     font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true }
                 Rectangle { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 9
-                    width: 56; height: 4; radius: 2; color: "#26262f"
-                    Rectangle { width: 2; height: 8; y: -2; color: "#8f8a94"
+                    width: 56; height: 4; radius: 2; color: Design.trackBg
+                    Rectangle { width: 2; height: 8; y: -2; color: Theme.textVariant
                         x: parent.width/2 - 1 }
                     Rectangle { width: 6; height: 6; radius: 3; y: -1
                         color: root.corr < 0 ? "#ff3b30" : "#30d158"
@@ -550,9 +559,9 @@ PanelWindow {
                     Repeater { model: [root.peakL, root.peakR]
                         Row { required property real modelData
                             required property int index; spacing: 4
-                            Text { text: index === 0 ? I18n.tr("L") : I18n.tr("R"); color: "#8f8a94"
+                            Text { text: index === 0 ? I18n.tr("L") : I18n.tr("R"); color: Theme.textVariant
                                 font.family: Config.fontFamily; font.pixelSize: 9; font.bold: true }
-                            Rectangle { width: 34; height: 5; radius: 2; color: "#26262f"
+                            Rectangle { width: 34; height: 5; radius: 2; color: Design.trackBg
                                 anchors.verticalCenter: parent.verticalCenter
                                 Rectangle { height: parent.height; radius: 2
                                     width: Math.max(0, Math.min(1, (modelData+40)/40)) * parent.width
@@ -560,7 +569,7 @@ PanelWindow {
                                          : modelData > -12 ? "#ffd60a" : "#30d158" } } } } } }
             Item { anchors.fill: parent; visible: mod === "rms"
                 Text { anchors.centerIn: parent; text: root.rms.toFixed(0)
-                    color: "#f1dedd"; font.family: Config.fontFamily; font.pixelSize: 15; font.bold: true }
+                    color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 15; font.bold: true }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: "RMS"; color: root.accent; font.family: Config.fontFamily
@@ -569,7 +578,7 @@ PanelWindow {
                 Text { anchors.centerIn: parent; width: parent.width - 28
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                     text: root.player ? (root.player.trackTitle || "—") : I18n.tr("nada tocando")
-                    color: "#f1dedd"; font.family: Config.fontFamily; font.pixelSize: 12 } }
+                    color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 12 } }
             Canvas { anchors.fill: parent; visible: mod === "mini"
                 renderStrategy: Canvas.Threaded
                 Timer { interval: Math.round(1000 / root.fps); repeat: true; running: parent.visible

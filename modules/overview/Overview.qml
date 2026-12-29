@@ -23,7 +23,7 @@ PanelWindow {
     function toggle() { open = !open }
     Rectangle {
         id: bg
-        anchors.fill: parent; color: "#99030308"
+        anchors.fill: parent; color: Theme.scrim
         opacity: root.open ? 1 : 0
         Behavior on opacity { NumberAnimation {
             duration: root.open ? Motion.slow : Motion.exit
@@ -65,7 +65,7 @@ PanelWindow {
                             PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
                             NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
                         Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: 12
-                            color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? "#030308" : Design.ink }
+                            color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? Theme.background : Design.ink }
                         MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
                             onClicked: { Hyprland.dispatch("workspace " + (index + 1)); root.open = false } } } } }
             GridLayout {
@@ -96,7 +96,7 @@ PanelWindow {
                         }
                         Rectangle {
                             anchors.left: parent.left; anchors.bottom: parent.bottom
-                            anchors.margins: 12; radius: 12; color: "#cc030308"
+                            anchors.margins: 12; radius: 12; color: Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.8)
                             width: title.implicitWidth + 20; height: 26
                             Label { id: title; anchors.centerIn: parent
                                 text: parent.parent.modelData.title || parent.parent.modelData.appId || I18n.tr("Janela")
