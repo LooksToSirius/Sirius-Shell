@@ -204,11 +204,45 @@ PanelWindow {
                 const ia = order.indexOf(a.objectName); const ib = order.indexOf(b.objectName)
                 return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
             })
-            row.children = kids
+            // Reatribuir children sem necessidade e suspeito no sumico
+            // da direita (so as fileiras da direita passam por aqui):
+            // so mexe se a ordem realmente mudou.
+            let same = kids.length === row.children.length
+            for (let i = 0; same && i < kids.length; i++)
+                if (kids[i] !== row.children[i]) same = false
+            if (!same) row.children = kids
         }
     }
     Connections { target: Config; function onWidgetOrderChanged() { root.applyWidgetOrder() } }
     Component.onCompleted: applyWidgetOrder()
+    // Largura de ilha com guarda anti-NaN (ver Capsule.qml): sem isso,
+    // um implicitWidth invalido some com a direita inteira em silencio.
+    function islandWidth(row) {
+        const w = row.implicitWidth
+        return (isFinite(w) ? w : 0) + (Config.barStyle === "capsulas" ? 8 : 0)
+    }
+    // Vigia da direita: se as ilhas deveriam aparecer mas a fileira
+    // esta sem largura/posicao valida, registra e forca relayout.
+    // Instrumentacao minima para a proxima ocorrencia ter evidencia.
+    Timer { interval: 30000; running: true; repeat: true
+        onTriggered: {
+            if (root.winMode) return
+            const expected = mediaIsland.visible || statusIsland.visible
+                || clockIsland.visible
+            const broken = !isFinite(rightRow.width) || !isFinite(rightRow.x)
+                || (expected && rightRow.width <= 0)
+            if (broken) {
+                console.warn("[sirius:bar] direita da barra invalida:"
+                    + " width=" + rightRow.width + " x=" + rightRow.x
+                    + " media=" + mediaIsland.visible
+                    + " status=" + statusIsland.visible
+                    + " clock=" + clockIsland.visible
+                    + " tray=" + root.trayHasVisible
+                    + " player=" + (root.player !== null))
+                root.applyWidgetOrder()
+                rightRow.visible = false; rightRow.visible = true
+            }
+        } }
     Item {
         id: barContent
         anchors.fill: parent
@@ -327,11 +361,11 @@ PanelWindow {
                 id: mediaIsland
                 visible: mediaCap.visible
                 height: Config.barCapsuleHeight()
-                width: mediaRow.implicitWidth + (Config.barStyle === "capsulas" ? 8 : 0)
+                width: root.islandWidth(mediaRow)
                 radius: height / 2
                 color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: mediaRow; anchors.centerIn: parent
+                Row { id: mediaRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
                     Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
                         onClicked: mouse => root.act("media", mouse, this)
@@ -345,11 +379,11 @@ PanelWindow {
                 id: statusIsland
                 visible: trayCap.visible || privacyCap.visible || networkCap.visible || audioCap.visible || clipboardCap.visible || batteryCap.visible || notifCap.visible
                 height: Config.barCapsuleHeight()
-                width: statusRow.implicitWidth + (Config.barStyle === "capsulas" ? 8 : 0)
+                width: root.islandWidth(statusRow)
                 radius: height / 2
                 color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: statusRow; anchors.centerIn: parent
+                Row { id: statusRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
                     Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && root.trayHasVisible
                         Row { spacing: 6
@@ -398,11 +432,11 @@ PanelWindow {
                 id: clockIsland
                 visible: moonCap.visible || clockCap.visible || caffeineCap.visible || sessionCap.visible
                 height: Config.barCapsuleHeight()
-                width: clockRow.implicitWidth + (Config.barStyle === "capsulas" ? 8 : 0)
+                width: root.islandWidth(clockRow)
                 radius: height / 2
                 color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: clockRow; anchors.centerIn: parent
+                Row { id: clockRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
                     Capsule { id: moonCap; grouped: true; hPad: 10; objectName: "moon"; visible: Config.widgetVisible("moon")
                         onClicked: mouse => root.act("moon", mouse, this)

@@ -28,8 +28,12 @@ Rectangle {
     scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
     Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
     height: Config.barCapsuleHeight()
-    width: inner.implicitWidth + hPad * 2
-    Row { id: inner; anchors.centerIn: parent; spacing: Design.space2 }
+    // Guarda anti-NaN: um implicitWidth invalido de qualquer conteudo
+    // (icone de tray, label) envenenaria a largura da ilha e da fileira
+    // inteira da direita (x = largura - NaN), sumindo com tudo sem erro.
+    width: (isFinite(inner.implicitWidth) ? inner.implicitWidth : 0) + hPad * 2
+    Row { id: inner; spacing: Design.space2
+        x: (parent.width - width) / 2; y: (parent.height - height) / 2 }
     HoverHandler { id: hover }
     MouseArea {
         id: ma; z: -1 // abaixo do conteudo: pills/tray recebem o clique
