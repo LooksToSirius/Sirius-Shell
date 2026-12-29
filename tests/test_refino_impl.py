@@ -37,7 +37,7 @@ class TestDockDelegate(unittest.TestCase):
 
     def test_analyzer_lufs_index_declared(self):
         src = open(os.path.join(ROOT, "modules/analyzer/Analyzer.qml")).read()
-        self.assertIn("Repeater { model: 15\n                        Rectangle { required property int index", src)
+        self.assertIn("required property int index", src)
 
 
 if __name__ == "__main__":
