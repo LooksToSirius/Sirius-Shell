@@ -32,21 +32,38 @@ PanelWindow {
     // de baixo (Dock). Conteudo some; IPC e paineis continuam vivos.
     readonly property bool winMode: Config.dockEnabled
         && Config.dockStyle === "windows"
-    // Ao entrar no Windows, primeiro fade/slide da barra; so depois a
-    // janela encolhe. Ao voltar, expande e o conteudo entra animado.
+    // Fullscreen de verdade (video, jogo) esconde a barra inteira e
+    // libera o espaco exclusivo. Estado vem do toplevel Wayland
+    // (evento, sem polling); maximizada nao e fullscreen e nao
+    // esconde. Limitado ao monitor desta janela via t.screens.
+    readonly property bool fullscreenActive: {
+        const tops = ToplevelManager.toplevels.values || []
+        for (const t of tops) {
+            if (!t || !t.fullscreen) continue
+            const scr = t.screens || []
+            if (scr.length === 0 || scr.indexOf(root.screen) >= 0)
+                return true
+        }
+        return false
+    }
+    readonly property bool barHidden: winMode || fullscreenActive
+    onFullscreenActiveChanged: if (fullscreenActive) closeOthers("")
+    // Ao esconder (Windows ou fullscreen), primeiro fade/slide da
+    // barra; so depois a janela encolhe. Ao voltar, expande e o
+    // conteudo entra animado.
     property bool barCollapsed: false
-    onWinModeChanged: {
-        if (winMode) collapseTimer.restart()
+    onBarHiddenChanged: {
+        if (barHidden) collapseTimer.restart()
         else { collapseTimer.stop(); barCollapsed = false }
     }
     Timer { id: collapseTimer; interval: Math.max(1, Motion.exit)
-        onTriggered: if (root.winMode) root.barCollapsed = true }
+        onTriggered: if (root.barHidden) root.barCollapsed = true }
     implicitHeight: barCollapsed ? 1 : Config.barOpt("thickness")
     // Espaco exclusivo: janelas nao ficam embaixo da barra, em
     // qualquer estilo. O compositor soma a margem ao exclusiveZone,
     // entao aqui vai so a espessura. No modo Windows a barra sai e
-    // quem reserva e a taskbar da dock.
-    exclusiveZone: winMode ? 0 : Config.barOpt("thickness")
+    // quem reserva e a taskbar da dock; em fullscreen ninguem reserva.
+    exclusiveZone: barHidden ? 0 : Config.barOpt("thickness")
     color: "transparent"
     WlrLayershell.namespace: "sirius:bar"
     IdleInhibitor { window: root; enabled: Caffeine.active }
@@ -226,7 +243,7 @@ PanelWindow {
     // Instrumentacao minima para a proxima ocorrencia ter evidencia.
     Timer { interval: 30000; running: true; repeat: true
         onTriggered: {
-            if (root.winMode) return
+            if (root.barHidden) return
             const expected = mediaIsland.visible || statusIsland.visible
                 || clockIsland.visible
             const broken = !isFinite(rightRow.width) || !isFinite(rightRow.x)
@@ -246,16 +263,16 @@ PanelWindow {
     Item {
         id: barContent
         anchors.fill: parent
-        visible: !root.winMode || opacity > 0.01
-        opacity: root.winMode ? 0 : 1
-        transform: Translate { y: root.winMode ? Motion.exitShift : 0
+        visible: !root.barHidden || opacity > 0.01
+        opacity: root.barHidden ? 0 : 1
+        transform: Translate { y: root.barHidden ? Motion.exitShift : 0
             Behavior on y { NumberAnimation {
-                duration: root.winMode ? Motion.exit : Motion.enter
-                easing.type: root.winMode ? Motion.easeExit : Motion.easeReveal
-                easing.overshoot: root.winMode ? 0 : Motion.overshoot } } }
+                duration: root.barHidden ? Motion.exit : Motion.enter
+                easing.type: root.barHidden ? Motion.easeExit : Motion.easeReveal
+                easing.overshoot: root.barHidden ? 0 : Motion.overshoot } } }
         Behavior on opacity { NumberAnimation {
-            duration: root.winMode ? Motion.exit : Motion.enter
-            easing.type: root.winMode ? Motion.easeExit : Motion.easeOut } }
+            duration: root.barHidden ? Motion.exit : Motion.enter
+            easing.type: root.barHidden ? Motion.easeExit : Motion.easeOut } }
         // Fundo do estilo: faixa continua (solida/macos/gnome), pilula
         // flutuante unica, ou tres ilhas (esquerda/centro/direita).
         readonly property color barBg: Qt.rgba(Theme.capsuleColor.r,

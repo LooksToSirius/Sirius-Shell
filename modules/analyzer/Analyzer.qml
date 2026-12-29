@@ -18,7 +18,23 @@ import "../../services"
 PanelWindow {
     id: root
     signal tapped()
-    visible: Config.analyzerEnabled || Config.analyzerDemo
+    // Fullscreen de verdade (video, jogo) esconde o analisador: ele e
+    // uma janela layer separada da barra e ficava flutuando por cima
+    // do video. Estado vem do toplevel Wayland (evento, sem polling);
+    // maximizada nao e fullscreen e nao esconde. Limitado ao monitor
+    // desta janela via t.screens.
+    readonly property bool fullscreenActive: {
+        const tops = ToplevelManager.toplevels.values || []
+        for (const t of tops) {
+            if (!t || !t.fullscreen) continue
+            const scr = t.screens || []
+            if (scr.length === 0 || scr.indexOf(root.screen) >= 0)
+                return true
+        }
+        return false
+    }
+    visible: (Config.analyzerEnabled || Config.analyzerDemo)
+        && !fullscreenActive
     // Estilo Windows: analisador integrado a taskbar de baixo, a esquerda
     readonly property bool winMode: Config.dockEnabled
         && Config.dockStyle === "windows"
