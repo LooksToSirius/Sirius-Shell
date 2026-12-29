@@ -13,8 +13,8 @@ PanelWindow {
     onOpenChanged: if (open) enteredOnce = true
     visible: open || panel.opacity > 0.01
     anchors.top: true; anchors.right: true
-    margins.top: 64; margins.right: 10
-    implicitWidth: 264; implicitHeight: 392
+    margins.top: 64; margins.right: 12
+    implicitWidth: 320; implicitHeight: 448
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:powermenu" : "siriusnoblur:" + "sirius:powermenu".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -26,7 +26,7 @@ PanelWindow {
         property string glyph: ""; property string title: ""; property var cmd: []
         property int entryIndex: 0
         property bool danger: false
-        Layout.fillWidth: true; height: 52; radius: Design.radiusMd
+        Layout.fillWidth: true; height: 58; radius: Design.radiusMd
         color: hover.containsMouse
             ? (danger ? Qt.rgba(Design.danger.r, Design.danger.g, Design.danger.b, 0.14)
                       : Design.hoverBg)
@@ -42,17 +42,17 @@ PanelWindow {
             PauseAnimation { duration: root.open ? entryIndex * Motion.stagger : 0 }
             NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-        Row { anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 12
-            Rectangle { width: 36; height: 36; radius: 18
+        Row { anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 14
+            Rectangle { width: 40; height: 40; radius: 20
                 anchors.verticalCenter: parent.verticalCenter
                 color: parent.parent.danger
                     ? Qt.rgba(Design.danger.r, Design.danger.g, Design.danger.b, 0.16)
                     : Design.surface2
                 Icon { anchors.centerIn: parent; glyph: parent.parent.parent.glyph
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     color: parent.parent.parent.danger ? Design.danger : Design.ink } }
             Label { anchors.verticalCenter: parent.verticalCenter
-                text: parent.parent.title; font.pixelSize: 13
+                text: parent.parent.title; font.pixelSize: 14
                 font.weight: parent.parent.danger ? Font.Medium : Font.Normal
                 color: parent.parent.danger ? Design.danger : Design.ink } }
         MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true
@@ -71,9 +71,11 @@ PanelWindow {
         CloseButton { onTapped: root.open = false }
         
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: 14; spacing: 4
-            Label { text: I18n.tr("Sessão"); font.pixelSize: 15; font.bold: true
-                color: Design.ink; Layout.bottomMargin: 6; Layout.rightMargin: 42 }
+            anchors.fill: parent; anchors.margins: 18; spacing: 6
+            Label { text: I18n.tr("Sessão"); font.pixelSize: 17; font.bold: true
+                color: Design.ink; Layout.bottomMargin: 2; Layout.rightMargin: 42 }
+            Rectangle { Layout.fillWidth: true; height: 1; color: Design.hairline
+                Layout.bottomMargin: 8 }
             Entry { glyph: "\uf023"; entryIndex: 0; title: I18n.tr("Bloquear"); cmd: ["qs", "-c", "sirius-shell", "ipc", "call", "sirius-lock", "lock"] }
             Entry { glyph: "\uf186"; entryIndex: 1; title: I18n.tr("Suspender"); cmd: ["systemctl", "suspend"] }
             Rectangle { Layout.fillWidth: true; height: 1; color: Design.hairline

@@ -33,8 +33,8 @@ PanelWindow {
     anchors.right: true
     margins.top: 58
     margins.right: 12
-    implicitWidth: 452
-    implicitHeight: 680
+    implicitWidth: 484
+    implicitHeight: 720
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:moon" : "siriusnoblur:" + "sirius:moon".slice(7)
@@ -184,7 +184,7 @@ PanelWindow {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Design.panelPad
-            spacing: 14
+            spacing: 16
 
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
@@ -208,10 +208,10 @@ PanelWindow {
                         border.width: 2; border.color: Theme.panelColor }
                 }
                 ColumnLayout { Layout.fillWidth: true; spacing: 1
-                    Label { text: "Moon"; font.pixelSize: 21
+                    Label { text: "Moon"; font.pixelSize: 22
                         font.weight: Font.DemiBold }
                     Label { text: root.statusText()
-                        font.pixelSize: 12; color: Design.muted
+                        font.pixelSize: 13; color: Design.muted
                         Layout.fillWidth: true; elide: Text.ElideRight }
                 }
                 MoonIconButton { glyph: "\uf00d"; tip: I18n.tr("Fechar")
@@ -219,7 +219,7 @@ PanelWindow {
             }
 
             Rectangle {
-                Layout.fillWidth: true; implicitHeight: 42; radius: 21
+                Layout.fillWidth: true; implicitHeight: 46; radius: 23
                 color: Design.inset
                 RowLayout { anchors.fill: parent; anchors.margins: 4; spacing: 4
                     Repeater { model: [
@@ -236,7 +236,7 @@ PanelWindow {
                             Accessible.name: modelData.name
                             Accessible.selected: selected
                             Label { anchors.centerIn: parent; text: parent.modelData.name
-                                font.pixelSize: 13
+                                font.pixelSize: 14
                                 font.weight: parent.selected ? Font.DemiBold : Font.Normal
                                 color: parent.selected ? Theme.primary : Design.muted }
                             MouseArea { anchors.fill: parent
@@ -254,7 +254,7 @@ PanelWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
 
                 ColumnLayout {
-                    anchors.fill: parent; spacing: 10
+                    anchors.fill: parent; spacing: 12
                     visible: root.tab === "chat"
                     opacity: visible ? 1 : 0
                     Behavior on opacity { NumberAnimation {
@@ -294,8 +294,8 @@ PanelWindow {
                         ListView {
                             id: list
                             anchors.fill: parent
-                            anchors.margins: 14
-                            spacing: 10; clip: true
+                            anchors.margins: 16
+                            spacing: 12; clip: true
                             model: root.messages
                             boundsBehavior: Flickable.StopAtBounds
                             footer: Item { width: list.width; height: 6 }
@@ -343,7 +343,7 @@ PanelWindow {
                                             text: msgItem.modelData.text
                                             color: Design.ink
                                             font.family: Config.fontFamily
-                                            font.pixelSize: 14; lineHeight: 1.3 }
+                                            font.pixelSize: 15; lineHeight: 1.4 }
                                     }
                                     Label {
                                         Layout.alignment: msgItem.mine
@@ -369,7 +369,7 @@ PanelWindow {
                         RowLayout { id: noticeRow
                             anchors.fill: parent; anchors.margins: 12; spacing: 10
                             Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
-                                font.pixelSize: 12; lineHeight: 1.3
+                                font.pixelSize: 13; lineHeight: 1.35
                                 color: root.errorMsg !== "" ? Theme.error : Design.ink
                                 text: root.confirmClear
                                     ? I18n.tr("Apagar toda a conversa e a fila?")
@@ -414,7 +414,7 @@ PanelWindow {
                                             easing.type: Easing.InOutSine }
                                         PauseAnimation { duration: (2 - index) * 160 }
                                     } } } }
-                        Label { font.pixelSize: 12; color: Design.muted
+                        Label { font.pixelSize: 13; color: Design.muted
                             text: root.typing ? I18n.tr("Moon está digitando…")
                                 : I18n.tr("Na fila — eu acordo e respondo aqui.") }
                         Item { Layout.fillWidth: true }
@@ -430,7 +430,7 @@ PanelWindow {
                         Layout.fillWidth: true; spacing: 10
                         Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: Math.max(50,
+                            implicitHeight: Math.max(54,
                                 Math.min(112, input.contentHeight + 28))
                             radius: Design.radiusLg; color: Design.inset
                             border.width: 1; border.color: Design.hairline
@@ -445,7 +445,7 @@ PanelWindow {
                                 TextEdit { id: input
                                     width: inputFlick.width
                                     color: Design.ink
-                                    font.family: Config.fontFamily; font.pixelSize: 15
+                                    font.family: Config.fontFamily; font.pixelSize: 16
                                     wrapMode: TextEdit.Wrap
                                     selectByMouse: true
                                     Accessible.role: Accessible.EditableText
@@ -471,12 +471,12 @@ PanelWindow {
                                 Behavior on opacity { NumberAnimation {
                                     duration: Motion.hover; easing.type: Motion.easeOut } }
                                 text: I18n.tr("Fala comigo…")
-                                color: Design.faint; font.pixelSize: 15 }
+                                color: Design.faint; font.pixelSize: 16 }
                         }
                         Rectangle {
-                            Layout.preferredWidth: 50; Layout.preferredHeight: 50
+                            Layout.preferredWidth: 54; Layout.preferredHeight: 54
                             Layout.alignment: Qt.AlignBottom
-                            radius: 25
+                            radius: 27
                             readonly property bool canSend: input.text.trim() !== ""
                                 && !sendProc.running
                             color: canSend ? Theme.primary : Design.surface3
@@ -500,7 +500,7 @@ PanelWindow {
                     }
                     Label { Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 11; color: Design.muted
+                        font.pixelSize: 12; color: Design.muted
                         text: I18n.tr("Enter envia · Shift+Enter quebra a linha · histórico salvo neste PC") }
                 }
 

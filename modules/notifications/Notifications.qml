@@ -68,9 +68,9 @@ Item {
         anchors.bottom: !Config.notifPosition.startsWith("top")
         anchors.right: Config.notifPosition.endsWith("right")
         anchors.left: !Config.notifPosition.endsWith("right")
-        margins.top: 64; margins.bottom: 64
-        margins.right: 10; margins.left: 10
-        implicitWidth: 360; implicitHeight: Math.max(1, toastCol.implicitHeight)
+        margins.top: 72; margins.bottom: 72
+        margins.right: 12; margins.left: 12
+        implicitWidth: 384; implicitHeight: Math.max(1, toastCol.implicitHeight)
         visible: root.toasts.length > 0
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:toasts" : "siriusnoblur:" + "sirius:toasts".slice(7)
@@ -85,14 +85,14 @@ Item {
                     required property int index
                     readonly property bool leaving: root.leavingToasts.includes(modelData.uid)
                     property bool entered: false
-                    width: 360; height: leaving ? 0 : 86
+                    width: 384; height: leaving ? 0 : 96
                     Behavior on height { NumberAnimation { duration: Motion.exit
                         easing.type: Motion.easeExit } }
                     Component.onCompleted: entered = true
                     Timer { interval: Math.max(1, Motion.exit); running: parent.leaving
                         onTriggered: root.removeToast(parent.modelData) }
                     Rectangle {
-                        width: 360; height: 78; radius: Design.radiusLg; color: Theme.panelColor
+                        width: 384; height: 88; radius: Design.radiusLg; color: Theme.panelColor
                         opacity: parent.entered && !parent.leaving ? 1 : 0
                         scale: toastMa.pressed ? Motion.rowPressScale
                             : toastItem.entered && !toastItem.leaving ? 1 : Motion.exitScale
@@ -114,10 +114,10 @@ Item {
                         Behavior on scale { NumberAnimation { duration: Motion.hover
                             easing.type: Motion.easeSettle } }
                         Column {
-                            anchors.fill: parent; anchors.margins: 14; spacing: 3
+                            anchors.fill: parent; anchors.margins: 16; spacing: 4
                             Label { text: modelData.app; color: Theme.primary; font.pixelSize: 11; font.bold: true }
-                            Label { text: modelData.summary; font.pixelSize: 13; elide: Text.ElideRight; width: 320 }
-                            Label { text: modelData.body; color: Design.muted; font.pixelSize: 12; elide: Text.ElideRight; width: 320 }
+                            Label { text: modelData.summary; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight; width: 352 }
+                            Label { text: modelData.body; color: Design.muted; font.pixelSize: 12; elide: Text.ElideRight; width: 352 }
                         }
                         Timer { interval: Math.max(1, Config.notifTimeout) * 1000
                             running: Config.notifTimeout > 0 && !toastMa.containsMouse && !toastItem.leaving
@@ -134,9 +134,9 @@ Item {
     // Central
     PanelWindow {
         anchors.top: true; anchors.right: true
-        margins.top: 64; margins.right: 10
-        implicitWidth: 400
-        implicitHeight: root.history.length === 0 && Config.notificationsEnabled ? 320 : 520
+        margins.top: 64; margins.right: 12
+        implicitWidth: 440
+        implicitHeight: root.history.length === 0 && Config.notificationsEnabled ? 360 : 560
         Behavior on implicitHeight { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
         visible: root.centerOpen || panel.opacity > 0.01
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
@@ -170,7 +170,7 @@ Item {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: Design.panelPad; spacing: 12
                 RowLayout { Layout.rightMargin: 42; spacing: 8
-                    Label { text: I18n.tr("Notificações"); font.pixelSize: 16; font.bold: true; color: Design.ink }
+                    Label { text: I18n.tr("Notificações"); font.pixelSize: 17; font.bold: true; color: Design.ink }
                     Rectangle { visible: root.history.length > 0
                         width: countLabel.implicitWidth + 16; height: 22; radius: 11
                         color: Design.activeBg
@@ -258,13 +258,14 @@ Item {
                             model: modelData.items
                             Rectangle {
                                 required property var modelData
-                                width: parent.width; height: 72; radius: Design.radiusMd; color: Design.surface1
+                                width: parent.width; height: notifCol.implicitHeight + 28; radius: Design.radiusMd; color: Design.surface1
                                 Column {
-                                    anchors.fill: parent; anchors.margins: 12; spacing: 3
-                                    Row { spacing: 8
-                                        Label { text: modelData.summary; font.pixelSize: 13; elide: Text.ElideRight; width: 300 }
+                                    id: notifCol
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 14; spacing: 4
+                                    Row { spacing: 8; width: parent.width
+                                        Label { text: modelData.summary; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight; width: parent.width - 52 }
                                         Label { text: modelData.time; color: Design.faint; font.pixelSize: 11 } }
-                                    Label { text: modelData.body; color: Design.muted; font.pixelSize: 12; elide: Text.ElideRight; width: parent.width - 24 }
+                                    Label { text: modelData.body; color: Design.muted; font.pixelSize: 12; lineHeight: 1.3; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; width: parent.width }
                                     Row { spacing: 8
                                         Repeater { model: modelData.actions
                                             Rectangle { required property var modelData

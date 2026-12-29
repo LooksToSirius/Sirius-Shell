@@ -11,7 +11,7 @@ import "../../components"
 ColumnLayout {
     id: root
     Layout.fillWidth: true
-    spacing: 12
+    spacing: 14
 
     property var status: ({})
     property bool testing: false
@@ -142,7 +142,7 @@ ColumnLayout {
         property string badge: ""
         readonly property bool selected: root.mode === backendId
         Layout.fillWidth: true
-        implicitHeight: cardRow.implicitHeight + 28
+        implicitHeight: cardRow.implicitHeight + 32
         radius: Design.radiusLg
         color: selected ? Design.activeBg
             : cardHover.hovered ? Design.surface2 : Design.surface1
@@ -158,10 +158,10 @@ ColumnLayout {
         Accessible.checked: selected
         HoverHandler { id: cardHover }
         RowLayout { id: cardRow
-            anchors.fill: parent; anchors.margins: 14; spacing: 12
+            anchors.fill: parent; anchors.margins: 16; spacing: 14
             Rectangle {
-                Layout.preferredWidth: 42; Layout.preferredHeight: 42
-                radius: 21
+                Layout.preferredWidth: 46; Layout.preferredHeight: 46
+                radius: 23
                 color: card.selected ? Design.activeBgStrong : Design.surface2
                 Text { anchors.centerIn: parent; text: card.glyph
                     color: Theme.primary
@@ -169,7 +169,7 @@ ColumnLayout {
             }
             ColumnLayout { Layout.fillWidth: true; spacing: 3
                 RowLayout { Layout.fillWidth: true; spacing: 8
-                    Label { text: card.title; font.pixelSize: 14
+                    Label { text: card.title; font.pixelSize: 15
                         font.weight: Font.DemiBold; Layout.fillWidth: true
                         wrapMode: Text.WordWrap }
                     Rectangle { visible: card.badge !== ""
@@ -180,9 +180,9 @@ ColumnLayout {
                             text: card.badge; font.pixelSize: 10
                             font.weight: Font.Bold; color: Theme.primary } }
                 }
-                Label { text: card.desc; font.pixelSize: 12
+                Label { text: card.desc; font.pixelSize: 13
                     color: Design.muted; Layout.fillWidth: true
-                    wrapMode: Text.WordWrap; lineHeight: 1.25 }
+                    wrapMode: Text.WordWrap; lineHeight: 1.35 }
             }
             Rectangle {
                 Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 12
@@ -208,14 +208,14 @@ ColumnLayout {
         property alias currentText: fieldInput.text
         signal edited(string v)
         Layout.fillWidth: true; spacing: 6
-        Label { text: field.title; font.pixelSize: 13; font.weight: Font.Medium }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 44
+        Label { text: field.title; font.pixelSize: 14; font.weight: Font.Medium }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 48
             radius: Design.radiusMd; color: Design.inset
             border.width: 1; border.color: Design.hairline
             TextInput { id: fieldInput
                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
                 verticalAlignment: TextInput.AlignVCenter; clip: true
-                color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13
+                color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 14
                 echoMode: field.password ? TextInput.Password : TextInput.Normal
                 text: field.value
                 Component.onCompleted: text = field.value
@@ -232,11 +232,11 @@ ColumnLayout {
             Label { anchors.left: parent.left; anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 visible: fieldInput.text === ""; text: field.placeholder
-                color: Design.faint; font.pixelSize: 13 }
+                color: Design.faint; font.pixelSize: 14 }
         }
         Label { visible: field.help !== ""; text: field.help
-            font.pixelSize: 11; color: Design.muted
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25 }
+            font.pixelSize: 12; color: Design.muted
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.35 }
     }
 
     component ActionButton: Rectangle {
@@ -245,8 +245,8 @@ ColumnLayout {
         property bool primary: false
         property bool enabledBtn: true
         signal tapped()
-        implicitWidth: btnLabel.implicitWidth + 28; implicitHeight: 38
-        radius: 19
+        implicitWidth: btnLabel.implicitWidth + 32; implicitHeight: 42
+        radius: 21
         opacity: enabledBtn ? 1 : 0.45
         color: primary ? Design.activeBgStrong
             : btnHover.hovered && enabledBtn ? Design.surface3 : Design.surface2
@@ -257,7 +257,7 @@ ColumnLayout {
         Accessible.name: text
         HoverHandler { id: btnHover }
         Label { id: btnLabel; anchors.centerIn: parent; text: btn.text
-            font.pixelSize: 12; font.weight: Font.DemiBold
+            font.pixelSize: 13; font.weight: Font.DemiBold
             color: btn.primary ? Theme.primary : Design.ink }
         MouseArea { id: btnMa; anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
@@ -266,20 +266,20 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: summaryRow.implicitHeight + 28
+        implicitHeight: summaryRow.implicitHeight + 32
         radius: Design.radiusLg; color: Design.surface1
         border.width: 1; border.color: Design.hairline
         RowLayout { id: summaryRow
-            anchors.fill: parent; anchors.margins: 14; spacing: 12
+            anchors.fill: parent; anchors.margins: 16; spacing: 12
             Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10
                 radius: 5
                 color: root.missing.length > 0 ? Theme.error : Theme.primary }
             ColumnLayout { Layout.fillWidth: true; spacing: 2
-                Label { text: root.summaryText(); font.pixelSize: 14
+                Label { text: root.summaryText(); font.pixelSize: 15
                     font.weight: Font.DemiBold; Layout.fillWidth: true
                     wrapMode: Text.WordWrap }
-                Label { font.pixelSize: 12; color: Design.muted
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25
+                Label { font.pixelSize: 13; color: Design.muted
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.35
                     text: root.backend === "bridge"
                         ? I18n.tr("Sem chave e sem outro modelo: a mensagem entra na fila, eu acordo e respondo neste painel.")
                         : I18n.tr("Isto troca quem responde. Pra falar comigo, a Muse, usa a ponte.") }
@@ -287,7 +287,7 @@ ColumnLayout {
         }
     }
 
-    Label { text: I18n.tr("Quem responde?"); font.pixelSize: 15
+    Label { text: I18n.tr("Quem responde?"); font.pixelSize: 16
         font.weight: Font.DemiBold }
     BackendCard {
         backendId: "bridge"; glyph: "\uf186"
@@ -308,11 +308,11 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: detailCol.implicitHeight + 28
+        implicitHeight: detailCol.implicitHeight + 32
         radius: Design.radiusLg; color: Design.surface1
         border.width: 1; border.color: Design.hairline
         ColumnLayout { id: detailCol
-            anchors.fill: parent; anchors.margins: 14; spacing: 12
+            anchors.fill: parent; anchors.margins: 16; spacing: 14
 
             ColumnLayout { visible: root.backend === "bridge"
                 Layout.fillWidth: true; spacing: 10

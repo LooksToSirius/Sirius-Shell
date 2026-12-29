@@ -27,7 +27,12 @@ PanelWindow {
     anchors.top: true; anchors.left: true
     margins.top: 64
     margins.left: Math.max(12, ((root.screen ? root.screen.width : 1920) - implicitWidth) / 2)
-    implicitWidth: 980; implicitHeight: 800
+    implicitWidth: 940
+    // Altura por passo: o painel acompanha o conteudo em vez de
+    // deixar metade vazia nos passos curtos (auditoria, item 16).
+    implicitHeight: [620, 660, 680, 700, 800, 650, 630, 690][step]
+    Behavior on implicitHeight { NumberAnimation {
+        duration: Motion.content; easing.type: Motion.easeSettle } }
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:welcome" : "siriusnoblur:welcome"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -163,12 +168,12 @@ PanelWindow {
         default property alias items: cardCol.data
         Layout.fillWidth: true; radius: Design.radiusLg; color: Design.surface1
         border.width: 1; border.color: Design.hairline
-        implicitHeight: cardCol.implicitHeight + 28
+        implicitHeight: cardCol.implicitHeight + 36
         ColumnLayout { id: cardCol; anchors.fill: parent
-            anchors.margins: 14; spacing: 12 }
+            anchors.margins: 18; spacing: 14 }
     }
     component Explain: Label {
-        font.pixelSize: 12; color: Theme.textVariant
+        font.pixelSize: 13; color: Theme.textVariant; lineHeight: 1.35
         wrapMode: Text.WordWrap; Layout.fillWidth: true
     }
     component ChoiceRow: ColumnLayout {
@@ -183,7 +188,7 @@ PanelWindow {
             Repeater { model: choice.model
                 Rectangle { required property var modelData
                     readonly property bool selected: choice.current === modelData.id
-                    width: chipLabel.implicitWidth + 24; height: 32; radius: 16
+                    width: chipLabel.implicitWidth + 28; height: 36; radius: 18
                     color: selected ? Theme.primary
                         : chipHover.hovered ? Design.veil(0.12) : Design.veil(0.06)
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -275,7 +280,7 @@ PanelWindow {
         property string text: ""; property bool primary: false
         property bool enabledBtn: true
         signal tapped()
-        width: navLabel.implicitWidth + 30; height: 38; radius: 19
+        width: navLabel.implicitWidth + 34; height: 42; radius: 21
         opacity: enabledBtn ? 1 : 0.4
         color: primary ? Theme.primary
             : navMa.containsMouse && enabledBtn ? Design.veil(0.12) : Design.veil(0.07)
@@ -306,7 +311,7 @@ PanelWindow {
         property string styleId: Config.barStyle
         readonly property bool strip: ["solida", "macos", "gnome"].includes(styleId)
         readonly property bool bare: ["minimalista", "transparente"].includes(styleId)
-        Layout.fillWidth: true; height: 64; radius: Design.radiusMd
+        Layout.fillWidth: true; height: 88; radius: Design.radiusMd
         color: Design.inset; clip: true
         // fundo em faixa continua nos estilos de faixa
         Rectangle { visible: bp.strip
@@ -376,7 +381,7 @@ PanelWindow {
         id: dp
         property string styleId: Config.dockStyle
         readonly property bool vertical: styleId === "esquerda" || styleId === "direita"
-        Layout.fillWidth: true; height: 92; radius: Design.radiusMd
+        Layout.fillWidth: true; height: 116; radius: Design.radiusMd
         color: Design.inset; clip: true
         Rectangle { id: dockBody
             radius: dp.styleId === "windows" || dp.vertical ? 0
@@ -452,7 +457,7 @@ PanelWindow {
             easing.overshoot: root.open ? Motion.overshoot : 0 } }
 
         ColumnLayout { anchors.fill: parent
-            anchors.margins: Design.panelPad; spacing: 14
+            anchors.margins: Design.panelPad; spacing: 16
             // cabecalho
             RowLayout { Layout.fillWidth: true; spacing: 12
                 // Icone neutro do assunto de cada passo; estrela nao
@@ -498,7 +503,7 @@ PanelWindow {
                 clip: true; contentWidth: width
                 contentHeight: content.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
-                ColumnLayout { id: content; width: flick.width; spacing: 14
+                ColumnLayout { id: content; width: flick.width; spacing: 16
 
                     // ===== 0 boas-vindas + idioma =====
                     ColumnLayout { visible: root.step === 0

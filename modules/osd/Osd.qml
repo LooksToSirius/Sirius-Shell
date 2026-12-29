@@ -87,8 +87,8 @@ Item {
 
     PanelWindow {
         anchors.bottom: true
-        margins.bottom: 96   // acima da dock
-        implicitWidth: 280; implicitHeight: 52
+        margins.bottom: 88   // acima da dock
+        implicitWidth: 344; implicitHeight: 64
         visible: root.shown || osdRect.opacity > 0.01
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
@@ -96,8 +96,9 @@ Item {
 
         Rectangle {
             id: osdRect
-            anchors.fill: parent; radius: 26
-            color: Theme.panelColor   // preto translucido, sem borda
+            anchors.fill: parent; radius: 32
+            color: Theme.panelColor   // preto translucido, sem borda colorida
+            border.width: 1; border.color: Design.hairline
             opacity: root.shown ? 1 : 0
             Behavior on opacity { NumberAnimation {
                 duration: root.shown ? Motion.content : Motion.exit
@@ -116,19 +117,19 @@ Item {
                 easing.type: root.shown ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: root.shown ? Motion.overshoot : 0 } }
             Row {
-                anchors.centerIn: parent; spacing: 12
+                anchors.centerIn: parent; spacing: 14
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.kind === "brightness" ? "\uf0eb"
                         : root.muted ? "\uf026" : root.value < 0.34 ? "\uf027" : "\uf028"
-                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16
+                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 20
                     color: Design.ink
                 }
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 168; height: 6; radius: 3; color: Design.trackBg
+                    width: 216; height: 8; radius: 4; color: Design.trackBg
                     Rectangle {
-                        width: parent.width; height: parent.height; radius: 3; color: Theme.primary
+                        width: parent.width; height: parent.height; radius: 4; color: Theme.primary
                         transformOrigin: Item.Left
                         scale: root.muted ? 0 : root.value
                         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
@@ -136,9 +137,9 @@ Item {
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 38
+                    width: 46
                     text: root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
-                    font.family: Config.fontFamily; font.pixelSize: 12; color: Design.ink
+                    font.family: Config.fontFamily; font.pixelSize: 14; font.weight: Font.Medium; color: Design.ink
                 }
             }
         }
