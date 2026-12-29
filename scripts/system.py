@@ -29,6 +29,79 @@ def run(*args):
         env.setdefault("HYPRLAND_INSTANCE_SIGNATURE", sorted(os.listdir(hypr))[0])
     return subprocess.run(args, capture_output=True, text=True, env=env)
 
+KEYBOARD_LAYOUTS = {
+    ("br", "abnt2"), ("br", ""), ("us", ""), ("us", "intl"),
+    ("gb", ""), ("es", ""), ("latam", ""), ("fr", ""), ("de", ""),
+    ("jp", ""), ("cn", ""), ("pt", ""),
+}
+KEYBOARD_SWITCH = {
+    "alt_shift": "grp:alt_shift_toggle",
+    "ctrl_shift": "grp:ctrl_shift_toggle",
+    "win_space": "grp:win_space_toggle",
+    "shifts": "grp:shifts_toggle",
+}
+KEYBOARD_CAPS = {
+    "escape": "caps:escape", "ctrl": "caps:ctrl_modifier",
+    "super": "caps:super", "backspace": "caps:backspace",
+    "none": "caps:none",
+}
+KEYBOARD_COMPOSE = {
+    "ralt": "compose:ralt", "menu": "compose:menu",
+    "rctrl": "compose:rctrl",
+}
+
+def keyboard_input_lines(c):
+    """Bloco input do Hyprland, so com o que o usuario escolheu.
+
+    Sem escolha explicita ("sistema"/-1/"padrao") a linha nao entra:
+    vale o hyprland.lua dele. Restaurar = bloco some, reversivel.
+    Valores fora da allowlist sao ignorados (settings.json nao injeta Lua).
+    """
+    fields = []
+    primary = (str(c.get("sysKeyboardLayout", "sistema")),
+               str(c.get("sysKeyboardVariant", "")))
+    options = []
+    if primary in KEYBOARD_LAYOUTS:
+        layouts = [primary[0]]; variants = [primary[1]]
+        secondary = str(c.get("sysKeyboardSecondary", ""))
+        if ":" in secondary:
+            sec = tuple(secondary.split(":", 1))
+            if sec in KEYBOARD_LAYOUTS and sec != primary:
+                layouts.append(sec[0]); variants.append(sec[1])
+                switch = KEYBOARD_SWITCH.get(str(c.get("sysKeyboardSwitch", "")))
+                if switch: options.append(switch)
+        fields.append(f'    kb_layout = "{",".join(layouts)}",')
+        fields.append(f'    kb_variant = "{",".join(variants)}",')
+    caps = KEYBOARD_CAPS.get(str(c.get("sysKeyboardCaps", "padrao")))
+    if caps: options.append(caps)
+    compose = KEYBOARD_COMPOSE.get(str(c.get("sysKeyboardCompose", "padrao")))
+    if compose: options.append(compose)
+    if options:
+        fields.append(f'    kb_options = "{",".join(options)}",')
+    try:
+        rate = int(c.get("sysKeyboardRepeatRate", -1))
+    except Exception:
+        rate = -1
+    if rate >= 0:
+        fields.append(f"    repeat_rate = {max(0, min(100, rate))},")
+    try:
+        delay = int(c.get("sysKeyboardRepeatDelay", -1))
+    except Exception:
+        delay = -1
+    if delay >= 0:
+        fields.append(f"    repeat_delay = {max(0, min(2000, delay))},")
+    numlock = str(c.get("sysKeyboardNumlock", "sistema"))
+    if numlock in ("ligado", "desligado"):
+        fields.append("    numlock_by_default = %s,"
+                      % str(numlock == "ligado").lower())
+    resolve = str(c.get("sysKeyboardResolveBinds", "sistema"))
+    if resolve in ("ligado", "desligado"):
+        fields.append("    resolve_binds_by_sym = %s,"
+                      % str(resolve == "ligado").lower())
+    if not fields:
+        return []
+    return ["  input = {"] + fields + ["  },"]
+
 def apply_hypr():
     c = cfg()
     managed = os.path.join(HYPR_DIR, "sirius-managed.lua")
@@ -47,7 +120,7 @@ def apply_hypr():
              "  },",
              f"  animations = {{ enabled = {str(bool(c.get('sysHyprAnimations', True))).lower()} }},",
              f"  general = {{ allow_tearing = {str(bool(c.get('sysTearing', False))).lower()} }},",
-             "})"]
+             ] + keyboard_input_lines(c) + ["})"]
     for cls, val in (c.get("sysAppOpacity") or {}).items():
         if float(val) < 0.999:
             lines.append('hl.window_rule({ name = "sirius-opacity-%s", '
@@ -215,6 +288,7 @@ if __name__ == "__main__":
      "gtk": lambda: gtk(rest[0], rest[1]),
      "default-app": lambda: default_app(rest[0], rest[1]),
      "spicetify": lambda: spicetify(rest[0]),
+     "spicetify-theme": lambda: print(run("python3", os.path.join(SHELL_DIR, "scripts/spicetify.py"), "apply").stdout[-500:]),
      "firefox-dynamic": lambda: firefox_dynamic(rest[0] == "on"),
      "pipewire": lambda: pipewire(rest[0], rest[1]),
      "monitor": lambda: monitor(rest[0], rest[1], rest[2]),

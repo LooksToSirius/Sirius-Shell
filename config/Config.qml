@@ -8,7 +8,9 @@ import QtQuick
 // com merge (chaves desconhecidas de outros modulos sao preservadas).
 Singleton {
     id: root
-    property string language: "pt-BR"
+    // Ingles e o padrao pra instalacao nova; settings.json existente
+    // (ex.: pt-BR do Rafael) sempre vence.
+    property string language: "en"
     property string wallpaper: ""
     // Pasta de wallpapers (recursiva, subpastas incluidas) + recentes
     property string wallpaperDir: Quickshell.env("HOME") + "/Imagens/Wallpapers"
@@ -291,6 +293,13 @@ Singleton {
     property string sysCursorTheme: "Bibata-Modern-Classic"
     property bool sysFirefoxDynamic: true
     property string sysSpicetifyScheme: "Dark"
+    // Spicetify: so o Sirius Editorial (editorial, so CSS, fonte moderna)
+    property string sysSpicetifyTheme: "sirius"
+    property bool sysSpicetifyFollow: true
+    property string sysSpicetifyStyle: "editorial"
+    property string sysSpicetifyCorners: "suaves"
+    property string sysSpicetifyFont: "geist"
+    property bool sysSpicetifyHideExtras: false
     property string sysDefaultBrowser: "firefox.desktop"
     property string sysDefaultTerminal: "kitty.desktop"
     property string sysDefaultFiles: "org.gnome.Nautilus.desktop"
@@ -310,6 +319,45 @@ Singleton {
     property int sysMonitorTransform: 0
     property bool sysNightLight: false
     property int sysNightTemp: 4000
+    // Teclado (input do Hyprland via scripts/system.py). "sistema"/-1 =
+    // nao gerenciar: o bloco input some do arquivo gerenciado e vale o
+    // hyprland.lua do usuario. So vira explicito quando ele escolhe.
+    property string sysKeyboardLayout: "sistema"
+    property string sysKeyboardVariant: ""
+    property string sysKeyboardSecondary: ""
+    property string sysKeyboardSwitch: "alt_shift"
+    property int sysKeyboardRepeatRate: -1
+    property int sysKeyboardRepeatDelay: -1
+    property string sysKeyboardNumlock: "sistema"
+    property string sysKeyboardResolveBinds: "sistema"
+    property string sysKeyboardCaps: "padrao"
+    property string sysKeyboardCompose: "padrao"
+    readonly property bool sysKeyboardManaged: sysKeyboardLayout !== "sistema"
+        || sysKeyboardSecondary !== "" || sysKeyboardRepeatRate >= 0
+        || sysKeyboardRepeatDelay >= 0 || sysKeyboardNumlock !== "sistema"
+        || sysKeyboardResolveBinds !== "sistema"
+        || sysKeyboardCaps !== "padrao" || sysKeyboardCompose !== "padrao"
+    function setKeyboardLayout(id) {
+        if (id === "sistema") {
+            set("sysKeyboardLayout", "sistema"); set("sysKeyboardVariant", "")
+            set("sysKeyboardSecondary", "")
+        } else {
+            const parts = id.split(":")
+            set("sysKeyboardLayout", parts[0])
+            set("sysKeyboardVariant", parts[1] || "")
+            if (sysKeyboardSecondary === id) set("sysKeyboardSecondary", "")
+        }
+        sysRun(["apply-hypr"])
+    }
+    function resetKeyboard() {
+        set("sysKeyboardLayout", "sistema"); set("sysKeyboardVariant", "")
+        set("sysKeyboardSecondary", ""); set("sysKeyboardSwitch", "alt_shift")
+        set("sysKeyboardRepeatRate", -1); set("sysKeyboardRepeatDelay", -1)
+        set("sysKeyboardNumlock", "sistema")
+        set("sysKeyboardResolveBinds", "sistema")
+        set("sysKeyboardCaps", "padrao"); set("sysKeyboardCompose", "padrao")
+        sysRun(["apply-hypr"])
+    }
     function sysSet(key, value, cmd) { set(key, value); if (cmd) sysRun(cmd) }
     property var sysPending: ({})
     Timer { id: sysTimer; interval: 650
@@ -346,6 +394,11 @@ Singleton {
     ]
     property var desktopWidgets: desktopDefaultWidgets
     property bool notificationsEnabled: false
+    property string notifPosition: "top-right"
+    property int notifTimeout: 6
+    property string clockFormat: "24"
+    property bool clockShowDate: false
+    property bool clockShowSeconds: false
     property bool dnd: false
     property string animationStyle: "suave"
     // Backend da Moon (scripts/moon.py): auto = API se configurada,
@@ -486,7 +539,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","dnd","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose"]
                 if (!root.loaded) {
                     root.data = c
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]

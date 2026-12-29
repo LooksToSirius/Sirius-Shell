@@ -64,8 +64,12 @@ Item {
     }
     // Toasts
     PanelWindow {
-        anchors.top: true; anchors.right: true
-        margins.top: 64; margins.right: 10
+        anchors.top: Config.notifPosition.startsWith("top")
+        anchors.bottom: !Config.notifPosition.startsWith("top")
+        anchors.right: Config.notifPosition.endsWith("right")
+        anchors.left: !Config.notifPosition.endsWith("right")
+        margins.top: 64; margins.bottom: 64
+        margins.right: 10; margins.left: 10
         implicitWidth: 360; implicitHeight: Math.max(1, toastCol.implicitHeight)
         visible: root.toasts.length > 0
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
@@ -115,7 +119,8 @@ Item {
                             Label { text: modelData.summary; font.pixelSize: 13; elide: Text.ElideRight; width: 320 }
                             Label { text: modelData.body; color: Design.muted; font.pixelSize: 12; elide: Text.ElideRight; width: 320 }
                         }
-                        Timer { interval: 6000; running: !toastMa.containsMouse && !toastItem.leaving
+                        Timer { interval: Math.max(1, Config.notifTimeout) * 1000
+                            running: Config.notifTimeout > 0 && !toastMa.containsMouse && !toastItem.leaving
                             onTriggered: root.dismissToast(modelData) }
                         MouseArea { id: toastMa; anchors.fill: parent; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton

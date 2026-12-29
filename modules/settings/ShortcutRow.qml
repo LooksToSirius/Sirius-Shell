@@ -76,7 +76,7 @@ ColumnLayout {
                     : kbRow.conflict
                     ? "Conflito: " + kbRow.conflict + " — não aplicado"
                     : kbRow.combo === "" ? "Sem atalho"
-                    : kbRow.applied ? "Ativo via GlobalShortcut" : kbRow.sub
+                    : kbRow.applied ? I18n.tr("Ativo via GlobalShortcut") : kbRow.sub
                 font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 color: kbRow.conflict && !kbRow.overridden
                     ? "#f7768e" : Theme.textVariant }

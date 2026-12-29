@@ -122,9 +122,34 @@ roda o `doctor` sem enviar mensagem nem gastar crédito.
    `siriusnoblur:<nome>` quando Config.panelBlur está desligado.
 6. Script novo = chamado de um lugar só, documentado aqui.
 
+## Spicetify — Sirius Editorial
+
+Tema próprio do Spotify em `assets/spicetify/Sirius/` (só CSS, sem
+`theme.js`: leve no hardware), minimalista e editorial estilo Qobuz/Tidal.
+`scripts/spicetify.py` gera a paleta a partir da fonte ativa da Sirius
+(wallpaper/matugen, preset ou cores próprias, claro ou escuro) e instala em
+`~/.config/spicetify/Themes/Sirius`. Trocar o wallpaper regenera a paleta
+(`scripts/wallpaper.sh` chama `spicetify.py sync`, sem reiniciar o Spotify;
+vale no próximo reload/abertura). Opções em Configurações → Aplicativos:
+Sirius Editorial (único tema), seguir paleta, densidade, cantos,
+fonte moderna (Geist/Inter/Space Grotesk) e ocultar extras.
+Aplicar reinicia o Spotify.
+
+## Teclado
+
+Configurações → Teclado: layout principal (ABNT2 e outros), layout
+secundário com atalho de troca, repetição/atraso, Num Lock ao entrar,
+atalhos pelo símbolo da tecla, função do Caps Lock e tecla Compose.
+`scripts/system.py` gera o bloco `input` em `sirius-managed.lua` e dá
+`hyprctl reload`. O padrão é **Sistema (Hyprland)**: nada é gerenciado
+e vale o `hyprland.lua` do usuário; “Restaurar teclado do sistema”
+remove o bloco gerenciado e volta exatamente a ele (reversível).
+
 ## i18n — regra obrigatória
 
-Idiomas: **pt-BR** (padrão/fonte), **en**, **es**, **fr**, **de**, **ja**, **zh**.
+Idiomas: **en** (padrão pra instalação nova), **pt-BR** (fonte/fallback),
+**es**, **fr**, **de**, **ja**, **zh**. `settings.json` existente sempre vence
+(ex.: quem já usa pt-BR continua em pt-BR).
 Seletor em Configurações → Idioma, persistido em `config/settings.json`
 (`language`), troca imediata sem reiniciar.
 
@@ -136,27 +161,28 @@ Seletor em Configurações → Idioma, persistido em `config/settings.json`
    é bug a corrigir, não estado final.
 4. Datas/horas via `I18n.locale` / `I18n.dateString()`, nunca formato pt fixo.
 5. IDs/chaves internas nunca passam por `I18n.tr` (só texto visível).
-6. Layout de teclado ABNT2 não muda com o idioma da UI.
+6. Idioma da UI não muda o layout de teclado; layout só muda em
+   Configurações → Teclado.
 7. Fontes CJK: Noto Sans CJK JP/SC instaladas; fallback do fontconfig cobre ja/zh.
 
 ## Sirius no lugar do Noctalia (2026-12-29)
 
-A Sirius é a shell principal: autostart em `~/.dotfiles/hypr/hyprland.lua`
-(`qs -n -c sirius-shell`, instância única), notificações e analisador
-integrado ligados no `config/settings.json`, lock em Super+L e no
-hypridle (fallback hyprlock), launcher Super+Space, overview Super+Tab.
-O Noctalia continua instalado (`/usr/bin/noctalia`), só saiu do autostart.
+A Sirius é a shell principal e única: autostart em
+`~/.dotfiles/hypr/hyprland.lua` (`qs -n -c sirius-shell`, instância
+única), notificações e analisador integrado ligados, lock em Super+L,
+launcher Super+Space, overview Super+Tab. O Noctalia foi removido por
+completo (processo, configs e pacote) a pedido do Rafael, sem backup.
 
-### Como reverter pro Noctalia
+## Rodando
 
-1. Em `~/.dotfiles/hypr/hyprland.lua`, trocar a linha da Sirius por:
-   `hl.exec_cmd("noctalia -d")` e `hl.exec_cmd("qs -c waveform")`.
-2. No `config/settings.json`: `notificationsEnabled: false` e
-   `analyzerEnabled: false` (senão duplicam servidor/cava com o Noctalia).
-3. Configurações → Atalhos → "Restaurar antiga" nos substituídos
-   (launcher, overview, notificações, configurações, lock), ou apagar
-   `keybindOverrides` do settings.json e rodar
-   `python3 scripts/keybinds.py apply`.
-4. `~/.dotfiles/hypr/hypridle.conf`: `lock_cmd = pidof hyprlock || hyprlock`.
-5. Matar a Sirius (`pkill -f "qs -n -c sirius-shell"`), subir
-   `noctalia -d` e `qs -c waveform`, `hyprctl reload`.
+Requer Quickshell, Hyprland, matugen, cava e ffmpeg (LUFS/true peak).
+Clone em `~/.config/quickshell/sirius-shell` e rode:
+
+```sh
+qs -n -c sirius-shell
+```
+
+`config/settings.json` é estado vivo (preferências, atalhos, wallpaper)
+e **não é versionado** — a shell cria com os padrões na primeira
+execução. Segredos nunca entram aqui: a chave da Moon, se configurada,
+vem de variável de ambiente ou arquivo fora do repositório.

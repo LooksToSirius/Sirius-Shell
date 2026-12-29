@@ -67,7 +67,7 @@ PanelWindow {
         if (except !== "overview") overview.open = false
     }
     function openOnly(name) {
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","sistema","atalhos"]
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","sistema","atalhos","idioma","teclado","moon"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
         case "launcher": launcher.toggle(); break
@@ -402,10 +402,17 @@ PanelWindow {
                     Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
                         onClicked: mouse => root.act("clock", mouse, this)
                         Text { color: Design.ink; font.family: Config.fontFamily; font.pixelSize: 13; font.weight: Font.Medium
-                            text: Config.barStyle === "macos"
-                                ? I18n.dateString(clock.date, "ddd d MMM") + "  " + Qt.formatTime(clock.date, "HH:mm")
-                                : Qt.formatTime(clock.date, "HH:mm")
-                            SystemClock { id: clock; precision: SystemClock.Minutes } } }
+                            text: {
+                                const fmt = Config.clockFormat === "12"
+                                    ? (Config.clockShowSeconds ? "h:mm:ss AP" : "h:mm AP")
+                                    : (Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm")
+                                const time = Qt.formatTime(clock.date, fmt)
+                                return (Config.barStyle === "macos" || Config.clockShowDate)
+                                    ? I18n.dateString(clock.date, "ddd d MMM") + "  " + time
+                                    : time }
+                            SystemClock { id: clock
+                                precision: Config.clockShowSeconds
+                                    ? SystemClock.Seconds : SystemClock.Minutes } } }
                     Capsule { id: caffeineCap; grouped: true; hPad: 10; objectName: "caffeine"; visible: Config.widgetVisible("caffeine")
                         onClicked: mouse => root.act("caffeine", mouse, this)
                         Icon { glyph: "\uf0f4"

@@ -63,14 +63,19 @@ PanelWindow {
     readonly property bool isCfg: tab.startsWith("cfg:")
     function titleFor(id) {
         if (id.startsWith("cfg:")) {
-            const sec = settingsContent.sections.find(x => x.id === id.slice(4))
-            return sec ? sec.title : I18n.tr("Configurações")
+            for (const sec of settingsContent.sections)
+                if (sec.id === id.slice(4)) return sec.title
+            return I18n.tr("Configurações")
         }
         for (const t of tabs) if (t.id === id) return t.title; return id }
     function subFor(id) {
         if (id.startsWith("cfg:")) return I18n.tr("Configurações da Sirius")
         for (const t of tabs) if (t.id === id) return t.sub; return "" }
     function normalize(name) {
+        if (name.startsWith("cfg:")) {
+            for (const sec of settingsContent.sections)
+                if (sec.id === name.slice(4)) return name
+        }
         const map = { "clock": "calendar", "controlcenter": "home", "controlcenter-media": "media",
                       "settings": "cfg:tema", "settings-tab": "cfg:tema",
                       "inicio": "home", "midia": "media", "audio": "audio",
@@ -80,7 +85,8 @@ PanelWindow {
                       "privacidade": "privacy" }
         if (map[name]) return map[name]
         if (tabs.some(t => t.id === name)) return name
-        if (settingsContent.sections.some(x => x.id === name)) return "cfg:" + name
+        for (const sec of settingsContent.sections)
+            if (sec.id === name) return "cfg:" + name
         return "home"
     }
     function show(name) {
@@ -119,8 +125,8 @@ PanelWindow {
         if (tab === "weather" && weatherData === "") weatherProc.running = true
     }
     onTabChanged: {
-        const ids = tabs.map(t => t.id).concat(
-            settingsContent.sections.map(x => "cfg:" + x.id))
+        const ids = tabs.map(t => t.id)
+        for (const sec of settingsContent.sections) ids.push("cfg:" + sec.id)
         tabDir = ids.indexOf(tab) >= ids.indexOf(prevTab) ? 1 : -1
         prevTab = tab
         if (open) { refresh(); contentFade.restart() }

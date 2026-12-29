@@ -69,6 +69,23 @@ Item {
             moon: "Moon", clock: I18n.tr("Relógio"),
             caffeine: I18n.tr("Cafeína"), session: I18n.tr("Sessão") }
         return names[id] || id }
+    readonly property var keyboardLayouts: [
+        {id:"sistema",name:I18n.tr("Sistema (Hyprland)")},
+        {id:"br:abnt2",name:I18n.tr("Português (Brasil) ABNT2")},
+        {id:"br:",name:I18n.tr("Português (Brasil)")},
+        {id:"us:",name:I18n.tr("Inglês (EUA)")},
+        {id:"us:intl",name:I18n.tr("Inglês (EUA, internacional)")},
+        {id:"gb:",name:I18n.tr("Inglês (Reino Unido)")},
+        {id:"es:",name:I18n.tr("Espanhol")},
+        {id:"latam:",name:I18n.tr("Espanhol (América Latina)")},
+        {id:"fr:",name:I18n.tr("Francês")},
+        {id:"de:",name:I18n.tr("Alemão")},
+        {id:"jp:",name:I18n.tr("Japonês")},
+        {id:"cn:",name:I18n.tr("Chinês")},
+        {id:"pt:",name:I18n.tr("Português (Portugal)")} ]
+    function keyboardLayoutId() {
+        return Config.sysKeyboardLayout === "sistema" ? "sistema"
+            : Config.sysKeyboardLayout + ":" + Config.sysKeyboardVariant }
     Process { id: fontProc
         command: ["python3", Quickshell.shellDir + "/scripts/catalog.py", "fonts"]
         stdout: StdioCollector { onStreamFinished: {
@@ -199,26 +216,50 @@ Item {
         stdout: StdioCollector { onStreamFinished: {
             const d = text.trim(); if (d) root.setWallpaperDir(d) } } }
 
+    property string importMsg: ""
+    Process { id: importPicker
+        command: ["zenity", "--file-selection",
+                  "--title=" + I18n.tr("Importar backup"),
+                  "--filename=" + Quickshell.env("HOME") + "/Documentos/"]
+        stdout: StdioCollector { onStreamFinished: {
+            const f = text.trim()
+            if (!f) return
+            importProc.command = ["python3", "-c",
+                "import json,sys,shutil\n"
+                + "src,dst=sys.argv[1],sys.argv[2]\n"
+                + "d=json.load(open(src))\n"
+                + "assert isinstance(d,dict)\n"
+                + "shutil.copyfile(src,dst+'.bak-pre-import')\n"
+                + "shutil.copyfile(src,dst)\n"
+                + "print('ok')",
+                f, Quickshell.shellDir + "/config/settings.json"]
+            importProc.running = true } } }
+    Process { id: importProc
+        stdout: StdioCollector { onStreamFinished: {
+            root.importMsg = text.trim() === "ok"
+                ? I18n.tr("Backup importado.")
+                : I18n.tr("Falhou: ") + I18n.tr("arquivo inválido") } } }
     readonly property var sections: [
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema" },
-        { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel" },
-        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock mac windows lateral pilula transparente rotulos estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones" },
+        { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
+        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock mac macos windows gnome ubuntu kde plank lateral pilula transparente rotulos estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones" },
         { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "idioma", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
-        { id: "analisador", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak" },
+        { id: "teclado", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland" },
+        { id: "analisador", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
         { id: "animacoes", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
         { id: "transparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
         { id: "terminal", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions" },
-        { id: "aplicativos", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify padrao navegador arquivos editor player imagem" },
+        { id: "aplicativos", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem" },
         { id: "programacao", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
         { id: "musica", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
         { id: "otimizacoes", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador hyprland conflito" },
-        { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon assistente chat conversa api modelo chave ponte comando ia inteligencia" },
-        { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes" }
+        { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" },
+        { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast" }
     ]
     function sectionVisible(s) {
         if (query === "") return section === s.id
@@ -308,6 +349,7 @@ Item {
             paineis: I18n.tr("Superfícies translúcidas dos menus."),
             fonte: I18n.tr("Fontes instaladas e catálogo pra baixar, com prévia de verdade."),
             idioma: I18n.tr("Idioma de toda a interface."),
+            teclado: I18n.tr("Layout, repetição e teclas especiais do Hyprland."),
             analisador: I18n.tr("Espectro e medidores do centro da barra."),
             animacoes: I18n.tr("Ritmo e física dos movimentos da shell."),
             transparencia: I18n.tr("Opacidade e blur das janelas, no geral e por app."),
@@ -707,6 +749,16 @@ Item {
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                                         onClicked: Config.moveWidget(modelData, 1) } } } }
                     }
+                    Card {
+                        Label { text: I18n.tr("Relógio"); font.pixelSize: 13; font.weight: Font.Medium }
+                        ChoiceRow { title: I18n.tr("Formato do relógio"); current: Config.clockFormat
+                            model: [{id:"24",name:I18n.tr("24 horas")},{id:"12",name:I18n.tr("12 horas")}]
+                            onSelected: id => Config.set("clockFormat", id) }
+                        ToggleRow { title: I18n.tr("Mostrar data"); on: Config.clockShowDate
+                            onTapped: Config.set("clockShowDate", !Config.clockShowDate) }
+                        ToggleRow { title: I18n.tr("Mostrar segundos"); on: Config.clockShowSeconds
+                            onTapped: Config.set("clockShowSeconds", !Config.clockShowSeconds) }
+                    }
                 }
 
                 Section { sid: "dock"; title: "Dock"
@@ -756,32 +808,32 @@ Item {
                             onTapped: Config.setDockOpt("pinned", !Config.dockOpt("pinned")) }
                         ToggleRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
                             onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
-                        ChoiceRow { title: "Windows: alinhamento dos ícones"
+                        ChoiceRow { title: I18n.tr("Windows: alinhamento dos ícones")
                             visible: Config.dockStyle === "windows"
                             current: Config.dockOpt("winAlign")
-                            model: [{id:"center",name:"Centro"},{id:"left",name:I18n.tr("Esquerda")}]
+                            model: [{id:"center",name:I18n.tr("Centro")},{id:"left",name:I18n.tr("Esquerda")}]
                             onSelected: id => Config.setDockOpt("winAlign", id) }
-                        ToggleRow { title: "Windows: botão Iniciar"
+                        ToggleRow { title: I18n.tr("Windows: botão Iniciar")
                             visible: Config.dockStyle === "windows"
                             on: Config.dockOpt("winStart")
                             onTapped: Config.setDockOpt("winStart", !Config.dockOpt("winStart")) }
-                        ToggleRow { title: "Windows: busca"
+                        ToggleRow { title: I18n.tr("Windows: busca")
                             visible: Config.dockStyle === "windows"
                             on: Config.dockOpt("winSearch")
                             onTapped: Config.setDockOpt("winSearch", !Config.dockOpt("winSearch")) }
-                        ToggleRow { title: "Windows: bandeja do sistema"
+                        ToggleRow { title: I18n.tr("Windows: bandeja do sistema")
                             visible: Config.dockStyle === "windows"
                             on: Config.dockOpt("winTray")
                             onTapped: Config.setDockOpt("winTray", !Config.dockOpt("winTray")) }
-                        ToggleRow { title: "Windows: relógio e data"
+                        ToggleRow { title: I18n.tr("Windows: relógio e data")
                             visible: Config.dockStyle === "windows"
                             on: Config.dockOpt("winClock")
                             onTapped: Config.setDockOpt("winClock", !Config.dockOpt("winClock")) }
-                        ToggleRow { title: "Windows: prévia da janela no hover"
+                        ToggleRow { title: I18n.tr("Windows: prévia da janela no hover")
                             visible: Config.dockStyle === "windows"
                             on: Config.dockOpt("winPreview")
                             onTapped: Config.setDockOpt("winPreview", !Config.dockOpt("winPreview")) }
-                        ToggleRow { title: "Windows: reservar espaço na tela"
+                        ToggleRow { title: I18n.tr("Windows: reservar espaço na tela")
                             visible: Config.dockStyle === "windows"
                             on: Config.dockOpt("winReserve")
                             onTapped: Config.setDockOpt("winReserve", !Config.dockOpt("winReserve")) }
@@ -960,6 +1012,97 @@ Item {
                     }
                 }
 
+                Section { sid: "teclado"; title: I18n.tr("Teclado")
+                    Card {
+                        ChoiceRow { title: I18n.tr("Layout principal")
+                            current: root.keyboardLayoutId(); model: root.keyboardLayouts
+                            onSelected: id => Config.setKeyboardLayout(id) }
+                        ChoiceRow { visible: Config.sysKeyboardLayout !== "sistema"
+                            title: I18n.tr("Layout secundário")
+                            current: Config.sysKeyboardSecondary
+                            model: [{id:"",name:I18n.tr("Nenhum")}].concat(root.keyboardLayouts.slice(1))
+                            onSelected: id => Config.sysSet("sysKeyboardSecondary", id, ["apply-hypr"]) }
+                        ChoiceRow { visible: Config.sysKeyboardSecondary !== ""
+                            title: I18n.tr("Atalho pra trocar de layout")
+                            current: Config.sysKeyboardSwitch
+                            model: [{id:"alt_shift",name:"Alt+Shift"},
+                                    {id:"ctrl_shift",name:"Ctrl+Shift"},
+                                    {id:"win_space",name:I18n.tr("Super+Espaço")},
+                                    {id:"shifts",name:I18n.tr("Ambos os Shifts")}]
+                            onSelected: id => Config.sysSet("sysKeyboardSwitch", id, ["apply-hypr"]) }
+                        Label { text: Config.sysKeyboardManaged
+                                ? I18n.tr("Gerenciado pela Sirius")
+                                : I18n.tr("Usando a configuração do Hyprland")
+                            font.pixelSize: 12; font.weight: Font.Medium; color: Theme.primary }
+                        Label { text: I18n.tr("Aplicado no Hyprland pelo arquivo gerenciado da Sirius. “Sistema” não sobrescreve seu hyprland.lua.")
+                            font.pixelSize: 11; color: Theme.textVariant
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    Card {
+                        SliderRow { title: I18n.tr("Repetição ao segurar")
+                            min: 0; max: 60; step: 1; unit: " /s"
+                            value: Config.sysKeyboardRepeatRate >= 0
+                                ? Config.sysKeyboardRepeatRate : 25
+                            onChanged: v => Config.sysSet("sysKeyboardRepeatRate",
+                                Math.round(v), ["apply-hypr"]) }
+                        SliderRow { title: I18n.tr("Atraso antes de repetir")
+                            min: 0; max: 1000; step: 25; unit: " ms"
+                            value: Config.sysKeyboardRepeatDelay >= 0
+                                ? Config.sysKeyboardRepeatDelay : 600
+                            onChanged: v => Config.sysSet("sysKeyboardRepeatDelay",
+                                Math.round(v), ["apply-hypr"]) }
+                        ChoiceRow { title: I18n.tr("Num Lock ao entrar")
+                            current: Config.sysKeyboardNumlock
+                            model: [{id:"sistema",name:I18n.tr("Sistema")},
+                                    {id:"ligado",name:I18n.tr("Ligado")},
+                                    {id:"desligado",name:I18n.tr("Desligado")}]
+                            onSelected: id => Config.sysSet("sysKeyboardNumlock", id, ["apply-hypr"]) }
+                        ChoiceRow { title: I18n.tr("Atalhos pelo símbolo da tecla")
+                            current: Config.sysKeyboardResolveBinds
+                            model: [{id:"sistema",name:I18n.tr("Sistema")},
+                                    {id:"ligado",name:I18n.tr("Ligado")},
+                                    {id:"desligado",name:I18n.tr("Desligado")}]
+                            onSelected: id => Config.sysSet("sysKeyboardResolveBinds", id, ["apply-hypr"]) }
+                    }
+                    Card {
+                        ChoiceRow { title: I18n.tr("Função do Caps Lock")
+                            current: Config.sysKeyboardCaps
+                            model: [{id:"padrao",name:I18n.tr("Caps Lock normal")},
+                                    {id:"escape",name:I18n.tr("Esc extra")},
+                                    {id:"ctrl",name:I18n.tr("Ctrl extra")},
+                                    {id:"super",name:I18n.tr("Super extra")},
+                                    {id:"backspace",name:I18n.tr("Backspace extra")},
+                                    {id:"none",name:I18n.tr("Desativado")}]
+                            onSelected: id => Config.sysSet("sysKeyboardCaps", id, ["apply-hypr"]) }
+                        ChoiceRow { title: I18n.tr("Tecla Compose")
+                            current: Config.sysKeyboardCompose
+                            model: [{id:"padrao",name:I18n.tr("Padrão")},
+                                    {id:"ralt",name:I18n.tr("Alt direito")},
+                                    {id:"menu",name:I18n.tr("Menu")},
+                                    {id:"rctrl",name:I18n.tr("Ctrl direito")}]
+                            onSelected: id => Config.sysSet("sysKeyboardCompose", id, ["apply-hypr"]) }
+                    }
+                    Card {
+                        Label { text: I18n.tr("Teste de digitação")
+                            font.pixelSize: 13; font.weight: Font.Medium }
+                        Rectangle { Layout.fillWidth: true; height: 40
+                            radius: Design.radiusMd; color: Design.inset
+                            border.width: 1; border.color: Design.hairline
+                            TextInput { id: keyboardTestInput; anchors.fill: parent
+                                anchors.leftMargin: 12; anchors.rightMargin: 12
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Theme.textColor; font.family: Config.fontFamily
+                                font.pixelSize: 13; clip: true
+                                Label { anchors.verticalCenter: parent.verticalCenter
+                                    visible: keyboardTestInput.text === ""
+                                    text: I18n.tr("Digite aqui pra testar o layout e a repetição…")
+                                    color: Theme.textVariant; font.pixelSize: 13 } } }
+                        ToggleRow { title: I18n.tr("Restaurar teclado do sistema")
+                            sub: I18n.tr("Remove as opções gerenciadas pela Sirius e volta ao hyprland.lua.")
+                            on: false; onTapped: Config.resetKeyboard() }
+                    }
+                }
+
                 Section { sid: "analisador"; title: I18n.tr("Analisador")
                     Card {
                         ToggleRow { title: I18n.tr("Analisador de espectro")
@@ -1012,7 +1155,7 @@ Item {
                             font.pixelSize: 12; color: Theme.textVariant }
                         Flow { Layout.fillWidth: true; spacing: 8
                             Repeater { model: [{id:"tp",name:"True Peak"},{id:"lufs",name:"LUFS"},
-                                {id:"correlacao",name:"Correlação φ"},{id:"pico-lr",name:"Pico L/R"},
+                                {id:"correlacao",name:I18n.tr("Correlação φ")},{id:"pico-lr",name:"Pico L/R"},
                                 {id:"rms",name:"RMS"},{id:"faixa",name:I18n.tr("Faixa")},{id:"mini",name:I18n.tr("Espectro mini")}]
                                 Rectangle { required property var modelData
                                     readonly property string side: Config.analyzerModulesLeft.includes(modelData.id)
@@ -1646,14 +1789,14 @@ Item {
                             font.pixelSize: 11; color: Theme.textVariant
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         ToggleRow { title: I18n.tr("Firefox dinâmico (pywalfox)")
-                            sub: "Cores do wallpaper no Firefox. Desligar move o native host pra .sirius-off."
+                            sub: I18n.tr("Cores do wallpaper no Firefox. Desligar move o native host pra .sirius-off.")
                             on: Config.sysFirefoxDynamic
                             onTapped: { const v = !Config.sysFirefoxDynamic
                                 Config.sysSet("sysFirefoxDynamic", v, ["firefox-dynamic", (v ? "on" : "off")]) } }
                         ChoiceRow { title: I18n.tr("Tema do Spotify"); current: Config.sysSpicetifyTheme
-                            model: [{id:"pyaar",name:"Pyaar"},{id:"sirius",name:"Sirius Editorial"}]
+                            model: [{id:"sirius",name:"Sirius Editorial"}]
                             onSelected: id => Config.sysSet("sysSpicetifyTheme", id, ["spicetify-theme"]) }
-                        Label { text: I18n.tr("Sirius Editorial é minimalista, só CSS e segue a paleta da Sirius. O Pyaar continua intacto pra voltar. Aplicar reinicia o Spotify.")
+                        Label { text: I18n.tr("Sirius Editorial é minimalista, só CSS e segue a paleta da Sirius. Aplicar reinicia o Spotify.")
                             font.pixelSize: 11; color: Theme.textVariant; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         ColumnLayout { visible: Config.sysSpicetifyTheme === "sirius"
                             Layout.fillWidth: true; spacing: 12
@@ -1667,10 +1810,9 @@ Item {
                             ChoiceRow { title: I18n.tr("Cantos"); current: Config.sysSpicetifyCorners
                                 model: [{id:"suaves",name:I18n.tr("Suaves")},{id:"retos",name:I18n.tr("Retos")}]
                                 onSelected: id => Config.sysSet("sysSpicetifyCorners", id, ["spicetify-theme"]) }
-                            ToggleRow { title: I18n.tr("Títulos em serifada")
-                                sub: I18n.tr("Manchetes no estilo editorial. Desligado usa Geist/Inter em tudo.")
-                                on: Config.sysSpicetifySerif
-                                onTapped: Config.sysSet("sysSpicetifySerif", !Config.sysSpicetifySerif, ["spicetify-theme"]) }
+                            ChoiceRow { title: I18n.tr("Fonte"); current: Config.sysSpicetifyFont
+                                model: [{id:"geist",name:"Geist"},{id:"inter",name:"Inter"},{id:"space-grotesk",name:"Space Grotesk"}]
+                                onSelected: id => Config.sysSet("sysSpicetifyFont", id, ["spicetify-theme"]) }
                             ToggleRow { title: I18n.tr("Ocultar extras")
                                 sub: I18n.tr("Esconde podcasts, vídeos e feed de amigos quando o Spotify mostra.")
                                 on: Config.sysSpicetifyHideExtras
@@ -1882,7 +2024,7 @@ Item {
                                     keybindRefresh.restart() }
                                 onRestoreRequested: { Config.clearKeybindOverride(modelData.id)
                                     keybindRefresh.restart() } } }
-                        ToggleRow { title: "Restaurar atalhos padrão"; on: false
+                        ToggleRow { title: I18n.tr("Restaurar atalhos padrão"); on: false
                             onTapped: {
                                 const defaults = { launcher:"SUPER+SPACE", overview:"SUPER+TAB",
                                     panel:"SUPER+SHIFT+SPACE", notifications:"SUPER+SHIFT+N",
@@ -1893,8 +2035,8 @@ Item {
                                 keybindRefresh.restart() } }
                     }
                     Card {
-                        Label { text: "Atalhos do Hyprland"; font.pixelSize: 13; font.weight: Font.Medium }
-                        Label { text: "Lidos de ~/.dotfiles/hypr/keybinds.lua — somente leitura, igual ao menu Super+H."
+                        Label { text: I18n.tr("Atalhos do Hyprland"); font.pixelSize: 13; font.weight: Font.Medium }
+                        Label { text: I18n.tr("Lidos de ~/.dotfiles/hypr/keybinds.lua — somente leitura, igual ao menu Super+H.")
                             font.pixelSize: 11; color: Theme.textVariant
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Rectangle { Layout.fillWidth: true; height: 38; radius: 12; color: Design.inset
@@ -1905,7 +2047,7 @@ Item {
                                 onTextChanged: root.keybindQuery = text.trim()
                                 Label { anchors.verticalCenter: parent.verticalCenter
                                     visible: hyprSearch.text === ""
-                                    text: "Buscar atalho ou ação…"; color: Theme.textVariant } } }
+                                    text: I18n.tr("Buscar atalho ou ação…"); color: Theme.textVariant } } }
                         Repeater { model: root.filteredHyprBinds
                             RowLayout { required property var modelData
                                 Layout.fillWidth: true; spacing: 12
@@ -1916,13 +2058,13 @@ Item {
                                     color: Theme.textVariant; elide: Text.ElideRight
                                     Layout.fillWidth: true } } }
                         Label { visible: root.filteredHyprBinds.length === 0
-                            text: "Nenhum atalho encontrado."
+                            text: I18n.tr("Nenhum atalho encontrado.")
                             font.pixelSize: 11; color: Theme.textVariant }
                     }
                 }
 
                 Section { sid: "moon"; title: "Moon"
-                    MoonConfig { Layout.fillWidth: true }
+                    MoonConfig { }
                 }
 
                 Section { sid: "sistema"; title: I18n.tr("Sistema")
@@ -1935,6 +2077,17 @@ Item {
                             sub: I18n.tr("A Sirius recebe as notificações do sistema.")
                             on: Config.notificationsEnabled
                             onTapped: Config.set("notificationsEnabled", !Config.notificationsEnabled) }
+                        ChoiceRow { title: I18n.tr("Posição das notificações"); current: Config.notifPosition
+                            model: [{id:"top-right",name:I18n.tr("Superior direita")},
+                                    {id:"top-left",name:I18n.tr("Superior esquerda")},
+                                    {id:"bottom-right",name:I18n.tr("Inferior direita")},
+                                    {id:"bottom-left",name:I18n.tr("Inferior esquerda")}]
+                            onSelected: id => Config.set("notifPosition", id) }
+                        SliderRow { title: I18n.tr("Tempo na tela"); min: 0; max: 15; step: 1; unit: " s"
+                            value: Config.notifTimeout
+                            onChanged: v => Config.set("notifTimeout", Math.round(v)) }
+                        Label { text: I18n.tr("0 = fica até clicar. Vale pros toasts; a central continua no topo.")
+                            font.pixelSize: 11; color: Theme.textVariant; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
                     Card {
                         Label { text: I18n.tr("Atalhos"); font.pixelSize: 13; font.weight: Font.Medium }
@@ -1949,6 +2102,13 @@ Item {
                             onTapped: Quickshell.execDetached(["sh", "-c",
                                 "mkdir -p ~/Documentos && cp " + Quickshell.shellDir
                                 + "/config/settings.json ~/Documentos/sirius-settings-$(date +%Y%m%d-%H%M).json"]) }
+                        ToggleRow { title: I18n.tr("Importar backup")
+                            sub: I18n.tr("Escolhe um settings.json exportado e aplica na hora.")
+                            on: false
+                            onTapped: importPicker.running = true }
+                        Label { text: root.importMsg; visible: text !== ""
+                            font.pixelSize: 12; color: Theme.primary
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         ToggleRow { title: I18n.tr("Abrir pasta da Sirius")
                             sub: Quickshell.shellDir
                             on: false

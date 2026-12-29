@@ -1,0 +1,271 @@
+/* Sirius Editorial — tema leve do Spicetify, gerado pela Sirius Shell.
+   Minimalista e editorial (Qobuz/Tidal): tipografia, respiro e hairlines.
+   Só CSS: sem JS, sem blur pesado, sem animação contínua. */
+:root {
+  --sirius-radius: __RADIUS__px;
+  --sirius-radius-sm: __RADIUS_SM__px;
+  --sirius-row-pad: __ROW_PAD__px;
+  --sirius-card-pad: __CARD_PAD__px;
+  --sirius-display-font: __DISPLAY_FONT__;
+  --sirius-ui-font: __UI_FONT__;
+  --sirius-hairline: color-mix(in srgb, var(--spice-text) 10%, transparent);
+  --sirius-hairline-soft: color-mix(in srgb, var(--spice-text) 6%, transparent);
+  --sirius-hover: color-mix(in srgb, var(--spice-text) 5%, transparent);
+  --encore-body-font-stack: var(--sirius-ui-font);
+  --encore-title-font-stack: var(--sirius-display-font);
+}
+
+body, .Root, .main-view-container, .Root__main-view {
+  font-family: var(--sirius-ui-font) !important;
+  letter-spacing: -0.01em;
+}
+
+/* Superfícies planas: nada de gradiente/glass pesado */
+.Root__top-container, .Root__main-view, .main-view-container,
+.main-view-container__scroll-node, .main-home-homeHeader,
+.main-entityHeader-container, .main-actionBarBackground-background,
+.main-topBar-background, .main-topBar-overlay {
+  background: var(--spice-main) !important;
+  background-image: none !important;
+}
+.Root__nav-bar, .main-yourLibraryX-entryPoints, .main-navBar-navBar {
+  background: var(--spice-sidebar) !important;
+  background-image: none !important;
+  border-right: 1px solid var(--sirius-hairline-soft);
+}
+.Root__now-playing-bar, .main-nowPlayingBar-container {
+  background: var(--spice-player) !important;
+  background-image: none !important;
+  border-top: 1px solid var(--sirius-hairline);
+  box-shadow: none !important;
+}
+.main-topBar-container {
+  border-bottom: 1px solid var(--sirius-hairline-soft);
+  backdrop-filter: none !important;
+}
+
+/* Manchetes editoriais */
+h1, h2, .main-entityHeader-title, .main-entityHeader-subtitle,
+.main-cardHeader-text, .main-home-sectionHeader,
+.main-trackInfo-name, .main-nowPlayingWidget-trackInfo .main-trackInfo-name {
+  font-family: var(--sirius-display-font) !important;
+  letter-spacing: -0.025em;
+  font-weight: 600 !important;
+}
+.main-entityHeader-title { line-height: 1.02 !important; }
+.main-entityHeader-metaData, .main-entityHeader-subtitle,
+.main-cardSubHeader-root, .main-trackList-columnHead,
+.main-yourLibraryX-libraryItemGroupLabel, .main-rootlist-rootlistDivider {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px !important;
+}
+.main-entityHeader-imageContainer, .main-entityHeader-image,
+.main-coverSlotCollapsed-container, .main-nowPlayingWidget-coverArt,
+.main-cardImage-imageWrapper, .main-cardImage-image,
+.main-trackList-rowImage, .main-avatar-avatar {
+  border-radius: var(--sirius-radius-sm) !important;
+  box-shadow: none !important;
+}
+
+/* Cards planos com hairline, hover discreto */
+.main-card-card, .main-shelf-shelfGrid .main-card-card,
+.main-yourLibraryX-listItem, .main-contextMenu-menu,
+.main-modal-container, .main-searchInput-searchInputInput,
+.main-topBar-searchBar, .main-playlist-playlistContent {
+  background: var(--spice-card) !important;
+  border: 1px solid var(--sirius-hairline-soft);
+  border-radius: var(--sirius-radius) !important;
+  box-shadow: none !important;
+}
+.main-card-card { padding: var(--sirius-card-pad) !important; }
+.main-card-card:hover, .main-yourLibraryX-listItem:hover {
+  background: var(--spice-highlight) !important;
+}
+.main-card-cardPlayButtonContainer, .main-card-PlayButtonContainer {
+  box-shadow: none !important;
+}
+
+/* Lista de faixas como índice de revista: linhas finas, muito ar */
+.main-trackList-trackListHeaderRow {
+  border-bottom: 1px solid var(--sirius-hairline) !important;
+  color: var(--spice-subtext) !important;
+}
+.main-trackList-trackListRow {
+  border-radius: var(--sirius-radius-sm) !important;
+  border-bottom: 1px solid var(--sirius-hairline-soft);
+  padding-top: var(--sirius-row-pad) !important;
+  padding-bottom: var(--sirius-row-pad) !important;
+}
+.main-trackList-trackListRow:hover { background: var(--sirius-hover) !important; }
+.main-trackList-trackListRow.main-trackList-selected,
+.main-trackList-trackListRow[aria-selected="true"] {
+  background: color-mix(in srgb, var(--spice-button) 14%, transparent) !important;
+}
+.main-trackList-rowTitle { font-weight: 550 !important; letter-spacing: -0.015em; }
+.main-trackList-rowSubTitle, .main-trackList-rowSectionIndex,
+.main-trackList-rowDuration, .main-trackInfo-artists {
+  color: var(--spice-subtext) !important;
+}
+
+/* Navegação enxuta */
+.main-navBar-navBarLink, .main-yourLibraryX-navItem,
+.main-collectionLinkButton-collectionLinkButton {
+  border-radius: var(--sirius-radius-sm) !important;
+  letter-spacing: 0.01em;
+}
+.main-navBar-navBarLink:hover, .main-yourLibraryX-navItem:hover {
+  background: var(--sirius-hover) !important;
+}
+.main-navBar-navBarLinkActive, .main-yourLibraryX-navItemActive {
+  background: color-mix(in srgb, var(--spice-button) 16%, transparent) !important;
+  color: var(--spice-text) !important;
+}
+
+/* Botões: acento da Sirius, sem brilho */
+.main-playButton-PlayButton, .main-playPauseButton-button,
+button[data-testid="play-button"], .main-actionBar-ActionBarRow .main-playButton-PlayButton {
+  background: var(--spice-button) !important;
+  color: var(--spice-main) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+.main-playButton-PlayButton:hover, .main-playPauseButton-button:hover {
+  background: var(--spice-button-active) !important;
+  transform: none !important;
+}
+.main-button-primary, .encore-bright-accent-set {
+  --background-base: var(--spice-button) !important;
+  --background-highlight: var(--spice-button-active) !important;
+  --background-press: var(--spice-button-active) !important;
+}
+.main-button-secondary, .main-chip-chip, .main-tag-container {
+  border: 1px solid var(--sirius-hairline) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.main-chip-chip:hover, .main-button-secondary:hover {
+  background: var(--sirius-hover) !important;
+}
+
+/* Progresso fino, acento limpo */
+.main-progressBar-progressBar, .playback-progressbar,
+.main-progressBar-sliderArea, .x-progressBar-progressBarBg {
+  height: 3px !important;
+  border-radius: 999px !important;
+}
+.main-progressBar-fillColor, .x-progressBar-fillColor,
+.main-progressBar-progressFill, .playback-progressbar .progress-bar__fg {
+  background: var(--spice-button) !important;
+}
+.main-progressBar-slider, .x-progressBar-slider {
+  width: 10px !important; height: 10px !important;
+  background: var(--spice-text) !important;
+  box-shadow: none !important;
+}
+
+/* Busca e menus */
+.main-searchInput-searchInputInput, .main-topBar-searchBar input {
+  border-radius: 999px !important;
+  letter-spacing: -0.01em;
+}
+.main-contextMenu-menuItemButton:hover { background: var(--sirius-hover) !important; }
+.main-contextMenu-menu, .main-modal-container { box-shadow: 0 18px 50px rgba(0,0,0,.28) !important; }
+
+/* Scrollbar fina e quieta */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--spice-text) 18%, transparent);
+  border-radius: 999px; border: 2px solid transparent; background-clip: padding-box;
+}
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Sem enfeite caro */
+.main-home-homeHeader, .main-entityHeader-background,
+.main-entityHeader-overlay, .main-actionBarBackground-background {
+  filter: none !important;
+}
+* { text-shadow: none !important; }
+
+__EXTRAS__
+
+/* Player e letras seguem a Sirius, não a cor do álbum */
+.Root__top-bar, .main-nowPlayingBar-nowPlayingBar {
+  background: var(--spice-player) !important;
+  background-image: none !important;
+}
+.main-nowPlayingBar-container::before,
+.main-nowPlayingBar-container::after {
+  background: var(--spice-player) !important;
+  background-image: none !important;
+  opacity: 1 !important;
+}
+.main-nowPlayingBar-container button[data-testid="control-button-playpause"] {
+  background: var(--spice-button) !important;
+  color: var(--spice-main) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+.main-nowPlayingBar-container button[data-testid="control-button-playpause"] svg {
+  fill: var(--spice-main) !important;
+}
+.lyrics-lyrics-container, .lyrics-lyrics-background,
+.main-nowPlayingView-lyricsContent {
+  background: var(--spice-main) !important;
+  background-image: none !important;
+}
+.lyrics-lyricsContent-lyric {
+  color: var(--spice-subtext) !important;
+  font-family: var(--sirius-display-font) !important;
+  letter-spacing: -0.02em;
+}
+.lyrics-lyricsContent-lyric.lyrics-lyricsContent-active,
+.lyrics-lyricsContent-active {
+  color: var(--spice-text) !important;
+}
+
+/* Atalhos da home: play só no hover, ícone legível */
+.main-playButton-PlayButton svg, .main-card-cardPlayButtonContainer svg,
+.main-card-PlayButtonContainer svg { fill: var(--spice-main) !important; }
+.main-home-shortcut .main-playButton-PlayButton,
+.main-shortcut-shortcut .main-playButton-PlayButton {
+  width: 40px !important; height: 40px !important;
+  opacity: 0; transition: opacity .15s ease;
+}
+.main-home-shortcut:hover .main-playButton-PlayButton,
+.main-shortcut-shortcut:hover .main-playButton-PlayButton { opacity: 1; }
+/* Biblioteca sem caixa em volta de cada item */
+.main-yourLibraryX-listItem {
+  background: transparent !important; border-color: transparent !important;
+}
+.main-yourLibraryX-listItem:hover { background: var(--sirius-hover) !important; }
+[data-testid="home-page"] button[data-testid="play-button"] {
+  background: transparent !important; opacity: 0;
+  transition: opacity .15s ease, background .15s ease;
+}
+[data-testid="home-page"] *:hover > button[data-testid="play-button"],
+[data-testid="home-page"] button[data-testid="play-button"]:hover {
+  background: var(--spice-button) !important; opacity: 1;
+}
+.Root__nav-bar li, .main-yourLibraryX-libraryItem,
+.main-rootlist-rootlistItem {
+  background: transparent !important; border-color: transparent !important;
+  box-shadow: none !important;
+}
+.Root__nav-bar li:hover, .main-yourLibraryX-libraryItem:hover {
+  background: var(--sirius-hover) !important;
+}
+/* Play flutuante só aparece no hover (atalhos/cards da home) */
+.main-playButton-PlayButton {
+  background: transparent !important; opacity: 0;
+  transition: opacity .15s ease, background .15s ease;
+}
+*:hover > .main-playButton-PlayButton,
+.main-card-card:hover .main-playButton-PlayButton {
+  background: var(--spice-button) !important; opacity: 1;
+}
+.main-actionBar-ActionBarRow .main-playButton-PlayButton,
+.main-entityHeader-container .main-playButton-PlayButton {
+  background: var(--spice-button) !important; opacity: 1;
+}
