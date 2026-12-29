@@ -50,9 +50,15 @@ Singleton {
         // quadros (onset detectado em <=100 ms). O cava segue no
         // framerate configurado; quem descansa e o QML.
         property int quietFrames: 0
+        // Buffer reusado: consumidores leem o quadro de forma
+        // sincrona no sinal (analisador e widget), ninguem guarda
+        // a referencia. Alocar array de 128 numeros a 60 FPS era
+        // pressao de GC no processo inteiro.
+        property var partsBuf: []
         stdout: SplitParser { onRead: data => {
             // parse manual: split/filter/map alocava 3 arrays/quadro
-            const parts = []
+            const parts = cavaProc.partsBuf
+            parts.length = 0
             let cur = 0, has = false, peak = 0
             for (let i = 0; i < data.length; i++) {
                 const c = data.charCodeAt(i)
