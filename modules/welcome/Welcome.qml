@@ -347,7 +347,7 @@ PanelWindow {
                             color: Theme.primary
                             visible: index === 2 || index === 0 } } } }
             Column { anchors.centerIn: parent; spacing: Design.space8
-                visible: dp.vertical
+                visible: !!dp.vertical
                 Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001"]
                     Rectangle { required property string modelData
                         required property int index
