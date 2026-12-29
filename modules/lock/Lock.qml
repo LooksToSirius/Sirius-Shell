@@ -135,7 +135,8 @@ Scope {
                             id: input
                             anchors.fill: parent; anchors.margins: Design.space14
                             echoMode: TextInput.Password
-                            color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBodyLg
+                            color: Design.ink; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textBodyLg
                             horizontalAlignment: TextInput.AlignHCenter
                             text: root.password
                             onTextChanged: root.password = text

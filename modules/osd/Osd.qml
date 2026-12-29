@@ -144,7 +144,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 58
                     text: root.muted ? I18n.tr("mudo") : Math.round(root.value * 100) + "%"
-                    font.family: Config.fontFamily; font.pixelSize: Design.textHeading
+                    font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textHeading
                     font.weight: Design.weightStrong; color: Design.ink
                     tabular: true; horizontalAlignment: Text.AlignRight
                 }

@@ -122,7 +122,8 @@ PanelWindow {
                     Icon { glyph: "\uf002"; font.pixelSize: Design.textSmall; color: Design.muted }
                     TextInput { id: searchInput; Layout.fillWidth: true
                         verticalAlignment: TextInput.AlignVCenter
-                        color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBody
+                        color: Design.ink; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textBody
                         onTextChanged: root.query = text.trim()
                         onAccepted: { const tops = ToplevelManager.toplevels.values
                             for (const t of tops) if (root.matches(t)) {

@@ -18,6 +18,7 @@ ColumnLayout {
             anchors.leftMargin: Design.space12; anchors.rightMargin: Design.space12
             verticalAlignment: TextInput.AlignVCenter
             color: Theme.textColor; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
             font.pixelSize: Design.textBody; text: trow.value
             onEditingFinished: trow.edited(text.trim())
             onAccepted: focus = false

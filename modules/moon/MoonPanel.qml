@@ -206,6 +206,7 @@ PanelWindow {
                         color: Design.activeBg }
                     Text { anchors.centerIn: parent; text: "☾"
                         color: Theme.primary; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                         font.pixelSize: Design.textDisplay }
                     Rectangle { width: 11; height: 11; radius: 5.5
                         anchors.right: parent.right; anchors.bottom: parent.bottom
@@ -260,7 +261,8 @@ PanelWindow {
                             visible: root.messages.length === 0
                             Text { Layout.alignment: Qt.AlignHCenter
                                 text: "☾"; color: Theme.primary
-                                font.family: Config.fontFamily; font.pixelSize: Design.textDisplayLg }
+                                font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textDisplayLg }
                             Label { Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap; lineHeight: 1.3
@@ -313,6 +315,7 @@ PanelWindow {
                                         visible: !msgItem.mine
                                         Text { text: "☾"; color: Theme.primary
                                             font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                                             font.pixelSize: Design.textBody }
                                         Label { text: "Moon"; font.pixelSize: Design.textCaption
                                             font.weight: Design.weightStrong
@@ -327,6 +330,7 @@ PanelWindow {
                                         text: msgItem.modelData.text
                                         color: Design.ink
                                         font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                                         font.pixelSize: Design.textTitle; lineHeight: 1.45
                                     }
                                     Rectangle {
@@ -345,6 +349,7 @@ PanelWindow {
                                             text: msgItem.modelData.text
                                             color: Design.ink
                                             font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                                             font.pixelSize: Design.textTitle; lineHeight: 1.45 }
                                     }
                                     Label {
@@ -462,7 +467,8 @@ PanelWindow {
                             TextEdit { id: input
                                 width: inputFlick.width
                                 color: Design.ink
-                                font.family: Config.fontFamily; font.pixelSize: Design.textTitle
+                                font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textTitle
                                 wrapMode: TextEdit.Wrap
                                 selectByMouse: true
                                 Accessible.role: Accessible.EditableText
@@ -507,6 +513,7 @@ PanelWindow {
                             Text { anchors.centerIn: parent; text: "↑"
                                 color: parent.canSend ? Theme.onPrimaryColor : Design.muted
                                 font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                                 font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong }
                             MouseArea { id: sendMa; anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor

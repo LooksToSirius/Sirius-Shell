@@ -294,6 +294,7 @@ PanelWindow {
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: Design.ink
                                 font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                                 font.pixelSize: Design.textBody
                                 onTextChanged: root.query = text.trim()
                                 Label { anchors.verticalCenter: parent.verticalCenter

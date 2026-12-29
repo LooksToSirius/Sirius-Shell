@@ -479,6 +479,7 @@ PanelWindow {
                 text: "LUFS " + root.lufs.toFixed(0) + "  ·  TP " + root.tp.toFixed(1)
                 color: root.effectiveBackground === "preto" ? "#f1dedd" : Theme.textColor
                 font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                 font.pixelSize: 13; font.bold: true }
             // Estado de silencio desenhado: linha fina no centro da
             // capsula, sem fingir medicao (item 19). Encolher a
@@ -765,10 +766,12 @@ PanelWindow {
             Item { anchors.fill: parent; visible: mod === "tp"
                 Text { anchors.centerIn: parent; text: root.tp.toFixed(1)
                     color: root.meterStatus !== "ok" || root.tp > -1 ? "#ff3b30" : Theme.textColor
-                    font.family: Config.fontFamily; font.pixelSize: 16; font.bold: true; font.features: ({ "tnum": 1 }) }
+                    font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 16; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
                     text: "TP"; color: root.accent; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                     font.pixelSize: 8; font.bold: true } }
             Item { anchors.fill: parent; visible: mod === "lufs"
                 Column { anchors.left: parent.left; anchors.leftMargin: 12
@@ -785,32 +788,38 @@ PanelWindow {
                 Text { anchors.right: parent.right; anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.lufs.toFixed(0); color: Theme.textColor
-                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) } }
+                    font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) } }
             Item { anchors.fill: parent; visible: mod === "lufs-i"
                 Column { anchors.centerIn: parent; spacing: 1
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "I " + root.lufsI.toFixed(1)
                         color: root.meterStatus === "ok" ? Theme.textColor : "#ff3b30"
-                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
+                        font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "LRA " + root.lra.toFixed(1)
                         color: Theme.textVariant
-                        font.family: Config.fontFamily; font.pixelSize: 10; font.features: ({ "tnum": 1 }) } } }
+                        font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 10; font.features: ({ "tnum": 1 }) } } }
             Item { anchors.fill: parent; visible: mod === "lufs-m"
                 Column { anchors.centerIn: parent; spacing: 1
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "M " + root.lufsM.toFixed(1)
                         color: root.meterStatus === "ok" ? Theme.textColor : "#ff3b30"
-                        font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
+                        font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                     Text { anchors.horizontalCenter: parent.horizontalCenter
                         text: "S " + root.lufs.toFixed(1)
                         color: Theme.textVariant
-                        font.family: Config.fontFamily; font.pixelSize: 10; font.features: ({ "tnum": 1 }) } } }
+                        font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 10; font.features: ({ "tnum": 1 }) } } }
             Item { anchors.fill: parent; visible: mod === "correlacao"
                 Text { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top; anchors.topMargin: 5
                     text: root.corr.toFixed(2); color: root.corr < 0 ? "#ff3b30" : Theme.textColor
-                    font.family: Config.fontFamily; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
+                    font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 13; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Rectangle { anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 9
                     width: 56; height: 4; radius: 2; color: Design.trackBg
@@ -821,14 +830,16 @@ PanelWindow {
                         x: (root.corr + 1)/2 * (parent.width - 6) } }
                 Text { anchors.right: parent.right; anchors.rightMargin: 7
                     anchors.top: parent.top; anchors.topMargin: 7
-                    text: "φ"; color: root.accent; font.family: Config.fontFamily; font.pixelSize: 9 } }
+                    text: "φ"; color: root.accent; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 9 } }
             Item { anchors.fill: parent; visible: mod === "pico-lr"
                 Column { anchors.centerIn: parent; spacing: 3
                     Repeater { model: [root.peakL, root.peakR]
                         Row { required property real modelData
                             required property int index; spacing: 4
                             Text { text: index === 0 ? I18n.tr("L") : I18n.tr("R"); color: Theme.textVariant
-                                font.family: Config.fontFamily; font.pixelSize: 9; font.bold: true }
+                                font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 9; font.bold: true }
                             Rectangle { width: 34; height: 5; radius: 2; color: Design.trackBg
                                 anchors.verticalCenter: parent.verticalCenter
                                 Rectangle { height: parent.height; radius: 2
@@ -837,16 +848,19 @@ PanelWindow {
                                          : modelData > -12 ? "#ffd60a" : "#30d158" } } } } } }
             Item { anchors.fill: parent; visible: mod === "rms"
                 Text { anchors.centerIn: parent; text: root.rms.toFixed(0)
-                    color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 15; font.bold: true; font.features: ({ "tnum": 1 }) }
+                    color: Theme.textColor; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 15; font.bold: true; font.features: ({ "tnum": 1 }) }
                 Text { anchors.left: parent.horizontalCenter; anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: "RMS"; color: root.accent; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking
                     font.pixelSize: 7; font.bold: true } }
             Item { anchors.fill: parent; visible: mod === "faixa"
                 Text { anchors.centerIn: parent; width: parent.width - 28
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                     text: root.player ? (root.player.trackTitle || "—") : I18n.tr("nada tocando")
-                    color: Theme.textColor; font.family: Config.fontFamily; font.pixelSize: 12 } }
+                    color: Theme.textColor; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 12 } }
             Canvas { id: miniCanvas; anchors.fill: parent; visible: mod === "mini"
                 renderStrategy: Canvas.Threaded
                 Connections { target: root
@@ -881,7 +895,8 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
         Text { id: hoverText; anchors.centerIn: parent; text: root.hoverShown
-            color: "#ffffff"; font.family: Config.fontFamily; font.pixelSize: 10; font.bold: true } }
+            color: "#ffffff"; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: 10; font.bold: true } }
     MouseArea { anchors.fill: parent; hoverEnabled: true
         enabled: root.surfaceShown
         onExited: root.hoverLabel = ""

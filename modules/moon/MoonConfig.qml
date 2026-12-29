@@ -213,7 +213,8 @@ ColumnLayout {
             TextInput { id: fieldInput
                 anchors.fill: parent; anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space14
                 verticalAlignment: TextInput.AlignVCenter; clip: true
-                color: Design.ink; font.family: Config.fontFamily; font.pixelSize: Design.textBodyLg
+                color: Design.ink; font.family: Config.fontFamily
+                    font.letterSpacing: Design.tracking; font.pixelSize: Design.textBodyLg
                 echoMode: field.password ? TextInput.Password : TextInput.Normal
                 text: field.value
                 Component.onCompleted: text = field.value
