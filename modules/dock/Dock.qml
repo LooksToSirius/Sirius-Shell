@@ -65,6 +65,8 @@ PanelWindow {
     readonly property int spacing: Config.dockOpt("spacing")
     readonly property bool showIndicators: Config.dockOpt("indicators")
     readonly property string autohideMode: Config.dockOpt("autohide")
+    readonly property real magnification: Math.max(0, Math.min(1, Config.dockOpt("magnification") || 0))
+    readonly property bool showLabels: !!Config.dockOpt("labels")
     readonly property int labelH: showLabels && !listaMode ? 15 : 0
     // Grade: colunas pelo conteudo real (2 fileiras sempre), nao 6
     // fixas — com poucos apps sobrava meia grade vazia e com muitos
