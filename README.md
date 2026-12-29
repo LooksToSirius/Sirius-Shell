@@ -61,6 +61,12 @@ modules/notifications/    toasts + central; servidor só com
                           Config.notificationsEnabled (um servidor por vez).
 modules/lock/             WlSessionLock + PAM; IPC sirius-lock
                           (lock/test/preview/unlock).
+modules/welcome/          boas-vindas/configuracao inicial (8 passos,
+                          Config.welcomeDone; IPC welcome/welcomeStep/
+                          welcomeClose; reabrir em Configuracoes ->
+                          Sistema). Sem estrela como logo da Sirius:
+                          icone neutro por passo, logo da distro no
+                          launcher, crescente so onde e a Moon.
 modules/overview/ modules/osd/ modules/moon/ modules/background/
 scripts/system.py         aplica configurações de sistema (Hyprland,
                           Kitty, GTK, apps padrão, PipeWire, monitor...)

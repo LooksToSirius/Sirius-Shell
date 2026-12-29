@@ -15,6 +15,7 @@ Item {
     id: root
     property bool open: false
     signal closeRequested()
+    signal welcomeRequested()
     function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true }
     property string section: "tema"
     property string query: ""
@@ -282,7 +283,7 @@ Item {
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador hyprland conflito" },
         { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" },
-        { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast" }
+        { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" }
     ]
     function sectionVisible(s) {
         if (query === "") return section === s.id
@@ -2189,6 +2190,12 @@ Item {
                             onChanged: v => Config.set("notifTimeout", Math.round(v)) }
                         Label { text: I18n.tr("0 = fica até clicar. Vale pros toasts; a central continua no topo.")
                             font.pixelSize: 11; color: Theme.textVariant; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    Card {
+                        ToggleRow { title: I18n.tr("Boas-vindas")
+                            sub: I18n.tr("Refazer a configuração inicial: idioma, aparência, barra, dock, terminal, teclado e Moon.")
+                            on: false
+                            onTapped: root.welcomeRequested() }
                     }
                     Card {
                         Label { text: I18n.tr("Atalhos"); font.pixelSize: 13; font.weight: Font.Medium }

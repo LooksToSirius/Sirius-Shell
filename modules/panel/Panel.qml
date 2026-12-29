@@ -24,6 +24,7 @@ PanelWindow {
     property string prevTab: "home"
     property var notifHistory: []
     signal clearNotifications()
+    signal welcomeRequested()
     visible: open || panel.opacity > 0.01
     anchors.top: true; anchors.left: true
     margins.top: 64; margins.left: 470
@@ -497,7 +498,9 @@ PanelWindow {
                 Layout.preferredWidth: 214; Layout.maximumWidth: 214
                 Layout.fillHeight: true; spacing: 6
                 RowLayout { spacing: Design.space2
-                    Icon { glyph: "\uf005"; font.pixelSize: 15; color: Theme.primary }
+                    Image { source: Config.logoSource(Config.logoDistro)
+                        width: 19; height: 19; sourceSize.width: 38
+                        fillMode: Image.PreserveAspectFit }
                     Label { text: "Sirius"; font.pixelSize: 18; font.weight: Font.DemiBold; color: root.ink } }
                 Rectangle { Layout.fillWidth: true; height: 38; radius: Design.radiusMd; color: Design.inset
                     Icon { glyph: "\uf002"; font.pixelSize: 12; color: root.faint
@@ -1157,6 +1160,8 @@ PanelWindow {
                         visible: root.isCfg
                         open: root.open && root.isCfg
                         section: root.isCfg ? root.tab.slice(4) : "tema"
+                        onWelcomeRequested: { root.open = false
+                            root.welcomeRequested() }
                         onCloseRequested: root.open = false
                     }
                     // indicador de rolagem discreto

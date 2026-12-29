@@ -18,6 +18,7 @@ import "../notifications"
 import "../powermenu"
 import "../panel"
 import "../overview"
+import "../welcome"
 // Barra NO TOPO em capsulas individuais (componente Capsule unico,
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
@@ -55,7 +56,10 @@ PanelWindow {
     PowerMenu { id: powerMenu }
     Overview { id: overview }
     Panel { id: panel; notifHistory: notifications.history
-        onClearNotifications: notifications.history = [] }
+        onClearNotifications: notifications.history = []
+        onWelcomeRequested: openOnly("welcome") }
+    Welcome { id: welcome
+        onOpenSettingsRequested: openOnly("settings") }
     // Um painel aberto por vez: abrir qualquer menu fecha os outros
     // (open=false dispara a animacao de saida de cada um).
     function closeOthers(except) {
@@ -65,6 +69,7 @@ PanelWindow {
         if (except !== "powermenu") powerMenu.open = false
         if (except !== "panel") panel.open = false
         if (except !== "overview") overview.open = false
+        if (except !== "welcome") welcome.open = false
     }
     function openOnly(name) {
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","sistema","atalhos","idioma","teclado","moon"]
@@ -77,6 +82,7 @@ PanelWindow {
         case "settings": panel.toggle("settings"); break
         case "atalhos": panel.toggle("atalhos"); break
         case "notifications": notifications.toggleCenter(); break
+        case "welcome": welcome.toggle(); break
         default: panel.toggle(name); break
         }
     }
@@ -97,6 +103,9 @@ PanelWindow {
         function powermenu() { openOnly("powermenu") }
         function overview() { openOnly("overview") }
         function settings() { openOnly("settings") }
+        function welcome() { openOnly("welcome") }
+        function welcomeStep(n: int) { closeOthers("welcome"); welcome.show(n) }
+        function welcomeClose() { welcome.dismiss() }
         function atalhos() { openOnly("atalhos") }
         function keybinds() { openOnly("atalhos") }
         function caffeine() { Caffeine.toggle() }

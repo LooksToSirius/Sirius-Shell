@@ -11,6 +11,9 @@ Singleton {
     // Ingles e o padrao pra instalacao nova; settings.json existente
     // (ex.: pt-BR do Rafael) sempre vence.
     property string language: "en"
+    // Boas-vindas/configuracao inicial: false (ou chave ausente, ex.:
+    // settings antigo) abre uma vez; concluir/pular grava true.
+    property bool welcomeDone: false
     property string wallpaper: ""
     // Pasta de wallpapers (recursiva, subpastas incluidas) + recentes
     property string wallpaperDir: Quickshell.env("HOME") + "/Imagens/Wallpapers"
@@ -454,7 +457,7 @@ Singleton {
     property bool loaded: false
     property var lastSaved: null
     property string saveError: ""
-    readonly property var knownKeys: ["language","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
+    readonly property var knownKeys: ["language","welcomeDone","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
                     "customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
