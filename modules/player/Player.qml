@@ -176,17 +176,18 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: Design.panelPad
             spacing: Design.space24
-            opacity: root.born(root.p, 0.38)
+            opacity: root.born(root.p, 0.22)
+            z: 10
             visible: opacity > 0.01
             // Coluna esquerda: capa, meta, progresso, transporte.
             ColumnLayout {
                 Layout.preferredWidth: root.stageMode
                     ? parent.width * 0.34 : 320
                 Layout.fillHeight: true
-                spacing: Design.space14
+                spacing: Design.space10
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: width
+                    Layout.preferredHeight: Math.min(width, root.stageMode ? 300 : 238)
                     radius: Design.radiusLg; clip: true
                     color: Design.inset
                     Image { anchors.fill: parent
@@ -260,32 +261,60 @@ PanelWindow {
                             color: Design.muted } }
                 }
                 RowLayout { Layout.alignment: Qt.AlignHCenter
-                    spacing: Design.space10
-                    PlayerButton { glyph: "\uf074"
+                    spacing: Design.space6
+                    PlayerButton { glyph: "\uf074"; size: 40
                         active: !!(root.player && root.player.shuffle)
                         onTapped: if (root.player
                             && root.player.shuffleSupported)
                             root.player.shuffle = !root.player.shuffle }
-                    PlayerButton { glyph: "\uf048"
+                    PlayerButton { glyph: "\uf048"; size: 40
                         onTapped: if (root.player) root.player.previous() }
-                    PlayerButton { primary: true; size: 56
+                    PlayerButton { primary: true; size: 52
                         glyph: root.player && root.player.isPlaying
                             ? "\uf04c" : "\uf04b"
                         onTapped: if (root.player)
                             root.player.togglePlaying() }
-                    PlayerButton { glyph: "\uf051"
+                    PlayerButton { glyph: "\uf051"; size: 40
                         onTapped: if (root.player) root.player.next() }
-                    PlayerButton { glyph: "\uf01e"
+                    PlayerButton { glyph: "\uf01e"; size: 40
                         active: !!(root.player
                             && root.player.loopState !== 0)
-                        onTapped: if (root.player
-                            && root.player.loopSupported)
-                            root.player.loopState =
-                                root.player.loopState === 0 ? 2 : 0 }
-                    PlayerButton { glyph: "\uf004"
+                        onTapped: Services.PlayerService.cycleLoop() }
+                    PlayerButton { glyph: "\uf004"; size: 40
                         active: root.liked
                         enabledBtn: root.likeSupported
                         onTapped: { root.likeToggled(); Services.PlayerService.likeSpotify() } }
+                }
+                // Volume do player (MPRIS), sempre visivel.
+                RowLayout { Layout.fillWidth: true
+                    spacing: Design.space8
+                    Icon { glyph: root.player && root.player.volume > 0.01
+                            ? "\uf028" : "\uf026"
+                        font.pixelSize: Design.iconMd
+                        color: Design.muted }
+                    Rectangle { Layout.fillWidth: true; height: 22
+                        color: "transparent"
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width; height: 7; radius: 3.5
+                            color: Design.surface3
+                            Rectangle { height: parent.height; radius: 3.5
+                                color: Theme.primary; width: parent.width
+                                transformOrigin: Item.Left
+                                scale: root.player
+                                    ? Math.max(0, Math.min(1, root.player.volume || 0)) : 0 } }
+                        MouseArea { anchors.fill: parent; hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: Qt.PointingHandCursor
+                            function setVol(mx) {
+                                Services.PlayerService.setVolume(mx / width) }
+                            onPressed: mouse => setVol(mouse.x)
+                            onPositionChanged: mouse => {
+                                if (pressed) setVol(mouse.x) } } }
+                    Label { tabular: true
+                        text: Math.round((root.player
+                            ? (root.player.volume || 0) : 0) * 100) + "%"
+                        font.pixelSize: Design.textCaption
+                        color: Design.muted }
                 }
             }
             // Coluna direita: respiro do palco + letra/fila.
