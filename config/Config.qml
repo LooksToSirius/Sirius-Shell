@@ -809,9 +809,10 @@ Singleton {
     // Atalhos globais da Sirius (scripts/keybinds.py gera o arquivo
     // do Hyprland; conflito nao e aplicado, salvo substituicao
     // confirmada em keybindOverrides: unbind reversivel da antiga).
-    property var keybinds: ({ launcher: "SUPER+SPACE", overview: "SUPER+TAB",
-        panel: "SUPER+SHIFT+SPACE", notifications: "SUPER+SHIFT+N",
-        settings: "SUPER+SHIFT+X", lock: "SUPER+L",
+    readonly property var defaultKeybinds: ({ launcher: "SUPER+SPACE",
+        overview: "SUPER+TAB", panel: "SUPER+SHIFT+SPACE",
+        notifications: "SUPER+SHIFT+N", settings: "SUPER+SHIFT+X",
+        binds: "SUPER+H", lock: "SUPER+L",
         caffeine: "SUPER+SHIFT+C", dock: "SUPER+SHIFT+D",
         analyzer: "SUPER+SHIFT+A", tasks: "CTRL+SHIFT+ESCAPE",
         captureFull: "PRINT", captureRegion: "SUPER+CTRL+P",
@@ -819,6 +820,16 @@ Singleton {
         captureRecord: "SUPER+SHIFT+R", wallpaper: "SUPER+W",
         player: "SUPER+SHIFT+M", playPause: "XF86AUDIOPLAY",
         nextTrack: "XF86AUDIONEXT", prevTrack: "XF86AUDIOPREV" })
+    property var keybinds: defaultKeybinds
+    // settings.json antigo nao tem acao nova (ex.: binds/Super+H):
+    // a chave ausente nasce com o padrao, igual ao keybinds.py.
+    // Combo limpo de proposito ("") continua limpo: a chave existe.
+    function withKeybindDefaults(stored) {
+        const next = {}
+        for (const k in defaultKeybinds) next[k] = defaultKeybinds[k]
+        if (stored) for (const k in stored) next[k] = stored[k]
+        return next
+    }
     property var keybindOverrides: ({})
     function setKeybind(id, combo) {
         const next = {}; for (const k in keybinds) next[k] = keybinds[k]
@@ -1080,6 +1091,7 @@ Singleton {
                     root.data = c
                     root.lastFileData = root.cloneValue(c)
                     for (const k of keys) if (c[k] !== undefined) root[k] = c[k]
+                    root.keybinds = root.withKeybindDefaults(c.keybinds)
                     root.migrateDashboardPreset(c)
                     root.loaded = true
                     root.normalizeWidgetOrder()
@@ -1123,7 +1135,8 @@ Singleton {
                         if (root.isOwnValue(k, c[k])) continue
                         if (!root.sameValue(root.data[k], base[k]))
                             conflicts.push(k)
-                        if (keys.indexOf(k) >= 0) root[k] = c[k]
+                        if (keys.indexOf(k) >= 0) root[k] = k === "keybinds"
+                            ? root.withKeybindDefaults(c[k]) : c[k]
                         next[k] = root.cloneValue(c[k])
                     }
                     root.data = next

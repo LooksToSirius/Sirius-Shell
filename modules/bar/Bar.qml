@@ -22,6 +22,7 @@ import "../welcome"
 import "../taskmanager"
 import "../capture"
 import "../wallpaper"
+import "../binds"
 // Barra NO TOPO em capsulas individuais (componente Capsule unico,
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
@@ -79,6 +80,7 @@ PanelWindow {
     TaskManager { id: taskManager }
     Capture { id: capture }
     WallpaperPicker { id: wallpaperPicker }
+    BindsPanel { id: bindsPanel }
     Panel { id: panel; notifHistory: notifications.history
         onClearNotifications: notifications.history = []
         onWelcomeRequested: openOnly("welcome") }
@@ -96,6 +98,7 @@ PanelWindow {
         if (except !== "welcome") welcome.open = false
         if (except !== "tasks") taskManager.open = false
         if (except !== "wallpaper") wallpaperPicker.open = false
+        if (except !== "binds") bindsPanel.open = false
         if (except !== "player") PlayerState.close()
     }
     // Origem espacial (D7): centro da capsula clicada, consumido
@@ -106,6 +109,7 @@ PanelWindow {
         panel.triggerX = tx; launcher.triggerX = tx
         moonPanel.triggerX = tx; notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
+        bindsPanel.triggerX = tx
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado","moon"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
@@ -119,6 +123,7 @@ PanelWindow {
         case "welcome": welcome.toggle(); break
         case "tasks": taskManager.toggle(); break
         case "wallpaper": wallpaperPicker.toggle(); break
+        case "binds": bindsPanel.toggle(); break
         case "player": PlayerState.toggle(); break
         default: panel.toggle(name); break
         }
@@ -128,6 +133,7 @@ PanelWindow {
     GlobalShortcut { appid: "sirius"; name: "panel"; description: "Sirius: menu central"; onPressed: openOnly("home") }
     GlobalShortcut { appid: "sirius"; name: "notifications"; description: "Sirius: notificações"; onPressed: openOnly("notifications") }
     GlobalShortcut { appid: "sirius"; name: "settings"; description: "Sirius: configurações"; onPressed: openOnly("settings") }
+    GlobalShortcut { appid: "sirius"; name: "binds"; description: "Sirius: painel de atalhos"; onPressed: openOnly("binds") }
     GlobalShortcut { appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
     GlobalShortcut { appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
     GlobalShortcut { appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
@@ -165,6 +171,7 @@ PanelWindow {
         function welcomeClose() { welcome.dismiss() }
         function atalhos() { openOnly("atalhos") }
         function keybinds() { openOnly("atalhos") }
+        function binds() { openOnly("binds") }
         function caffeine() { Caffeine.toggle() }
         function dock() { Config.set("dockEnabled", !Config.dockEnabled) }
         function analyzer() { Config.set("analyzerEnabled", !Config.analyzerEnabled) }
@@ -174,6 +181,12 @@ PanelWindow {
         function panel(name: string) { closeOthers("panel"); panel.toggle(name) }
         function section(name: string) { closeOthers("panel"); panel.toggle(name) }
         function barStyle(id: string) { Config.setBarStyle(id) } }
+    // Painel de atalhos (Super+H): open fecha os outros paineis,
+    // igual ao openOnly; close so fecha ele.
+    IpcHandler { target: "sirius-binds"
+        function toggle() { openOnly("binds") }
+        function open() { closeOthers("binds"); bindsPanel.open = true }
+        function close() { bindsPanel.open = false } }
     function runAction(action) {
         switch (action) {
         case "launcher": openOnly("launcher"); break
@@ -186,6 +199,7 @@ PanelWindow {
         case "powermenu": openOnly("powermenu"); break
         case "settings": openOnly("settings"); break
         case "atalhos": case "keybinds": openOnly("atalhos"); break
+        case "binds": openOnly("binds"); break
         case "dock": Config.set("dockEnabled", !Config.dockEnabled); break
         case "analyzer": Config.set("analyzerEnabled", !Config.analyzerEnabled); break
         case "lock": Quickshell.execDetached(["qs", "-c", "sirius-shell",

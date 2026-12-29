@@ -336,7 +336,7 @@ Item {
         { id: "jogos", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
         { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "captura", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
-        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper hyprland conflito" },
+        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper hyprland conflito" },
         { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" },
         { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" }
     ]
@@ -361,6 +361,7 @@ Item {
         {id:"panel",title:I18n.tr("Menu central"),sub:I18n.tr("Painel único da Sirius")},
         {id:"notifications",title:I18n.tr("Notificações"),sub:I18n.tr("Central de notificações")},
         {id:"settings",title:I18n.tr("Configurações"),sub:I18n.tr("Configurações da Sirius")},
+        {id:"binds",title:I18n.tr("Painel de atalhos"),sub:I18n.tr("Lista os atalhos da Sirius e do Hyprland")},
         {id:"lock",title:I18n.tr("Bloquear"),sub:I18n.tr("Lockscreen da Sirius")},
         {id:"caffeine",title:I18n.tr("Cafeína"),sub:I18n.tr("Segura idle e suspensão")},
         {id:"dock",title:"Dock",sub:I18n.tr("Mostrar ou ocultar a dock")},
@@ -2336,7 +2337,7 @@ Item {
                             onTapped: {
                                 const defaults = { launcher:"SUPER+SPACE", overview:"SUPER+TAB",
                                     panel:"SUPER+SHIFT+SPACE", notifications:"SUPER+SHIFT+N",
-                                    settings:"SUPER+SHIFT+X", lock:"SUPER+L",
+                                    settings:"SUPER+SHIFT+X", binds:"SUPER+H", lock:"SUPER+L",
                                     caffeine:"SUPER+SHIFT+C", dock:"SUPER+SHIFT+D",
                                     analyzer:"SUPER+SHIFT+A" }
                                 for (const k in defaults) Config.setKeybind(k, defaults[k])

@@ -36,6 +36,7 @@ ACTIONS = [
     ("panel", "Menu central", "SUPER+SHIFT+SPACE"),
     ("notifications", "Notificações", "SUPER+SHIFT+N"),
     ("settings", "Configurações", "SUPER+SHIFT+X"),
+    ("binds", "Painel de atalhos", "SUPER+H"),
     ("lock", "Bloquear (Sirius)", "SUPER+L"),
     ("caffeine", "Cafeína", "SUPER+SHIFT+C"),
     ("dock", "Mostrar/ocultar dock", "SUPER+SHIFT+D"),

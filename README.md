@@ -70,6 +70,11 @@ modules/welcome/          boas-vindas/configuracao inicial (8 passos,
                           Sistema). Sem estrela como logo da Sirius:
                           icone neutro por passo, logo da distro no
                           launcher, crescente so onde e a Moon.
+modules/binds/            painel de atalhos (Super+H editável em
+                          Configurações → Atalhos): Sirius editáveis
+                          (Config.keybinds + conflito do keybinds.py
+                          status) + Hyprland fixas + internas fixas,
+                          busca; IPC sirius-binds (toggle/open/close).
 modules/overview/ modules/osd/ modules/moon/ modules/background/
 scripts/system.py         aplica configurações de sistema (Hyprland,
                           Kitty, GTK, apps padrão, PipeWire, monitor...)
@@ -87,8 +92,10 @@ assets/logos/             24 logos de distro (Config.logoDistros).
 ### IPC (qs -c sirius-shell ipc call <alvo> <função>)
 
 - `sirius`: launcher, moon, notifications, powermenu, overview,
-  settings, atalhos/keybinds, panel/section/menu <nome>, caffeine,
-  dock, analyzer, lock, keybind <ação> <combo>, barStyle <id>
+  settings, atalhos/keybinds, binds, panel/section/menu <nome>,
+  caffeine, dock, analyzer, lock, keybind <ação> <combo>,
+  barStyle <id>
+- `sirius-binds`: toggle, open, close (painel de atalhos, Super+H)
 - `sirius-dock`: opt <chave> <valor>, toggle
 - `sirius-desktop`: toggle, edit, menu, add <tipo>, organize,
   style <id>, reset, remove <uid>, closemenu,
