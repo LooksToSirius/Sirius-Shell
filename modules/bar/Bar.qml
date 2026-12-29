@@ -560,7 +560,9 @@ PanelWindow {
         Capsule {
             objectName: "analyzer"; island: Config.barStyle === "ilhas"
             visible: Config.widgetVisible("analyzer") && Config.analyzerEnabled
-                && PlayerState.morph <= 0.02
+                && opacity > 0.01
+            opacity: { const t = Math.max(0, Math.min(1,
+                    1 - PlayerState.morph / 0.06)); return t * t * (3 - 2 * t) }
             width: Config.analyzerTotalWidth(false)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter

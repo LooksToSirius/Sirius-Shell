@@ -42,6 +42,18 @@ PanelWindow {
     readonly property bool migrated: PlayerState.morph > 0.02
     readonly property bool surfaceShown: (Config.analyzerEnabled
         || Config.analyzerDemo) && !fullscreenActive && !migrated
+    // Handoff continuo com o player: a opacidade do central e
+    // funcao direta do morph (mesma faixa 0..0.06 do crossfade do
+    // espectro do player), sem animacao propria. Antes, em
+    // morph <= 0.02 o surfaceShown virava true e o Behavior de
+    // entrada (fade+escala com overshoot) fazia o central
+    // reaparecer DEPOIS do player sumir: "some e volta".
+    readonly property real morphFade: {
+        const t = Math.max(0, Math.min(1, 1 - PlayerState.morph / 0.06))
+        return t * t * (3 - 2 * t)
+    }
+    readonly property bool morphing: PlayerState.morph > 0.001
+        && PlayerState.morph < 0.999
     visible: surfaceShown || surface.opacity > 0.01
     // Dock Base: analisador integrado a barra inferior fundida, a
     // esquerda, sem duplicar cava/meter (e a mesma janela, so muda
@@ -457,13 +469,17 @@ PanelWindow {
         // Superficie entra/sai com fade+escala (ligar/desligar e
         // fullscreen, junto com a barra); antes era pop seco.
         // Minimalista: exitScale 1, so fade. Desligada: 0.
-        opacity: root.surfaceShown ? 1 : 0
-        scale: root.surfaceShown ? 1 : Motion.exitScale
-        Behavior on opacity { NumberAnimation {
+        opacity: ((Config.analyzerEnabled || Config.analyzerDemo)
+            && !root.fullscreenActive) ? root.morphFade : 0
+        scale: root.morphing || root.migrated ? 1
+            : root.surfaceShown ? 1 : Motion.exitScale
+        Behavior on opacity { enabled: !root.morphing
+            NumberAnimation {
             duration: root.surfaceShown ? Motion.enter : Motion.exit
             easing.type: root.surfaceShown ? Motion.easeOut
                 : Motion.easeExit } }
-        Behavior on scale { NumberAnimation {
+        Behavior on scale { enabled: !root.morphing
+            NumberAnimation {
             duration: root.surfaceShown ? Motion.enter : Motion.exit
             easing.type: root.surfaceShown ? Motion.easeReveal
                 : Motion.easeExit
