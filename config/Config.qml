@@ -124,13 +124,26 @@ Singleton {
     // Base (magnificacao/posicao/raio/rotulos eram dos estilos
     // removidos) e nao entra nem pela migracao nem por setDockOpt.
     property var dockStyleSettings: ({})
+    // Nomes proprios, descritivos do comportamento (nada de outro
+    // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
+    // base=barra inferior fundida com a barra de cima
+    // de largura total (a barra de cima some e vive nela),
+    // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
+    readonly property var dockStyles: [
+        {id:"base",name:I18n.tr("Base")},
+        {id:"pier",name:I18n.tr("Píer")},{id:"prisma",name:I18n.tr("Prisma")},
+        {id:"veu",name:I18n.tr("Véu")},{id:"sintonia",name:I18n.tr("Sintonia")}]
+    // Estilos fundidos: a barra de cima some e os widgets dela
+    // vivem na dock (nunca nos dois lugares).
     readonly property bool dockFused: dockEnabled
-    readonly property var dockDefaults: ({
-        iconSize:36,spacing:6,opacity:0.85,blur:true,
-        autohide:"off",autohideDelay:800,indicators:true,
-        pinned:true,showOpen:true,preview:true,trash:false,
-        widgets:true,winStart:true,winSearch:true,winTray:true,
-        winClock:true,winAlign:"center",winReserve:true })
+        && dockStyle === "base"
+    readonly property var dockStyleMigration: ({
+        "mac":"capsula","minimalista":"capsula","orbita":"capsula",
+        "prateleira":"capsula","esquerda":"base","direita":"base","trilho":"base",
+        "windows":"base","tarefas":"base","pilula":"capsula",
+        "transparente":"veu","nuvem":"veu","rotulos":"base",
+        "lista":"base","capsula":"pier","ilha":"pier",
+        "notch":"base","grade":"base","minima":"veu" })
     function migrateDockStyle() {
         const oldStyle = dockStyle
         if (oldStyle !== "base") set("dockStyle", "base")
@@ -147,19 +160,21 @@ Singleton {
                 if (dockDefaults[k] !== undefined && base[k] === undefined)
                     base[k] = opts[k]
         }
-        // Legado pre-estilos: dockIconSize solto no settings.json
-        // (a propriedade saiu; o valor continua em data).
-        if (base.iconSize === undefined && data
-                && data["dockIconSize"] !== undefined)
-            base.iconSize = data["dockIconSize"]
-        // Icone da Base tem teto 36 (winIconSize da Dock); valor
-        // maior herdado de outro estilo so desalinhava o slider.
-        if (base.iconSize !== undefined)
-            base.iconSize = Math.max(24, Math.min(36, base.iconSize))
-        const all = Object.keys(base).length > 0 ? ({ "base": base }) : ({})
-        if (JSON.stringify(all) !== JSON.stringify(src))
-            set("dockStyleSettings", all)
+        if (changed) set("dockStyleSettings", all)
     }
+    readonly property var dockStyleDefaults: ({
+        "capsula": {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
+        "ilha":    {iconSize:42,magnification:0.35,spacing:6,opacity:0.55,blur:true,radius:28,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
+        "base":    {iconSize:38,magnification:0,spacing:6,opacity:0.85,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true,winStart:true,winSearch:true,winTray:true,winClock:true,winAlign:"center",winReserve:true},
+        "notch":   {iconSize:38,magnification:0,spacing:5,opacity:0.9,blur:true,radius:18,position:"bottom",autohide:"intellihide",autohideDelay:450,indicators:true,labels:false,pinned:false,showOpen:true,preview:true,trash:false},
+        "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
+        "minima":  {iconSize:44,magnification:0.35,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false},
+        "pier":    {iconSize:48,magnification:0.22,spacing:10,opacity:0.82,blur:true,radius:22,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true,lift:true},
+        "prisma":  {iconSize:46,magnification:0.55,spacing:8,opacity:0.42,blur:true,radius:26,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true,rim:true},
+        "veu":     {iconSize:50,magnification:0.68,spacing:6,opacity:0.42,blur:true,radius:20,position:"bottom",autohide:"intellihide",autohideDelay:550,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,pill:true},
+        "sintonia":{iconSize:42,magnification:0.25,spacing:8,opacity:0.85,blur:true,radius:20,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,vu:true}
+    })
+
     function dockOpt(key) {
         const stored = (dockStyleSettings || {})["base"] || {}
         if (stored[key] !== undefined) return stored[key]

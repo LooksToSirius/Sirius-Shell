@@ -29,4 +29,5 @@ SiriusSegmentMeter 1.0 SiriusSegmentMeter.qml
 SiriusMiniMeter 1.0 SiriusMiniMeter.qml
 SiriusFusedBtn 1.0 SiriusFusedBtn.qml
 SiriusWinBtn 1.0 SiriusWinBtn.qml
+SiriusVuStrip 1.0 SiriusVuStrip.qml
 SiriusWallpaperStrip 1.0 SiriusWallpaperStrip.qml

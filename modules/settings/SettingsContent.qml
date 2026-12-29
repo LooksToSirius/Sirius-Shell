@@ -288,7 +288,7 @@ Item {
     readonly property var sections: [
         { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
-        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base fundida inferior barra tamanho espacamento opacidade blur autohide intellihide indicadores fixados abertos icones lixeira previa widgets workspaces iniciar busca bandeja relogio alinhamento reservar espaco" },
+        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad" },
         { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
@@ -743,6 +743,10 @@ Item {
                         SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 36; step: 1; unit: " px"
                             value: Config.dockOpt("iconSize")
                             onChanged: v => Config.setDockOpt("iconSize", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Magnificação"); min: 0; max: 1; step: 0.01; decimals: 2
+                            visible: ["capsula","ilha","minima","pier","prisma","veu","sintonia"].includes(Config.dockStyle)
+                            value: Config.dockOpt("magnification")
+                            onChanged: v => Config.setDockOpt("magnification", v) }
                         SiriusSliderRow { title: I18n.tr("Espaçamento"); min: 0; max: 24; step: 1; unit: " px"
                             value: Config.dockOpt("spacing")
                             onChanged: v => Config.setDockOpt("spacing", Math.round(v)) }
@@ -768,9 +772,11 @@ Item {
                         SiriusSwitchRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
                             onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
                         SiriusSwitchRow { title: I18n.tr("Prévia da janela no hover")
+                            visible: ["capsula","ilha","base","notch","pier","prisma","veu","sintonia"].includes(Config.dockStyle)
                             on: Config.dockOpt("preview")
                             onTapped: Config.setDockOpt("preview", !Config.dockOpt("preview")) }
                         SiriusSwitchRow { title: I18n.tr("Lixeira")
+                            visible: ["capsula","base","pier","prisma"].includes(Config.dockStyle)
                             on: Config.dockOpt("trash")
                             onTapped: Config.setDockOpt("trash", !Config.dockOpt("trash")) }
                         SiriusSwitchRow { title: I18n.tr("Workspaces na dock")
@@ -794,8 +800,24 @@ Item {
                         SiriusSwitchRow { title: I18n.tr("Reservar espaço na tela")
                             on: Config.dockOpt("winReserve")
                             onTapped: Config.setDockOpt("winReserve", !Config.dockOpt("winReserve")) }
-                        SiriusSwitchRow { title: I18n.tr("Restaurar padrões"); on: false
-                            onTapped: Config.resetDock() }
+                        SiriusSwitchRow { title: I18n.tr("Elevar ícone no hover")
+                            visible: Config.dockStyle === "pier"
+                            on: Config.dockOpt("lift")
+                            onTapped: Config.setDockOpt("lift", !Config.dockOpt("lift")) }
+                        SiriusSwitchRow { title: I18n.tr("Luz de borda do tema")
+                            visible: Config.dockStyle === "prisma"
+                            on: Config.dockOpt("rim")
+                            onTapped: Config.setDockOpt("rim", !Config.dockOpt("rim")) }
+                        SiriusSwitchRow { title: I18n.tr("Nome em pílula no hover")
+                            visible: Config.dockStyle === "veu"
+                            on: Config.dockOpt("pill")
+                            onTapped: Config.setDockOpt("pill", !Config.dockOpt("pill")) }
+                        SiriusSwitchRow { title: I18n.tr("Agulha de nível do áudio")
+                            visible: Config.dockStyle === "sintonia"
+                            on: Config.dockOpt("vu")
+                            onTapped: Config.setDockOpt("vu", !Config.dockOpt("vu")) }
+                        SiriusSwitchRow { title: I18n.tr("Restaurar padrão deste estilo"); on: false
+                            onTapped: Config.resetDockStyle() }
                     }
                 }
 

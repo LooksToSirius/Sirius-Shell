@@ -317,10 +317,16 @@ PanelWindow {
         Layout.fillWidth: true; height: 116; radius: Design.radiusMd
         color: Design.inset; clip: true
         Rectangle { id: dockBody
-            radius: 0
-            color: Design.surface3
-            width: parent.width
-            height: 44
+            radius: dp.styleId === "base" ? 0
+                : dp.styleId === "prisma" ? 26 : 20
+            color: dp.styleId === "veu" ? Qt.rgba(Design.surface3.r,
+                    Design.surface3.g, Design.surface3.b, 0.35)
+                : Design.surface3
+            border.width: dp.styleId === "prisma" ? 1 : 0
+            border.color: Theme.primary
+            width: dp.styleId === "base" ? parent.width
+                : iconRow.implicitWidth + 28
+            height: dp.styleId === "base" ? 44 : 62
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             Row { id: iconRow; anchors.centerIn: parent; spacing: Design.space8
@@ -499,7 +505,7 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock Base funde a barra de cima na barra inferior: workspaces, apps fixados e abertos, status, bandeja, relógio e Moon vivem nela. Botão direito abre o menu do app, arrastar reordena.") }
+                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Base funde a barra na dock, Píer é baixa e eleva o ícone, Prisma é vidro com luz de borda, Véu quase some no wallpaper e Sintonia mostra o nível do áudio.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")
