@@ -59,19 +59,19 @@ PanelWindow {
 
     readonly property var tabs: [
         { id: "home", glyph: "\uf015", title: I18n.tr("Início"), sub: I18n.tr("Acesso rápido"), keys: "inicio acesso rapido toggles wifi bluetooth cafeina" },
-        { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora"), keys: "midia musica tocando spotify player reproduzindo" },
-        { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps"), keys: "audio som volume saida entrada microfone apps fone" },
-        { id: "display", glyph: "\uf108", title: I18n.tr("Tela"), sub: I18n.tr("Brilho e modo noturno"), keys: "tela brilho modo noturno monitor" },
+        { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora"), keys: "midia musica tocando spotify player reproduzindo fila dispositivos volume" },
+        { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps"), keys: "audio som volume saida entrada microfone apps fone dispositivos mutar" },
+        { id: "display", glyph: "\uf108", title: I18n.tr("Tela"), sub: I18n.tr("Brilho e modo noturno"), keys: "tela brilho modo noturno monitor temperatura kelvin" },
         { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos"), keys: "sistema cpu ram gpu memoria telemetria recursos processos" },
-        { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões"), keys: "rede wifi wi-fi conexoes internet" },
-        { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone" },
+        { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões"), keys: "rede wifi wi-fi conexoes internet esquecer ip dns desconectar salvas" },
+        { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone bateria esquecer confiar" },
         { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"),
-          sub: Config.weatherCity !== "" ? Config.weatherCity : I18n.tr("Escolha uma cidade"), keys: "clima tempo previsao cidade temperatura" },
-        { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual"), keys: "calendario mes data agenda" },
-        { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe"), keys: "notificacoes historico nao perturbe dnd" },
-        { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias"), keys: "clipboard area transferencia copias historico" },
-        { id: "battery", glyph: "\uf240", title: I18n.tr("Bateria"), sub: I18n.tr("Dispositivos e carga"), keys: "bateria carga dispositivos controle" },
-        { id: "privacy", glyph: "\uf06e", title: I18n.tr("Privacidade"), sub: I18n.tr("Microfone e alertas"), keys: "privacidade microfone camera alertas" },
+          sub: Config.weatherCity !== "" ? Config.weatherCity : I18n.tr("Escolha uma cidade"), keys: "clima tempo previsao cidade temperatura chuva horas dias" },
+        { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual"), keys: "calendario mes data agenda lembrete compromisso" },
+        { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe"), keys: "notificacoes historico nao perturbe dnd buscar agrupar" },
+        { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias"), keys: "clipboard area transferencia copias historico fixar apagar buscar" },
+        { id: "battery", glyph: "\uf240", title: I18n.tr("Bateria"), sub: I18n.tr("Dispositivos e carga"), keys: "bateria carga dispositivos controle tempo restante saude" },
+        { id: "privacy", glyph: "\uf06e", title: I18n.tr("Privacidade"), sub: I18n.tr("Microfone e alertas"), keys: "privacidade microfone camera alertas tela usando" },
     ]
 
     // Busca unificada: um campo so pros dois grupos. Antes a caixa
@@ -163,7 +163,9 @@ PanelWindow {
     function close() { open = false }
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
-    readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+    property int playerIdx: 0
+    readonly property var player: Mpris.players.values.length > 0
+        ? Mpris.players.values[Math.min(playerIdx, Mpris.players.values.length - 1)] : null
     // Sem tracker, audio.volume/muted (sink, source e streams) nao atualizam
     PwObjectTracker { objects: {
         const o = []
@@ -191,7 +193,68 @@ PanelWindow {
     property string wifiError: ""
     property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
+    onBtListChanged: if (open && tab === "bluetooth" && btList !== "") btInfoProc.running = true
     property string batData: ""; property string clipData: ""
+    // Funcoes dos menus (scripts/menus.py): estado real, sem polling
+    // pesado -- cada coletor nasce ao abrir a aba e morre ao sair.
+    property var audioDevs: null; property var netDetails: null
+    property var netSaved: []; property var btInfo: ({})
+    property string btSelected: ""; property string confirmAction: ""
+    property var weatherFc: null; property var batDetails: null
+    property var privacyData: null; property var reminders: []
+    property var clipPins: []; property string clipQuery: ""
+    property string notifQuery: ""; property string calSelected: ""
+    property int nightTemp: 3500; property string menusError: ""
+    function menusDone(kind, text) {
+        let d = null
+        try { d = JSON.parse(text) } catch (e) { return }
+        if (kind === "audio") audioDevs = d
+        else if (kind === "net") netDetails = d
+        else if (kind === "saved") netSaved = d.saved || []
+        else if (kind === "bt") btInfo = d.devices || ({})
+        else if (kind === "weather") weatherFc = d
+        else if (kind === "battery") batDetails = d
+        else if (kind === "privacy") privacyData = d
+        else if (kind === "reminders") reminders = d.reminders || []
+        else if (kind === "pins") clipPins = d.pins || []
+        else if (kind === "action") {
+            menusError = d.ok ? "" : (d.error || I18n.tr("Não consegui concluir a ação."))
+            refreshTimer.restart()
+        }
+    }
+    function btInfoFor(mac) { return btInfo[mac] || null }
+    function clipItems() {
+        if (clipData === "") return []
+        const q = normSearch(clipQuery)
+        return clipData.split("\n").filter(l => l !== "")
+            .filter(l => q === "" || normSearch(l).includes(q))
+    }
+    function notifItems() {
+        const q = normSearch(notifQuery)
+        return notifHistory.filter(n => q === ""
+            || normSearch((n.app || "") + " " + (n.summary || "") + " " + (n.body || "")).includes(q))
+    }
+    function notifGroups() {
+        const counts = {}
+        for (const n of notifHistory) counts[n.app || I18n.tr("App")] = (counts[n.app || I18n.tr("App")] || 0) + 1
+        return Object.keys(counts).sort().map(k => k + " (" + counts[k] + ")").join(" · ")
+    }
+    function calSelectedDate() {
+        if (calSelected !== "") return calSelected
+        const n = new Date()
+        return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0")
+            + "-" + String(n.getDate()).padStart(2, "0")
+    }
+    function dayReminders() {
+        return reminders.filter(r => r.date === calSelectedDate())
+    }
+    function batDetail() {
+        if (!batDetails || !batDetails.devices) return null
+        const main = batMain()
+        for (const d of batDetails.devices)
+            if (main && d.device === main.dev) return d
+        return batDetails.devices.length > 0 ? batDetails.devices[0] : null
+    }
     // Telemetria ao vivo (scripts/telemetry.py stream, 1 linha JSON/s,
     // so com a aba Sistema aberta). Historico de 60s p/ os graficos.
     property var tele: null
@@ -204,8 +267,14 @@ PanelWindow {
         if (tab === "network") wifiScan(false)
         if (tab === "bluetooth") btProc.running = true
 
-        if (tab === "battery") batProc.running = true
-        if (tab === "clipboard") clipProc.running = true
+        if (tab === "battery") { batProc.running = true; batDetailsProc.running = true }
+        if (tab === "clipboard") { clipProc.running = true; pinsProc.running = true }
+        if (tab === "audio") audioDevProc.running = true
+        if (tab === "network") { netDetailsProc.running = true; netSavedProc.running = true }
+        if (tab === "bluetooth") btInfoProc.running = true
+        if (tab === "weather" && Config.weatherCity.trim() !== "") weatherFcProc.running = true
+        if (tab === "calendar") remindersProc.running = true
+        if (tab === "privacy") privacyProc.running = true
         if (tab === "weather" && Config.weatherCity.trim() !== ""
                 && (weatherData === "" || weatherData === "erro"))
             weatherProc.running = true
@@ -339,6 +408,35 @@ PanelWindow {
     }
     Timer { id: refreshTimer; interval: 900; onTriggered: root.refresh() }
     Timer { id: scanTimer; interval: 8500; onTriggered: btProc.running = true }
+    component MenusProc: Process {
+        property string kind: ""
+        stdout: StdioCollector { onStreamFinished: root.menusDone(kind, text) }
+    }
+    MenusProc { id: audioDevProc; kind: "audio"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "audio-devices"] }
+    MenusProc { id: netDetailsProc; kind: "net"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "network-details"] }
+    MenusProc { id: netSavedProc; kind: "saved"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "network-saved"] }
+    MenusProc { id: btInfoProc; kind: "bt"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "bluetooth-info"]
+            .concat(root.btDevices().map(d => d.mac)) }
+    MenusProc { id: weatherFcProc; kind: "weather"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "weather",
+                  Config.weatherCity.trim(), root.weatherLang] }
+    MenusProc { id: batDetailsProc; kind: "battery"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "battery-details"] }
+    MenusProc { id: privacyProc; kind: "privacy"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "privacy"] }
+    MenusProc { id: remindersProc; kind: "reminders"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "reminders", "list"] }
+    MenusProc { id: pinsProc; kind: "pins"
+        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "clipboard-pins", "list"] }
+    MenusProc { id: menusActionProc; kind: "action"; command: ["true"]
+        function act(args) {
+            command = ["python3", Quickshell.shellDir + "/scripts/menus.py"].concat(args)
+            running = true
+        } }
     Timer { interval: 1000; running: root.open && root.tab === "media"; repeat: true
         onTriggered: if (root.player) root.player.positionChanged() }
 
@@ -652,7 +750,7 @@ PanelWindow {
                                     Toggle { glyph: "\uf186"; title: I18n.tr("Noturno"); on: root.night
                                         state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
                                         onTapped: { root.night = !root.night
-                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", "3500"])
+                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", String(root.nightTemp)])
                                             else Quickshell.execDetached(["pkill", "-x", "hyprsunset"]) } }
                                     Toggle { glyph: "\uf1f6"; title: I18n.tr("Não perturbe"); on: Config.dnd
                                         state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
@@ -663,6 +761,18 @@ PanelWindow {
                                     Toggle { glyph: "\uf001"; title: I18n.tr("Mídia"); on: !!(root.player && root.player.isPlaying)
                                         state: root.player ? (root.player.trackTitle || "Pausado") : I18n.tr("Nada tocando")
                                         onTapped: root.tab = "media" }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("AGORA") }
+                                SiriusListCard {
+                                    SiriusRow { glyph: "\uf1eb"; text: "Wi-Fi"
+                                        subtitle: root.connectedSsid() !== "" ? I18n.tr("Conectado a ") + root.connectedSsid() : I18n.tr("Sem conexão")
+                                        chevron: true; onTapped: root.tab = "network" }
+                                    SiriusRow { glyph: "\uf294"; text: "Bluetooth"
+                                        subtitle: root.btState === "yes" ? I18n.tr("Ligado") : I18n.tr("Desligado")
+                                        chevron: true; onTapped: root.tab = "bluetooth" }
+                                    SiriusRow { glyph: "\uf240"; text: I18n.tr("Bateria")
+                                        subtitle: root.batPercent() >= 0 ? root.batModel() + " · " + root.batPercent() + "%" : I18n.tr("Nenhum dispositivo")
+                                        chevron: true; onTapped: root.tab = "battery" }
                                 }
                                 SiriusSectionLabel { text: I18n.tr("SOM E TELA") }
                                 SiriusCard {
@@ -775,6 +885,20 @@ PanelWindow {
                                         value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                         onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
                                 }
+                                SiriusSectionLabel { text: I18n.tr("PLAYERS"); visible: Mpris.players.values.length > 1 }
+                                SiriusListCard { visible: Mpris.players.values.length > 1
+                                    Repeater { model: Mpris.players.values
+                                        SiriusRow { required property var modelData; required property int index
+                                            glyph: "\uf001"; text: modelData.identity || I18n.tr("Player")
+                                            subtitle: modelData.trackTitle || ""
+                                            check: index === root.playerIdx; active: index === root.playerIdx
+                                            onTapped: root.playerIdx = index } }
+                                }
+                                SiriusCard { visible: !!(root.player && root.player.volume !== undefined)
+                                    SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume do player"); Layout.fillWidth: true
+                                        value: root.player && root.player.volume !== undefined ? root.player.volume : 0
+                                        onMoved: v => { if (root.player) root.player.volume = v } }
+                                }
                             }
                             // AUDIO
                             ColumnLayout { visible: root.tab === "audio"; spacing: Design.space14; Layout.fillWidth: true
@@ -798,12 +922,37 @@ PanelWindow {
                                         on: !!(root.sink && root.sink.audio && root.sink.audio.muted)
                                         onTapped: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted }
                                 }
+                                SiriusSectionLabel { text: I18n.tr("DISPOSITIVOS DE SAÍDA") }
+                                SiriusListCard {
+                                    Repeater { model: root.audioDevs ? root.audioDevs.sinks : []
+                                        SiriusRow { required property var modelData
+                                            glyph: "\uf028"; text: modelData.description
+                                            subtitle: modelData.default ? I18n.tr("Saída padrão") : I18n.tr("Toque pra usar esta saída")
+                                            check: modelData.default; active: modelData.default
+                                            onTapped: menusActionProc.act(["audio-set-default", "sink", modelData.name]) } }
+                                    SiriusEmptyState { glyph: "\uf028"; text: I18n.tr("Nenhuma saída encontrada")
+                                        subtitle: I18n.tr("O PipeWire não expôs dispositivos")
+                                        visible: !root.audioDevs || root.audioDevs.sinks.length === 0 }
+                                }
                                 SiriusSectionLabel { text: I18n.tr("ENTRADA") }
                                 SiriusCard {
                                     SiriusSwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")
                                         subtitle: root.source ? (root.source.description || root.source.name || I18n.tr("Microfone padrão")) : I18n.tr("Sem microfone")
                                         on: !!(root.source && root.source.audio && root.source.audio.muted)
                                         onTapped: if (root.source && root.source.audio) root.source.audio.muted = !root.source.audio.muted }
+                                }
+                                SiriusListCard {
+                                    Repeater { model: root.audioDevs ? root.audioDevs.sources : []
+                                        SiriusRow { required property var modelData
+                                            glyph: "\uf130"; text: modelData.description
+                                            subtitle: modelData.default ? I18n.tr("Microfone padrão") : I18n.tr("Toque pra usar este microfone")
+                                            check: modelData.default; active: modelData.default
+                                            onTapped: menusActionProc.act(["audio-set-default", "source", modelData.name]) } }
+                                }
+                                SiriusCard {
+                                    SiriusSliderRow { glyph: "\uf130"; name: I18n.tr("Volume do microfone"); Layout.fillWidth: true
+                                        value: root.source && root.source.audio ? root.source.audio.volume : 0
+                                        onMoved: v => { if (root.source && root.source.audio) root.source.audio.volume = v } }
                                 }
                                 SiriusSectionLabel { text: I18n.tr("APPS TOCANDO") }
                                 SiriusCard {
@@ -815,6 +964,14 @@ PanelWindow {
                                     SiriusEmptyState { glyph: "\uf001"; text: I18n.tr("Nenhum app tocando")
                                         subtitle: I18n.tr("Streams de áudio aparecem aqui")
                                         visible: Pipewire.nodes.values.filter(n => n.isStream && n.audio).length === 0 }
+                                }
+                                SiriusListCard { visible: Pipewire.nodes.values.filter(n => n.isStream && n.audio).length > 0
+                                    Repeater { model: Pipewire.nodes.values.filter(n => n.isStream && n.audio)
+                                        SiriusSwitchRow { required property var modelData
+                                            glyph: "\uf026"; text: I18n.tr("Mutar") + " " + (modelData.description || modelData.name || "stream")
+                                            subtitle: modelData.audio && modelData.audio.muted ? I18n.tr("Silenciado") : I18n.tr("Som ativo")
+                                            on: !!(modelData.audio && modelData.audio.muted)
+                                            onTapped: if (modelData.audio) modelData.audio.muted = !modelData.audio.muted } }
                                 }
                             }
                             // TELA
@@ -849,14 +1006,30 @@ PanelWindow {
                                 SiriusSectionLabel { text: I18n.tr("APARÊNCIA") }
                                 SiriusListCard {
                                     SiriusSwitchRow { glyph: "\uf186"; text: I18n.tr("Modo noturno")
-                                        subtitle: I18n.tr("Temperatura quente (3500K)")
+                                        subtitle: I18n.tr("Temperatura quente") + " (" + root.nightTemp + "K)"
                                         on: root.night
                                         onTapped: { root.night = !root.night
-                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", "3500"])
+                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", String(root.nightTemp)])
                                             else Quickshell.execDetached(["pkill", "-x", "hyprsunset"]) } }
                                     SiriusRow { glyph: "\uf03e"; text: I18n.tr("Wallpaper e temas")
                                         subtitle: I18n.tr("Trocar papel de parede e esquema de cores"); chevron: true
                                         onTapped: root.tab = "cfg:tema" }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("TEMPERATURA DO MODO NOTURNO") }
+                                SiriusCard {
+                                    SiriusSliderRow { glyph: "\uf186"; name: I18n.tr("Temperatura"); Layout.fillWidth: true
+                                        min: 2500; max: 6500; step: 100; unit: "K"; decimals: 0
+                                        value: root.nightTemp
+                                        onMoved: v => { root.nightTemp = Math.round(v)
+                                            if (root.night) Quickshell.execDetached(["sh", "-c",
+                                                "pkill -x hyprsunset; hyprsunset -t \"$1\"", "sh", String(root.nightTemp)]) } }
+                                    RowLayout { spacing: Design.space8; Layout.fillWidth: true
+                                        Repeater { model: [2700, 3500, 4500]
+                                            SiriusChip { required property int modelData
+                                                text: modelData + "K"; selected: root.nightTemp === modelData
+                                                onTapped: { root.nightTemp = modelData
+                                                    if (root.night) Quickshell.execDetached(["sh", "-c",
+                                                        "pkill -x hyprsunset; hyprsunset -t \"$1\"", "sh", String(modelData)]) } } } }
                                 }
                             }
                             // SISTEMA: telemetria ao vivo (1 Hz, so com
@@ -1125,6 +1298,43 @@ PanelWindow {
                                         text: root.wifiError; color: Theme.error
                                         font.pixelSize: Design.textSmall; wrapMode: Text.WordWrap
                                         Layout.fillWidth: true } }
+                                SiriusSectionLabel { text: I18n.tr("CONEXÃO ATUAL"); visible: !!(root.netDetails && root.netDetails.connected) }
+                                SiriusCard { visible: !!(root.netDetails && root.netDetails.connected)
+                                    InfoRow { label: I18n.tr("Interface"); value: root.netDetails ? (root.netDetails.iface || "—") : "—" }
+                                    SiriusDivider {}
+                                    InfoRow { label: "IP"; value: root.netDetails && root.netDetails.ip ? root.netDetails.ip : I18n.tr("indisponível") }
+                                    SiriusDivider {}
+                                    InfoRow { label: "Gateway"; value: root.netDetails && root.netDetails.gateway ? root.netDetails.gateway : I18n.tr("indisponível") }
+                                    SiriusDivider {}
+                                    InfoRow { label: "DNS"; value: root.netDetails && root.netDetails.dns && root.netDetails.dns.length > 0 ? root.netDetails.dns.join(", ") : I18n.tr("indisponível") }
+                                    SiriusDivider { visible: !!(root.netDetails && root.netDetails.speed) }
+                                    InfoRow { visible: !!(root.netDetails && root.netDetails.speed)
+                                        label: I18n.tr("Velocidade do link"); value: root.netDetails && root.netDetails.speed ? root.netDetails.speed : "—" }
+                                }
+                                SiriusListCard { visible: !!(root.netDetails && root.netDetails.connected)
+                                    SiriusRow { glyph: "\uf127"; text: I18n.tr("Desconectar")
+                                        subtitle: root.netDetails ? (root.netDetails.connection || "") : ""
+                                        onTapped: menusActionProc.act(["network-disconnect", root.netDetails.iface]) }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("REDES SALVAS"); visible: root.netSaved.length > 0 }
+                                SiriusListCard { visible: root.netSaved.length > 0
+                                    Repeater { model: root.netSaved
+                                        SiriusRow { required property string modelData
+                                            glyph: "\uf1eb"; text: modelData
+                                            subtitle: root.confirmAction === "forget:" + modelData
+                                                ? I18n.tr("Toque de novo pra esquecer esta rede")
+                                                : I18n.tr("Toque pra esquecer")
+                                            trailingGlyph: "\uf1f8"
+                                            onTapped: {
+                                                if (root.confirmAction === "forget:" + modelData) {
+                                                    root.confirmAction = ""
+                                                    menusActionProc.act(["network-forget", modelData])
+                                                } else root.confirmAction = "forget:" + modelData
+                                            } } }
+                                }
+                                Label { visible: root.menusError !== ""; text: root.menusError
+                                    font.pixelSize: Design.textSmall; color: Theme.error
+                                    wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             }
                             // BLUETOOTH
                             ColumnLayout { visible: root.tab === "bluetooth"; spacing: Design.space14; Layout.fillWidth: true
@@ -1139,10 +1349,16 @@ PanelWindow {
                                     Repeater { model: root.btDevices()
                                         SiriusRow { required property var modelData
                                             glyph: "\uf294"; text: modelData.name
-                                            subtitle: modelData.connected ? I18n.tr("Conectado") : modelData.paired ? I18n.tr("Pareado") : I18n.tr("Disponível — toque pra parear")
+                                            subtitle: (modelData.connected ? I18n.tr("Conectado") : modelData.paired ? I18n.tr("Pareado") : I18n.tr("Disponível — toque pra parear"))
+                                                + (root.btInfoFor(modelData.mac) && root.btInfoFor(modelData.mac).battery !== null
+                                                    && root.btInfoFor(modelData.mac).battery !== undefined
+                                                    ? " · " + I18n.tr("Bateria") + " " + root.btInfoFor(modelData.mac).battery + "%" : "")
+                                                + (root.btInfoFor(modelData.mac) && root.btInfoFor(modelData.mac).trusted
+                                                    ? " · " + I18n.tr("Confiável") : "")
                                             check: modelData.connected
                                             active: modelData.connected
-                                            onTapped: { if (modelData.paired)
+                                            onTapped: { root.btSelected = modelData.mac
+                                                if (modelData.paired)
                                                     Quickshell.execDetached(["bluetoothctl",
                                                         modelData.connected ? "disconnect" : "connect", modelData.mac])
                                                 else Quickshell.execDetached(["sh", "-c",
@@ -1152,6 +1368,27 @@ PanelWindow {
                                     SiriusEmptyState { glyph: "\uf294"; text: I18n.tr("Nenhum dispositivo pareado")
                                         subtitle: I18n.tr("Busque dispositivos pra parear")
                                         visible: root.btDevices().length === 0 }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("AÇÕES DO DISPOSITIVO"); visible: root.btSelected !== "" }
+                                SiriusListCard { visible: root.btSelected !== ""
+                                    SiriusRow { glyph: "\uf294"
+                                        text: root.btInfoFor(root.btSelected) && root.btInfoFor(root.btSelected).trusted
+                                            ? I18n.tr("Não confiar mais") : I18n.tr("Confiar neste dispositivo")
+                                        subtitle: root.btSelected
+                                        onTapped: { Quickshell.execDetached(["bluetoothctl",
+                                            root.btInfoFor(root.btSelected) && root.btInfoFor(root.btSelected).trusted ? "untrust" : "trust",
+                                            root.btSelected]); refreshTimer.restart() } }
+                                    SiriusRow { glyph: "\uf1f8"
+                                        text: root.confirmAction === "btremove:" + root.btSelected
+                                            ? I18n.tr("Toque de novo pra esquecer") : I18n.tr("Esquecer dispositivo")
+                                        subtitle: I18n.tr("Remove o pareamento")
+                                        onTapped: {
+                                            if (root.confirmAction === "btremove:" + root.btSelected) {
+                                                root.confirmAction = ""
+                                                Quickshell.execDetached(["bluetoothctl", "remove", root.btSelected])
+                                                root.btSelected = ""; refreshTimer.restart()
+                                            } else root.confirmAction = "btremove:" + root.btSelected
+                                        } }
                                 }
                                 SiriusListCard {
                                     SiriusRow { glyph: "\uf002"; text: I18n.tr("Buscar dispositivos")
@@ -1206,8 +1443,10 @@ PanelWindow {
                                                 onAccepted: {
                                                     Config.set("weatherCity", text.trim())
                                                     root.weatherData = ""
-                                                    if (text.trim() !== "")
-                                                        weatherProc.running = true } } }
+                                                    if (text.trim() !== "") {
+                                                        weatherProc.running = true
+                                                        weatherFcProc.running = true
+                                                    } } } }
                                         Rectangle { width: 110; height: 44; radius: Design.radiusMd
                                             color: Theme.primary
                                             scale: applyCityMa.pressed ? Motion.rowPressScale : 1
@@ -1222,7 +1461,31 @@ PanelWindow {
                                 SiriusListCard {
                                     SiriusRow { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
                                         visible: Config.weatherCity.trim() !== ""
-                                        onTapped: { root.weatherData = ""; weatherProc.running = true } }
+                                        onTapped: { root.weatherData = ""; weatherProc.running = true; weatherFcProc.running = true } }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("PRÓXIMAS HORAS")
+                                    visible: !!(root.weatherFc && root.weatherFc.days && root.weatherFc.days.length > 0) }
+                                SiriusCard { visible: !!(root.weatherFc && root.weatherFc.days && root.weatherFc.days.length > 0)
+                                    Repeater { model: root.weatherFc && root.weatherFc.days && root.weatherFc.days.length > 0
+                                            ? root.weatherFc.days[0].hours : []
+                                        InfoRow { required property var modelData
+                                            label: modelData.time
+                                            value: (modelData.temp !== null && modelData.temp !== undefined ? modelData.temp + "°C" : "—")
+                                                + (modelData.rain !== null && modelData.rain !== undefined
+                                                    ? " · " + I18n.tr("chuva") + " " + modelData.rain + "%" : "")
+                                                + (modelData.desc ? " · " + modelData.desc : "") } }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("PRÓXIMOS DIAS")
+                                    visible: !!(root.weatherFc && root.weatherFc.days && root.weatherFc.days.length > 1) }
+                                SiriusCard { visible: !!(root.weatherFc && root.weatherFc.days && root.weatherFc.days.length > 1)
+                                    Repeater { model: root.weatherFc && root.weatherFc.days ? root.weatherFc.days : []
+                                        InfoRow { required property var modelData
+                                            label: modelData.date
+                                            value: (modelData.min !== null && modelData.min !== undefined ? modelData.min + "°" : "—")
+                                                + " / " + (modelData.max !== null && modelData.max !== undefined ? modelData.max + "°C" : "—") } }
+                                    Label { visible: !!(root.weatherFc && root.weatherFc.error)
+                                        text: I18n.tr("Previsão indisponível agora.")
+                                        font.pixelSize: Design.textSmall; color: root.muted }
                                 }
                             }
                             // CALENDARIO
@@ -1245,7 +1508,9 @@ PanelWindow {
                                         Repeater { model: root.calendarCells()
                                             Rectangle { required property var modelData; required property int index
                                                 Layout.fillWidth: true; height: 44; radius: Design.radiusMd
-                                                color: modelData.today ? Theme.primary
+                                                color: modelData.date !== undefined && modelData.date === root.calSelectedDate() && !modelData.today
+                                                     ? root.activeBgStrong
+                                                     : modelData.today ? Theme.primary
                                                      : dayHover.hovered && modelData.day !== "" ? root.cardHover : "transparent"
                                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                                 scale: dayMa.pressed && modelData.day !== "" ? Motion.pressScale : 1
@@ -1258,11 +1523,48 @@ PanelWindow {
                                                          : index % 7 === 0 || index % 7 === 6 ? root.muted : root.ink }
                                                 MouseArea { id: dayMa; anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: if (modelData.day !== "") root.calOffset = 0 } } } }
+                                                    onClicked: if (modelData.day !== "") root.calSelected = modelData.date } } } }
                                 }
                                 SiriusListCard { visible: root.calOffset !== 0
                                     SiriusRow { glyph: "\uf073"
-                                        text: I18n.tr("Voltar pra hoje"); onTapped: root.calOffset = 0 }
+                                        text: I18n.tr("Voltar pra hoje"); onTapped: { root.calOffset = 0; root.calSelected = "" } }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("LEMBRETES") + " · " + root.calSelectedDate() }
+                                SiriusListCard {
+                                    Repeater { model: root.dayReminders()
+                                        SiriusRow { required property var modelData
+                                            glyph: "\uf0f3"; text: modelData.text
+                                            subtitle: I18n.tr("Toque pra apagar")
+                                            trailingGlyph: "\uf1f8"
+                                            onTapped: menusActionProc.act(["reminders", "delete", modelData.id]) } }
+                                    SiriusEmptyState { glyph: "\uf073"; text: I18n.tr("Nenhum lembrete neste dia")
+                                        subtitle: I18n.tr("Escreva abaixo e toque em Adicionar")
+                                        visible: root.dayReminders().length === 0 }
+                                }
+                                SiriusCard {
+                                    RowLayout { spacing: Design.space10; Layout.fillWidth: true
+                                        Rectangle { Layout.fillWidth: true; height: 44; radius: Design.radiusMd; color: root.insetBg
+                                            TextInput { id: reminderInput
+                                                anchors.fill: parent
+                                                anchors.leftMargin: Design.space14; anchors.rightMargin: Design.space14
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                color: root.ink; font.pixelSize: Design.textBodyLg
+                                                onAccepted: {
+                                                    if (text.trim() !== "") {
+                                                        menusActionProc.act(["reminders", "add", root.calSelectedDate(), text.trim()])
+                                                        text = ""
+                                                    } } }
+                                            Label { anchors.left: parent.left; anchors.leftMargin: Design.space14
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                visible: reminderInput.text === ""
+                                                text: I18n.tr("Novo lembrete…")
+                                                color: root.faint; font.pixelSize: Design.textBody } }
+                                        Rectangle { width: 110; height: 44; radius: Design.radiusMd; color: Theme.primary
+                                            Label { anchors.centerIn: parent; text: I18n.tr("Adicionar")
+                                                color: Theme.onPrimaryColor
+                                                font.pixelSize: Design.textBody; font.weight: Design.weightStrong }
+                                            MouseArea { anchors.fill: parent
+                                                onClicked: reminderInput.accepted() } } }
                                 }
                             }
                             // NOTIFICACOES
@@ -1272,9 +1574,15 @@ PanelWindow {
                                         subtitle: Config.dnd ? I18n.tr("Alertas silenciados") : I18n.tr("Alertas ativos")
                                         on: Config.dnd; onTapped: Config.set("dnd", !Config.dnd) }
                                 }
+                                SiriusSearchField { placeholder: I18n.tr("Buscar no histórico…")
+                                    onEdited: t => root.notifQuery = t }
+                                Label { visible: root.notifHistory.length > 0
+                                    text: root.notifGroups()
+                                    font.pixelSize: Design.textCaption; color: root.muted
+                                    wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                 SiriusSectionLabel { text: I18n.tr("HISTÓRICO") }
                                 ColumnLayout { spacing: Design.space8; Layout.fillWidth: true
-                                    Repeater { model: root.notifHistory
+                                    Repeater { model: root.notifItems()
                                         Rectangle { required property var modelData
                                             Layout.fillWidth: true; radius: Design.radiusLg; color: root.cardBg
                                             implicitHeight: notifRow.implicitHeight + 24
@@ -1292,11 +1600,11 @@ PanelWindow {
                                                     Label { text: modelData.body || ""; visible: text !== ""
                                                         font.pixelSize: Design.textSmall; color: root.muted
                                                         wrapMode: Text.WordWrap; Layout.fillWidth: true } } } } }
-                                    SiriusCard { visible: root.notifHistory.length === 0
+                                    SiriusCard { visible: root.notifItems().length === 0
                                         SiriusEmptyState { glyph: "\uf0f3"; text: I18n.tr("Nenhuma notificação")
                                             subtitle: Config.notificationsEnabled ? I18n.tr("Tudo limpo por aqui")
                                                 : I18n.tr("Servidor da Sirius desligado — notificações via Noctalia por enquanto")
-                                            visible: root.notifHistory.length === 0 }
+                                            visible: root.notifItems().length === 0 }
                                     }
                                 }
                                 SiriusListCard { visible: root.notifHistory.length > 0
@@ -1309,17 +1617,50 @@ PanelWindow {
                                 RowLayout { Layout.fillWidth: true
                                     SiriusSectionLabel { text: I18n.tr("HISTÓRICO DE CÓPIAS") }
                                     IconBtn { glyph: "\uf021"; onTapped: clipProc.running = true } }
+                                SiriusSearchField { placeholder: I18n.tr("Buscar nas cópias…")
+                                    onEdited: t => root.clipQuery = t }
+                                SiriusSectionLabel { text: I18n.tr("FIXADOS"); visible: root.clipPins.length > 0 }
+                                SiriusListCard { visible: root.clipPins.length > 0
+                                    Repeater { model: root.clipPins
+                                        RowLayout { required property string modelData; Layout.fillWidth: true; spacing: Design.space6
+                                            SiriusRow { glyph: "\uf08d"; text: modelData
+                                                subtitle: I18n.tr("Toque pra copiar")
+                                                onTapped: { Quickshell.execDetached(["sh", "-c",
+                                                    "printf %s \"$1\" | wl-copy", "sh", modelData]); root.close() } }
+                                            IconBtn { glyph: "\uf1f8"
+                                                onTapped: menusActionProc.act(["clipboard-pins", "toggle", modelData]) } } }
+                                }
                                 SiriusListCard {
-                                    Repeater { model: root.clipData === "" ? [] : root.clipData.split("\n")
-                                        SiriusRow { required property string modelData
-                                            glyph: "\uf0ea"
-                                            text: modelData.replace(/^\d+\t/, "")
-                                            trailingGlyph: "\uf0c5"
-                                            onTapped: { Quickshell.execDetached(["sh", "-c",
-                                                "printf %s \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() } } }
+                                    Repeater { model: root.clipItems()
+                                        RowLayout { required property string modelData; Layout.fillWidth: true; spacing: Design.space6
+                                            SiriusRow { glyph: "\uf0ea"
+                                                text: modelData.replace(/^\d+\t/, "")
+                                                trailingGlyph: "\uf0c5"
+                                                onTapped: { Quickshell.execDetached(["sh", "-c",
+                                                    "printf %s \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() } }
+                                            IconBtn { glyph: "\uf08d"
+                                                onTapped: menusActionProc.act(["clipboard-pins", "toggle",
+                                                    modelData.replace(/^\d+\t/, "")]) }
+                                            IconBtn { glyph: "\uf1f8"
+                                                onTapped: { Quickshell.execDetached(["sh", "-c",
+                                                    "printf %s \"$1\" | cliphist delete", "sh", modelData])
+                                                    refreshTimer.restart() } } } }
                                     SiriusEmptyState { glyph: "\uf0ea"; minH: 300; text: I18n.tr("Histórico vazio")
                                         subtitle: I18n.tr("Copie algo e ele aparece aqui")
-                                        visible: root.clipData === "" }
+                                        visible: root.clipItems().length === 0 }
+                                }
+                                SiriusListCard { visible: root.clipData !== ""
+                                    SiriusRow { glyph: "\uf1f8"
+                                        text: root.confirmAction === "clipwipe"
+                                            ? I18n.tr("Toque de novo pra apagar tudo") : I18n.tr("Apagar histórico")
+                                        subtitle: I18n.tr("Fixados ficam")
+                                        onTapped: {
+                                            if (root.confirmAction === "clipwipe") {
+                                                root.confirmAction = ""
+                                                Quickshell.execDetached(["cliphist", "wipe"])
+                                                refreshTimer.restart()
+                                            } else root.confirmAction = "clipwipe"
+                                        } }
                                 }
                             }
                             // BATERIA
@@ -1352,9 +1693,29 @@ PanelWindow {
                                         subtitle: I18n.tr("Controle ou bateria aparecem aqui")
                                         visible: root.batRows().length === 0 }
                                 }
+                                SiriusCard { visible: root.batDetail() !== null
+                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().time_to_empty)
+                                        label: I18n.tr("Tempo restante")
+                                        value: root.batDetail() && root.batDetail().time_to_empty ? root.batDetail().time_to_empty : "—" }
+                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().time_to_full)
+                                        label: I18n.tr("Tempo pra carregar")
+                                        value: root.batDetail() && root.batDetail().time_to_full ? root.batDetail().time_to_full : "—" }
+                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().energy_rate)
+                                        label: I18n.tr("Consumo agora")
+                                        value: root.batDetail() && root.batDetail().energy_rate ? root.batDetail().energy_rate : "—" }
+                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().capacity)
+                                        label: I18n.tr("Saúde da bateria")
+                                        value: root.batDetail() && root.batDetail().capacity ? root.batDetail().capacity : "—" }
+                                    Label { visible: !root.batDetail() || (!root.batDetail().time_to_empty
+                                            && !root.batDetail().time_to_full && !root.batDetail().energy_rate
+                                            && !root.batDetail().capacity)
+                                        text: I18n.tr("Este dispositivo não expõe tempo restante nem saúde.")
+                                        font.pixelSize: Design.textSmall; color: root.muted
+                                        wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                }
                                 SiriusListCard {
                                     SiriusRow { glyph: "\uf021"; text: I18n.tr("Atualizar")
-                                        onTapped: batProc.running = true }
+                                        onTapped: { batProc.running = true; batDetailsProc.running = true } }
                                 }
                             }
                             // PRIVACIDADE
@@ -1376,6 +1737,27 @@ PanelWindow {
                                                         ? I18n.tr("Alertas silenciados")
                                                         : I18n.tr("Alertas ativos")) } }
                                     }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("EM USO AGORA") }
+                                SiriusCard {
+                                    InfoRow { label: I18n.tr("Microfone")
+                                        value: root.privacyData && root.privacyData.mic_apps.length > 0
+                                            ? root.privacyData.mic_apps.join(", ") : I18n.tr("Nenhum app usando") }
+                                    SiriusDivider {}
+                                    InfoRow { label: I18n.tr("Câmera")
+                                        value: root.privacyData && root.privacyData.camera_apps.length > 0
+                                            ? root.privacyData.camera_apps.join(", ") : I18n.tr("Nenhum app usando") }
+                                    SiriusDivider {}
+                                    InfoRow { label: I18n.tr("Tela compartilhada")
+                                        value: root.privacyData && root.privacyData.screen_apps.length > 0
+                                            ? root.privacyData.screen_apps.join(", ") : I18n.tr("Nenhum app usando") }
+                                    Label { visible: !!(root.privacyData && root.privacyData.error)
+                                        text: I18n.tr("Não consegui ler o PipeWire agora.")
+                                        font.pixelSize: Design.textSmall; color: Theme.error }
+                                }
+                                SiriusListCard {
+                                    SiriusRow { glyph: "\uf021"; text: I18n.tr("Verificar de novo")
+                                        onTapped: privacyProc.running = true }
                                 }
                                 SiriusSectionLabel { text: I18n.tr("MICROFONE") }
                                 SiriusListCard {
@@ -1552,7 +1934,8 @@ PanelWindow {
         let cells = []
         for (let i = 0; i < first; i++) cells.push({ day: "", today: false })
         for (let d = 1; d <= days; d++)
-            cells.push({ day: d, today: calOffset === 0 && d === now.getDate() })
+            cells.push({ day: d, today: calOffset === 0 && d === now.getDate(),
+                         date: y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0") })
         return cells
     }
 }
