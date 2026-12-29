@@ -12,5 +12,6 @@ Text {
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
     font.family: Config.fontFamily
     font.pixelSize: Design.textBody
+    font.letterSpacing: Design.tracking
     font.features: tabular ? ({ "tnum": 1 }) : ({})
 }
