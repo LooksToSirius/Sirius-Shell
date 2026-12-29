@@ -261,27 +261,33 @@ PanelWindow {
     // workspace. Sem refresh* no boot os modelos do Quickshell 0.3.2
     // podem nascer vazios e o destaque nunca aparece; depois do
     // refresh eles acompanham os eventos sozinhos.
-    readonly property int focusedWsId: Hyprland.focusedWorkspace
-        ? Hyprland.focusedWorkspace.id : -1
-    readonly property var occupiedWs: {
-        const occ = {}
-        const tops = (Hyprland.toplevels && Hyprland.toplevels.values) || []
-        for (const t of tops)
-            if (t && t.workspace && t.workspace.id > 0)
-                occ[t.workspace.id] = true
-        const wss = (Hyprland.workspaces && Hyprland.workspaces.values) || []
-        for (const w of wss)
-            if (w && w.id > 0 && w.toplevels && w.toplevels.values.length > 0)
-                occ[w.id] = true
-        return occ
+    // Fonte confiavel: hyprctl JSON a 1 Hz. O modulo Hyprland do
+    // Quickshell nao populava focusedWorkspace/workspaces nesta
+    // maquina (sem destaque nenhum na barra), entao a barra le
+    // direto do compositor, como o resto da shell faz com /proc.
+    property int focusedWsId: -1
+    property var occupiedWs: ({})
+    property var urgentWs: ({})
+    Process {
+        id: wsProc
+        command: ["sh", "-c", "hyprctl -j activeworkspace; hyprctl -j workspaces"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const parts = text.split(/\n(?=\[)/)
+                    const act = JSON.parse(parts[0])
+                    root.focusedWsId = act.id || -1
+                    const occ = {}
+                    for (const w of JSON.parse(parts[1] || "[]"))
+                        if (w.id > 0 && w.windows > 0) occ[w.id] = true
+                    root.occupiedWs = occ
+                } catch (e) {}
+            }
+        }
     }
-    readonly property var urgentWs: {
-        const urg = {}
-        const wss = (Hyprland.workspaces && Hyprland.workspaces.values) || []
-        for (const w of wss)
-            if (w && w.id > 0 && w.urgent) urg[w.id] = true
-        return urg
-    }
+    Timer { interval: 1000; running: true; repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!wsProc.running) wsProc.running = true }
     Component.onCompleted: {
         applyWidgetOrder()
         Hyprland.refreshWorkspaces()
@@ -434,7 +440,7 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton
-                            onClicked: Hyprland.dispatch("hl.dsp.focus({ workspace = " + parent.wsId + " })") } } } } }
+                            onClicked: Config.launchCommand("hyprctl dispatch 'hl.dsp.focus({ workspace = " + parent.wsId + " })'") } } } } }
             Capsule { objectName: "appname"
                 visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
                 Label { font.pixelSize: 12; font.bold: Config.barStyle === "macos"
