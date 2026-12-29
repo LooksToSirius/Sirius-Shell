@@ -7,8 +7,10 @@ desconhecidas preservadas) e grava atomicamente:
   - tmp unico por processo + fsync + os.replace (nunca parcial);
   - settings.json.bak guarda a ultima versao boa;
   - arquivo atual corrompido e isolado em
-    settings.json.corrupt-<timestamp> e um novo e criado do payload,
-    em vez de toda gravacao futura falhar calada.
+    settings.json.corrupt-<timestamp> e a base volta a ser o
+    settings.json.bak (ultima versao boa), nao o vazio -- senao a
+    gravacao seguinte apagava as preferencias e ainda sobrescrevia
+    o backup bom (revisao Claude, 2026-12-29).
 Saida: JSON {"ok": true} ou {"ok": true, "recovered": "<arquivo>"}.
 Erro: JSON {"ok": false, "error": "..."} e exit 1.
 """
@@ -35,17 +37,33 @@ def main():
     recovered = None
     with open(SETTINGS + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        def load_dict(path):
+            with open(path) as fh:
+                data = json.load(fh)
+            if not isinstance(data, dict):
+                raise ValueError("settings nao e objeto JSON")
+            return data
+
         current = {}
         if os.path.exists(SETTINGS):
             try:
-                with open(SETTINGS) as fh:
-                    current = json.load(fh)
-                if not isinstance(current, dict):
-                    raise ValueError("settings nao e objeto JSON")
+                current = load_dict(SETTINGS)
             except Exception:
                 recovered = SETTINGS + ".corrupt-" + time.strftime(
                     "%Y%m%d-%H%M%S")
                 shutil.move(SETTINGS, recovered)
+                # Restaura a ultima versao boa como base; payload
+                # (mudanca que disparou a gravacao) entra por cima.
+                try:
+                    current = load_dict(SETTINGS + ".bak")
+                except Exception:
+                    current = {}
+        elif os.path.exists(SETTINGS + ".bak"):
+            # settings sumiu mas o backup existe: mesma recuperacao.
+            try:
+                current = load_dict(SETTINGS + ".bak")
+                recovered = SETTINGS + ".bak"
+            except Exception:
                 current = {}
         current.update(payload)
         tmp = f"{SETTINGS}.tmp-{os.getpid()}"
@@ -55,8 +73,14 @@ def main():
                 fh.write("\n")
                 fh.flush()
                 os.fsync(fh.fileno())
+            # .bak so e atualizado a partir de um settings valido:
+            # nunca sobrescrever o backup bom com arquivo ruim.
             if os.path.exists(SETTINGS):
-                shutil.copyfile(SETTINGS, SETTINGS + ".bak")
+                try:
+                    load_dict(SETTINGS)
+                    shutil.copyfile(SETTINGS, SETTINGS + ".bak")
+                except Exception:
+                    pass
             os.replace(tmp, SETTINGS)
         finally:
             if os.path.exists(tmp):

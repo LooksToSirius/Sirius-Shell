@@ -550,7 +550,7 @@ Singleton {
             let r = {}
             try { r = JSON.parse(text) } catch (e) {}
             if (r.recovered) {
-                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e recriei um novo. O antigo ficou guardado ao lado.")
+                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e restaurei o último backup bom.")
                 Quickshell.execDetached(["notify-send", "Sirius Shell", root.saveError])
             } else if (r.ok) root.saveError = ""
         } }
@@ -602,7 +602,7 @@ Singleton {
                 // forca gravacao -- config-save.py isola o arquivo
                 // ruim e recria um novo em vez de falhar pra sempre.
                 console.warn("Config:", e)
-                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e recriei um novo. O antigo ficou guardado ao lado.")
+                root.saveError = I18n.tr("A configuração estava corrompida: isolei o arquivo e restaurei o último backup bom.")
                 if (!root.loaded) { root.data = {}; root.loaded = true }
                 saveTimer.restart()
             }
