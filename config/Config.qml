@@ -125,11 +125,10 @@ Singleton {
     // removidos) e nao entra nem pela migracao nem por setDockOpt.
     property var dockStyleSettings: ({})
     // Nomes proprios, descritivos do comportamento (nada de outro
-    // sistema): base=barra inferior fundida (a de cima some e vive
-    // nela), pier=capsula baixa com lift no hover, prisma=vidro
-    // escuro com rim light e magnificacao, veu=vidro com name pill,
-    // sintonia=escala de tuner com agulha de nivel, vidro=vidro
-    // baixo translucido (referencia unixporn aprovada pelo autor).
+    // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
+    // base=barra inferior fundida com a barra de cima
+    // de largura total (a barra de cima some e vive nela),
+    // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
     readonly property var dockStyles: [
         {id:"base",name:I18n.tr("Base")},
         {id:"pier",name:I18n.tr("Píer")},{id:"prisma",name:I18n.tr("Prisma")},
@@ -402,6 +401,10 @@ Singleton {
     property string sysKeyboardCompose: "padrao"
     // Aviso OSD ao ativar/desativar Caps e Num Lock
     property bool lockOsdEnabled: true
+    // Sirius Player (expande do analisador)
+    property bool playerEnabled: true
+    property bool playerTrackOsd: true
+    property bool playerStageOnOpen: false
     readonly property bool sysKeyboardManaged: sysKeyboardLayout !== "sistema"
         || sysKeyboardSecondary !== "" || sysKeyboardRepeatRate >= 0
         || sysKeyboardRepeatDelay >= 0 || sysKeyboardNumlock !== "sistema"
@@ -497,7 +500,9 @@ Singleton {
         analyzer: "SUPER+SHIFT+A", tasks: "CTRL+SHIFT+ESCAPE",
         captureFull: "PRINT", captureRegion: "SUPER+CTRL+P",
         captureWindow: "SUPER+SHIFT+PRINT", captureAnnotate: "SUPER+SHIFT+P",
-        captureRecord: "SUPER+SHIFT+R", wallpaper: "SUPER+W" })
+        captureRecord: "SUPER+SHIFT+R", wallpaper: "SUPER+W",
+        player: "SUPER+SHIFT+M", playPause: "XF86AUDIOPLAY",
+        nextTrack: "XF86AUDIONEXT", prevTrack: "XF86AUDIOPREV" })
     property var keybindOverrides: ({})
     function setKeybind(id, combo) {
         const next = {}; for (const k in keybinds) next[k] = keybinds[k]
@@ -577,7 +582,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","playerTrackOsd","playerStageOnOpen"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {

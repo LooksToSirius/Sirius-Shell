@@ -47,6 +47,10 @@ ACTIONS = [
     ("captureAnnotate", "Captura: anotar (satty)", "SUPER+SHIFT+P"),
     ("captureRecord", "Gravação de tela", "SUPER+SHIFT+R"),
     ("wallpaper", "Seletor de wallpaper", "SUPER+W"),
+    ("player", "Sirius Player", "SUPER+SHIFT+M"),
+    ("playPause", "Tocar/pausar", "XF86AUDIOPLAY"),
+    ("nextTrack", "Próxima faixa", "XF86AUDIONEXT"),
+    ("prevTrack", "Faixa anterior", "XF86AUDIOPREV"),
 ]
 MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]
 ALIASES = {

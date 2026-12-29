@@ -1117,6 +1117,16 @@ Item {
                             sub: I18n.tr("Processos cava/meter do analisador integrado.")
                             on: Config.analyzerEnabled
                             onTapped: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
+                        SiriusSwitchRow { title: I18n.tr("Sirius Player ao clicar no analisador")
+                            sub: I18n.tr("Clique esquerdo expande o player; direito abre o menu Mídia.")
+                            on: Config.playerEnabled
+                            onTapped: Config.set("playerEnabled", !Config.playerEnabled) }
+                        SiriusSwitchRow { title: I18n.tr("Avisar ao trocar de faixa")
+                            on: Config.playerTrackOsd
+                            onTapped: Config.set("playerTrackOsd", !Config.playerTrackOsd) }
+                        SiriusSwitchRow { title: I18n.tr("Abrir o player em modo palco")
+                            on: Config.playerStageOnOpen
+                            onTapped: Config.set("playerStageOnOpen", !Config.playerStageOnOpen) }
                         SiriusSwitchRow { title: I18n.tr("Medidores LUFS / True Peak"); on: Config.analyzerMeters
                             onTapped: Config.set("analyzerMeters", !Config.analyzerMeters) }
                         SiriusSliderRow { title: I18n.tr("Largura"); min: 260; max: 520; step: 10; unit: " px"

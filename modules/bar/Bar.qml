@@ -96,6 +96,7 @@ PanelWindow {
         if (except !== "welcome") welcome.open = false
         if (except !== "tasks") taskManager.open = false
         if (except !== "wallpaper") wallpaperPicker.open = false
+        if (except !== "player") PlayerState.close()
     }
     // Origem espacial (D7): centro da capsula clicada, consumido
     // uma vez; teclado/IPC abrem sem gatilho (centro-topo).
@@ -118,6 +119,7 @@ PanelWindow {
         case "welcome": welcome.toggle(); break
         case "tasks": taskManager.toggle(); break
         case "wallpaper": wallpaperPicker.toggle(); break
+        case "player": PlayerState.toggle(); break
         default: panel.toggle(name); break
         }
     }
@@ -136,6 +138,10 @@ PanelWindow {
     GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
     GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
     GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
+    GlobalShortcut { appid: "sirius"; name: "player"; description: "Sirius: player"; onPressed: openOnly("player") }
+    GlobalShortcut { appid: "sirius"; name: "playPause"; description: "Sirius: tocar/pausar"; onPressed: runAction("play-pause") }
+    GlobalShortcut { appid: "sirius"; name: "nextTrack"; description: "Sirius: próxima faixa"; onPressed: runAction("next") }
+    GlobalShortcut { appid: "sirius"; name: "prevTrack"; description: "Sirius: faixa anterior"; onPressed: runAction("previous") }
     GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
     IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
@@ -146,6 +152,7 @@ PanelWindow {
         function overview() { openOnly("overview") }
         function tasks() { openOnly("tasks") }
         function wallpaper() { openOnly("wallpaper") }
+        function player() { openOnly("player") }
         function captureFull() { closeOthers(""); capture.full() }
         function captureRegion() { closeOthers(""); capture.region() }
         function captureWindow() { closeOthers(""); capture.window() }
@@ -202,6 +209,7 @@ PanelWindow {
         case "capture-window": closeOthers(""); capture.window(); break
         case "capture-annotate": closeOthers(""); capture.annotateFull(); break
         case "capture-record": closeOthers(""); capture.recordToggle(); break
+        case "player": openOnly("player"); break
         case "play-pause": if (player) player.togglePlaying(); break
         case "next": if (player) player.next(); break
         case "previous": if (player) player.previous(); break

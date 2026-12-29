@@ -18,6 +18,7 @@ import "../../services"
 PanelWindow {
     id: root
     signal tapped()
+    signal menuTapped()
     // Fullscreen de verdade (video, jogo) esconde o analisador: ele e
     // uma janela layer separada da barra e ficava flutuando por cima
     // do video. Estado vem do toplevel Wayland (evento, sem polling);
@@ -776,8 +777,7 @@ PanelWindow {
                 Column { anchors.left: parent.left; anchors.leftMargin: 12
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 4; spacing: 0.8
                     Repeater { model: 15
-                        Rectangle { required property int index
-                            width: 13; height: 1.4
+                        Rectangle { width: 13; height: 1.4
                             readonly property real lvl: -3 - index * 1.9
                             color: root.shown >= lvl
                                 ? (lvl > -9 ? "#ff3b30" : lvl > -18 ? "#ffd60a" : "#30d158")
@@ -913,5 +913,7 @@ PanelWindow {
             root.hoverLabel = (f < 1000 ? Math.round(f) + " Hz"
                 : (f/1000).toFixed(2) + " kHz") + "  " + note
         }
-        onClicked: root.tapped() }
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: mouse => mouse.button === Qt.RightButton
+            ? root.menuTapped() : root.tapped() }
 }

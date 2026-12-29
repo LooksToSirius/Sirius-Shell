@@ -19,6 +19,7 @@ Item {
     property bool enteredOnce: false
     onShownChanged: if (shown) enteredOnce = true
     property bool ready: false
+    property string trackText: ""
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property real volume: sink && sink.audio ? sink.audio.volume : 0
@@ -30,6 +31,14 @@ Item {
     }
     function showVolume() { show("volume", volume, sinkMuted) }
     function showLock(k, on) { show(k, on ? 1 : 0, !on) }
+    function showTrack(title, artist) {
+        trackText = artist ? title + " — " + artist : title
+        show("track", 1, false)
+    }
+    Connections { target: Player
+        function onTrackChanged(title, artist) {
+            if (root.ready && Config.playerTrackOsd && !PlayerState.open)
+                root.showTrack(title, artist) } }
     Connections {
         target: Locks
         function onCapsChangedTo(on) { if (root.ready) root.showLock("caps", on) }
@@ -87,7 +96,7 @@ Item {
         function showValue(kind: string, pct: real): void { root.show(kind, pct / 100, false) }
     }
 
-    readonly property bool isLock: kind === "caps" || kind === "num"
+    readonly property bool isLock: kind === "caps" || kind === "num" || kind === "track"
 
     // Volume/brilho: embaixo, acima da dock
     PanelWindow {
@@ -118,7 +127,7 @@ Item {
         OsdCapsule {
             id: topCapsule
             anchors.fill: parent
-            kind: root.kind; value: root.value; muted: root.muted
+            kind: root.kind; value: root.value; muted: root.muted; trackText: root.trackText
             shown: root.shown && root.isLock; enteredOnce: root.enteredOnce
         }
     }

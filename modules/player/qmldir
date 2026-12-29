@@ -1,0 +1,4 @@
+module player
+Player 1.0 Player.qml
+PlayerStage 1.0 PlayerStage.qml
+PlayerButton 1.0 PlayerButton.qml

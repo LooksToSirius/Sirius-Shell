@@ -12,6 +12,7 @@ Rectangle {
     property bool muted: false
     property bool shown: false
     property bool enteredOnce: false
+    property string trackText: ""
 
     radius: Design.radiusPill
     color: Theme.panelColor
@@ -43,7 +44,8 @@ Rectangle {
             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
             Label {
                 anchors.centerIn: parent
-                text: capsule.kind === "caps" ? "A"
+                text: capsule.kind === "track" ? "\uf001"
+                    : capsule.kind === "caps" ? "A"
                     : capsule.kind === "num" ? "123"
                     : capsule.kind === "brightness" ? "\uf0eb"
                     : capsule.muted ? "\uf026" : capsule.value < 0.34 ? "\uf027" : "\uf028"
@@ -55,13 +57,15 @@ Rectangle {
         }
         SiriusSegmentMeter {
             anchors.verticalCenter: parent.verticalCenter
-            visible: capsule.kind !== "caps" && capsule.kind !== "num"
+            visible: capsule.kind !== "caps" && capsule.kind !== "num" && capsule.kind !== "track"
             value: capsule.value; muted: capsule.muted
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: (capsule.kind === "caps" || capsule.kind === "num") ? implicitWidth : 58
-            text: capsule.kind === "caps"
+            width: capsule.kind === "track" ? 300 : (capsule.kind === "caps" || capsule.kind === "num") ? implicitWidth : 58
+            elide: Text.ElideRight
+            text: capsule.kind === "track" ? capsule.trackText
+                : capsule.kind === "caps"
                     ? I18n.tr(capsule.value > 0 ? "Caps Lock ativado" : "Caps Lock desativado")
                 : capsule.kind === "num"
                     ? I18n.tr(capsule.value > 0 ? "Num Lock ativado" : "Num Lock desativado")
@@ -69,7 +73,7 @@ Rectangle {
             font.family: Config.fontFamily
             font.pixelSize: Design.textHeading
             font.weight: Design.weightStrong; color: Design.ink
-            tabular: true; horizontalAlignment: (capsule.kind === "caps" || capsule.kind === "num") ? Text.AlignLeft : Text.AlignRight
+            tabular: true; horizontalAlignment: capsule.kind !== "volume" && capsule.kind !== "brightness" ? Text.AlignLeft : Text.AlignRight
         }
     }
 }
