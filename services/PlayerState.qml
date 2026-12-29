@@ -1,4 +1,5 @@
 pragma Singleton
+import Quickshell
 import QtQuick
 import "../config"
 // Estado do Sirius Player: so estado, sem processo/timer/polling.
