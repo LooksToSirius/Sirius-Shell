@@ -196,7 +196,7 @@ Singleton {
     property real panelOpacity: 0.72
     property int panelRadius: 24
     property bool panelBlur: true
-    property string fontFamily: "Lexend Giga"
+    property string fontFamily: "Lexend"
     property real fontScale: 1.0
     property bool analyzerEnabled: false
     property string analyzerColorMode: "minimeters"
