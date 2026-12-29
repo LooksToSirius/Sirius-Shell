@@ -430,16 +430,17 @@ PanelWindow {
     }
     component EmptyState: ColumnLayout {
         property string glyph: ""; property string text: ""; property string subtitle: ""
-        Layout.fillWidth: true; spacing: 8
-        Item { height: 10 }
-        IconBadge { glyph: parent.glyph; size: 48; Layout.alignment: Qt.AlignHCenter }
-        Label { text: parent.text; font.pixelSize: 13; font.weight: Font.Medium
+        property int minH: 168
+        Layout.fillWidth: true; Layout.minimumHeight: minH; spacing: 9
+        Item { Layout.fillHeight: true }
+        IconBadge { glyph: parent.glyph; size: 56; Layout.alignment: Qt.AlignHCenter }
+        Label { text: parent.text; font.pixelSize: 14; font.weight: Font.DemiBold
             color: root.ink; Layout.alignment: Qt.AlignHCenter }
-        Label { text: parent.subtitle; visible: text !== ""; font.pixelSize: 11
+        Label { text: parent.subtitle; visible: text !== ""; font.pixelSize: 12
             color: root.muted; Layout.alignment: Qt.AlignHCenter
             horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-            Layout.fillWidth: true }
-        Item { height: 10 }
+            Layout.fillWidth: true; Layout.leftMargin: 36; Layout.rightMargin: 36 }
+        Item { Layout.fillHeight: true }
     }
     component StatTile: Rectangle {
         property string glyph: ""; property string label: ""; property string value: ""
@@ -519,7 +520,8 @@ PanelWindow {
                             visible: opacity > 0.01; opacity: navSearch.text === "" ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                             text: I18n.tr("Buscar…"); color: root.muted } } }
-                Flickable { Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                Item { Layout.fillWidth: true; Layout.fillHeight: true
+                Flickable { id: navFlick; anchors.fill: parent; anchors.rightMargin: 8; clip: true
                     contentHeight: navCol.implicitHeight; boundsBehavior: Flickable.StopAtBounds
                     ColumnLayout { id: navCol; width: parent.width; spacing: 2
                         Label { text: "MENU"; font.pixelSize: 10; font.weight: Font.DemiBold
@@ -580,6 +582,37 @@ PanelWindow {
                                 MouseArea { id: cfgMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
                     } }
+                // Affordance de rolagem: trilho + thumb e fades nas
+                // pontas enquanto houver itens fora da dobra.
+                Rectangle { anchors.right: parent.right; anchors.top: parent.top
+                    anchors.bottom: parent.bottom; width: 4; radius: 2
+                    color: Design.veil(0.05)
+                    visible: opacity > 0.01
+                    opacity: navFlick.contentHeight > navFlick.height ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                    Rectangle { width: parent.width; radius: 2; color: Design.veil(0.24)
+                        height: Math.max(28, parent.height * navFlick.visibleArea.heightRatio)
+                        y: (parent.height - height) * (navFlick.contentHeight > navFlick.height
+                            ? navFlick.contentY / (navFlick.contentHeight - navFlick.height) : 0) } }
+                Rectangle { anchors.left: parent.left; anchors.right: parent.right
+                    anchors.top: parent.top; height: 22
+                    visible: opacity > 0.01
+                    opacity: navFlick.contentY > 4 ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                    gradient: Gradient { GradientStop { position: 0; color: Design.veil(0.10) }
+                        GradientStop { position: 1; color: "transparent" } } }
+                Rectangle { anchors.left: parent.left; anchors.right: parent.right
+                    anchors.bottom: parent.bottom; height: 26
+                    visible: opacity > 0.01
+                    opacity: navFlick.contentHeight > navFlick.height
+                        && navFlick.contentY < navFlick.contentHeight - navFlick.height - 4 ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+                    gradient: Gradient { GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 1; color: Design.veil(0.12) } }
+                    Icon { glyph: "\uf078"; font.pixelSize: 10; color: root.muted
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 2 } }
+                }
                 Label { text: "Sirius Shell"; font.pixelSize: Design.textCaption; color: root.faint }
             }
             Rectangle { Layout.fillHeight: true; width: 1; color: Design.hairline }
@@ -804,6 +837,22 @@ PanelWindow {
                             }
                             // TELA
                             ColumnLayout { visible: root.tab === "display"; spacing: 14; Layout.fillWidth: true
+                                Card { pad: 20
+                                    RowLayout { spacing: 18; Layout.fillWidth: true
+                                        IconBadge { glyph: "\uf108"; size: 64; active: root.night }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: 3
+                                            Label { text: I18n.tr("Tela"); font.pixelSize: 20
+                                                font.weight: Font.DemiBold; color: root.ink }
+                                            Label { text: I18n.tr("Brilho e modo noturno")
+                                                font.pixelSize: 12; color: root.muted }
+                                            Label { font.pixelSize: 12; color: Theme.primary
+                                                text: (root.brightness >= 0
+                                                        ? I18n.tr("Brilho") + " " + root.brightness + "%"
+                                                        : I18n.tr("Brilho indisponível neste monitor"))
+                                                    + " · " + I18n.tr("Modo noturno") + " "
+                                                    + (root.night ? I18n.tr("Ligado") : I18n.tr("Desligado")) } }
+                                    }
+                                }
                                 SectionLabel { text: I18n.tr("BRILHO") }
                                 Card {
                                     SliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
@@ -1102,20 +1151,20 @@ PanelWindow {
                                             trailingGlyph: "\uf0c5"
                                             onTapped: { Quickshell.execDetached(["sh", "-c",
                                                 "printf %s \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() } } }
-                                    EmptyState { glyph: "\uf0ea"; text: I18n.tr("Histórico vazio")
+                                    EmptyState { glyph: "\uf0ea"; minH: 300; text: I18n.tr("Histórico vazio")
                                         subtitle: I18n.tr("Copie algo e ele aparece aqui")
                                         visible: root.clipData === "" }
                                 }
                             }
                             // BATERIA
                             ColumnLayout { visible: root.tab === "battery"; spacing: 14; Layout.fillWidth: true
-                                Card { pad: 20
-                                    RowLayout { spacing: 18; Layout.fillWidth: true
-                                        IconBadge { glyph: "\uf240"; size: 64
+                                Card { pad: 24
+                                    RowLayout { spacing: 20; Layout.fillWidth: true
+                                        IconBadge { glyph: "\uf240"; size: 72
                                             active: root.batPercent() >= 0 }
                                         ColumnLayout { Layout.fillWidth: true; spacing: 6
                                             Label { text: root.batPercent() >= 0 ? root.batPercent() + "%" : "—"
-                                                font.pixelSize: 36; font.weight: Font.DemiBold; color: root.ink }
+                                                font.pixelSize: 42; font.weight: Font.DemiBold; color: root.ink }
                                             Rectangle { Layout.fillWidth: true; height: 8; radius: 4
                                                 color: Design.veil(0.09)
                                                 Rectangle { height: parent.height; radius: 4; color: Theme.primary
@@ -1131,7 +1180,7 @@ PanelWindow {
                                     Repeater { model: root.batRows()
                                         InfoRow { required property var modelData
                                             label: modelData.label; value: modelData.value } }
-                                    EmptyState { glyph: "\uf240"; text: I18n.tr("Nenhum dispositivo")
+                                    EmptyState { glyph: "\uf240"; minH: 220; text: I18n.tr("Nenhum dispositivo")
                                         subtitle: I18n.tr("Controle ou bateria aparecem aqui")
                                         visible: root.batRows().length === 0 }
                                 }
@@ -1142,6 +1191,24 @@ PanelWindow {
                             }
                             // PRIVACIDADE
                             ColumnLayout { visible: root.tab === "privacy"; spacing: 14; Layout.fillWidth: true
+                                Card { pad: 20
+                                    RowLayout { spacing: 18; Layout.fillWidth: true
+                                        IconBadge { glyph: "\uf06e"; size: 64
+                                            active: !!(root.source && root.source.audio && root.source.audio.muted) }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: 3
+                                            Label { text: I18n.tr("Privacidade"); font.pixelSize: 20
+                                                font.weight: Font.DemiBold; color: root.ink }
+                                            Label { text: I18n.tr("Microfone e alertas")
+                                                font.pixelSize: 12; color: root.muted }
+                                            Label { font.pixelSize: 12; color: Theme.primary
+                                                text: (root.source && root.source.audio && root.source.audio.muted
+                                                        ? I18n.tr("Ninguém te ouve agora")
+                                                        : I18n.tr("Microfone ativo"))
+                                                    + " · " + (Config.dnd
+                                                        ? I18n.tr("Alertas silenciados")
+                                                        : I18n.tr("Alertas ativos")) } }
+                                    }
+                                }
                                 SectionLabel { text: I18n.tr("MICROFONE") }
                                 ListCard {
                                     SwitchRow { glyph: "\uf130"; text: I18n.tr("Mutar microfone")

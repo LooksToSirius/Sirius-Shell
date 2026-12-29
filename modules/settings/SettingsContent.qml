@@ -363,7 +363,7 @@ Item {
 
     component Section: ColumnLayout {
         property string sid: ""; property string title: ""
-        Layout.fillWidth: true; spacing: 12
+        Layout.fillWidth: true; spacing: 14
         visible: root.sectionVisible(root.sections.find(s => s.id === sid) || { title: title, keys: "" })
         readonly property string desc: ({
             tema: I18n.tr("Cores vindas do wallpaper, de um preset ou das suas próprias cores."),
@@ -396,15 +396,15 @@ Item {
         default property alias items: cardCol.data
         Layout.fillWidth: true; radius: Design.radiusLg; color: Design.surface1
         border.width: 1; border.color: Design.hairline
-        implicitHeight: cardCol.implicitHeight + 28
-        ColumnLayout { id: cardCol; anchors.fill: parent; anchors.margins: 14; spacing: 12 }
+        implicitHeight: cardCol.implicitHeight + 32
+        ColumnLayout { id: cardCol; anchors.fill: parent; anchors.margins: 16; spacing: 14 }
     }
     component ToggleRow: Item {
         id: trow
         property string title: ""; property string sub: ""; property bool on: false
         signal tapped()
         Layout.fillWidth: true
-        implicitHeight: trowLayout.implicitHeight
+        implicitHeight: Math.max(52, trowLayout.implicitHeight)
         scale: trowMa.pressed ? Motion.rowPressScale : 1
         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
         RowLayout { id: trowLayout; anchors.fill: parent; spacing: 12
@@ -484,13 +484,13 @@ Item {
     component ChoiceRow: ColumnLayout {
         property string title: ""; property var model: []; property string current: ""
         signal selected(string id)
-        Layout.fillWidth: true; spacing: 8
+        Layout.fillWidth: true; spacing: 10
         Label { text: parent.title; font.pixelSize: 13; font.weight: Font.Medium }
         Flow { Layout.fillWidth: true; spacing: 8
             Repeater { model: parent.parent.model
                 Rectangle { required property var modelData
                     readonly property bool selected: parent.parent.current === modelData.id
-                    width: chipLabel.implicitWidth + 24; height: 32; radius: 16
+                    width: chipLabel.implicitWidth + 28; height: 36; radius: 18
                     color: selected ? Theme.primary
                         : chipHover.hovered ? Design.veil(0.12) : Design.veil(0.06)
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -893,6 +893,19 @@ Item {
 
                 Section { sid: "paineis"; title: I18n.tr("Painéis")
                     Card {
+                        Rectangle { Layout.fillWidth: true; height: 92
+                            radius: Config.panelRadius; color: Theme.panelColor
+                            border.width: 1; border.color: Design.hairline
+                            ColumnLayout { anchors.centerIn: parent; spacing: 2
+                                Label { text: I18n.tr("Painéis"); font.pixelSize: 15
+                                    font.weight: Font.DemiBold
+                                    Layout.alignment: Qt.AlignHCenter }
+                                Label { font.pixelSize: 11; color: Theme.textVariant
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: I18n.tr("Opacidade") + " " + Config.panelOpacity.toFixed(2)
+                                        + " · " + I18n.tr("Raio dos cantos") + " " + Config.panelRadius + " px"
+                                        + " · " + I18n.tr("Blur do compositor") + " "
+                                        + (Config.panelBlur ? I18n.tr("Ligado") : I18n.tr("Desligado")) } } }
                         SliderRow { title: I18n.tr("Opacidade"); min: 0.3; max: 1; step: 0.01; decimals: 2
                             value: Config.panelOpacity; onChanged: v => Config.set("panelOpacity", v) }
                         SliderRow { title: I18n.tr("Raio dos cantos"); min: 0; max: 36; step: 1; unit: " px"
@@ -920,11 +933,11 @@ Item {
                                     {id:"minimalista",name:I18n.tr("Minimalista")},{id:"contorno",name:I18n.tr("Contorno")},
                                     {id:"colorido",name:I18n.tr("Colorido")}]
                             onSelected: id => Config.set("desktopStyle", id) }
-                        ToggleRow { title: I18n.tr("Editar widgets"); on: false
+                        SiriusActionRow { title: I18n.tr("Editar widgets")
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","edit"]) }
-                        ToggleRow { title: I18n.tr("Organizar widgets"); on: false
+                        SiriusActionRow { title: I18n.tr("Organizar widgets")
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","organize"]) }
-                        ToggleRow { title: I18n.tr("Restaurar layout"); on: false
+                        SiriusActionRow { title: I18n.tr("Restaurar layout")
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","reset"]) }
                     }
                 }
@@ -1055,6 +1068,16 @@ Item {
 
                 Section { sid: "idioma"; title: I18n.tr("Idioma")
                     Card {
+                        RowLayout { Layout.fillWidth: true; spacing: 14
+                            Rectangle { width: 56; height: 56; radius: 18; color: Design.veil(0.07)
+                                Label { anchors.centerIn: parent; text: "\uf1ab"
+                                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 20
+                                    color: Theme.primary } }
+                            ColumnLayout { Layout.fillWidth: true; spacing: 2
+                                Label { font.pixelSize: 17; font.weight: Font.DemiBold
+                                    text: (I18n.languages.find(l => l.id === Config.language) || {}).name || Config.language }
+                                Label { text: I18n.tr("Idioma de toda a interface.")
+                                    font.pixelSize: 12; color: Theme.textVariant } } }
                         ChoiceRow { title: I18n.tr("Idioma da interface"); current: Config.language
                             model: I18n.languages
                             onSelected: id => Config.set("language", id) }
@@ -1247,9 +1270,13 @@ Item {
 
                 Section { sid: "animacoes"; title: I18n.tr("Animações")
                     Card {
-                        RowLayout { Layout.fillWidth: true
-                            Label { text: I18n.tr("Estilo"); font.pixelSize: 13; font.weight: Font.Medium; Layout.fillWidth: true }
-                            Rectangle { id: previewDot; width: 16; height: 16; radius: 8; color: Theme.primary
+                        Rectangle { Layout.fillWidth: true; height: 84; radius: Design.radiusMd
+                            color: Design.inset
+                            Label { anchors.left: parent.left; anchors.leftMargin: 16
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("Estilo"); font.pixelSize: 13; font.weight: Font.Medium }
+                            Rectangle { id: previewDot; width: 20; height: 20; radius: 10; color: Theme.primary
+                                anchors.centerIn: parent
                                 transform: Translate { id: previewShift }
                                 ParallelAnimation { id: previewAnim
                                     NumberAnimation { target: previewDot; property: "scale"
@@ -2001,6 +2028,8 @@ Item {
                             model: root.fontData.installed.filter(f => f.mono)
                                 .map(f => ({ id: f.family, name: f.family }))
                             onSelected: id => Config.sysSet("sysMonoFont", id, ["gtk","mono",id + " 11"]) }
+                    }
+                    Card {
                         ToggleRow { title: I18n.tr("Neovim transparente")
                             sub: I18n.tr(I18n.tr("Fundo none via lua/sirius-managed.lua, sem mexer no tema."))
                             on: Config.sysNvimTransparent
@@ -2066,6 +2095,8 @@ Item {
                             sub: I18n.tr(I18n.tr("Menos latência em fullscreen, pode rasgar a imagem. TV 60Hz: ganho pequeno."))
                             on: Config.sysTearing
                             onTapped: Config.sysSet("sysTearing", !Config.sysTearing, ["apply-hypr"]) }
+                    }
+                    Card {
                         Label { text: I18n.tr("Memória: ") + (root.sysInfo.mem || "—")
                             font.pixelSize: 12; color: Theme.textVariant; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: "zram: " + (root.sysInfo.zram || "—") + I18n.tr(" (tamanho, dados, comprimido)")
