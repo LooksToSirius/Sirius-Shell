@@ -31,12 +31,19 @@ Item {
     }
     Component.onCompleted: refreshStatus()
 
+    // toastOpen separa estado visual do dado: ao fechar, o dado fica
+    // ate o exit terminar (senao o card esvazia no meio do fade).
+    property bool toastOpen: false
     function showToast(data) {
-        toast = data
-        toastTimer.restart()
+        toast = data; toastOpen = true
+        toastHideTimer.stop(); toastTimer.restart()
     }
-    function hideToast() { toast = null; toastTimer.stop() }
+    function hideToast() {
+        toastOpen = false; toastTimer.stop(); toastHideTimer.restart()
+    }
     Timer { id: toastTimer; interval: 9000; onTriggered: root.hideToast() }
+    Timer { id: toastHideTimer; interval: Math.max(1, Motion.exit)
+        onTriggered: if (!root.toastOpen) root.toast = null }
 
     function flashAndSound() {
         if (Config.captureFlash) {
@@ -59,7 +66,10 @@ Item {
         // Espera o painel/overlay sair da frente antes do grim.
         shotDelay.restart()
     }
-    Timer { id: shotDelay; interval: 220
+    // Espera a saida da superficie que chamou: no elastica o exit e
+    // 260ms (o fixo 220 fotografava o painel ainda sumindo); no
+    // desligada nao precisa esperar quase nada.
+    Timer { id: shotDelay; interval: Math.max(50, Motion.exit + 40)
         onTriggered: shotProc.running = true }
     Process { id: shotProc
         stdout: StdioCollector { onStreamFinished: {
@@ -259,13 +269,15 @@ Item {
         WlrLayershell.layer: WlrLayer.Overlay
         Rectangle { id: flash; anchors.fill: parent; color: "#ffffff"
             opacity: 0 }
+        // Flash e feedback, nao superficie: normal, nao slow (no
+        // elastica o slow segurava um veu branco de 620ms na tela).
         NumberAnimation { id: flashFade; target: flash; property: "opacity"
-            to: 0; duration: Motion.slow; easing.type: Motion.easeOut }
+            to: 0; duration: Motion.flash; easing.type: Motion.easeOut }
     }
 
     // ---- Toast com miniatura e acoes ----
     PanelWindow {
-        visible: root.toast !== null
+        visible: root.toast !== null || toastCard.opacity > 0.01
         anchors.top: true; anchors.right: true
         margins.top: Config.barPosition === "bottom" ? 16
             : Config.barOpt("thickness") + Config.barOpt("margin") + 12
@@ -281,6 +293,19 @@ Item {
             anchors.fill: parent
             radius: Design.radiusLg
             implicitHeight: toastCol.implicitHeight + 28
+            // Entra/sai deslizando da borda (Motion.toastShift ja
+            // existia e nao era usado aqui); minimalista so fade,
+            // desligada instantaneo.
+            opacity: root.toastOpen ? 1 : 0
+            transform: Translate {
+                x: root.toastOpen ? 0 : Motion.toastShift
+                Behavior on x { NumberAnimation {
+                    duration: root.toastOpen ? Motion.enter : Motion.exit
+                    easing.type: root.toastOpen ? Motion.easeReveal : Motion.easeExit
+                    easing.overshoot: root.toastOpen ? Motion.overshoot : 0 } } }
+            Behavior on opacity { NumberAnimation {
+                duration: root.toastOpen ? Motion.enter : Motion.exit
+                easing.type: root.toastOpen ? Motion.easeOut : Motion.easeExit } }
             ColumnLayout {
                 id: toastCol
                 anchors.fill: parent; anchors.margins: Design.space14; spacing: Design.space10
@@ -317,9 +342,17 @@ Item {
                     Rectangle { width: 28; height: 28; radius: Design.radiusPill
                         color: closeMa.containsMouse ? Design.surface3
                             : Design.inset
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: closeMa.pressed ? Motion.pressScale
+                            : closeMa.containsMouse ? Motion.hoverScale : 1
+                        Behavior on scale { NumberAnimation {
+                            duration: closeMa.pressed ? Motion.press : Motion.hover
+                            easing.type: Motion.easeSettle } }
                         Label { anchors.centerIn: parent; text: "×"
                             font.pixelSize: Design.textBodyLg }
                         MouseArea { id: closeMa; anchors.fill: parent
+                            enabled: root.toastOpen
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.hideToast() }
@@ -331,10 +364,17 @@ Item {
                     Rectangle {
                         visible: root.toast && root.toast.ok
                         Layout.fillWidth: true; height: 36
-                        radius: Design.radiusMd; color: Design.surface2
+                        radius: Design.radiusMd
+                        color: openMa.containsMouse ? Design.surface3 : Design.surface2
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: openMa.pressed ? Motion.rowPressScale : 1
+                        Behavior on scale { NumberAnimation {
+                            duration: Motion.press; easing.type: Motion.easeSettle } }
                         Label { anchors.centerIn: parent
                             text: I18n.tr("Abrir"); font.pixelSize: Design.textSmall }
-                        MouseArea { anchors.fill: parent
+                        MouseArea { id: openMa; anchors.fill: parent
+                            enabled: root.toastOpen; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.runAction(["open", "--file",
@@ -347,10 +387,17 @@ Item {
                             && !root.toast.video
                             && root.tools["satty"] === true
                         Layout.fillWidth: true; height: 36
-                        radius: Design.radiusMd; color: Design.activeBg
+                        radius: Design.radiusMd
+                        color: annotateMa.containsMouse ? Design.activeBgStrong : Design.activeBg
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: annotateMa.pressed ? Motion.rowPressScale : 1
+                        Behavior on scale { NumberAnimation {
+                            duration: Motion.press; easing.type: Motion.easeSettle } }
                         Label { anchors.centerIn: parent
                             text: I18n.tr("Anotar"); font.pixelSize: Design.textSmall }
-                        MouseArea { anchors.fill: parent
+                        MouseArea { id: annotateMa; anchors.fill: parent
+                            enabled: root.toastOpen; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.runAction(["annotate", "--file",
@@ -363,11 +410,18 @@ Item {
                             && !root.toast.video
                             && root.tools["satty"] !== true
                         Layout.fillWidth: true; height: 36
-                        radius: Design.radiusMd; color: Design.surface2
+                        radius: Design.radiusMd
+                        color: sattyMa.containsMouse ? Design.surface3 : Design.surface2
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: sattyMa.pressed ? Motion.rowPressScale : 1
+                        Behavior on scale { NumberAnimation {
+                            duration: Motion.press; easing.type: Motion.easeSettle } }
                         Label { anchors.centerIn: parent
                             text: I18n.tr("Instalar satty")
                             font.pixelSize: Design.textSmall }
-                        MouseArea { anchors.fill: parent
+                        MouseArea { id: sattyMa; anchors.fill: parent
+                            enabled: root.toastOpen; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.runAction(["install", "--tool", "satty"])
@@ -378,12 +432,20 @@ Item {
                         visible: root.toast && !root.toast.ok
                             && root.toast.missing
                         Layout.fillWidth: true; height: 36
-                        radius: Design.radiusMd; color: Design.activeBg
+                        radius: Design.radiusMd
+                        color: installMa.containsMouse ? Design.activeBgStrong : Design.activeBg
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast; easing.type: Motion.easeOut } }
+                        scale: installMa.pressed ? Motion.rowPressScale : 1
+                        Behavior on scale { NumberAnimation {
+                            duration: Motion.press; easing.type: Motion.easeSettle } }
                         Label { anchors.centerIn: parent
                             text: I18n.tr("Instalar") + " "
                                 + (root.toast ? root.toast.missing : "")
                             font.pixelSize: Design.textSmall }
-                        MouseArea { anchors.fill: parent
+                        MouseArea { id: installMa; anchors.fill: parent
+                            enabled: root.toastOpen
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.runAction(["install", "--tool",

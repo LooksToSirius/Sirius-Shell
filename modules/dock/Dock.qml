@@ -88,9 +88,19 @@ PanelWindow {
         ? Config.barThickness + Config.barMargin + 10 : 10)
     margins.left: fullBar || ubuntuMode ? 0 : 10
     margins.right: fullBar || ubuntuMode ? 0 : 10
+    // Estilos que empurram vizinhos (fora mac/windows/rotulos, de
+    // slot fixo): o conteudo cresce ~1,4x magRoom no pico da
+    // gaussiana. Sem respiro reservado a JANELA redimensionava a
+    // cada frame do hover (configure do compositor + regiao de
+    // blur mudando). Reservar 2x magRoom no eixo do crescimento
+    // mantem a superficie fixa; o fundo continua crescendo dentro
+    // dela, mesma sensacao. Magnificacao 0 = magRoom 0, nada muda.
+    readonly property int magGrowRoom: (macMode || winMode
+        || classicMode) ? 0 : magRoom * 2
     implicitWidth: vertical ? thickness + 24 + magRoom
-        : Math.max(content.implicitWidth + 40, 120)
-    implicitHeight: vertical ? Math.max(content.implicitHeight + 40, 120)
+        : Math.max(content.implicitWidth + 40 + magGrowRoom, 120)
+    implicitHeight: vertical
+        ? Math.max(content.implicitHeight + 40 + magGrowRoom, 120)
         : winMode ? winBarH + 36 : thickness + 26 + magRoom + 28
     color: "transparent"
     // Espaco exclusivo em todos os estilos: reserva da borda da tela
@@ -474,7 +484,8 @@ PanelWindow {
                         scale: startMa.pressed ? Motion.pressScale
                             : startMa.containsMouse ? Motion.hoverScale : 1
                         Behavior on scale { NumberAnimation {
-                            duration: Motion.hover
+                            duration: startMa.pressed ? Motion.press
+                                : Motion.hover
                             easing.type: Motion.easeSettle } }
                     }
                     Rectangle { visible: opacity > 0.01
@@ -702,7 +713,14 @@ PanelWindow {
         // reinicia a cada frame (o NumberAnimation de 110ms
         // criava atraso/borracha); segue o mouse 1:1 com
         // assentamento curto ao sair.
-        Behavior on mag { SmoothedAnimation { velocity: 7 } }
+        // Velocidade derivada do hover: 770/110 = 7 no suave (a
+        // sensacao aprovada nao muda), mais seca no rapida, mais
+        // macia no elastica. Minimalista/desligada: magTarget ja e
+        // 1, e o retorno tambem e instantaneo (sem vazamento de
+        // escala ao trocar de estilo com o mouse em cima).
+        // Token magVelocity pedido ao coordenador.
+        Behavior on mag { SmoothedAnimation {
+            velocity: Motion.magVelocity } }
         property bool itemHovered: false
         property bool suppressClick: false
 
@@ -759,7 +777,8 @@ PanelWindow {
                 }
             }
             fillMode: Image.PreserveAspectFit
-            Behavior on scale { NumberAnimation { duration: Motion.hover
+            Behavior on scale { NumberAnimation {
+                duration: itemMa.pressed ? Motion.press : Motion.hover
                 easing.type: Motion.easeSettle } }
         }
         // Reflexo sutil do icone no vidro (macOS)
@@ -850,8 +869,9 @@ PanelWindow {
                 : Theme.panelColor
             opacity: shown ? 1 : 0
             scale: shown ? 1 : Motion.exitScale
-            anchors.bottomMargin: itemTip.shown ? 4 : 4 - Motion.itemShift
-            Behavior on anchors.bottomMargin { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+            anchors.bottomMargin: 4
+            transform: Translate { y: itemTip.shown ? 0 : Motion.itemShift
+                Behavior on y { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             Text { id: tipText; anchors.centerIn: parent
@@ -934,7 +954,14 @@ PanelWindow {
         // reinicia a cada frame (o NumberAnimation de 110ms
         // criava atraso/borracha); segue o mouse 1:1 com
         // assentamento curto ao sair.
-        Behavior on mag { SmoothedAnimation { velocity: 7 } }
+        // Velocidade derivada do hover: 770/110 = 7 no suave (a
+        // sensacao aprovada nao muda), mais seca no rapida, mais
+        // macia no elastica. Minimalista/desligada: magTarget ja e
+        // 1, e o retorno tambem e instantaneo (sem vazamento de
+        // escala ao trocar de estilo com o mouse em cima).
+        // Token magVelocity pedido ao coordenador.
+        Behavior on mag { SmoothedAnimation {
+            velocity: Motion.magVelocity } }
         readonly property string tip: kind === "trash"
             ? I18n.tr("Lixeira") : I18n.tr("Mostrar aplicativos")
         Rectangle {
@@ -960,48 +987,71 @@ PanelWindow {
             fillMode: Image.PreserveAspectFit
             scale: extraMa.pressed ? Motion.pressScale
                 : extraMa.containsMouse ? Motion.hoverScale : 1
-            Behavior on scale { NumberAnimation { duration: Motion.hover
+            Behavior on scale { NumberAnimation {
+                duration: extraMa.pressed ? Motion.press : Motion.hover
                 easing.type: Motion.easeSettle } }
         }
         // Tema sem nenhum icone de lixeira: glifo, sem warning no log
-        Text {
+        // Glifo da lixeira: fonte FIXA e magnificacao por scale do
+        // wrapper. Antes font.pixelSize seguia a mag: relayout +
+        // re-rasterizacao do texto a cada frame do hover.
+        Item {
             visible: extra.kind === "trash" && root.trashSource === ""
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: root.macMode
                 ? undefined : parent.verticalCenter
             anchors.bottom: root.macMode ? parent.bottom : undefined
             anchors.bottomMargin: root.macMode ? 15 : 0
-            text: "\uf1f8"
-            color: root.macMode ? Qt.rgba(0.15, 0.15, 0.17, 0.9)
-                : Theme.textColor
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: root.iconSize * extra.mag * 0.8
-            scale: extraMa.pressed ? Motion.pressScale
-                : extraMa.containsMouse ? Motion.hoverScale : 1
-            Behavior on scale { NumberAnimation { duration: Motion.hover
-                easing.type: Motion.easeSettle } }
+            width: root.iconSize; height: root.iconSize
+            scale: extra.mag
+            transformOrigin: Item.Bottom
+            Text {
+                anchors.centerIn: parent
+                text: "\uf1f8"
+                color: root.macMode ? Qt.rgba(0.15, 0.15, 0.17, 0.9)
+                    : Theme.textColor
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: root.iconSize * 0.8
+                scale: extraMa.pressed ? Motion.pressScale
+                    : extraMa.containsMouse ? Motion.hoverScale : 1
+                Behavior on scale { NumberAnimation {
+                    duration: extraMa.pressed ? Motion.press : Motion.hover
+                    easing.type: Motion.easeSettle } }
+            }
         }
         // Grade 3x3 de pontos (mostrar aplicativos)
-        Grid {
+        // Grade: mag no wrapper (sem Behavior, tracking 1:1) e
+        // press na grade. Antes scale = mag*press com Behavior:
+        // a mag mudando a cada frame reiniciava a animacao de
+        // hover sem parar e a grade atrasava/borrachava vs icones.
+        Item {
             visible: extra.kind === "apps"
             anchors.centerIn: parent
-            columns: 3; spacing: 5
+            width: appsGrid.implicitWidth; height: appsGrid.implicitHeight
             scale: extra.mag
-                * (extraMa.pressed ? Motion.pressScale : 1)
-            Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-            Repeater { model: 9
-                Rectangle { width: 6; height: 6; radius: 3
-                    color: Qt.rgba(1, 1, 1,
-                        extraMa.containsMouse ? 0.95 : 0.75)
-                    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } } }
+            Grid {
+                id: appsGrid
+                anchors.centerIn: parent
+                columns: 3; spacing: 5
+                scale: extraMa.pressed ? Motion.pressScale : 1
+                Behavior on scale { NumberAnimation {
+                    duration: extraMa.pressed ? Motion.press : Motion.hover
+                    easing.type: Motion.easeSettle } }
+                Repeater { model: 9
+                    Rectangle { width: 6; height: 6; radius: 3
+                        color: Qt.rgba(1, 1, 1,
+                            extraMa.containsMouse ? 0.95 : 0.75)
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } } }
+            }
         }
         Rectangle { id: extraTipBox
             readonly property bool shown: extraMa.containsMouse && root.revealed
             visible: opacity > 0.01
             opacity: shown ? 1 : 0
             scale: shown ? 1 : Motion.exitScale
-            anchors.bottomMargin: extraTipBox.shown ? 4 : 4 - Motion.itemShift
-            Behavior on anchors.bottomMargin { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+            anchors.bottomMargin: 4
+            transform: Translate { y: extraTipBox.shown ? 0 : Motion.itemShift
+                Behavior on y { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             anchors.horizontalCenter: parent.horizontalCenter
@@ -1034,13 +1084,15 @@ PanelWindow {
             font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 16
             scale: btnMa.pressed ? Motion.pressScale
                 : btnMa.containsMouse ? Motion.hoverScale : 1
-            Behavior on scale { NumberAnimation { duration: Motion.hover
+            Behavior on scale { NumberAnimation {
+                duration: btnMa.pressed ? Motion.press : Motion.hover
                 easing.type: Motion.easeSettle } } }
         Rectangle { id: btnTipBox; readonly property bool shown: btnMa.containsMouse && tip !== ""
             visible: opacity > 0.01; opacity: shown ? 1 : 0
             scale: shown ? 1 : Motion.exitScale
-            anchors.bottomMargin: btnTipBox.shown ? 10 : 10 - Motion.itemShift
-            Behavior on anchors.bottomMargin { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+            anchors.bottomMargin: 10
+            transform: Translate { y: btnTipBox.shown ? 0 : Motion.itemShift
+                Behavior on y { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
             Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
             anchors.horizontalCenter: parent.horizontalCenter

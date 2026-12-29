@@ -31,9 +31,11 @@ PanelWindow {
         (root.screen ? root.screen.width : 1920) - Design.space24)
     // Altura por passo: o painel acompanha o conteudo em vez de
     // deixar metade vazia nos passos curtos (auditoria, item 16).
+    // Sem Behavior na altura: animar implicitHeight redimensiona a
+    // layer surface (e o blur) a cada frame e relayouta a coluna
+    // inteira, com o rodape fugindo do cursor entre um passo e outro.
+    // Altura e conteudo trocam juntos, na hora, legiveis.
     implicitHeight: [620, 660, 680, 700, 800, 650, 630, 690][step]
-    Behavior on implicitHeight { NumberAnimation {
-        duration: Motion.content; easing.type: Motion.easeSettle } }
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:welcome" : "siriusnoblur:welcome"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -214,12 +216,13 @@ PanelWindow {
         signal tapped()
         width: navLabel.implicitWidth + 34; height: 42; radius: Design.radiusPill
         opacity: enabledBtn ? 1 : 0.4
+        Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
         color: primary ? Theme.primary
             : navMa.containsMouse && enabledBtn ? Design.surface3 : Design.surface2
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: navMa.pressed && enabledBtn ? Motion.pressScale
             : navMa.containsMouse && enabledBtn ? Motion.hoverScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        Behavior on scale { NumberAnimation { duration: navMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
         Label { id: navLabel; anchors.centerIn: parent; text: navBtn.text
             font.pixelSize: Design.textBody; font.weight: Design.weightLabel
             color: navBtn.primary ? Theme.onPrimaryColor : Design.ink }
@@ -411,10 +414,15 @@ PanelWindow {
                 Rectangle { width: 34; height: 34; radius: Design.radiusMd
                     color: xHover.hovered ? Design.surface3 : Design.surface1
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                    scale: xMa.pressed ? Motion.pressScale
+                        : xHover.hovered ? Motion.hoverScale : 1
+                    Behavior on scale { NumberAnimation {
+                        duration: xMa.pressed ? Motion.press : Motion.hover
+                        easing.type: Motion.easeSettle } }
                     HoverHandler { id: xHover }
                     Icon { anchors.centerIn: parent; glyph: "\uf00d"
                         font.pixelSize: Design.textBody }
-                    MouseArea { anchors.fill: parent
+                    MouseArea { id: xMa; anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.dismiss() } } }
             // progresso

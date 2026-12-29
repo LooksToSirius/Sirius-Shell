@@ -279,7 +279,8 @@ Item {
                     }
                 }
             }
-            Timer { interval: 30 * 60 * 1000; running: true; repeat: true
+            Timer { interval: 30 * 60 * 1000; repeat: true
+                    running: Config.desktopEnabled
                     triggeredOnStart: true; onTriggered: if (Config.weatherCity) proc.running = true }
             Connections { target: Config
                 function onWeatherCityChanged() {
@@ -434,7 +435,8 @@ Item {
                 return Math.floor(t / 60) + ":"
                     + String(t % 60).padStart(2, "0")
             }
-            Timer { interval: 1000; running: m.player !== null; repeat: true
+            Timer { interval: 1000; repeat: true
+                    running: m.player !== null && Config.desktopEnabled
                     triggeredOnStart: true
                     onTriggered: m.pos = m.player ? m.player.position : 0 }
             // Capa desfocada de fundo
@@ -444,6 +446,7 @@ Item {
                 source: m.player && m.player.trackArtUrl
                     ? m.player.trackArtUrl : ""
                 asynchronous: true
+                sourceSize.width: 512 // capa sob blur 0.85 nao precisa nativa
                 opacity: source !== "" ? 0.32 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 layer.enabled: true
@@ -476,10 +479,17 @@ Item {
                     Item {
                         id: discSpin
                         anchors.fill: parent
+                        // paused (nao running): pausar a musica ou
+                        // trocar pra minimalista congela o angulo;
+                        // running=false reiniciaria do 0 com salto.
+                        // Desktop desligado tambem pausa: loop
+                        // decorativo nao roda invisivel.
                         RotationAnimation on rotation {
                             from: 0; to: 360; duration: 14000
                             loops: Animation.Infinite
-                            running: m.playing && Motion.continuous
+                            running: true
+                            paused: !(m.playing && Motion.continuous
+                                      && Config.desktopEnabled)
                         }
                         Image {
                             anchors.fill: parent
@@ -488,6 +498,7 @@ Item {
                             source: m.player && m.player.trackArtUrl
                                 ? m.player.trackArtUrl : ""
                             asynchronous: true
+                            sourceSize.width: 264
                             layer.enabled: true
                             layer.effect: MultiEffect {
                                 maskEnabled: true; maskSource: discMask }
@@ -626,7 +637,7 @@ Item {
                                                 ? Design.accent : Design.ink
                                         font.pixelSize: index === 1 ? 15 : 13
                                         scale: btnArea.pressed ? Motion.pressScale : btnArea.containsMouse ? Motion.hoverScale : 1
-                                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                        Behavior on scale { NumberAnimation { duration: btnArea.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                                     }
                                     MouseArea {
                                         id: btnArea; anchors.fill: parent
@@ -705,9 +716,12 @@ Item {
                             required property var modelData
                             width: parent.width / 2
                             height: root.compact ? 78 : 118
+                            // Sem Behavior: interpolar o arco repintava
+                            // o Canvas (CPU) a cada frame por 220ms a
+                            // cada tick de 1s, pra fingir dado que so
+                            // chega 1x/s. Arco e numero andam juntos,
+                            // um repaint por tick.
                             property real shown: modelData.value
-                            Behavior on shown { NumberAnimation {
-                                duration: Motion.content; easing.type: Motion.easeOut } }
                             onShownChanged: gauge.requestPaint()
                             Canvas {
                                 id: gauge
@@ -1117,9 +1131,16 @@ Item {
                     // Orbita com satelite
                     Item {
                         anchors.fill: parent
+                        // paused, nao running: minimalista/desligada
+                        // ou desktop desligado congela a orbita no
+                        // angulo atual, sem loop invisivel e sem
+                        // salto pra 0 ao voltar.
                         RotationAnimation on rotation {
                             from: 0; to: 360; duration: 26000
-                            loops: Animation.Infinite; running: Motion.continuous
+                            loops: Animation.Infinite
+                            running: true
+                            paused: !(Motion.continuous
+                                      && Config.desktopEnabled)
                         }
                         Rectangle {
                             anchors.fill: parent; radius: width / 2
@@ -1140,6 +1161,7 @@ Item {
                         fillMode: Image.PreserveAspectCrop
                         source: "file://" + Quickshell.env("HOME") + "/.face.jpg"
                         asynchronous: true
+                        sourceSize.width: 144
                         layer.enabled: true
                         layer.effect: MultiEffect {
                             maskEnabled: true; maskSource: moonMask }
@@ -1192,7 +1214,7 @@ Item {
                             ? Design.activeBgStrong : Design.accent
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         scale: talkArea.pressed ? Motion.pressScale : talkArea.containsMouse ? Motion.cardHoverScale : 1
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Behavior on scale { NumberAnimation { duration: talkArea.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                         Label {
                             id: talkLabel; anchors.centerIn: parent
                             text: I18n.tr("Conversar")

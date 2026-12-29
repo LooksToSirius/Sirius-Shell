@@ -52,6 +52,9 @@ ColumnLayout {
                     : rowHover.hovered ? Design.hairline : "transparent"
                 Behavior on color { ColorAnimation {
                     duration: Motion.fast; easing.type: Motion.easeOut } }
+                scale: rowMa.pressed ? Motion.rowPressScale : 1
+                Behavior on scale { NumberAnimation {
+                    duration: Motion.press; easing.type: Motion.easeSettle } }
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.name
                 Accessible.checked: selected
@@ -68,7 +71,7 @@ ColumnLayout {
                         text: "\uf00c"
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: Design.textSmall; color: Theme.primary } }
-                MouseArea { anchors.fill: parent
+                MouseArea { id: rowMa; anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     preventStealing: true
                     onClicked: layoutList.selected(

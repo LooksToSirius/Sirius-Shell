@@ -252,8 +252,10 @@ PanelWindow {
         id: bg
         anchors.fill: parent; color: Theme.scrim
         opacity: root.open ? 1 : 0
+        // Mesmo enter do card: com Motion.slow o scrim (tela cheia)
+        // ainda estava clareando 140-160ms depois do card pronto.
         Behavior on opacity { NumberAnimation {
-            duration: root.open ? Motion.slow : Motion.exit
+            duration: root.open ? Motion.enter : Motion.exit
             easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
 
@@ -295,7 +297,10 @@ PanelWindow {
                                 font.pixelSize: Design.textBody
                                 onTextChanged: root.query = text.trim()
                                 Label { anchors.verticalCenter: parent.verticalCenter
-                                    visible: searchInput.text === ""
+                                    visible: opacity > 0.01
+                                    opacity: searchInput.text === "" ? 1 : 0
+                                    Behavior on opacity { NumberAnimation {
+                                        duration: Motion.hover; easing.type: Motion.easeOut } }
                                     text: I18n.tr("Buscar processo")
                                     color: Design.muted; font.pixelSize: Design.textBody } } } }
                     Item { Layout.fillWidth: true } }
@@ -383,6 +388,9 @@ PanelWindow {
                         Behavior on color { ColorAnimation {
                             duration: Motion.fast
                             easing.type: Motion.easeOut } }
+                        scale: rowMa.pressed ? Motion.rowPressScale : 1
+                        Behavior on scale { NumberAnimation {
+                            duration: Motion.press; easing.type: Motion.easeSettle } }
                         HoverHandler { id: rowHover }
                         RowLayout { anchors.fill: parent; spacing: Design.space12
                             anchors.leftMargin: modelData.child ? 44 : 12
@@ -444,7 +452,7 @@ PanelWindow {
                                 text: modelData.pid; tabular: true
                                 font.pixelSize: Design.textBody
                                 color: Design.muted } }
-                        MouseArea { anchors.fill: parent
+                        MouseArea { id: rowMa; anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.selected = modelData } }
                 }
@@ -469,16 +477,26 @@ PanelWindow {
                             height: 42; radius: Design.radiusMd
                             width: btnLabel.implicitWidth + 32
                             opacity: usable ? 1 : 0.4
+                            Behavior on opacity { NumberAnimation {
+                                duration: Motion.hover; easing.type: Motion.easeOut } }
                             color: modelData.danger ? Design.danger
+                                : actMa.containsMouse && usable ? Design.surface3
                                 : Design.surface2
+                            Behavior on color { ColorAnimation {
+                                duration: Motion.fast; easing.type: Motion.easeOut } }
+                            scale: actMa.pressed && usable ? Motion.pressScale
+                                : actMa.containsMouse && usable ? Motion.cardHoverScale : 1
+                            Behavior on scale { NumberAnimation {
+                                duration: actMa.pressed ? Motion.press : Motion.hover
+                                easing.type: Motion.easeSettle } }
                             Label { id: btnLabel; anchors.centerIn: parent
                                 text: modelData.label
                                 font.pixelSize: Design.textBody
                                 font.weight: Design.weightStrong
                                 color: modelData.danger
                                     ? Theme.background : Design.ink }
-                            MouseArea { anchors.fill: parent
-                                enabled: parent.usable
+                            MouseArea { id: actMa; anchors.fill: parent
+                                enabled: parent.usable; hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     if (modelData.id === "kill")
@@ -501,14 +519,26 @@ PanelWindow {
             // Confirmacao: sempre antes de matar; critico avisa o estrago
             Rectangle {
                 anchors.fill: parent; radius: Config.panelRadius
-                color: Theme.scrim; visible: root.pendingKill !== null
+                color: Theme.scrim
+                visible: opacity > 0.01
+                opacity: root.pendingKill !== null ? 1 : 0
+                Behavior on opacity { NumberAnimation {
+                    duration: root.pendingKill !== null ? Motion.enter : Motion.exit
+                    easing.type: root.pendingKill !== null ? Motion.easeOut : Motion.easeExit } }
                 MouseArea { anchors.fill: parent
+                    enabled: root.pendingKill !== null
                     onClicked: root.pendingKill = null }
                 Rectangle { width: 440; height: confirmCol.implicitHeight + 40
                     anchors.centerIn: parent; radius: Design.radiusLg
                     color: Theme.panelColor
                     border.width: 1; border.color: Design.hairline
-                    MouseArea { anchors.fill: parent }
+                    scale: root.pendingKill !== null ? 1 : Motion.revealScale
+                    Behavior on scale { NumberAnimation {
+                        duration: root.pendingKill !== null ? Motion.enter : Motion.exit
+                        easing.type: root.pendingKill !== null ? Motion.easeReveal : Motion.easeExit
+                        easing.overshoot: root.pendingKill !== null ? Motion.overshoot : 0 } }
+                    MouseArea { anchors.fill: parent
+                        enabled: root.pendingKill !== null }
                     ColumnLayout { id: confirmCol
                         anchors.fill: parent; anchors.margins: Design.space20; spacing: Design.space12
                         Label { Layout.fillWidth: true; wrapMode: Text.WordWrap
@@ -534,17 +564,30 @@ PanelWindow {
                             Item { Layout.fillWidth: true }
                             Rectangle { height: 40; radius: Design.radiusMd
                                 width: cancelLabel.implicitWidth + 28
-                                color: Design.surface2
+                                color: cancelMa.containsMouse ? Design.surface3 : Design.surface2
+                                Behavior on color { ColorAnimation {
+                                    duration: Motion.fast; easing.type: Motion.easeOut } }
+                                scale: cancelMa.pressed ? Motion.pressScale
+                                    : cancelMa.containsMouse ? Motion.cardHoverScale : 1
+                                Behavior on scale { NumberAnimation {
+                                    duration: cancelMa.pressed ? Motion.press : Motion.hover
+                                    easing.type: Motion.easeSettle } }
                                 Label { id: cancelLabel
                                     anchors.centerIn: parent
                                     text: I18n.tr("Cancelar")
                                     font.pixelSize: Design.textBody }
-                                MouseArea { anchors.fill: parent
+                                MouseArea { id: cancelMa; anchors.fill: parent
+                                    hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.pendingKill = null } }
                             Rectangle { height: 40; radius: Design.radiusMd
                                 width: okLabel.implicitWidth + 28
                                 color: Design.danger
+                                scale: okMa.pressed ? Motion.pressScale
+                                    : okMa.containsMouse ? Motion.cardHoverScale : 1
+                                Behavior on scale { NumberAnimation {
+                                    duration: okMa.pressed ? Motion.press : Motion.hover
+                                    easing.type: Motion.easeSettle } }
                                 Label { id: okLabel
                                     anchors.centerIn: parent
                                     text: root.pendingKill
@@ -554,7 +597,8 @@ PanelWindow {
                                     font.pixelSize: Design.textBody
                                     font.weight: Design.weightStrong
                                     color: Theme.background }
-                                MouseArea { anchors.fill: parent
+                                MouseArea { id: okMa; anchors.fill: parent
+                                    hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.confirmKill() } } } } }
             }

@@ -52,7 +52,13 @@ Item {
             actions: n.actions || [], notif: n,
             time: Qt.formatDateTime(new Date(), "HH:mm") }
         history = [item].concat(history).slice(0, 50)
-        if (!Config.dnd) toasts = [item].concat(toasts).slice(0, 4)
+        if (!Config.dnd) {
+            const next = [item].concat(toasts)
+            // O 5o toast nao some de uma vez: sai animado como os
+            // outros e o timer de saida remove (teto temporario 5).
+            if (next.length > 4) dismissToast(next[next.length - 1])
+            toasts = next.slice(0, 5)
+        }
     }
     Loader {
         active: Config.notificationsEnabled
@@ -87,9 +93,12 @@ Item {
                     required property int index
                     readonly property bool leaving: root.leavingToasts.includes(modelData.uid)
                     property bool entered: false
-                    width: Design.widthToast; height: leaving ? 0 : toastCard.height + Design.space8
-                    Behavior on height { NumberAnimation { duration: Motion.exit
-                        easing.type: Motion.easeExit } }
+                    // Altura NAO anima: colapsar animado relayouta a
+                    // coluna e redimensiona a superficie Wayland (com
+                    // blur) a cada frame da saida. O card sai em
+                    // fade/slide e os irmaos sobem de uma vez na
+                    // remocao, quando ele ja esta invisivel.
+                    width: Design.widthToast; height: toastCard.height + Design.space8
                     Component.onCompleted: entered = true
                     Timer { interval: Math.max(1, Motion.exit); running: parent.leaving
                         onTriggered: root.removeToast(parent.modelData) }
@@ -117,7 +126,9 @@ Item {
                             NumberAnimation {
                                 duration: toastItem.leaving ? Motion.exit : Motion.enter
                                 easing.type: toastItem.leaving ? Motion.easeExit : Motion.easeOut } } }
-                        Behavior on scale { NumberAnimation { duration: Motion.hover
+                        Behavior on scale { NumberAnimation {
+                            duration: toastMa.pressed ? Motion.press
+                                : toastItem.leaving ? Motion.exit : Motion.hover
                             easing.type: Motion.easeSettle } }
                         RowLayout {
                             id: toastRow
@@ -162,6 +173,7 @@ Item {
                             running: Config.notifTimeout > 0 && !toastMa.containsMouse && !toastItem.leaving
                             onTriggered: root.dismissToast(modelData) }
                         MouseArea { id: toastMa; anchors.fill: parent; hoverEnabled: true
+                            enabled: !toastItem.leaving
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => { if (mouse.button === Qt.RightButton) root.centerOpen = true
@@ -178,7 +190,11 @@ Item {
         margins.top: Design.surfaceTop; margins.right: Design.surfaceSide
         implicitWidth: Design.widthHistory
         implicitHeight: root.history.length === 0 && Config.notificationsEnabled ? 360 : 560
-        Behavior on implicitHeight { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+        // Morph de altura so com a central aberta: fechada, animar
+        // implicitHeight redimensiona a superficie escondida a cada
+        // frame quando o historico enche/esvazia.
+        Behavior on implicitHeight { enabled: root.centerOpen
+            NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
         visible: root.centerOpen || panel.opacity > 0.01
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
@@ -229,7 +245,7 @@ Item {
                         color: Config.dnd ? Design.activeBgStrong : Design.surface2
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         scale: dndMa.pressed ? Motion.pressScale : dndMa.containsMouse ? Motion.hoverScale : 1
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Behavior on scale { NumberAnimation { duration: dndMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                         Row { id: dndRow; anchors.centerIn: parent; spacing: Design.space6
                             Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"; font.pixelSize: Design.textCaption
                                 color: Config.dnd ? Theme.primary : Design.muted
@@ -238,7 +254,7 @@ Item {
                                 color: Config.dnd ? Theme.primary : Design.muted
                                 font.weight: Config.dnd ? Design.weightLabel : Design.weightBody
                                 anchors.verticalCenter: parent.verticalCenter } }
-                        MouseArea { id: dndMa; anchors.fill: parent; hoverEnabled: true
+                        MouseArea { id: dndMa; anchors.fill: parent; hoverEnabled: true; enabled: root.centerOpen
                             cursorShape: Qt.PointingHandCursor
                             onClicked: Config.set("dnd", !Config.dnd) } }
                 }
@@ -278,18 +294,18 @@ Item {
                             Behavior on x { SequentialAnimation {
                                 PauseAnimation { duration: root.centerOpen
                                     ? Math.min(index, 8) * Motion.stagger : 0 }
-                                NumberAnimation { duration: Motion.content
+                                NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
                                     easing.type: Motion.easeSettle } } } }
                         Behavior on opacity { SequentialAnimation {
                             PauseAnimation { duration: root.centerOpen
                                 ? Math.min(index, 8) * Motion.stagger : 0 }
-                            NumberAnimation { duration: Motion.content
+                            NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
                                 easing.type: Motion.easeOut } } }
                         Row { spacing: Design.space8
                             Label { text: modelData.app; color: Theme.primary; font.pixelSize: Design.textSmall; font.weight: Design.weightStrong }
                             Label { text: modelData.items.length + ""; color: Design.faint; font.pixelSize: Design.textCaption }
                             Label { text: I18n.tr("limpar"); color: Design.muted; font.pixelSize: Design.textCaption
-                                MouseArea { anchors.fill: parent
+                                MouseArea { anchors.fill: parent; enabled: root.centerOpen
                                     onClicked: root.history = root.history.filter(h => h.app !== modelData.app) } }
                         }
                         Repeater {
@@ -312,9 +328,9 @@ Item {
                                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                                 scale: actMa.pressed ? Motion.pressScale
                                                     : actMa.containsMouse ? Motion.hoverScale : 1
-                                                Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                                Behavior on scale { NumberAnimation { duration: actMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                                                 Label { id: actLabel; anchors.centerIn: parent; text: modelData.text || modelData.identifier || I18n.tr("ação"); font.pixelSize: Design.textCaption }
-                                                MouseArea { id: actMa; anchors.fill: parent; hoverEnabled: true; onClicked: modelData.invoke() } } } }
+                                                MouseArea { id: actMa; anchors.fill: parent; hoverEnabled: true; enabled: root.centerOpen; onClicked: modelData.invoke() } } } }
                                 }
                             }
                         }
@@ -326,11 +342,11 @@ Item {
                         color: clearMa.containsMouse ? Design.activeBgStrong : Design.activeBg
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         scale: clearMa.pressed ? Motion.pressScale : clearMa.containsMouse ? Motion.hoverScale : 1
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Behavior on scale { NumberAnimation { duration: clearMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                         Label { id: clearLabel; anchors.centerIn: parent
                             text: I18n.tr("Limpar tudo"); color: Theme.primary
                             font.pixelSize: Design.textSmall; font.weight: Design.weightLabel }
-                        MouseArea { id: clearMa; anchors.fill: parent; hoverEnabled: true
+                        MouseArea { id: clearMa; anchors.fill: parent; hoverEnabled: true; enabled: root.centerOpen
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.history = [] } } }
             }

@@ -148,8 +148,11 @@ PanelWindow {
         return "home"
     }
     function show(name) {
+        // Sem contentFade aqui: abrir ja anima a superficie, e trocar
+        // de aba com o painel aberto dispara onTabChanged. Reiniciar
+        // nos dois lugares zerava a opacidade duas vezes (flash).
         tab = normalize(name)
-        open = true; refresh(); contentFade.restart()
+        open = true; refresh()
         if (isCfg) settingsContent.refreshInfo()
     }
     function toggle(name) {
@@ -351,7 +354,7 @@ PanelWindow {
         color: on ? root.activeBgStrong : hover.hovered ? root.cardHover : root.cardBg
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: ma.pressed ? Motion.cardPressScale : hover.hovered ? Motion.cardHoverScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
         HoverHandler { id: hover }
         ColumnLayout { anchors.fill: parent; anchors.margins: Design.space14; spacing: 0
             SiriusIconBadge { glyph: parent.parent.glyph; active: parent.parent.on }
@@ -374,7 +377,7 @@ PanelWindow {
              : hover.hovered ? root.cardHover : "transparent"
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
         HoverHandler { id: hover }
         Icon { anchors.centerIn: parent; glyph: parent.glyph
             color: parent.primary ? Theme.onPrimaryColor : parent.active ? Theme.primary : Design.ink
@@ -399,8 +402,11 @@ PanelWindow {
                 color: Design.surface3; visible: parent.parent.pct >= 0
                 Rectangle { height: parent.height; radius: 2.5; color: Theme.primary
                     width: parent.width; transformOrigin: Item.Left
-                    scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100))
-                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                    // Sem Behavior: pct chega a 1 Hz e numero/sparkline
+                    // tambem sao snap; animar aqui dessincronizava a
+                    // barra do numero e, no elastica (OutBack), passava
+                    // do valor real. Medidor honesto nao interpola.
+                    scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100)) } }
         }
     }
     // Grafico de historico (60s): Canvas enxuto, redesenha a 1 Hz
@@ -421,7 +427,7 @@ PanelWindow {
         color: hover.hovered ? root.cardHover : root.cardBg
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
         HoverHandler { id: hover }
         Icon { anchors.centerIn: parent; glyph: parent.glyph; font.pixelSize: Design.textBody; color: root.ink }
         MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -505,14 +511,18 @@ PanelWindow {
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: navMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
-                                opacity: root.open ? 1 : 0
+                                // Stagger com teto curto (5): o ultimo item
+                                // nao espera 10*stagger invisivel; comeca
+                                // legivel (0.35) e assenta. Item fora da
+                                // dobra nao precisa de coreografia.
+                                opacity: root.open ? 1 : 0.35
                                 transform: Translate { x: root.open ? 0 : -Motion.itemShift
                                     Behavior on x { SequentialAnimation {
-                                        PauseAnimation { duration: root.open ? Math.min(index, 10) * Motion.stagger : 0 }
-                                        NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                        PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
+                                        NumberAnimation { duration: Motion.itemShift !== 0 ? (root.open ? Motion.content : Motion.exit) : 0
                                             easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
                                 Behavior on opacity { SequentialAnimation {
-                                    PauseAnimation { duration: root.open ? Math.min(index, 10) * Motion.stagger : 0 }
+                                    PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
                                     NumberAnimation { duration: root.open ? Motion.content : Motion.exit
                                         easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
                                 HoverHandler { id: navHover }
@@ -535,14 +545,14 @@ PanelWindow {
                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                 scale: cfgMa.pressed ? Motion.rowPressScale : 1
                                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
-                                opacity: root.open ? 1 : 0
+                                opacity: root.open ? 1 : 0.35
                                 transform: Translate { x: root.open ? 0 : -Motion.itemShift
                                     Behavior on x { SequentialAnimation {
-                                        PauseAnimation { duration: root.open ? Math.min(index + 6, 12) * Motion.stagger : 0 }
-                                        NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                        PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
+                                        NumberAnimation { duration: Motion.itemShift !== 0 ? (root.open ? Motion.content : Motion.exit) : 0
                                             easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
                                 Behavior on opacity { SequentialAnimation {
-                                    PauseAnimation { duration: root.open ? Math.min(index + 6, 12) * Motion.stagger : 0 }
+                                    PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
                                     NumberAnimation { duration: root.open ? Motion.content : Motion.exit
                                         easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
                                 HoverHandler { id: cfgHover }
@@ -600,22 +610,31 @@ PanelWindow {
                         boundsBehavior: Flickable.StopAtBounds
                         opacity: 1
                         transform: Translate { id: contentShift }
+                        // Troca de aba legivel na hora: parte de 0.6 (nunca
+                        // de 0) e assenta em Motion.fast. Clicar rapido
+                        // entre abas nao apaga o conteudo a cada clique, e
+                        // a superficie oculta (menu x configuracoes) nao
+                        // anima atras da visivel.
                         ParallelAnimation { id: contentFade
                             NumberAnimation { target: flick; property: "opacity"
-                                from: 0; to: 1; duration: Motion.content; easing.type: Motion.easeOut }
+                                from: Motion.tabFadeFrom; to: 1; duration: root.isCfg ? 0 : Motion.fast; easing.type: Motion.easeOut }
                             NumberAnimation { target: contentShift; property: "y"
                                 from: Motion.tabShift * root.tabDir; to: 0
-                                duration: Motion.content; easing.type: Motion.easeSettle }
+                                duration: root.isCfg ? 0 : Motion.fast; easing.type: Motion.easeSettle }
                             NumberAnimation { target: settingsContent; property: "opacity"
-                                from: 0; to: 1; duration: Motion.content; easing.type: Motion.easeOut }
+                                from: Motion.tabFadeFrom; to: 1; duration: root.isCfg ? Motion.fast : 0; easing.type: Motion.easeOut }
                             NumberAnimation { target: settingsShift; property: "y"
                                 from: Motion.tabShift * root.tabDir; to: 0
-                                duration: Motion.content; easing.type: Motion.easeSettle }
+                                duration: root.isCfg ? Motion.fast : 0; easing.type: Motion.easeSettle }
                             NumberAnimation { target: headerCol; property: "opacity"
-                                from: 0; to: 1; duration: Motion.content; easing.type: Motion.easeOut }
+                                from: Motion.tabFadeFrom; to: 1; duration: Motion.fast; easing.type: Motion.easeOut }
                             NumberAnimation { target: headerShift; property: "y"
                                 from: Motion.itemShift * root.tabDir; to: 0
-                                duration: Motion.content; easing.type: Motion.easeSettle } }
+                                duration: Motion.fast; easing.type: Motion.easeSettle } }
+                        // Aba nova comeca no topo (sem herdar o scroll da
+                        // anterior, que abria a aba no meio/vazia).
+                        Connections { target: root
+                            function onTabChanged() { flick.contentY = 0 } }
                         ColumnLayout {
                             id: content
                             width: flick.width; spacing: Design.space14
@@ -707,10 +726,11 @@ PanelWindow {
                                                 color: Design.surface3
                                                 Rectangle { height: parent.height; radius: 3.5; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
+                                                    // Sem Behavior: position atualiza a
+                                                    // 1 Hz e o thumb (x) e snap; animar so
+                                                    // o fill dessincronizava os dois.
                                                     scale: root.player && root.player.length > 0
-                                                        ? Math.min(1, root.player.position / root.player.length) : 0
-                                                    Behavior on scale { NumberAnimation { duration: seekArea.pressed ? 0 : Motion.hover
-                                                        easing.type: Motion.easeSettle } } } }
+                                                        ? Math.min(1, root.player.position / root.player.length) : 0 } }
                                             Rectangle { width: 14; height: 14; radius: Design.radiusPill; color: root.ink
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 visible: !!(root.player && root.player.length > 0)
@@ -718,7 +738,7 @@ PanelWindow {
                                                     parent.width * (root.player && root.player.length > 0
                                                         ? root.player.position / root.player.length : 0) - 7))
                                                 scale: seekArea.pressed ? 1 + (1 - Motion.pressScale) * 3 : seekArea.containsMouse ? Motion.hoverScale : 1
-                                                Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
+                                                Behavior on scale { NumberAnimation { duration: seekArea.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } } }
                                             MouseArea { id: seekArea; anchors.fill: parent; hoverEnabled: true; preventStealing: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 function seek(x) { if (root.player && root.player.canSeek)
@@ -1092,11 +1112,14 @@ PanelWindow {
                                                 color: root.faint; font.pixelSize: Design.textBody } }
                                         Rectangle { width: 110; height: 44; radius: Design.radiusMd
                                             color: Theme.primary
+                                            scale: connectMa.pressed ? Motion.rowPressScale : 1
+                                            Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
                                             Label { anchors.centerIn: parent
                                                 text: root.wifiConnecting ? "…" : I18n.tr("Conectar")
                                                 color: Theme.onPrimaryColor
                                                 font.pixelSize: Design.textBody; font.weight: Design.weightStrong }
-                                            MouseArea { anchors.fill: parent
+                                            MouseArea { id: connectMa; anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: root.wifiConnectWithPassword(wifiPasswordInput.text) } } }
                                     Label { visible: root.wifiError !== ""
                                         text: root.wifiError; color: Theme.error
@@ -1187,11 +1210,14 @@ PanelWindow {
                                                         weatherProc.running = true } } }
                                         Rectangle { width: 110; height: 44; radius: Design.radiusMd
                                             color: Theme.primary
+                                            scale: applyCityMa.pressed ? Motion.rowPressScale : 1
+                                            Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
                                             Label { anchors.centerIn: parent
                                                 text: I18n.tr("Aplicar")
                                                 color: Theme.onPrimaryColor
                                                 font.pixelSize: Design.textBody; font.weight: Design.weightStrong }
-                                            MouseArea { anchors.fill: parent
+                                            MouseArea { id: applyCityMa; anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: weatherCityInput.accepted() } } } }
                                 SiriusListCard {
                                     SiriusRow { glyph: "\uf021"; text: I18n.tr("Atualizar clima")
@@ -1223,7 +1249,7 @@ PanelWindow {
                                                      : dayHover.hovered && modelData.day !== "" ? root.cardHover : "transparent"
                                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                                 scale: dayMa.pressed && modelData.day !== "" ? Motion.pressScale : 1
-                                                Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                                Behavior on scale { NumberAnimation { duration: dayMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                                                 HoverHandler { id: dayHover }
                                                 Label { anchors.centerIn: parent; text: modelData.day || ""
                                                     font.pixelSize: Design.textBody
@@ -1310,7 +1336,9 @@ PanelWindow {
                                                 Rectangle { height: parent.height; radius: 4; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
                                                     scale: Math.max(0, Math.min(1, root.batPercent() / 100))
-                                                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                                                    // easeOut, nao easeSettle: no elastica
+                                                    // o OutBack passava do pct real.
+                                                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } } }
                                             Label { text: root.batModel(); font.pixelSize: Design.textSmall; color: root.muted
                                                 elide: Text.ElideRight; Layout.fillWidth: true } }
                                     }

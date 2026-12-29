@@ -19,7 +19,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
     scale: ma.pressed && enabledChip ? Motion.pressScale
         : hover.hovered && enabledChip ? Motion.hoverScale : 1
-    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+    Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
     activeFocusOnTab: true
     border.width: activeFocus ? 2 : 0
     border.color: Design.focusRing

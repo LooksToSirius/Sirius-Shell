@@ -22,6 +22,10 @@ ColumnLayout {
             onEditingFinished: trow.edited(text.trim())
             onAccepted: focus = false
             Label { anchors.verticalCenter: parent.verticalCenter
-                visible: textIn.text === ""; text: trow.placeholder
+                visible: opacity > 0.01
+                opacity: textIn.text === "" ? 1 : 0
+                Behavior on opacity { NumberAnimation {
+                    duration: Motion.hover; easing.type: Motion.easeOut } }
+                text: trow.placeholder
                 color: Design.muted; font.pixelSize: Design.textBody } } }
 }

@@ -97,11 +97,15 @@ ColumnLayout {
             width: 190; height: 36; radius: Design.radiusMd
             color: kbRow.capturing
                 ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                : Design.surface2
+                : comboMa.containsMouse ? Design.surface3 : Design.surface2
+            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+            scale: comboMa.pressed ? Motion.rowPressScale : 1
+            Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
             Label { anchors.centerIn: parent; font.pixelSize: Design.textSmall
                 font.family: "JetBrainsMono Nerd Font"
                 text: kbRow.capturing ? "Pressione as teclas…" : kbRow.combo || "—" }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            MouseArea { id: comboMa; anchors.fill: parent; hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 preventStealing: true
                 onClicked: { kbRow.captureRequested(); comboBox.forceActiveFocus() } }
             Keys.onPressed: event => {
@@ -119,10 +123,18 @@ ColumnLayout {
             }
         }
         Rectangle {
-            width: 34; height: 34; radius: Design.radiusMd; color: Design.veilFaint
+            width: 34; height: 34; radius: Design.radiusMd
+            color: clearMa.containsMouse ? Design.surface3 : Design.veilFaint
+            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+            scale: clearMa.pressed ? Motion.pressScale
+                : clearMa.containsMouse ? Motion.hoverScale : 1
+            Behavior on scale { NumberAnimation {
+                duration: clearMa.pressed ? Motion.press : Motion.hover
+                easing.type: Motion.easeSettle } }
             Layout.alignment: Qt.AlignVCenter
             Icon { anchors.centerIn: parent; glyph: "\uf00d"; font.pixelSize: Design.textSmall }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+            MouseArea { id: clearMa; anchors.fill: parent; hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 preventStealing: true; onClicked: kbRow.cleared() }
         }
     }

@@ -13,9 +13,16 @@ Rectangle {
     Layout.alignment: Qt.AlignVCenter
     color: primary
         ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.38)
-        : Design.surface2
+        : btnMa.containsMouse ? Design.surface3 : Design.surface2
+    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+    scale: btnMa.pressed ? Motion.pressScale
+        : btnMa.containsMouse ? Motion.cardHoverScale : 1
+    Behavior on scale { NumberAnimation {
+        duration: btnMa.pressed ? Motion.press : Motion.hover
+        easing.type: Motion.easeSettle } }
     Label { id: btnLabel; anchors.centerIn: parent
         text: btn.text; font.pixelSize: Design.textSmall; font.weight: Design.weightLabel }
-    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+    MouseArea { id: btnMa; anchors.fill: parent; hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         preventStealing: true; onClicked: btn.tapped() }
 }

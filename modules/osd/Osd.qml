@@ -132,7 +132,9 @@ Item {
                         width: parent.width; height: parent.height; radius: 4; color: Theme.primary
                         transformOrigin: Item.Left
                         scale: root.muted ? 0 : root.value
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        // instant: o numero muda na hora; a barra nao
+                        // pode arrastar 110ms atras dele em tecla repetida
+                        Behavior on scale { NumberAnimation { duration: Motion.instant; easing.type: Motion.easeSettle } }
                     }
                 }
                 Label {

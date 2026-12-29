@@ -440,7 +440,7 @@ Item {
                     width: 18; height: 18; radius: Design.radiusPill; color: modelData
                     scale: swatchMa.pressed ? Motion.pressScale
                         : swatchMa.containsMouse ? Motion.hoverScale : 1
-                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                    Behavior on scale { NumberAnimation { duration: swatchMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                     MouseArea { id: swatchMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
                         preventStealing: true
                         onClicked: crow.changed(modelData) } } } }
@@ -470,7 +470,7 @@ Item {
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: btnMa.pressed && enabledBtn ? Motion.pressScale
             : btnMa.containsMouse && enabledBtn ? Motion.cardHoverScale : 1
-        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        Behavior on scale { NumberAnimation { duration: btnMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
         Label { id: btnLabel; anchors.centerIn: parent
             text: parent.text; font.pixelSize: Design.textSmall; font.weight: Design.weightLabel }
         MouseArea { id: btnMa; anchors.fill: parent; hoverEnabled: true
@@ -481,6 +481,9 @@ Item {
     Flickable { id: settingsFlick; anchors.fill: parent; anchors.rightMargin: Design.space10
             clip: true; contentWidth: width; contentHeight: content.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
+            // Secao nova comeca no topo, sem herdar o scroll da anterior.
+            Connections { target: root
+                function onSectionChanged() { settingsFlick.contentY = 0 } }
             ColumnLayout { id: content; width: parent.width; spacing: Design.space18
 
                 Section { sid: "tema"; title: I18n.tr("Tema")
@@ -583,7 +586,7 @@ Item {
                                     radius: Design.radiusSm; clip: true; color: Design.inset
                                     scale: wpMa.pressed ? Motion.pressScale
                                         : wpMa.containsMouse ? Motion.hoverScale : 1
-                                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                    Behavior on scale { NumberAnimation { duration: wpMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                                     Image { anchors.fill: parent
                                         fillMode: Image.PreserveAspectCrop; asynchronous: true
                                         sourceSize.width: 360
@@ -1217,7 +1220,7 @@ Item {
                                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                     scale: animMa.pressed ? Motion.pressScale
                                         : animMa.containsMouse ? Motion.hoverScale : 1
-                                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                    Behavior on scale { NumberAnimation { duration: animMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                                     Label { id: animLabel; anchors.centerIn: parent
                                         text: modelData.name; font.pixelSize: Design.textSmall }
                                     MouseArea { id: animMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true

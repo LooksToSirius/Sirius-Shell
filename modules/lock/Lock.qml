@@ -49,6 +49,11 @@ Scope {
             anchors.fill: parent
             source: Wallpaper.current ? "file://" + Wallpaper.current : ""
             fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            // Blur 0.7 apaga o detalhe: decodificar em resolucao
+            // nativa e blurMax 64 sobre tela cheia e desperdicio
+            // de CPU/memoria no Jaguar. 1/4 da largura, mesmo crop.
+            sourceSize.width: Math.max(1, parent.width / 4)
             opacity: content.entered ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } }
             layer.enabled: true
@@ -171,7 +176,7 @@ Scope {
                     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                     scale: powerMa.pressed ? Motion.pressScale
                         : powerMa.containsMouse ? Motion.hoverScale : 1
-                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                    Behavior on scale { NumberAnimation { duration: powerMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                     Icon { anchors.centerIn: parent; glyph: modelData[0] }
                     MouseArea { id: powerMa; anchors.fill: parent; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor

@@ -38,10 +38,10 @@ PanelWindow {
         transform: Translate { x: root.open ? 0 : Motion.itemShift
             Behavior on x { SequentialAnimation {
                 PauseAnimation { duration: root.open ? entryIndex * Motion.stagger : 0 }
-                NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                NumberAnimation { duration: root.open ? Motion.content : Motion.exit; easing.type: Motion.easeSettle } } } }
         Behavior on opacity { SequentialAnimation {
             PauseAnimation { duration: root.open ? entryIndex * Motion.stagger : 0 }
-            NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+            NumberAnimation { duration: root.open ? Motion.content : Motion.exit; easing.type: Motion.easeOut } } }
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
         Row { anchors.left: parent.left; anchors.leftMargin: Design.space14; anchors.verticalCenter: parent.verticalCenter; spacing: Design.space14
             Rectangle { width: 40; height: 40; radius: Design.radiusPill
@@ -56,7 +56,7 @@ PanelWindow {
                 text: parent.parent.title; font.pixelSize: Design.textBodyLg
                 font.weight: parent.parent.danger ? Design.weightLabel : Design.weightBody
                 color: parent.parent.danger ? Design.danger : Design.ink } }
-        MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true
+        MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; enabled: root.open
             cursorShape: Qt.PointingHandCursor
             onClicked: { root.open = false; Quickshell.execDetached(parent.cmd) } }
     }

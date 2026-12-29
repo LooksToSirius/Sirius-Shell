@@ -230,7 +230,7 @@ PanelWindow {
                                 glyph: "\uf054"; font.pixelSize: Design.textCaption
                                 color: Theme.primary
                                 opacity: index === root.selected ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                                Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                                 Layout.alignment: Qt.AlignVCenter
                             }
                         }

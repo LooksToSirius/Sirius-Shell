@@ -9,8 +9,12 @@ Item {
     property Flickable target: null
     property bool shown: true
     width: 4
-    visible: shown && target !== null && target.contentHeight > target.height + 1
-    opacity: visible ? 1 : 0
+    readonly property bool needed: shown && target !== null
+        && target.contentHeight > target.height + 1
+    // visible amarrado no opacity: antes visible=false cortava o
+    // fade de saida (entrada animava, saida era instantanea).
+    visible: needed || opacity > 0.01
+    opacity: needed ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
     Rectangle {
         anchors.fill: parent

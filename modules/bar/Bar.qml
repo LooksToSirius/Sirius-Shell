@@ -388,7 +388,11 @@ PanelWindow {
         anchors.fill: parent
         visible: !root.barHidden || opacity > 0.01
         opacity: root.barHidden ? 0 : 1
-        transform: Translate { y: root.barHidden ? Motion.exitShift : 0
+        // Slide pra fora da tela: embaixo o sinal inverte (exitShift
+        // e negativo, pensado pra barra no topo).
+        transform: Translate { y: root.barHidden
+            ? (Config.barPosition === "bottom" ? -Motion.exitShift
+               : Motion.exitShift) : 0
             Behavior on y { NumberAnimation {
                 duration: root.barHidden ? Motion.exit : Motion.enter
                 easing.type: root.barHidden ? Motion.easeExit : Motion.easeReveal
@@ -477,13 +481,26 @@ PanelWindow {
                             scale: parent.active ? 1
                                 : wsMa.containsMouse ? 0.95
                                 : parent.occupied || parent.urgent ? 0.92 : 0.67
-                            Behavior on scale { NumberAnimation { duration: Motion.content
-                                easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
+                            // Hover e microinteracao (hover, sem
+                            // overshoot); virar o ativo e a morfose
+                            // aprovada (content + overshoot). Sair do
+                            // ativo cai no hover: saida mais curta,
+                            // como o resto do Motion.
+                            Behavior on scale { NumberAnimation {
+                                duration: parent.active ? Motion.content
+                                    : Motion.hover
+                                easing.type: parent.active
+                                    ? Motion.easeReveal : Motion.easeSettle
+                                easing.overshoot: parent.active
+                                    ? Motion.overshoot : 0 } }
                             Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                             Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
                         Text { anchors.centerIn: parent; text: parent.wsId
-                            anchors.verticalCenterOffset: parent.occupied
-                                && !parent.active ? -2 : 0
+                            transform: Translate {
+                                y: parent.occupied && !parent.active ? -2 : 0
+                                Behavior on y { NumberAnimation {
+                                    duration: Motion.fast
+                                    easing.type: Motion.easeOut } } }
                             color: parent.active ? Theme.onPrimaryColor
                                 : parent.occupied || parent.urgent
                                   ? Design.ink : Design.faint
@@ -495,9 +512,16 @@ PanelWindow {
                         Rectangle { width: 4; height: 4; radius: 2
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom; anchors.bottomMargin: Design.space2
-                            visible: (parent.occupied || parent.urgent)
-                                && !parent.active
-                            color: parent.urgent ? Theme.error : Theme.primary }
+                            visible: opacity > 0.01
+                            opacity: (parent.occupied || parent.urgent)
+                                && !parent.active ? 1 : 0
+                            Behavior on opacity { NumberAnimation {
+                                duration: Motion.fast
+                                easing.type: Motion.easeOut } }
+                            color: parent.urgent ? Theme.error : Theme.primary
+                            Behavior on color { ColorAnimation {
+                                duration: Motion.fast
+                                easing.type: Motion.easeOut } } }
                         MouseArea { id: wsMa; anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
@@ -585,10 +609,28 @@ PanelWindow {
                         onClicked: capture.recordToggle()
                         Rectangle { width: 9; height: 9; radius: 5
                             color: Theme.error
+                            // Indicador funcional: o ponto + o cronometro
+                            // ja dizem "gravando", entao em
+                            // minimalista/desligada o pulso para (ponto
+                            // fixo) e com a barra escondida (fullscreen/
+                            // Windows) nao roda invisivel. Meio-ciclo
+                            // derivado do slow pra manter os 600ms do
+                            // suave sem numero fora do Motion (token
+                            // pulse pedido ao coordenador). Ao parar,
+                            // opacidade volta a 1: sem isso o ponto
+                            // congelava no meio do fade.
                             SequentialAnimation on opacity {
-                                running: capture.recording; loops: Animation.Infinite
-                                NumberAnimation { to: 0.25; duration: 600 }
-                                NumberAnimation { to: 1; duration: 600 } } }
+                                running: capture.recording
+                                    && Motion.continuous && !root.barHidden
+                                loops: Animation.Infinite
+                                onRunningChanged: if (!running)
+                                    parent.opacity = 1
+                                NumberAnimation { to: 0.25
+                                    duration: Motion.pulse
+                                    easing.type: Motion.easeInOut }
+                                NumberAnimation { to: 1
+                                    duration: Motion.pulse
+                                    easing.type: Motion.easeInOut } } }
                         Label { font.pixelSize: Design.textCaption; font.bold: true
                             tabular: true
                             text: Math.floor(capture.recordSeconds / 60) + ":"

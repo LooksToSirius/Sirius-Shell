@@ -134,6 +134,7 @@ Scope {
 
     // ---- menu de contexto ----
     property bool menuOpen: false
+    property bool menuEnteredOnce: false
     property real menuX: 0
     property real menuY: 0
     property string menuSection: "root"
@@ -141,7 +142,7 @@ Scope {
     function openMenu(x, y, uid) {
         menuX = x; menuY = y; menuUid = uid || ""
         menuSection = uid ? "widget" : "root"
-        menuOpen = true
+        menuOpen = true; menuEnteredOnce = true
     }
     function menuItems() {
         const items = []
@@ -296,6 +297,7 @@ Scope {
             Canvas {
                 id: gridCanvas
                 anchors.fill: parent
+                visible: opacity > 0.01
                 opacity: (root.editMode || root.dragUid !== ""
                           || Config.desktopGridShow) ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
@@ -347,7 +349,8 @@ Scope {
                     Behavior on scale { SequentialAnimation {
                         PauseAnimation { duration: holder.removing || holder.dragging
                             ? 0 : holder.entranceDelay }
-                        NumberAnimation { duration: holder.removing ? Motion.exit : Motion.content
+                        NumberAnimation { duration: holder.removing ? Motion.exit
+                                : holder.dragging ? Motion.hover : Motion.content
                             easing.type: holder.removing ? Motion.easeExit : Motion.easeSettle } } }
                     transform: Translate { y: holder.entered && !holder.removing ? 0 : Motion.itemShift
                         Behavior on y { SequentialAnimation {
@@ -446,7 +449,7 @@ Scope {
                         scale: removeMa.pressed ? Motion.pressScale
                             : root.editMode ? 1 : Motion.exitScale
                         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Behavior on scale { NumberAnimation { duration: removeMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                         width: 24; height: 24; radius: 12; z: 20
                         anchors.right: parent.right; anchors.top: parent.top
                         anchors.rightMargin: -8; anchors.topMargin: -8
@@ -465,7 +468,7 @@ Scope {
                         scale: resizeArea.pressed ? Motion.pressScale
                             : root.editMode || resizeArea.containsMouse ? 1 : Motion.exitScale
                         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Behavior on scale { NumberAnimation { duration: resizeArea.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
                         Icon { glyph: "\uf065"; anchors.centerIn: parent
                                color: Design.muted; font.pixelSize: 12
                                rotation: 90 }
@@ -541,9 +544,11 @@ Scope {
             x: Math.max(8, Math.min(root.menuX, menuWin.width - width - 8))
             y: Math.max(8, Math.min(root.menuY, menuWin.height - height - 8))
             opacity: root.menuOpen ? 1 : 0
-            scale: root.menuOpen ? 1 : Motion.exitScale
+            scale: root.menuOpen ? 1
+                : (root.menuEnteredOnce ? Motion.exitScale : Motion.revealScale)
             transformOrigin: Item.TopLeft
-            transform: Translate { y: root.menuOpen ? 0 : Motion.exitShift
+            transform: Translate { y: root.menuOpen ? 0
+                : (root.menuEnteredOnce ? Motion.exitShift : Motion.revealShift)
                 Behavior on y { NumberAnimation {
                     duration: root.menuOpen ? Motion.enter : Motion.exit
                     easing.type: root.menuOpen ? Motion.easeReveal : Motion.easeExit
@@ -555,7 +560,7 @@ Scope {
                 duration: root.menuOpen ? Motion.enter : Motion.exit
                 easing.type: root.menuOpen ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: root.menuOpen ? Motion.overshoot : 0 } }
-            MouseArea { anchors.fill: parent } // engole clique dentro
+            MouseArea { anchors.fill: parent; enabled: root.menuOpen } // engole clique dentro
             Column {
                 id: menuCol
                 anchors.left: parent.left; anchors.right: parent.right
@@ -579,12 +584,12 @@ Scope {
                             Behavior on x { SequentialAnimation {
                                 PauseAnimation { duration: entered && root.menuOpen
                                     ? Math.min(index, 10) * Motion.stagger : 0 }
-                                NumberAnimation { duration: Motion.content
+                                NumberAnimation { duration: root.menuOpen ? Motion.content : Motion.exit
                                     easing.type: Motion.easeSettle } } } }
                         Behavior on opacity { SequentialAnimation {
                             PauseAnimation { duration: entered && root.menuOpen
                                 ? Math.min(index, 10) * Motion.stagger : 0 }
-                            NumberAnimation { duration: Motion.content
+                            NumberAnimation { duration: root.menuOpen ? Motion.content : Motion.exit
                                 easing.type: Motion.easeOut } } }
                         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
                         Row {
@@ -608,7 +613,7 @@ Scope {
                         }
                         MouseArea {
                             id: itemArea; anchors.fill: parent
-                            hoverEnabled: true
+                            hoverEnabled: true; enabled: root.menuOpen
                             onClicked: root.menuAction(modelData.action,
                                                        menuWin.width,
                                                        menuWin.height)

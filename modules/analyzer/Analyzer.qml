@@ -33,8 +33,9 @@ PanelWindow {
         }
         return false
     }
-    visible: (Config.analyzerEnabled || Config.analyzerDemo)
-        && !fullscreenActive
+    readonly property bool surfaceShown: (Config.analyzerEnabled
+        || Config.analyzerDemo) && !fullscreenActive
+    visible: surfaceShown || surface.opacity > 0.01
     // Estilo Windows: analisador integrado a taskbar de baixo, a esquerda
     readonly property bool winMode: Config.dockEnabled
         && Config.dockStyle === "windows"
@@ -95,6 +96,10 @@ PanelWindow {
     property real peakR: -60
     property real rms: -60
     property string hoverLabel: ""
+    // Ultimo texto nao-vazio: o rotulo desvanece com o texto
+    // retido, sem a pilula encolher vazia durante a saida.
+    property string hoverShown: ""
+    onHoverLabelChanged: if (hoverLabel !== "") hoverShown = hoverLabel
     property int frameCount: 0
     property int waveCount: 0
     property var bandMax: []
@@ -435,11 +440,25 @@ PanelWindow {
         return cmapLut[Math.max(0, Math.min(255, Math.round(t * 255)))]
     }
     Row {
+        id: surface
         anchors.centerIn: parent
         spacing: 8
         // Modulos laterais nao somem no silencio; quem dorme e so
         // o canvas, substituido pela linha de silencio (item 19).
-        opacity: 1
+        // Superficie entra/sai com fade+escala (ligar/desligar e
+        // fullscreen, junto com a barra); antes era pop seco.
+        // Minimalista: exitScale 1, so fade. Desligada: 0.
+        opacity: root.surfaceShown ? 1 : 0
+        scale: root.surfaceShown ? 1 : Motion.exitScale
+        Behavior on opacity { NumberAnimation {
+            duration: root.surfaceShown ? Motion.enter : Motion.exit
+            easing.type: root.surfaceShown ? Motion.easeOut
+                : Motion.easeExit } }
+        Behavior on scale { NumberAnimation {
+            duration: root.surfaceShown ? Motion.enter : Motion.exit
+            easing.type: root.surfaceShown ? Motion.easeReveal
+                : Motion.easeExit
+            easing.overshoot: root.surfaceShown ? Motion.overshoot : 0 } }
         Repeater { model: Config.analyzerModules("left")
             Loader { required property string modelData
                 sourceComponent: moduleComp; property string mod: modelData } }
@@ -466,12 +485,26 @@ PanelWindow {
             // capsula exigiria mexer na largura em Config/Bar.
             Rectangle { anchors.centerIn: parent
                 width: parent.width * 0.55; height: 2; radius: 1
-                color: root.markerColor; opacity: 0.28
-                visible: !root.awake && !root.minimal && !Config.analyzerDemo }
+                color: root.markerColor
+                // Cruza com o canvas: aparece no slow do sono, some
+                // no content do despertar (antes pop seco sobre o
+                // canvas ainda desvanecendo).
+                visible: opacity > 0.01
+                opacity: !root.awake && !root.minimal
+                    && !Config.analyzerDemo ? 0.28 : 0
+                Behavior on opacity { NumberAnimation {
+                    duration: root.awake ? Motion.content : Motion.slow
+                    easing.type: Motion.easeOut } } }
             Canvas {
                 id: canvas; anchors.fill: parent; visible: !root.minimalFallback
                 opacity: root.awake || Config.analyzerDemo ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } }
+                // Acordar e resposta (content); dormir e despedida
+                // (slow). Antes os dois slow: a musica comecava e o
+                // espectro levava 420ms pra aparecer no suave.
+                Behavior on opacity { NumberAnimation {
+                    duration: root.awake || Config.analyzerDemo
+                        ? Motion.content : Motion.slow
+                    easing.type: Motion.easeOut } }
                 renderStrategy: Canvas.Threaded
                 onPaint: {
                     const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)
@@ -842,10 +875,15 @@ PanelWindow {
     Rectangle { anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top; anchors.topMargin: 2
         width: hoverText.implicitWidth + 14; height: 16; radius: 8; color: "#cc030308"
-        visible: root.hoverLabel !== ""
-        Text { id: hoverText; anchors.centerIn: parent; text: root.hoverLabel
+        visible: opacity > 0.01
+        opacity: root.hoverLabel !== "" ? 1 : 0
+        scale: root.hoverLabel !== "" ? 1 : Motion.exitScale
+        Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
+        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+        Text { id: hoverText; anchors.centerIn: parent; text: root.hoverShown
             color: "#ffffff"; font.family: Config.fontFamily; font.pixelSize: 10; font.bold: true } }
     MouseArea { anchors.fill: parent; hoverEnabled: true
+        enabled: root.surfaceShown
         onExited: root.hoverLabel = ""
         onPositionChanged: mouse => {
             if (["waveform","linha","minimalista"].includes(root.style))

@@ -14,7 +14,9 @@ RowLayout {
         Rectangle { height: parent.height; radius: 3; color: Theme.primary
             width: parent.width; transformOrigin: Item.Left
             scale: Math.max(0, Math.min(1, parent.parent.pct / 100))
-            Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+            // Sem Behavior: dado de 1Hz nao se interpola (overshoot
+            // na elastica passava do valor real). Snap honesto.
+            } }
     Label { text: parent.value; font.pixelSize: Design.textCaption; color: Design.ink
         tabular: true
         Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight }

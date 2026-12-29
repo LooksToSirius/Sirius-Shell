@@ -112,15 +112,20 @@ PanelWindow {
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         scale: wsMa.pressed ? Motion.pressScale
                             : wsMa.containsMouse ? Motion.hoverScale : 1
-                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        Behavior on scale { NumberAnimation {
+                            duration: wsMa.pressed ? Motion.press
+                                : Motion.hover
+                            easing.type: Motion.easeSettle } }
                         opacity: root.open ? 1 : 0
                         transform: Translate { y: root.open ? 0 : Motion.itemShift
                             Behavior on y { SequentialAnimation {
                                 PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
-                                NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                                NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                    easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
                         Behavior on opacity { SequentialAnimation {
                             PauseAnimation { duration: root.open ? Math.min(index, 9) * Motion.stagger : 0 }
-                            NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+                            NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
                         Label { anchors.centerIn: parent; text: index + 1; font.pixelSize: Design.textSmall
                             color: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === index + 1 ? Theme.background : Design.ink }
                         MouseArea { id: wsMa; anchors.fill: parent; hoverEnabled: true
@@ -133,7 +138,8 @@ PanelWindow {
                     easing.type: Motion.easeOut } }
                 scale: closeMa.pressed ? Motion.pressScale
                     : closeHover.hovered ? Motion.hoverScale : 1
-                Behavior on scale { NumberAnimation { duration: Motion.hover
+                Behavior on scale { NumberAnimation {
+                    duration: closeMa.pressed ? Motion.press : Motion.hover
                     easing.type: Motion.easeSettle } }
                 Accessible.role: Accessible.Button
                 Accessible.name: I18n.tr("Fechar")
@@ -184,11 +190,15 @@ PanelWindow {
                     transform: Translate { y: root.open ? 0 : Motion.itemShift
                         Behavior on y { SequentialAnimation {
                             PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
-                            NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                            NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
                     Behavior on opacity { SequentialAnimation {
                         PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
-                        NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
-                    Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                        NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                            easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
+                    Behavior on scale { NumberAnimation {
+                        duration: cardMa.pressed ? Motion.press : Motion.hover
+                        easing.type: Motion.easeSettle } }
                     // Captura cheia, sem margem, sem veu e sem blur por
                     // cima: o conteudo da janela e a razao desta tela.
                     ScreencopyView {

@@ -86,11 +86,19 @@ RowLayout {
                 radius: Design.radiusXs
                 color: Design.ink
                 anchors.verticalCenter: parent.verticalCenter
-                x: Math.max(0, Math.min(parent.width - 16,
-                    parent.width * root.frac - 8))
+                // Translate com a mesma duracao do preenchimento:
+                // antes o x do thumb saltava na hora e o fill
+                // arrastava atras (desync em mudanca externa/tecla).
+                x: -8
+                transform: Translate {
+                    x: Math.max(8, Math.min(track.width - 8,
+                        track.width * root.frac))
+                    Behavior on x { NumberAnimation {
+                        duration: dragArea.pressed ? 0 : Motion.hover
+                        easing.type: Motion.easeSettle } } }
                 scale: dragArea.pressed ? 1 + (1 - Motion.pressScale) * 3
                     : dragArea.containsMouse ? Motion.hoverScale : 1
-                Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+                Behavior on scale { NumberAnimation { duration: dragArea.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
             }
             MouseArea {
                 id: dragArea

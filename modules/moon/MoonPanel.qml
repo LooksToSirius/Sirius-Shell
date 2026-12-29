@@ -106,8 +106,9 @@ PanelWindow {
             try {
                 const msgs = JSON.parse(text).messages || []
                 const changed = JSON.stringify(msgs) !== JSON.stringify(root.messages)
-                root.messages = msgs
-                if (changed) root.scrollEnd()
+                // Poll de 2s sem mudanca nao recria os delegates
+                // (relayout/repaint de todas as bolhas a toa).
+                if (changed) { root.messages = msgs; root.scrollEnd() }
             } catch (e) {}
         } }
     }
@@ -210,6 +211,8 @@ PanelWindow {
                         anchors.right: parent.right; anchors.bottom: parent.bottom
                         anchors.rightMargin: Design.space2; anchors.bottomMargin: Design.space2
                         color: !root.ready ? Theme.error : Theme.primary
+                        Behavior on color { ColorAnimation {
+                            duration: Motion.fast; easing.type: Motion.easeOut } }
                         border.width: 2; border.color: Theme.panelColor }
                 }
                 ColumnLayout { Layout.fillWidth: true; spacing: Design.space1
@@ -237,6 +240,9 @@ PanelWindow {
                             color: selected ? Design.activeBgStrong : "transparent"
                             Behavior on color { ColorAnimation {
                                 duration: Motion.fast; easing.type: Motion.easeOut } }
+                            scale: tabMa.pressed ? Motion.rowPressScale : 1
+                            Behavior on scale { NumberAnimation {
+                                duration: Motion.press; easing.type: Motion.easeSettle } }
                             Accessible.role: Accessible.PageTab
                             Accessible.name: modelData.name
                             Accessible.selected: selected
@@ -244,7 +250,7 @@ PanelWindow {
                                 font.pixelSize: Design.textBodyLg
                                 font.weight: parent.selected ? Design.weightStrong : Design.weightBody
                                 color: parent.selected ? Theme.primary : Design.muted }
-                            MouseArea { anchors.fill: parent
+                            MouseArea { id: tabMa; anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     root.tab = parent.modelData.id
@@ -261,9 +267,11 @@ PanelWindow {
                 ColumnLayout {
                     anchors.fill: parent; spacing: Design.space12
                     visible: root.tab === "chat"
-                    opacity: visible ? 1 : 0
+                    // Parte de 0.35 e assenta em fast: aba legivel na
+                    // hora, sem esperar fade de 0 (content) pra ler.
+                    opacity: visible ? 1 : 0.35
                     Behavior on opacity { NumberAnimation {
-                        duration: Motion.content; easing.type: Motion.easeOut } }
+                        duration: Motion.fast; easing.type: Motion.easeOut } }
 
                     Rectangle {
                         Layout.fillWidth: true; Layout.fillHeight: true
@@ -383,19 +391,25 @@ PanelWindow {
                             Rectangle { visible: root.confirmClear
                                 implicitWidth: clearYes.implicitWidth + 22
                                 implicitHeight: 32; radius: Design.radiusPill; color: Design.activeBgStrong
+                                scale: clearYesMa.pressed ? Motion.pressScale : 1
+                                Behavior on scale { NumberAnimation {
+                                    duration: Motion.press; easing.type: Motion.easeSettle } }
                                 Label { id: clearYes; anchors.centerIn: parent
                                     text: I18n.tr("Apagar"); font.pixelSize: Design.textSmall
                                     font.weight: Design.weightStrong; color: Theme.error }
-                                MouseArea { anchors.fill: parent
+                                MouseArea { id: clearYesMa; anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.clearChat() } }
                             Rectangle { visible: !root.confirmClear
                                 implicitWidth: noticeBtn.implicitWidth + 22
                                 implicitHeight: 32; radius: Design.radiusPill; color: Design.activeBgStrong
+                                scale: noticeMa.pressed ? Motion.pressScale : 1
+                                Behavior on scale { NumberAnimation {
+                                    duration: Motion.press; easing.type: Motion.easeSettle } }
                                 Label { id: noticeBtn; anchors.centerIn: parent
                                     text: I18n.tr("Configurar"); font.pixelSize: Design.textSmall
                                     font.weight: Design.weightStrong; color: Theme.primary }
-                                MouseArea { anchors.fill: parent
+                                MouseArea { id: noticeMa; anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.tab = "config" } }
                         }
@@ -406,18 +420,27 @@ PanelWindow {
                         visible: root.typing || root.queued
                         Row { spacing: Design.space4; visible: root.typing
                             Repeater { model: 3
-                                Rectangle { required property int index
+                                Rectangle { id: dot; required property int index
                                     width: 7; height: 7; radius: 3.5
                                     color: Theme.primary
+                                    // Ritmo dos tokens do estilo (antes fixo
+                                    // 160/340 em todos). So roda visivel:
+                                    // painel fechado ou aba Configurar nao
+                                    // anima atras. Minimalista/desligada:
+                                    // pontos parados em 1 + rotulo (funcional,
+                                    // sem loop). Ao parar, volta pra 1 em vez
+                                    // de congelar no meio do ciclo.
                                     SequentialAnimation on opacity {
-                                        running: Motion.continuous
+                                        running: Motion.continuous && root.open
+                                            && root.tab === "chat" && root.typing
                                         loops: Animation.Infinite
-                                        PauseAnimation { duration: index * 160 }
-                                        NumberAnimation { to: 0.25; duration: 340
-                                            easing.type: Easing.InOutSine }
-                                        NumberAnimation { to: 1; duration: 340
-                                            easing.type: Easing.InOutSine }
-                                        PauseAnimation { duration: (2 - index) * 160 }
+                                        onRunningChanged: if (!running) dot.opacity = 1
+                                        PauseAnimation { duration: index * Motion.typingStep }
+                                        NumberAnimation { to: 0.25; duration: Motion.typingHalf
+                                            easing.type: Motion.easeInOut }
+                                        NumberAnimation { to: 1; duration: Motion.typingHalf
+                                            easing.type: Motion.easeInOut }
+                                        PauseAnimation { duration: (2 - index) * Motion.typingStep }
                                     } } } }
                         Label { font.pixelSize: Design.textBody; color: Design.muted
                             text: root.typing ? I18n.tr("Moon está digitando…")
@@ -425,8 +448,10 @@ PanelWindow {
                         Item { Layout.fillWidth: true }
                         Label { visible: root.messages.length > 0
                             text: I18n.tr("Limpar conversa")
-                            font.pixelSize: Design.textCaption; color: Design.faint
-                            MouseArea { anchors.fill: parent
+                            font.pixelSize: Design.textCaption
+                            color: clearMa.containsMouse ? Design.muted : Design.faint
+                            MouseArea { id: clearMa; anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.confirmClear = true } }
                     }
@@ -513,9 +538,9 @@ PanelWindow {
                     id: configFlick
                     anchors.fill: parent
                     visible: root.tab === "config"
-                    opacity: visible ? 1 : 0
+                    opacity: visible ? 1 : 0.35
                     Behavior on opacity { NumberAnimation {
-                        duration: Motion.content; easing.type: Motion.easeOut } }
+                        duration: Motion.fast; easing.type: Motion.easeOut } }
                     clip: true
                     contentWidth: width
                     contentHeight: configView.implicitHeight
