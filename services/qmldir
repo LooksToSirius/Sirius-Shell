@@ -6,3 +6,4 @@ singleton Locks 1.0 Locks.qml
 singleton PlayerState 1.0 PlayerState.qml
 singleton PlayerService 1.0 PlayerService.qml
 singleton Games 1.0 Games.qml
+singleton ContextProfiles 1.0 ContextProfiles.qml

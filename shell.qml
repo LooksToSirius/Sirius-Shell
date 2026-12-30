@@ -9,6 +9,7 @@ import "modules/player"
 import "services"
 import "modules/lock"
 import "modules/desktop"
+import "modules/shelf"
 import "config"
 ShellRoot {
     // Fontes embutidas (assets/fonts, licencas junto): sem elas os
@@ -31,6 +32,7 @@ ShellRoot {
         lufsI: analyzer.lufsI; tp: analyzer.tp; corr: analyzer.corr
         awake: analyzer.awake }
     Dock {}
+    Shelf {}
     // Notifications ja instanciado em modules/bar/Bar.qml (toggle/historico na barra)
     Osd {}
     Lock {}

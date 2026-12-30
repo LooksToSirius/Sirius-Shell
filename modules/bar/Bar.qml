@@ -72,7 +72,9 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "sirius:bar"
     IdleInhibitor { window: root; enabled: Caffeine.active }
-    Launcher { id: launcher }
+    Launcher { id: launcher
+        onOpenSection: section => openOnly(section)
+        onOpenBinds: openOnly("binds") }
     MoonPanel { id: moonPanel }
     Notifications { id: notifications }
     PowerMenu { id: powerMenu }

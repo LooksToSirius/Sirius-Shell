@@ -69,6 +69,9 @@ Item {
         imeProc.running = true
     }
     property string section: "tema"
+    property string contextSel: "trabalho"
+    function contextName(pr) { return pr.name ? pr.name : I18n.tr({trabalho:"Trabalho",pessoal:"Pessoal",jogos:"Jogos",dormir:"Dormir"}[pr.id] || "Novo perfil") }
+    readonly property var contextCurrent: (Config.contextProfiles || []).find(pr => pr.id === contextSel) || (Config.contextProfiles || [])[0] || null
     property string query: ""
     function toggle() { open = !open; if (open) { listProc.running = true; infoProc.running = true } }
     property var wallpapers: []
@@ -335,7 +338,7 @@ Item {
         { id: "tema", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
-        { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
+        { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
         { id: "fonte", cat: "aparencia", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "animacoes", cat: "aparencia", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
@@ -346,6 +349,7 @@ Item {
         { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions" },
         { id: "programacao", cat: "apps", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
         { id: "jogos", cat: "apps", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
+        { id: "perfis", cat: "sistema", glyph: "\uf0e8", title: I18n.tr("Perfis de contexto"), keys: "perfis contexto trabalho pessoal jogos dormir modo foco nao perturbe cafeina timer" },
         { id: "tela", cat: "sistema", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
         { id: "teclado", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
         { id: "idioma", cat: "sistema", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
@@ -478,6 +482,7 @@ Item {
             captura: I18n.tr("Print, região, janela, anotação e gravação — sem slurp."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
             moon: I18n.tr("Moon (Muse) pela ponte, ou outra IA por API/comando."),
+            perfis: I18n.tr("Um toque aplica o conjunto. Sair restaura como estava."),
             sistema: I18n.tr("Notificações, cafeína e restauração.")
         })[sid] || ""
         ColumnLayout { spacing: Design.space2
@@ -927,6 +932,10 @@ Item {
                             sub: I18n.tr("Só relógio e clima, centralizados e com muito respiro — feito pra print. Desligar restaura seu layout anterior.")
                             on: Config.dashMinimalEnabled
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","dashminimal"]) }
+                        SiriusSwitchRow { title: I18n.tr("Prateleira de arquivos")
+                            sub: I18n.tr("Aba na borda direita: solte arquivos pra guardar, enviar pro celular pelo KDE Connect ou copiar o caminho.")
+                            on: Config.shelfEnabled
+                            onTapped: Config.set("shelfEnabled", !Config.shelfEnabled) }
                         SiriusSwitchRow { title: I18n.tr("Widgets no desktop")
                             sub: I18n.tr("Botão direito no desktop abre o menu de widgets.")
                             on: Config.desktopEnabled
@@ -1948,6 +1957,17 @@ Item {
 
                 Section { sid: "aplicativos"; title: I18n.tr("Aplicativos e Temas")
                     SiriusCard {
+                        Label { text: I18n.tr("Busca federada"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSwitchRow { title: I18n.tr("Arquivos na busca")
+                            sub: I18n.tr("Procura arquivos na sua pasta pessoal pelo launcher.")
+                            on: Config.searchFilesEnabled
+                            onTapped: Config.set("searchFilesEnabled", !Config.searchFilesEnabled) }
+                        SiriusSwitchRow { title: I18n.tr("Web na busca")
+                            sub: I18n.tr("Último resultado abre a busca no navegador.")
+                            on: Config.searchWebEnabled
+                            onTapped: Config.set("searchWebEnabled", !Config.searchWebEnabled) }
+                    }
+                    SiriusCard {
                         Label { text: I18n.tr("Temas do sistema"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         SiriusChoiceRow { title: I18n.tr("Tema GTK"); current: Config.sysGtkTheme
                             model: root.themeData.gtk.map(n => ({ id: n, name: n }))
@@ -2209,6 +2229,85 @@ Item {
                             onTapped: Config.set("gameAnalyzerOff", !Config.gameAnalyzerOff) }
                     }
                     GamesSection { id: gamesSection }
+                }
+
+                Section { sid: "perfis"; title: I18n.tr("Perfis de contexto")
+                    SiriusCard {
+                        Flow { Layout.fillWidth: true; spacing: Design.space8
+                            Repeater { model: Config.contextProfiles
+                                SiriusButton { required property var modelData
+                                    text: root.contextName(modelData)
+                                        + (Config.contextActive === modelData.id ? " \u2022" : "")
+                                    primary: root.contextSel === modelData.id
+                                    onTapped: root.contextSel = modelData.id } } }
+                        RowLayout { Layout.fillWidth: true; spacing: Design.space8
+                            SiriusButton { text: Config.contextActive === root.contextSel
+                                    ? I18n.tr("Desativar perfil") : I18n.tr("Ativar perfil")
+                                primary: true
+                                onTapped: ContextProfiles.toggle(root.contextSel) }
+                            SiriusButton { text: I18n.tr("Novo perfil")
+                                onTapped: root.contextSel = ContextProfiles.add() }
+                            SiriusButton { text: I18n.tr("Excluir perfil")
+                                enabledBtn: (Config.contextProfiles || []).length > 1
+                                onTapped: { ContextProfiles.remove(root.contextSel)
+                                    root.contextSel = (Config.contextProfiles[0] || {}).id || "" } } }
+                    }
+                    SiriusCard { visible: root.contextCurrent !== null
+                        Label { text: I18n.tr("Nome do perfil")
+                            font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Rectangle { Layout.fillWidth: true; height: 34; radius: Design.radiusSm; color: Design.inset
+                            TextInput { anchors.fill: parent; anchors.leftMargin: Design.space10
+                                anchors.rightMargin: Design.space10; clip: true
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Theme.textColor; font.pixelSize: Design.textSmall
+                                text: root.contextCurrent ? root.contextName(root.contextCurrent) : ""
+                                onEditingFinished: if (root.contextCurrent)
+                                    ContextProfiles.update(root.contextCurrent.id, { name: text.trim() }) } }
+                        SiriusSwitchRow { title: I18n.tr("Não perturbe")
+                            on: root.contextCurrent ? root.contextCurrent.dnd : false
+                            onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                { dnd: !root.contextCurrent.dnd }) }
+                        SiriusSwitchRow { title: I18n.tr("Cafeína")
+                            on: root.contextCurrent ? root.contextCurrent.caffeine : false
+                            onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                { caffeine: !root.contextCurrent.caffeine }) }
+                        SiriusSwitchRow { title: I18n.tr("Analisador ligado")
+                            on: root.contextCurrent ? root.contextCurrent.analyzer : false
+                            onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                { analyzer: !root.contextCurrent.analyzer }) }
+                        SiriusSwitchRow { title: I18n.tr("Dock ligada")
+                            on: root.contextCurrent ? root.contextCurrent.dock : false
+                            onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                { dock: !root.contextCurrent.dock }) }
+                        SiriusSwitchRow { title: I18n.tr("Widgets do desktop")
+                            on: root.contextCurrent ? root.contextCurrent.desktop : false
+                            onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                { desktop: !root.contextCurrent.desktop }) }
+                        SiriusChoiceRow { title: I18n.tr("Animações")
+                            current: root.contextCurrent ? root.contextCurrent.animations : "manter"
+                            model: [{id:"manter",name:I18n.tr("Manter")},
+                                    {id:"suave",name:I18n.tr("Suave")},
+                                    {id:"desligada",name:I18n.tr("Desligada")}]
+                            onSelected: id => ContextProfiles.update(root.contextCurrent.id,
+                                { animations: id }) }
+                        SiriusChoiceRow { title: I18n.tr("Desativar sozinho")
+                            current: String(root.contextCurrent ? root.contextCurrent.timerMinutes : 0)
+                            model: [{id:"0",name:I18n.tr("Nunca")},{id:"30",name:"30 min"},
+                                    {id:"60",name:"1 h"},{id:"120",name:"2 h"}]
+                            onSelected: id => ContextProfiles.update(root.contextCurrent.id,
+                                { timerMinutes: parseInt(id) }) }
+                        RowLayout { Layout.fillWidth: true; spacing: Design.space8
+                            SiriusButton { text: I18n.tr("Usar wallpaper atual")
+                                onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                    { wallpaper: Config.wallpaper }) }
+                            SiriusButton { text: I18n.tr("Manter wallpaper")
+                                onTapped: ContextProfiles.update(root.contextCurrent.id,
+                                    { wallpaper: "" }) } }
+                        Label { text: root.contextCurrent && root.contextCurrent.wallpaper
+                                ? root.contextCurrent.wallpaper : I18n.tr("Wallpaper não muda neste perfil.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
                 }
 
                 Section { sid: "tela"; title: I18n.tr("Tela")

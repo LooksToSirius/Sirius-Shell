@@ -46,6 +46,10 @@ values, and every control in the interface does what it says.
   Lock behavior and Compose key. Japanese (fcitx5 and Mozc) and
   Chinese (fcitx5 and Rime) input methods are configured in the same
   place. Everything is reversible back to your system setup.
+- **File shelf**: a tab on the right screen edge. Drop files on it
+  to keep them for later, send them to your phone through KDE
+  Connect, copy their path, or drag them back out into another
+  app. Keeping is by reference, nothing is copied.
 - **Caffeine mode**, editable keybinds with a searchable panel
   (Super+H), Caps and Num Lock on screen display, and a task
   manager with grouped processes.
@@ -212,7 +216,9 @@ Call with `qs -c sirius-shell ipc call <target> <function>`.
 - `sirius-analyzer`: toggle, show, hide (returns `on` or `off`),
   status, resetStats, resetLufs
 - `sirius-player`: toggle, open, close
+- `sirius-shelf`: toggle, open, close, clear
 - `sirius-games`: toggle, on, off, status, refresh, launch
+- `sirius-context`: list, activate, deactivate, status
 
 ## Development rules
 

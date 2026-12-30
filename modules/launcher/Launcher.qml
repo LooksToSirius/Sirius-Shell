@@ -1,14 +1,18 @@
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
-// Launcher: somente apps + calculadora + comandos (prefixo >). Sem plugins.
+// Busca federada: apps, arquivos, web, configuracoes e atalhos,
+// cada resultado rotulado pela fonte. Calculadora e > comando seguem.
 PanelWindow {
     id: root
     property bool open: false
+    signal openSection(string section)
+    signal openBinds()
     property bool enteredOnce: false
     onOpenChanged: if (open) enteredOnce = true
     visible: open || panel.opacity > 0.01
@@ -21,6 +25,7 @@ PanelWindow {
     implicitHeight: Math.min(580,
         (root.screen ? root.screen.height : 1080) - Design.surfaceTop - Design.space24)
     readonly property bool gridMode: query.text.trim() === ""
+    readonly property int navCount: gridMode ? results.length : fedResults.length
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property int selected: 0
     color: "transparent"
@@ -79,6 +84,60 @@ PanelWindow {
             + (a.comment || "") + " " + ((a.keywords || []).join(" ")))
             .toLowerCase().includes(q))
     }
+    // --- Busca federada (query nao vazia) ---
+    property var fileHits: []
+    property string fileQuery: ""
+    Timer { id: fileDebounce; interval: 220; onTriggered: {
+        if (!Config.searchFilesEnabled || root.q.length < 2) { root.fileHits = []; return }
+        root.fileQuery = root.q
+        fileProc.command = ["python3", Quickshell.shellDir + "/scripts/search.py", "files", query.text.trim()]
+        fileProc.running = true } }
+    Process { id: fileProc
+        stdout: StdioCollector { onStreamFinished: {
+            if (root.fileQuery !== root.q) return
+            try { root.fileHits = JSON.parse(text) } catch (e) { root.fileHits = [] } } } }
+    function norm(x) { return (x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") }
+    readonly property var settingSections: [
+        ["tema","Tema","wallpaper cores tema"],["barra","Barra","barra relogio"],["dock","Dock","dock estilo"],
+        ["desktop","Desktop","widgets dashboard"],["paineis","Painéis","painel blur"],["fonte","Fonte","fonte tipografia"],
+        ["animacoes","Animações","animacao movimento"],["transparencia","Transparência","blur opacidade"],
+        ["analisador","Analisador","espectro lufs"],["musica","Produção Musical","daw audio"],
+        ["aplicativos","Aplicativos","gtk icones navegador"],["terminal","Terminal","kitty shell"],
+        ["programacao","Programação","editor git"],["jogos","Jogos","steam mangohud fps"],
+        ["tela","Tela","monitor resolucao"],["teclado","Teclado","layout ime"],["idioma","Idioma","linguagem language"],
+        ["captura","Captura","screenshot print gravar"],["atalhos","Atalhos","keybinds binds"],
+        ["otimizacoes","Otimizações","performance energia"],["sistema","Sistema","notificacoes backup"]]
+    readonly property var fedResults: {
+        if (q === "" || q.startsWith(">") || isCalc) return []
+        const out = []
+        for (const a of root.results.slice(0, 6))
+            out.push({ kind: "app", title: a.name, sub: a.genericName || a.comment || "", app: a })
+        const nq = norm(q)
+        for (const sec of settingSections)
+            if (norm(I18n.tr(sec[1]) + " " + sec[2]).includes(nq))
+                out.push({ kind: "settings", title: I18n.tr(sec[1]), sub: I18n.tr("Configurações"), section: sec[0], glyph: "\uf013" })
+        for (const id in Config.keybinds) {
+            const combo = Config.keybinds[id] || ""
+            if (combo && norm(id + " " + combo).includes(nq))
+                out.push({ kind: "bind", title: id, sub: combo, glyph: "\uf11c" })
+        }
+        for (const f of fileHits)
+            out.push({ kind: "file", title: f.name, sub: f.dir, path: f.path, glyph: f.isDir ? "\uf07b" : "\uf15b" })
+        if (Config.searchWebEnabled)
+            out.push({ kind: "web", title: I18n.tr("Buscar na web") + ": " + query.text.trim(),
+                       sub: "DuckDuckGo", glyph: "\uf0ac" })
+        return out.slice(0, 24)
+    }
+    function activate(r) {
+        if (!r) return
+        root.open = false
+        if (r.kind === "app") Config.launchApp(r.app)
+        else if (r.kind === "settings") root.openSection(r.section)
+        else if (r.kind === "bind") root.openBinds()
+        else if (r.kind === "file") Quickshell.execDetached(["xdg-open", r.path])
+        else if (r.kind === "web") Quickshell.execDetached(["xdg-open",
+            "https://duckduckgo.com/?q=" + encodeURIComponent(query.text.trim())])
+    }
     onSelectedChanged: {
         if (gridMode && grid.count > 0)
             grid.positionViewAtIndex(Math.min(selected, grid.count - 1), GridView.Contain)
@@ -123,38 +182,37 @@ PanelWindow {
                             Quickshell.execDetached(["sh", "-c", text.trim().slice(1).trim()])
                             root.open = false; return
                         }
-                        const r = root.results[Math.min(root.selected, root.results.length - 1)]
-                        if (r) { Config.launchApp(r); root.open = false }
+                        root.activate(root.fedResults[Math.min(root.selected, root.fedResults.length - 1)])
                     }
                     Keys.onEscapePressed: root.open = false
                     // Grade: setas +-1/+-5, PgUp/PgDn +-20. Lista
                     // (digitando): cima/baixo como sempre, esquerda/
                     // direita movem o cursor do texto.
                     Keys.onDownPressed: root.selected = Math.min(
-                        root.selected + (root.gridMode ? 5 : 1), root.results.length - 1)
+                        root.selected + (root.gridMode ? 5 : 1), root.navCount - 1)
                     Keys.onUpPressed: root.selected = Math.max(
                         root.selected - (root.gridMode ? 5 : 1), 0)
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_PageDown) {
-                            root.selected = Math.min(root.selected + (root.gridMode ? 20 : 8), root.results.length - 1)
+                            root.selected = Math.min(root.selected + (root.gridMode ? 20 : 8), root.navCount - 1)
                             event.accepted = true
                         } else if (event.key === Qt.Key_PageUp) {
                             root.selected = Math.max(root.selected - (root.gridMode ? 20 : 8), 0)
                             event.accepted = true
                         } else if (root.gridMode && event.key === Qt.Key_Right) {
-                            root.selected = Math.min(root.selected + 1, root.results.length - 1)
+                            root.selected = Math.min(root.selected + 1, root.navCount - 1)
                             event.accepted = true
                         } else if (root.gridMode && event.key === Qt.Key_Left) {
                             root.selected = Math.max(root.selected - 1, 0)
                             event.accepted = true
                         }
                     }
-                    onTextChanged: { root.selected = 0; list.contentY = 0; grid.contentY = 0 }
+                    onTextChanged: { root.selected = 0; list.contentY = 0; grid.contentY = 0; fileDebounce.restart() }
                 }
                 Text { anchors.left: parent.left; anchors.leftMargin: 46; anchors.verticalCenter: parent.verticalCenter
                     visible: opacity > 0.01; opacity: query.text === "" ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-                    text: I18n.tr("Buscar app, calcular ou > comando")
+                    text: I18n.tr("Buscar apps, arquivos, web, configurações…")
                     color: Design.muted; font.family: Config.fontFamily
                     font.pixelSize: Design.textTitle }
             }
@@ -220,7 +278,7 @@ PanelWindow {
                                     sourceSize.width: 88; sourceSize.height: 88
                                     fillMode: Image.PreserveAspectFit; asynchronous: true } }
                             Label { Layout.fillWidth: true
-                                text: modelData.name; color: Design.ink
+                                text: modelData.title; color: Design.ink
                                 font.pixelSize: Design.textSmall; font.weight: Design.weightLabel
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap; maximumLineCount: 2
@@ -243,7 +301,7 @@ PanelWindow {
                     id: list
                     anchors.fill: parent
                     anchors.rightMargin: list.contentHeight > list.height ? 10 : 0
-                    model: root.results
+                    model: root.fedResults
                     clip: true
                     spacing: Design.space4
                     boundsBehavior: Flickable.StopAtBounds
@@ -287,16 +345,21 @@ PanelWindow {
                                 Layout.alignment: Qt.AlignVCenter
                                 Image {
                                     anchors.centerIn: parent; width: 24; height: 24
-                                    source: Quickshell.iconPath(modelData.icon, "application-x-executable")
+                                    visible: modelData.kind === "app"
+                                    source: modelData.app ? Quickshell.iconPath(modelData.app.icon, "application-x-executable") : ""
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                 }
+                                Icon { anchors.centerIn: parent
+                                    visible: modelData.kind !== "app"
+                                    glyph: modelData.glyph || "\uf002"
+                                    font.pixelSize: Design.textTitle; color: Design.muted }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: Design.space1
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.name; color: Design.ink
+                                    text: modelData.title; color: Design.ink
                                     font.family: Config.fontFamily
                     font.pixelSize: Design.textTitle
                                     elide: Text.ElideRight
@@ -304,7 +367,7 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     visible: text !== ""
-                                    text: modelData.genericName || modelData.comment || ""
+                                    text: modelData.sub || ""
                                     color: Design.muted
                                     font.family: Config.fontFamily
                     font.pixelSize: Design.textSmall
@@ -322,7 +385,7 @@ PanelWindow {
                         MouseArea { id: rowMa; anchors.fill: parent; hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onEntered: root.selected = index
-                            onClicked: { Config.launchApp(modelData); root.open = false } }
+                            onClicked: root.activate(modelData) }
                     }
                 }
                 SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
@@ -331,11 +394,11 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 visible: opacity > 0.01
-                opacity: root.results.length > 0 ? 1 : 0
+                opacity: (root.gridMode ? root.results.length : root.fedResults.length) > 0 ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
                 Layout.leftMargin: Design.space4; Layout.rightMargin: Design.space4
                 Text {
-                    text: root.results.length + " " + I18n.tr("Apps")
+                    text: root.gridMode ? root.results.length + " " + I18n.tr("Apps") : root.fedResults.length + " " + I18n.tr("resultados")
                     color: Design.muted; font.family: Config.fontFamily
                     font.pixelSize: Design.textCaption
                 }
