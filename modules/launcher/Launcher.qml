@@ -278,7 +278,10 @@ PanelWindow {
                                     sourceSize.width: 88; sourceSize.height: 88
                                     fillMode: Image.PreserveAspectFit; asynchronous: true } }
                             Label { Layout.fillWidth: true
-                                text: modelData.title; color: Design.ink
+                                // Grade: modelData e DesktopEntry (name/icon),
+                                // nao o objeto federado (title). title aqui
+                                // era undefined: warning QString + nome vazio.
+                                text: modelData.name || ""; color: Design.ink
                                 font.pixelSize: Design.textSmall; font.weight: Design.weightLabel
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap; maximumLineCount: 2
