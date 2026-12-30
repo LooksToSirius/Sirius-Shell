@@ -122,7 +122,7 @@ PanelWindow {
         for (const sec of settingsContent.sections) {
             const sc = score(sec.title, "", sec.keys, cfgLabel)
             if (sc >= 0) out.push({ id: "cfg:" + sec.id, glyph: sec.glyph,
-                title: sec.title, group: I18n.tr("Configurações"),
+                title: sec.title, group: settingsContent.categoryTitle(sec.id),
                 score: sc, order: out.length })
         }
         out.sort((a, b) => a.score - b.score || a.order - b.order)
@@ -142,7 +142,8 @@ PanelWindow {
         }
         for (const t of tabs) if (t.id === id) return t.title; return id }
     function subFor(id) {
-        if (id.startsWith("cfg:")) return I18n.tr("Configurações da Sirius")
+        if (id.startsWith("cfg:"))
+            return I18n.tr("Configurações") + " · " + settingsContent.categoryTitle(id.slice(4))
         for (const t of tabs) if (t.id === id) return t.sub; return "" }
     function normalize(name) {
         if (name.startsWith("cfg:")) {
@@ -693,36 +694,48 @@ PanelWindow {
                                     Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight } }
                                 MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
-                        Repeater { model: root.searchQuery.trim() === "" && root.navMode === "cfg" ? settingsContent.sections : []
-                            Rectangle { required property var modelData
-                                required property int index
-                                Layout.fillWidth: true; height: 36; radius: Design.radiusMd
-                                visible: true
-                                readonly property bool active: root.tab === "cfg:" + modelData.id
-                                color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
-                                     : cfgHover.hovered ? Design.surface2 : "transparent"
-                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                                scale: cfgMa.pressed ? Motion.rowPressScale : 1
-                                Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
-                                opacity: root.open ? 1 : 0.35
-                                transform: Translate { x: root.open ? 0 : -Motion.itemShift
-                                    Behavior on x { SequentialAnimation {
-                                        PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
-                                        NumberAnimation { duration: Motion.itemShift !== 0 ? (root.open ? Motion.content : Motion.exit) : 0
-                                            easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
-                                Behavior on opacity { SequentialAnimation {
-                                    PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
-                                    NumberAnimation { duration: root.open ? Motion.content : Motion.exit
-                                        easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
-                                HoverHandler { id: cfgHover }
-                                RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space8; anchors.rightMargin: Design.space8; spacing: Design.space10
-                                    Rectangle { width: 30; height: 30; radius: Design.radiusSm
-                                        color: active ? Theme.primary : Design.surface2
+                        Repeater { model: root.searchQuery.trim() === "" && root.navMode === "cfg" ? settingsContent.categories : []
+                            ColumnLayout { required property var modelData
+                                readonly property var catData: modelData
+                                Layout.fillWidth: true; spacing: Design.space2
+                                Label { text: catData.title.toUpperCase()
+                                    font.pixelSize: Design.textMicro
+                                    font.weight: Design.weightLabel
+                                    color: root.faint
+                                    Layout.leftMargin: Design.space8
+                                    Layout.topMargin: Design.space10
+                                    Layout.bottomMargin: Design.space2 }
+        Repeater { model: settingsContent.sectionsIn(catData.id)
+                                    Rectangle { required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true; height: 36; radius: Design.radiusMd
+                                        visible: true
+                                        readonly property bool active: root.tab === "cfg:" + modelData.id
+                                        color: active ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.24)
+                                             : cfgHover.hovered ? Design.surface2 : "transparent"
                                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                                        Icon { anchors.centerIn: parent; glyph: modelData.glyph; font.pixelSize: Design.textBody; color: active ? Theme.onPrimaryColor : root.muted } }
-                                    Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight } }
-                                MouseArea { id: cfgMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                    onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
+                                        scale: cfgMa.pressed ? Motion.rowPressScale : 1
+                                        Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                                        opacity: root.open ? 1 : 0.35
+                                        transform: Translate { x: root.open ? 0 : -Motion.itemShift
+                                            Behavior on x { SequentialAnimation {
+                                                PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
+                                                NumberAnimation { duration: Motion.itemShift !== 0 ? (root.open ? Motion.content : Motion.exit) : 0
+                                                    easing.type: root.open ? Motion.easeSettle : Motion.easeExit } } } }
+                                        Behavior on opacity { SequentialAnimation {
+                                            PauseAnimation { duration: root.open ? Math.min(index, 5) * Motion.stagger : 0 }
+                                            NumberAnimation { duration: root.open ? Motion.content : Motion.exit
+                                                easing.type: root.open ? Motion.easeOut : Motion.easeExit } } }
+                                        HoverHandler { id: cfgHover }
+                                        RowLayout { anchors.fill: parent; anchors.leftMargin: Design.space8; anchors.rightMargin: Design.space8; spacing: Design.space10
+                                            Rectangle { width: 30; height: 30; radius: Design.radiusSm
+                                                color: active ? Theme.primary : Design.surface2
+                                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                                Icon { anchors.centerIn: parent; glyph: modelData.glyph; font.pixelSize: Design.textBody; color: active ? Theme.onPrimaryColor : root.muted } }
+                                            Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight } }
+                                        MouseArea { id: cfgMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                            onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
+                            } }
                     } }
                 // Scrollbar so onde ha lista longa: modo
                 // Configuracoes (21 secoes) ou resultados de busca.

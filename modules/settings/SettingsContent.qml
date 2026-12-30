@@ -316,29 +316,44 @@ Item {
             root.importMsg = text.trim() === "ok"
                 ? I18n.tr("Backup importado.")
                 : I18n.tr("Falhou: ") + I18n.tr("arquivo inválido") } } }
+    // Categorias estilo macOS/Digit: a sidebar agrupa as secoes
+    // nestas categorias. A lista `sections` continua plana pra
+    // busca global e IPC nao mudarem.
+    readonly property var categories: [
+        { id: "aparencia", title: I18n.tr("Aparência") },
+        { id: "audio", title: I18n.tr("Áudio e mídia") },
+        { id: "apps", title: I18n.tr("Apps e desenvolvimento") },
+        { id: "sistema", title: I18n.tr("Sistema") },
+        { id: "moon", title: "Moon" }
+    ]
+    function sectionsIn(cat) { return sections.filter(s => s.cat === cat) }
+    function categoryTitle(secId) {
+        const sec = sections.find(s => s.id === secId)
+        const cat = sec ? categories.find(c => c.id === sec.cat) : null
+        return cat ? cat.title : I18n.tr("Configurações") }
     readonly property var sections: [
-        { id: "tema", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
-        { id: "barra", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
-        { id: "dock", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
-        { id: "desktop", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
-        { id: "paineis", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
-        { id: "fonte", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
-        { id: "idioma", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
-        { id: "teclado", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
-        { id: "analisador", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
-        { id: "animacoes", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
-        { id: "transparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
-        { id: "terminal", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions" },
-        { id: "aplicativos", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem" },
-        { id: "programacao", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
-        { id: "musica", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
-        { id: "otimizacoes", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
-        { id: "jogos", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
-        { id: "tela", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
-        { id: "captura", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
-        { id: "atalhos", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
-        { id: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" },
-        { id: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" }
+        { id: "tema", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
+        { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
+        { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
+        { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
+        { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
+        { id: "fonte", cat: "aparencia", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
+        { id: "animacoes", cat: "aparencia", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
+        { id: "transparencia", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
+        { id: "analisador", cat: "audio", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
+        { id: "musica", cat: "audio", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
+        { id: "aplicativos", cat: "apps", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem" },
+        { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions" },
+        { id: "programacao", cat: "apps", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
+        { id: "jogos", cat: "apps", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
+        { id: "tela", cat: "sistema", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
+        { id: "teclado", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
+        { id: "idioma", cat: "sistema", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
+        { id: "captura", cat: "sistema", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
+        { id: "atalhos", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
+        { id: "otimizacoes", cat: "sistema", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
+        { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" },
+        { id: "moon", cat: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" }
     ]
     function sectionVisible(s) {
         if (query === "") return section === s.id
