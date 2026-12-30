@@ -1,97 +1,101 @@
-# Dependências — Sirius Shell
+# Dependencies: Sirius Shell
 
-Estado: beta fechada. As versões "testadas" são as da máquina onde a
-Sirius roda hoje e as do ambiente limpo montado em 2026-12-29. Onde não
-há mínimo conhecido, está escrito "sem mínimo garantido" — não invente
-compatibilidade que ninguém testou.
+Status: closed beta. The "tested" versions are the ones on the
+machine where Sirius runs today and in the clean environment built
+on 2026-12-29. Where no minimum is known, this file says "no
+guaranteed minimum". Do not assume compatibility nobody has tested.
 
-## Obrigatórias (a shell não sobe ou quebra sem)
+## Required (the shell does not start, or breaks, without these)
 
-| Dependência | Testada | Mínima | Para quê |
+| Dependency | Tested | Minimum | Purpose |
 |---|---|---|---|
-| Hyprland | 0.57.2 | sem mínimo garantido | compositor; a Sirius usa IPC, layer-shell, blur por namespace e a config Lua (`hl.*`) |
-| Quickshell (`qs`) | 0.3.2 | 0.3.2 | runtime QML da shell inteira |
-| Qt | 6.12.x | a mesma contra a qual o Quickshell foi compilado | ver aviso abaixo |
-| matugen | 4.2.0 | sem mínimo garantido | paleta dinâmica a partir do wallpaper |
-| python3 | 3.x do Arch atual | 3.10+ | scripts em `scripts/` (sistema, terminal, Moon, doctor) |
-| PipeWire + `pw-record` | Arch atual | sem mínimo garantido | captura de áudio do analisador/LUFS |
-| cava | Arch atual | sem mínimo garantido | espectro do analisador |
-| ffmpeg | Arch atual | com filtro `ebur128` | LUFS e true peak reais |
-| grim | Arch atual | sem mínimo garantido | captura de tela (tela cheia, região, janela); sem ele a captura avisa o que falta |
+| Hyprland | 0.57.2 | no guaranteed minimum | compositor; Sirius uses IPC, layer shell, per namespace blur and the Lua config (`hl.*`) |
+| Quickshell (`qs`) | 0.3.2 | 0.3.2 | QML runtime for the whole shell |
+| Qt | 6.12.x | the same version Quickshell was built against | see the warning below |
+| matugen | 4.2.0 | no guaranteed minimum | dynamic palette from the wallpaper |
+| python3 | current Arch 3.x | 3.10+ | scripts in `scripts/` (system, terminal, assistant, doctor) |
+| PipeWire + `pw-record` | current Arch | no guaranteed minimum | audio capture for the analyzer and LUFS |
+| cava | current Arch | no guaranteed minimum | analyzer spectrum |
+| ffmpeg | current Arch | with the `ebur128` filter | real LUFS and true peak |
+| grim | current Arch | no guaranteed minimum | screenshots (fullscreen, region, window); without it, capture says what is missing |
 
-### Aviso Qt/Quickshell (auditoria 2026-12-29, item 4)
+### Qt and Quickshell warning (audit 2026-12-29, item 4)
 
-Na máquina de desenvolvimento o Quickshell foi compilado contra
-**Qt 6.12.0** e o sistema estava em **Qt 6.12.1**: o log avisa que isso
-"provavelmente causa crashes" e houve um segfault observado ao
-recarregar a shell. Regra para a beta: **o Quickshell precisa ter sido
-compilado contra a mesma versão de Qt instalada**. Se o log mostrar
-esse aviso, recompile/reinstale o Quickshell antes de culpar a Sirius.
+On the development machine, Quickshell had been built against
+**Qt 6.12.0** while the system was on **Qt 6.12.1**. The log warned
+that this is "likely to cause crashes", and a segfault was observed
+while reloading the shell. Rule for the beta: **Quickshell must have
+been built against the same Qt version that is installed**. If the
+log shows that warning, rebuild or reinstall Quickshell before
+blaming Sirius.
 
-### Prevenção (não esperar o reload quebrar)
+### Prevention (do not wait for reload to break)
 
-`scripts/qt_guard.py check` detecta o desencontro pelo aviso do
-próprio `qs` (saída de `qs --version` e log da shell) e diz a ação
-(`yay -S --rebuild quickshell`, `paru -S --rebuild quickshell` ou
-`sudo dnf reinstall quickshell`, conforme o gerenciador presente).
-Ele nunca recompila sozinho: rebuild pede senha, e a senha é do
-usuário. Três camadas, da mais automática à opcional:
+`scripts/qt_guard.py check` detects the mismatch from the warning
+`qs` itself prints (the output of `qs --version` and the shell log)
+and names the action (`yay -S --rebuild quickshell`,
+`paru -S --rebuild quickshell` or `sudo dnf reinstall quickshell`,
+depending on the package manager present). It never rebuilds on its
+own: a rebuild asks for a password, and the password belongs to the
+user. Three layers, from most automatic to optional:
 
-1. **Watchdog**: `scripts/sirius-shell-watchdog.sh` roda
-   `qt_guard.py check --notify` antes e depois de cada subida da
-   shell; com desencontro, manda notificação crítica uma vez por
-   par de versões (sem spam a cada restart) com o comando de
-   rebuild, no idioma configurado.
-2. **Doctor**: `scripts/doctor.py` inclui a checagem e sai com erro
-   enquanto houver desencontro, nomeando as duas versões e a ação.
-3. **Hook do pacman (opcional, Arch)**: copie
-   `docs/examples/sirius-qt-guard.hook` para `/etc/pacman.d/hooks/`
-   (`sudo cp ...`) e toda transação que mexer em `qt6-base` ou
-   `quickshell` termina lembrando de conferir/recompilar. Hook roda
-   como root, sem sessão gráfica, então o aviso dele é texto na
-   saída do pacman; a notificação vem do watchdog.
+1. **Watchdog**: `scripts/sirius-shell-watchdog.sh` runs
+   `qt_guard.py check --notify` before and after every shell start.
+   On a mismatch it sends one critical notification per version
+   pair (no spam on every restart) with the rebuild command, in the
+   configured language.
+2. **Doctor**: `scripts/doctor.py` includes the check and exits
+   with an error while a mismatch remains, naming both versions
+   and the action.
+3. **Pacman hook (optional, Arch)**: copy
+   `docs/examples/sirius-qt-guard.hook` to `/etc/pacman.d/hooks/`
+   (`sudo cp ...`) and every transaction that touches `qt6-base`
+   or `quickshell` ends by reminding you to check or rebuild. The
+   hook runs as root with no graphical session, so its warning is
+   text in the pacman output. The notification comes from the
+   watchdog.
 
-## Fontes (embutidas — não precisa instalar)
+## Fonts (embedded, nothing to install)
 
-Lexend (interface), JetBrainsMono Nerd Font (ícones/mono) e
-Material Symbols Outlined viajam em `assets/fonts/` com as
-licenças junto (OFL 1.1 / Apache-2.0, redistribuição permitida)
-e são carregadas via `FontLoader` no `shell.qml`. Em distro sem
-os pacotes (Fedora/Debian) a interface nasce certa mesmo assim;
-instalar pelo gerenciador de pacotes só ajuda terminal/outros
-apps. Origem, licenças e o aviso de modificação da Material
-Symbols: `assets/fonts/README.md`. O `doctor.py` confere os
-arquivos embutidos.
+Lexend (interface), JetBrainsMono Nerd Font (icons and mono) and
+Material Symbols Outlined ship in `assets/fonts/` with their
+licenses alongside (OFL 1.1 and Apache 2.0, redistribution allowed)
+and are loaded through `FontLoader` in `shell.qml`. On a distro
+without the packages (Fedora, Debian) the interface still starts
+correctly. Installing them through the package manager only helps
+the terminal and other apps. Origin, licenses and the Material
+Symbols modification notice: `assets/fonts/README.md`.
+`doctor.py` checks the embedded files.
 
-| Fonte | Uso | Sem ela |
+| Font | Use | Without it |
 |---|---|---|
-| Lexend (embutida) | interface (padrão `fontFamily`) | cai para a fonte do sistema |
-| JetBrainsMono Nerd Font (embutida) | ícones da shell (glifos) e mono | ícones viram caixinha |
-| Material Symbols Outlined (embutida) | ícones Material | ícones viram caixinha |
-| Noto Sans CJK JP/SC (sistema) | japonês e mandarim da interface | CJK vira tofu |
+| Lexend (embedded) | interface (default `fontFamily`) | falls back to the system font |
+| JetBrainsMono Nerd Font (embedded) | shell icons (glyphs) and mono | icons turn into boxes |
+| Material Symbols Outlined (embedded) | Material icons | icons turn into boxes |
+| Noto Sans CJK JP/SC (system) | Japanese and Mandarin in the interface | CJK turns into tofu |
 
-## Opcionais (cada recurso degrada sozinho sem a sua)
+## Optional (each feature degrades on its own without its dependency)
 
-| Dependência | Recurso |
+| Dependency | Feature |
 |---|---|
-| NetworkManager (`nmcli`) | aba de rede/Wi-Fi; sem ele, warning repetido no log |
-| `brightnessctl` | brilho em telas com DDC/backlight controlável |
-| `hyprsunset` | modo noturno (temperatura de cor) |
-| `zenity` | seletor de pasta do wallpaper e importar backup |
-| `curl` | clima e catálogos baixáveis (fontes/ícones/temas) |
-| `pywalfox` (+ extensão no navegador) | tema dinâmico do Firefox/Zen |
-| `spicetify` | tema Sirius Editorial do Spotify |
-| `bluetoothctl` (BlueZ) | aba Bluetooth |
-| `wl-copy`/`wl-paste` | histórico de clipboard e copiar a captura ao capturar |
-| `satty` | anotação da captura; sem ele o botão vira Instalar |
-| `wf-recorder` | gravação de tela; sem ele só a gravação não funciona |
-| `gsettings`, `xdg-mime`, `xdg-settings` | temas GTK e apps padrão |
-| `systemd-inhibit` | modo cafeína |
-| `pactl` | informações de sink de áudio |
-| kitty | terminal padrão e instalações que pedem senha (a Sirius nunca vê a senha) |
-| `fcitx5` + `fcitx5-mozc`/`fcitx5-rime`/`fcitx5-configtool` | método de entrada (IME) pra japonês/chinês em Configurações → Teclado; sem eles, jp/cn não compõem kana/hanzi e nem são oferecidos como layout |
+| NetworkManager (`nmcli`) | network and Wi-Fi tab; without it, a repeated warning in the log |
+| `brightnessctl` | brightness on displays with controllable DDC or backlight |
+| `hyprsunset` | night mode (color temperature) |
+| `zenity` | wallpaper folder picker and backup import |
+| `curl` | weather and downloadable catalogs (fonts, icons, themes) |
+| `pywalfox` (plus the browser extension) | dynamic Firefox and Zen theme |
+| `spicetify` | Sirius Editorial theme for Spotify |
+| `bluetoothctl` (BlueZ) | Bluetooth tab |
+| `wl-copy` and `wl-paste` | clipboard history and copying a screenshot when capturing |
+| `satty` | screenshot annotation; without it the button becomes Install |
+| `wf-recorder` | screen recording; without it only recording does not work |
+| `gsettings`, `xdg-mime`, `xdg-settings` | GTK themes and default apps |
+| `systemd-inhibit` | caffeine mode |
+| `pactl` | audio sink information |
+| kitty | default terminal and installs that ask for a password (Sirius never sees the password) |
+| `fcitx5` + `fcitx5-mozc`, `fcitx5-rime`, `fcitx5-configtool` | input method (IME) for Japanese and Chinese in Settings, Keyboard; without them, jp and cn do not compose kana or hanzi and are not offered as layouts |
 
-## Instalação no Arch (referência, confira os nomes atuais)
+## Installing on Arch (reference, check current package names)
 
 ```sh
 sudo pacman -S hyprland quickshell matugen cava ffmpeg pipewire grim wl-clipboard \
@@ -99,10 +103,11 @@ sudo pacman -S hyprland quickshell matugen cava ffmpeg pipewire grim wl-clipboar
   ttf-jetbrains-mono-nerd noto-fonts-cjk python
 ```
 
-As fontes da interface e dos ícones já vêm embutidas (seção
-Fontes acima); `ttf-jetbrains-mono-nerd` no comando é só pro
-terminal/outros apps. Geist/Inter/Space Grotesk são alternativas
-opcionais do catálogo em Configurações → Fonte. O `install.sh` da Sirius **não**
-instala pacote de sistema nem pede senha: ele só verifica e lista o
-que falta. Rode `python3 scripts/doctor.py` depois de instalar para
-conferir versões, fontes e serviços.
+The interface and icon fonts already ship embedded (see the Fonts
+section above). `ttf-jetbrains-mono-nerd` in the command is only
+for the terminal and other apps. Geist, Inter and Space Grotesk
+are optional alternatives in the catalog under Settings, Font.
+The Sirius `install.sh` does **not** install system packages and
+does not ask for a password. It only checks and lists what is
+missing. Run `python3 scripts/doctor.py` after installing to check
+versions, fonts and services.

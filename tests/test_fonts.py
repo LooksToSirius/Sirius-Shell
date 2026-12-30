@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fontes embutidas: arquivos, licencas, FontLoader, doctor, install."""
+"""Embedded fonts: files, licenses, FontLoader, doctor, install."""
 import os
 import unittest
 
@@ -34,8 +34,8 @@ class EmbeddedFonts(unittest.TestCase):
                             or "Apache License" in text, license_name)
         readme = open(os.path.join(FONTS, "README.md"),
                       encoding="utf-8").read()
-        # Aviso de modificacao da Material Symbols (Apache-2.0, 4b).
-        self.assertIn("modificado", readme)
+        # Material Symbols modification notice (Apache 2.0, 4b).
+        self.assertIn("Modified file", readme)
 
     def test_shell_loads_every_embedded_font(self):
         shell = open(os.path.join(ROOT, "shell.qml"),

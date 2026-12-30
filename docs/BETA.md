@@ -1,113 +1,125 @@
-# Sirius Shell — guia do convidado (beta fechada)
+# Sirius Shell: guest guide (closed beta)
 
-Obrigado por testar. Esta é uma beta fechada: o repositório é privado,
-a shell ainda está em acabamento e o seu retorno é o que decide o que
-muda antes de qualquer abertura pública. A Sirius se apresenta pelo
-nome; o botão do launcher é a logo da sua distro.
+Thanks for testing. This is a closed beta: the repository is
+private, the shell is still being finished, and your feedback is
+what decides what changes before any public release. Sirius
+presents itself by name. The launcher button is your distro logo.
 
-## O que é
+## What it is
 
-Uma shell para Hyprland em Quickshell/QML: barra em cápsulas, menu
-central único com configurações completas, dock Base fundida com a barra,
-launcher, notificações, lock, widgets de desktop, analisador de
-áudio com LUFS/true peak reais e a Moon, assistente integrada num
-painel da barra. Sete idiomas; instalação nova nasce em inglês.
+A shell for Hyprland built with Quickshell and QML: a bar in
+capsules, one central menu with complete settings, dock styles, a
+launcher, notifications, a lock screen, desktop widgets, an audio
+analyzer with real LUFS and true peak, and an assistant panel in
+the bar. Eight interface languages. A new install starts in
+English.
 
-## Antes de instalar
+## Before installing
 
-- Arch Linux com Hyprland funcionando é o alvo desta beta. Outras
-  distros/compositores não foram testados.
-- Confira as dependências em [`DEPENDENCIES.md`](../DEPENDENCIES.md),
-  principalmente o aviso Qt/Quickshell: o Quickshell precisa ter sido
-  compilado contra a mesma versão de Qt instalada, senão o log avisa
-  de crash provável.
-- Se você já usa outra shell, pare-a antes: dois servidores de
-  notificação ou duas barras brigam.
+- Arch Linux and CachyOS with a working Hyprland are the main
+  target of this beta. Fedora also runs, through the COPRs named
+  in the README. Debian, Ubuntu and Zorin OS do not run Sirius
+  today, because Hyprland, Quickshell and matugen are not in their
+  repositories.
+- Check the dependencies in [`DEPENDENCIES.md`](../DEPENDENCIES.md),
+  especially the Qt and Quickshell warning: Quickshell must have
+  been built against the same Qt version that is installed, or the
+  log warns of a likely crash.
+- If you already run another shell, stop it first. Two
+  notification servers or two bars will fight.
 
-## Instalar
+## Install
 
 ```sh
-git clone <repositório privado> sirius-shell
+git clone <private repository> sirius-shell
 cd sirius-shell
-./install.sh --dry-run   # mostra o que faria, sem tocar em nada
-./install.sh             # instala em ~/.config/quickshell/sirius-shell
+./install.sh --dry-run   # shows what it would do, touches nothing
+./install.sh             # installs to ~/.config/quickshell/sirius-shell
 python3 ~/.config/quickshell/sirius-shell/scripts/doctor.py
 qs -n -c sirius-shell
 ```
 
-O instalador não pede senha, não instala pacote do sistema e não
-apaga suas configurações: se já existir uma instalação, ela é
-guardada como backup ao lado e o seu `config/settings.json` é
-preservado. Ele lista as dependências que faltarem; instale-as você
-mesmo (referência de pacotes no `DEPENDENCIES.md`).
+The installer does not ask for a password, does not install system
+packages and does not delete your settings. If an install already
+exists, it is kept as a backup next to the new one and your
+`config/settings.json` is preserved. It lists any missing
+dependencies. Install those yourself (package reference in
+`DEPENDENCIES.md`).
 
-Para subir junto com o Hyprland, adicione ao seu autostart:
+To start Sirius together with Hyprland, add this to your autostart:
 
 ```sh
 qs -n -c sirius-shell
 ```
 
-## Primeiro uso
+## First use
 
-Na primeira execução abre o boas-vindas: idioma, aparência, barra,
-dock, terminal e navegadores, teclado e atalhos, a Moon e um resumo.
-Cada escolha aplica na hora e pode ser mudada depois nas
-Configurações; dá para pular tudo e refazer em Configurações →
-Sistema. Sem `settings.json`, a interface nasce em inglês e o layout
-de teclado é o do seu Hyprland — a Sirius não mexe nele sem você
-escolher.
+On first run the welcome flow opens: language, appearance, bar,
+dock, terminal and browsers, keyboard and shortcuts, the assistant
+panel, and a summary. Every choice applies immediately and can be
+changed later in Settings. You can skip everything and run it
+again from Settings, System. Without a `settings.json`, the
+interface starts in English and the keyboard layout is the one
+from your Hyprland. Sirius does not touch it unless you choose.
 
-Sobre a Moon: por padrão ela responde por uma ponte assíncrona com a
-Muse (pode levar alguns segundos, e a interface diz isso). Se você
-configurar uma API ou comando local, quem responde é outra IA — o
-painel deixa isso explícito.
+About the assistant panel: by default it answers through an
+asynchronous bridge, which can take a few seconds, and the
+interface says so. If you configure your own endpoint, model and
+key, or a local command, that configured backend is what answers,
+and the panel makes that explicit. Keys stay outside the
+repository and outside `settings.json`.
 
-## Limites conhecidos (honestos)
+## Known limits (honest ones)
 
-- **Multi-monitor**: fora da primeira beta. A shell é pensada para um
-  monitor; em dois, espere comportamento incompleto.
-- **Zen e Chromium**: o tema dinâmico é gerado e há botão de
-  instalar, mas nenhum dos dois foi visto rodando de verdade ainda —
-  **não testados**. No Chromium é preciso carregar o tema uma vez em
-  `chrome://extensions` (modo desenvolvedor). Firefox foi testado.
-- **Monitor**: resolução/escala/rotação detectam a saída real e
-  persistem pelo arquivo gerenciado, mas trocar de monitor no meio da
-  sessão não foi exercitado.
-- **Acessibilidade completa, captura integrada, notificações
-  persistentes e plugins**: fora da primeira beta, declarados como
-  limitação, não promessa.
-- **Medição de áudio**: LUFS/true peak vêm do ffmpeg (`ebur128`) e
-  foram conferidos com sinais de referência, mas os vetores formais
-  EBU Tech 3341/3342 ainda não foram publicados.
-- **Performance**: o analisador ligado custa CPU de verdade em
-  hardware fraco; se a máquina engasgar, desligue-o ou baixe o FPS em
-  Configurações → Analisador e conte para a gente.
+- **Multi monitor**: outside the first beta. The shell is designed
+  for one monitor. With two, expect incomplete behavior.
+- **Zen and Chromium**: the dynamic theme is generated and there
+  is an install button, but neither has been seen running for real
+  yet. They are **not tested**. On Chromium the theme must be
+  loaded once in `chrome://extensions` (developer mode). Firefox
+  has been tested.
+- **Display**: resolution, scale and rotation detect the real
+  output and persist through the managed file, but switching
+  monitors in the middle of a session has not been exercised.
+- **Full accessibility, persistent notifications and plugins**:
+  outside the first beta, declared as limits, not promises.
+- **Audio measurement**: LUFS and true peak come from ffmpeg
+  (`ebur128`) and were checked against reference signals, but the
+  formal EBU Tech 3341 and 3342 test vectors have not been
+  published yet.
+- **Performance**: the analyzer costs real CPU on weak hardware.
+  If the machine stutters, turn it off or lower the FPS in
+  Settings, Analyzer, and tell us.
 
-## Desinstalar
+## Uninstall
 
 ```sh
 cd sirius-shell
 ./install.sh --uninstall
 ```
 
-Isso tira a instalação atual para uma pasta ao lado
-(`sirius-shell.sirius-uninstalled-<data>`, com o seu `settings.json`
-dentro) e restaura o backup anterior, se existir. Nada do seu
-Hyprland é apagado; remova a linha de autostart se você a adicionou.
-Também ficam, de propósito, `~/.cache/sirius-shell`, `~/.cache/wal`,
-`~/.local/state/sirius-shell` e `~/.local/share/sirius-shell` —
-apague à mão se quiser zero resíduo.
+This moves the current install to a folder next to it
+(`sirius-shell.sirius-uninstalled-<date>`, with your
+`settings.json` inside) and restores the previous backup, if one
+exists. Nothing in your Hyprland is deleted. Remove the autostart
+line if you added one. These also stay, on purpose:
+`~/.cache/sirius-shell`, `~/.cache/wal`,
+`~/.local/state/sirius-shell` and `~/.local/share/sirius-shell`.
+Delete them by hand if you want zero residue.
 
-## Como mandar feedback
+## How to send feedback
 
-Abra uma issue no repositório do GitHub (você recebeu acesso junto com o convite), com o máximo disto:
+Open an issue in the GitHub repository (you received access with
+the invitation), with as much of this as you can:
 
-1. O que você fez, o que esperava e o que aconteceu.
-2. Print ou vídeo curto da tela, se for visual.
-3. Saída de `python3 scripts/doctor.py`.
-4. Trecho relevante do log (`/tmp/sirius-shell.log`, se você redirecionou a saída para lá).
-5. Versões: `Hyprland --version`, `qs --version`, distro e monitor.
+1. What you did, what you expected, and what happened.
+2. A screenshot or a short video of the screen, if it is visual.
+3. The output of `python3 scripts/doctor.py`.
+4. The relevant part of the log (`/tmp/sirius-shell.log`, if you
+   redirected the output there).
+5. Versions: `Hyprland --version`, `qs --version`, distro and
+   monitor.
 
-Bug que quebra, trava ou mente para você vale mais que polimento.
-Se algo só funciona na máquina de quem desenvolve, é exatamente o que
-esta beta existe para descobrir.
+A bug that breaks, hangs or lies to you is worth more than polish.
+If something only works on the development machine, that is
+exactly what this beta exists to find out.
