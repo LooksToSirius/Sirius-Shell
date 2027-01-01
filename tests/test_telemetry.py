@@ -123,8 +123,23 @@ class TelemetryUi(unittest.TestCase):
         self.assertIn("Translate", src)
         self.assertIn("shiftAnim", src)
         self.assertNotIn("Timer", src)
+        # 61 pontos p/ rolagem, no buffer continuo do BarStats.
+        stats = self._read("services", "BarStats.qml")
+        self.assertIn("slice(-60)", stats)
+
+    def test_historico_continuo_fora_do_painel(self):
+        # Grafico abre ja cheio: coleta leve sempre ligada no
+        # BarStats, painel so le; fechar nao zera o passado e a
+        # telemetria pesada continua so com a aba aberta.
+        stats = self._read("services", "BarStats.qml")
+        self.assertIn("property var cpuHist", stats)
+        self.assertIn("property var ramHist", stats)
+        self.assertIn("scripts/bar-stats.py", stats)
         panel = self._read("modules", "panel", "Panel.qml")
-        self.assertIn("slice(-60)", panel)  # 61 pontos p/ rolagem
+        self.assertIn("values: BarStats.cpuHist", panel)
+        self.assertIn("values: BarStats.ramHist", panel)
+        self.assertNotIn("root.cpuHist = []", panel)
+        self.assertNotIn("property var cpuHist", panel)
 
     def test_nucleos_modelo_fixo_nao_recria_delegates(self):
         panel = self._read("modules", "panel", "Panel.qml")

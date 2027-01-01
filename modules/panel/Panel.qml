@@ -32,7 +32,7 @@ PanelWindow {
     onOpenChanged: {
         if (open) { enteredOnce = true; Profile.refresh()
             if (!compact) navSearch.input.forceActiveFocus() }
-        else { root.tele = null; root.cpuHist = []; root.ramHist = [] }
+        else { root.tele = null } // historico vive no BarStats, nao zera
     }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property string tab: "home"
@@ -350,10 +350,10 @@ PanelWindow {
         return batDetails.devices.length > 0 ? batDetails.devices[0] : null
     }
     // Telemetria ao vivo (scripts/telemetry.py stream, 1 linha JSON/s,
-    // so com a aba Sistema aberta). Historico de 60s p/ os graficos.
+    // so com a aba Sistema aberta). O historico de 60s dos graficos
+    // NAO mora aqui: vem continuo do BarStats (coleta leve sempre
+    // ligada), entao o grafico abre ja cheio com o passado.
     property var tele: null
-    property var cpuHist: []
-    property var ramHist: []
     property string weatherData: ""; property int brightness: -2; property bool night: false
     property int calOffset: 0
     function refresh() {
@@ -433,18 +433,10 @@ PanelWindow {
         command: ["python3", Quickshell.shellDir + "/scripts/telemetry.py", "stream"]
         stdout: SplitParser { onRead: data => {
             try {
-                const d = JSON.parse(data)
-                root.tele = d
-                // 61 pontos: o que sai continua desenhado fora da
-                // esquerda enquanto o grafico rola (Sparkline).
-                if (d.cpu !== null && d.cpu !== undefined) {
-                    const h = root.cpuHist.slice(-60); h.push(d.cpu)
-                    root.cpuHist = h
-                }
-                if (d.mem) {
-                    const h = root.ramHist.slice(-60); h.push(d.mem.pct)
-                    root.ramHist = h
-                }
+                root.tele = JSON.parse(data)
+                // Historico nao entra aqui: quem alimenta os
+                // graficos e o BarStats, continuo em segundo plano.
+                // Empurrar tambem daqui duplicaria amostra.
             } catch (e) {}
         } } }
     Process { id: batProc
@@ -1252,15 +1244,15 @@ PanelWindow {
                                     RowLayout { Layout.fillWidth: true
                                         Label { text: "CPU"; font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
                                             color: root.muted; Layout.fillWidth: true }
-                                        Label { text: I18n.tr("Pico") + " " + root.histPeak(root.cpuHist)
+                                        Label { text: I18n.tr("Pico") + " " + root.histPeak(BarStats.cpuHist)
                                             font.pixelSize: Design.textCaption; color: root.muted } }
-                                    Sparkline { values: root.cpuHist }
+                                    Sparkline { values: BarStats.cpuHist }
                                     RowLayout { Layout.fillWidth: true
                                         Label { text: "RAM"; font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
                                             color: root.muted; Layout.fillWidth: true }
-                                        Label { text: I18n.tr("Pico") + " " + root.histPeak(root.ramHist)
+                                        Label { text: I18n.tr("Pico") + " " + root.histPeak(BarStats.ramHist)
                                             font.pixelSize: Design.textCaption; color: root.muted } }
-                                    Sparkline { values: root.ramHist
+                                    Sparkline { values: BarStats.ramHist
                                         lineColor: Theme.secondary }
                                 }
                                 SiriusSectionLabel { text: I18n.tr("NÚCLEOS") }
