@@ -27,8 +27,33 @@ RowLayout {
     opacity: enabledRow ? 1 : Design.disabledOpacity
     readonly property real frac: Math.max(0, Math.min(1,
         (value - min) / Math.max(0.0001, max - min)))
+    activeFocusOnTab: enabledRow
     Accessible.role: Accessible.Slider
     Accessible.name: title
+    FocusRing { active: root.activeFocus }
+    function nudge(dir, big) {
+        if (!enabledRow) return
+        const base = step > 0 ? step : (max - min) / 100
+        let v = value + dir * base * (big ? 10 : 1)
+        if (step > 0) v = Math.round(v / step) * step
+        v = Math.max(min, Math.min(max, v))
+        moved(v); changed(v)
+    }
+    Keys.onLeftPressed: nudge(-1, false)
+    Keys.onDownPressed: nudge(-1, false)
+    Keys.onRightPressed: nudge(1, false)
+    Keys.onUpPressed: nudge(1, false)
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_PageDown) {
+            nudge(-1, true); event.accepted = true
+        } else if (event.key === Qt.Key_PageUp) {
+            nudge(1, true); event.accepted = true
+        } else if (event.key === Qt.Key_Home) {
+            moved(min); changed(min); event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+            moved(max); changed(max); event.accepted = true
+        }
+    }
     SiriusIconBadge { glyph: root.glyph; visible: root.glyph !== "" }
     ColumnLayout {
         Layout.fillWidth: true

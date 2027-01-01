@@ -11,9 +11,13 @@ Item {
     implicitHeight: Math.max(52, arowLayout.implicitHeight)
     scale: arowMa.pressed ? Motion.rowPressScale : 1
     Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+    activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: title
     Accessible.description: sub
+    FocusRing { active: arow.activeFocus }
+    Keys.onReturnPressed: tapped()
+    Keys.onSpacePressed: tapped()
     RowLayout { id: arowLayout; anchors.fill: parent; spacing: Design.rowGap
         ColumnLayout { Layout.fillWidth: true; spacing: Design.space1
             Label { text: arow.title; font.pixelSize: Design.textBody

@@ -20,7 +20,7 @@ PanelWindow {
     property bool open: false
     property bool enteredOnce: false
     onOpenChanged: {
-        if (open) enteredOnce = true
+        if (open) { enteredOnce = true; navSearch.input.forceActiveFocus() }
         else { root.tele = null; root.cpuHist = []; root.ramHist = [] }
     }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
@@ -62,6 +62,12 @@ PanelWindow {
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Shortcut { sequence: "Escape"; enabled: root.open && !settingsContent.capturing
         onActivated: { if (navSearch.text !== "") navSearch.text = ""; else root.open = false } }
+    KeyboardScope { id: keyboardScope; active: root.open
+        targetItem: panel }
+    Shortcut { sequence: "Tab"; enabled: root.open
+        onActivated: keyboardScope.move(1) }
+    Shortcut { sequence: "Shift+Tab"; enabled: root.open
+        onActivated: keyboardScope.move(-1) }
 
     // ---- tokens visuais (sem bordas coloridas; superficies neutras) ----
     readonly property color ink: Design.ink
@@ -681,6 +687,13 @@ PanelWindow {
                                     Icon { glyph: modelData.glyph; font.pixelSize: Design.textBodyLg; color: active ? Theme.primary : root.muted }
                                     Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight }
                                     Label { text: modelData.group; font.pixelSize: Design.textMicro; color: root.faint } }
+                                activeFocusOnTab: true
+                                border.width: activeFocus ? 2 : 0
+                                border.color: Design.focusRing
+                                Accessible.role: Accessible.Button
+                                Accessible.name: modelData.title
+                                Keys.onReturnPressed: root.goSearchResult(modelData)
+                                Keys.onSpacePressed: root.goSearchResult(modelData)
                                 MouseArea { id: resMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: root.goSearchResult(modelData) } } }
                         ColumnLayout { visible: root.searchQuery.trim() !== "" && root.searchResults.length === 0
@@ -723,6 +736,14 @@ PanelWindow {
                                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                         Icon { anchors.centerIn: parent; glyph: modelData.glyph; font.pixelSize: Design.textBody; color: active ? Theme.onPrimaryColor : root.muted } }
                                     Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight } }
+                                activeFocusOnTab: true
+                                border.width: activeFocus ? 2 : 0
+                                border.color: Design.focusRing
+                                Accessible.role: Accessible.PageTab
+                                Accessible.name: modelData.title
+                                Accessible.selected: active
+                                Keys.onReturnPressed: { root.tab = modelData.id; navSearch.text = "" }
+                                Keys.onSpacePressed: { root.tab = modelData.id; navSearch.text = "" }
                                 MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
                         Repeater { model: root.searchQuery.trim() === "" && root.navMode === "cfg" ? settingsContent.categories : []
@@ -764,6 +785,14 @@ PanelWindow {
                                                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                                                 Icon { anchors.centerIn: parent; glyph: modelData.glyph; font.pixelSize: Design.textBody; color: active ? Theme.onPrimaryColor : root.muted } }
                                             Label { text: modelData.title; font.pixelSize: Design.textBody; font.weight: active ? Design.weightLabel : Design.weightBody; color: active ? root.ink : root.muted; Layout.fillWidth: true; elide: Text.ElideRight } }
+                                        activeFocusOnTab: true
+                                        border.width: activeFocus ? 2 : 0
+                                        border.color: Design.focusRing
+                                        Accessible.role: Accessible.PageTab
+                                        Accessible.name: modelData.title
+                                        Accessible.selected: active
+                                        Keys.onReturnPressed: { root.tab = "cfg:" + modelData.id; navSearch.text = "" }
+                                        Keys.onSpacePressed: { root.tab = "cfg:" + modelData.id; navSearch.text = "" }
                                         MouseArea { id: cfgMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                             onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
                             } }

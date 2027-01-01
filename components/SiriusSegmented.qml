@@ -32,9 +32,23 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                 scale: segMa.pressed ? Motion.pressScale : 1
                 Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
+                activeFocusOnTab: true
+                border.width: activeFocus ? 2 : 0
+                border.color: Design.focusRing
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData.name
                 Accessible.selected: isSel
+                Keys.onReturnPressed: root.selected(modelData.id)
+                Keys.onSpacePressed: root.selected(modelData.id)
+                Keys.onLeftPressed: {
+                    const i = root.model.findIndex(m => m.id === modelData.id)
+                    if (i > 0) root.selected(root.model[i - 1].id)
+                }
+                Keys.onRightPressed: {
+                    const i = root.model.findIndex(m => m.id === modelData.id)
+                    if (i >= 0 && i < root.model.length - 1)
+                        root.selected(root.model[i + 1].id)
+                }
                 HoverHandler { id: segHover }
                 Label {
                     id: segLabel

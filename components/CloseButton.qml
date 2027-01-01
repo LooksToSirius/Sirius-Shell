@@ -11,8 +11,13 @@ Rectangle {
     scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
     Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover
         easing.type: Motion.easeSettle } }
+    activeFocusOnTab: true
+    border.width: activeFocus ? 2 : 0
+    border.color: Design.focusRing
     Accessible.role: Accessible.Button
     Accessible.name: "Fechar"
+    Keys.onReturnPressed: tapped()
+    Keys.onSpacePressed: tapped()
     HoverHandler { id: hover }
     Text {
         anchors.centerIn: parent; text: "\uf00d"; color: Design.ink

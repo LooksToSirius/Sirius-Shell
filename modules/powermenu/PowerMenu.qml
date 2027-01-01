@@ -30,6 +30,12 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
+    KeyboardScope { id: keyboardScope; active: root.open
+        targetItem: panel }
+    Shortcut { sequence: "Tab"; enabled: root.open
+        onActivated: keyboardScope.move(1) }
+    Shortcut { sequence: "Shift+Tab"; enabled: root.open
+        onActivated: keyboardScope.move(-1) }
     Shortcut { sequence: "Left"; enabled: root.open
         onActivated: root.selected = Math.max(0, root.selected - 1) }
     Shortcut { sequence: "Right"; enabled: root.open

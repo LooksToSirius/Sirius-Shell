@@ -14,6 +14,14 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
     scale: ma.pressed ? Motion.cardPressScale : hover.hovered ? Motion.cardHoverScale : 1
     Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
+    activeFocusOnTab: true
+    border.width: activeFocus ? 2 : 0
+    border.color: Design.focusRing
+    Accessible.role: Accessible.Button
+    Accessible.name: title
+    Accessible.description: subtitle
+    Keys.onReturnPressed: tapped()
+    Keys.onSpacePressed: tapped()
     HoverHandler { id: hover }
     RowLayout {
         anchors.fill: parent; anchors.leftMargin: Design.space14

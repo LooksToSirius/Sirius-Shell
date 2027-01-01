@@ -138,6 +138,12 @@ PanelWindow {
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Shortcut { sequence: "Escape"; enabled: root.open
         onActivated: root.open = false }
+    KeyboardScope { id: keyboardScope; active: root.open
+        targetItem: bg }
+    Shortcut { sequence: "Tab"; enabled: root.open
+        onActivated: keyboardScope.move(1) }
+    Shortcut { sequence: "Shift+Tab"; enabled: root.open
+        onActivated: keyboardScope.move(-1) }
 
     // Linha unica das tres secoes: chip do combo + titulo/detalhe
     // + selo de estado opcional (conflito, desativado pela Sirius).

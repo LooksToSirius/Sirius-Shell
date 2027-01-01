@@ -35,6 +35,12 @@ PanelWindow {
     WlrLayershell.namespace: Config.panelBlur ? "sirius:launcher" : "siriusnoblur:" + "sirius:launcher".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
     Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
+    KeyboardScope { id: keyboardScope; active: root.open
+        targetItem: panel }
+    Shortcut { sequence: "Tab"; enabled: root.open
+        onActivated: keyboardScope.move(1) }
+    Shortcut { sequence: "Shift+Tab"; enabled: root.open
+        onActivated: keyboardScope.move(-1) }
     OutsideCatcher { active: root.open; onClicked: root.open = false }
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     function toggle() { open = !open; if (open) { query.text = ""; selected = 0; query.forceActiveFocus() } }
