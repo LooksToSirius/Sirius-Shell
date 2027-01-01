@@ -6,8 +6,11 @@ Uso:
   spicetify.py sync                  regenera a paleta (troca de wallpaper)
   spicetify.py status                JSON com estado atual
 
-O tema Sirius é só CSS (sem theme.js), fonte moderna sem serifa.
-É o único tema: opções em Configurações → Aplicativos.
+Tema Sirius Editorial + temas que a pessoa já tiver instalados em
+~/.config/spicetify/Themes (listados nas Configurações). Ajustes do nosso
+tema (acento, tom, material, densidade, cantos, fonte) aplicam em tempo
+real: generate + `spicetify refresh -n` atualiza o xpui e o theme.js
+mínimo do Sirius percebe e troca o CSS sem reiniciar o Spotify.
 """
 import json, os, re, shutil, subprocess, sys
 
@@ -117,6 +120,15 @@ def generate(c):
     p = palette(c) if c.get("sysSpicetifyFollow", True) else palette(
         {**c, "themeSource": "preset", "themePreset": "sirius-noite"})
     bg, surf, text = p["background"], p["surface"], p["text"]
+    # Ajustes de cor do tema (Configurações): acento e tom de superfície.
+    accents = {"verde": "#7fd6a8", "azul": "#8ab8ff", "rosa": "#ffb0d1",
+               "ambar": "#f2c078", "violeta": "#c0a8ff", "vermelho": "#ff9d8a"}
+    accent = accents.get(c.get("sysSpicetifyAccent", "paleta"), p["primary"])
+    tone = c.get("sysSpicetifyTone", "paleta")
+    if tone == "preto":
+        bg, surf = "#030308", "#0b0b12"
+    elif tone == "cinza":
+        bg = mix(bg, "#8a8a92", 0.28); surf = mix(surf, "#8a8a92", 0.28)
     light = lum(bg) > 0.55
     scheme = {
         "text": text, "subtext": p["textVariant"], "main": bg,
@@ -127,8 +139,8 @@ def generate(c):
         "player": mix(mix(bg, surf, 0.65), text, 0.035),
         "card": mix(mix(bg, surf, 0.8), text, 0.025),
         "shadow": "#000000", "selected-row": text,
-        "button": p["primary"],
-        "button-active": mix(p["primary"], text, 0.22),
+        "button": accent,
+        "button-active": mix(accent, text, 0.22),
         "button-disabled": p["outline"],
         "tab-active": mix(bg, text, 0.14),
         "notification": p["secondary"],
@@ -153,6 +165,11 @@ def generate(c):
         "space-grotesk": '"Space Grotesk", "Geist", "Inter", sans-serif',
     }
     display = fonts.get(c.get("sysSpicetifyFont", "geist"), fonts["geist"])
+    material = c.get("sysSpicetifyMaterial", "vidro")
+    blur, glass = {"vidro": ("blur(18px) saturate(1.35)", "78%"),
+                   "solido": ("none", "100%"),
+                   "translucido": ("none", "82%")}.get(
+                       material, ("blur(18px) saturate(1.35)", "78%"))
     extras = ""
     if c.get("sysSpicetifyHideExtras", False):
         extras = ("/* Extras ocultos (opção da Sirius) */\n"
@@ -168,11 +185,14 @@ def generate(c):
               .replace("__CARD_PAD__", str(card_pad))
               .replace("__DISPLAY_FONT__", display)
               .replace("__UI_FONT__", display)
+              .replace("__BLUR__", blur)
+              .replace("__GLASS__", glass)
               .replace("__EXTRAS__", extras))
     write_atomic(os.path.join(THEME_DIR, "user.css"), css)
-    # Sem theme.js de propósito: leve no hardware dele.
-    js = os.path.join(THEME_DIR, "theme.js")
-    if os.path.exists(js): os.remove(js)
+    # theme.js mínimo de live-reload (polling local, sem rede externa).
+    src_js = os.path.join(SRC, "theme.js")
+    if os.path.exists(src_js):
+        write_atomic(os.path.join(THEME_DIR, "theme.js"), open(src_js).read())
     return scheme
 
 def write_atomic(path, text):
@@ -180,16 +200,15 @@ def write_atomic(path, text):
     with open(tmp, "w") as f: f.write(text)
     os.replace(tmp, path)
 
-def set_conf(theme, scheme):
+def set_conf(theme, scheme, inject_js=True):
     backup(CONF)
     txt = open(CONF).read()
     txt = re.sub(r"(?m)^current_theme\s*=.*$",
                  f"current_theme          = {theme}", txt)
     txt = re.sub(r"(?m)^color_scheme\s*=.*$",
                  f"color_scheme           = {scheme}", txt)
-    # Sirius e so CSS: sem injetar JS.
     txt = re.sub(r"(?m)^inject_theme_js\s*=.*$",
-                 "inject_theme_js        = " + ("0" if theme == "Sirius" else "1"), txt)
+                 "inject_theme_js        = " + ("1" if inject_js else "0"), txt)
     write_atomic(CONF, txt)
 
 def current():
@@ -202,13 +221,54 @@ def current():
     except Exception:
         return ("", "")
 
-def apply(no_restart=False):
+def installed_themes():
+    """Temas em ~/.config/spicetify/Themes: o nosso + os da pessoa."""
+    root = os.path.join(SPICE, "Themes")
+    out = []
+    try: names = sorted(os.listdir(root))
+    except Exception: names = []
+    for name in names:
+        d = os.path.join(root, name)
+        if not os.path.isdir(d): continue
+        schemes = []
+        try:
+            schemes = re.findall(r"(?m)^\[([^\]]+)\]",
+                                 open(os.path.join(d, "color.ini")).read())
+        except Exception: pass
+        out.append({"id": "sirius" if name == "Sirius" else name,
+                    "name": "Sirius Editorial" if name == "Sirius" else name,
+                    "schemes": schemes,
+                    "hasJs": os.path.exists(os.path.join(d, "theme.js"))})
+    if not any(t["id"] == "sirius" for t in out):
+        out.insert(0, {"id": "sirius", "name": "Sirius Editorial",
+                       "schemes": ["Sirius"], "hasJs": True})
+    return out
+
+def apply(no_restart=True):
+    """Aplica sem reiniciar o Spotify (tempo real via refresh + live-reload).
+
+    A primeira instalação do theme.js só entra no próximo reload/abertura
+    do Spotify; depois disso, todo ajuste aplica na hora.
+    """
     c = cfg()
-    choice = "sirius"
-    generate(c); set_conf("Sirius", "Sirius")
-    args = ["spicetify", "apply"] + (["-n"] if no_restart else [])
-    r = run(*args)
-    print((r.stdout or r.stderr)[-500:])
+    choice = c.get("sysSpicetifyTheme", "sirius")
+    if choice == "sirius":
+        generate(c); set_conf("Sirius", "Sirius", inject_js=True)
+    else:
+        themes = {t["id"]: t for t in installed_themes()}
+        t = themes.get(choice)
+        if not t:
+            print("spicetify: tema nao instalado:", choice); return 1
+        scheme = c.get("sysSpicetifyScheme", "")
+        if scheme not in t["schemes"]:
+            scheme = t["schemes"][0] if t["schemes"] else ""
+        set_conf(choice, scheme, inject_js=t["hasJs"])
+    # apply -n escreve o xpui; refresh -n garante css/cores novos no xpui
+    # para o live-reload perceber. Nenhum dos dois reinicia o processo.
+    r = run("spicetify", "apply", "-n")
+    print((r.stdout or r.stderr)[-400:])
+    r2 = run("spicetify", "refresh", "-n")
+    print((r2.stdout or r2.stderr)[-300:])
     print("spicetify:", choice, current())
     return r.returncode
 
@@ -219,7 +279,7 @@ def sync():
         print("spicetify sync: inativo"); return 0
     generate(c)
     if current()[0] == "Sirius":
-        # refresh sem restart: paleta nova vale no próximo reload/abertura,
+        # refresh sem restart + live-reload: paleta nova na hora,
         # sem interromper a música na troca de wallpaper.
         r = run("spicetify", "refresh", "-n")
         print((r.stdout or r.stderr)[-300:])
@@ -233,7 +293,8 @@ if __name__ == "__main__":
     if cmd == "sync": sys.exit(sync())
     c = cfg(); theme, scheme = current()
     print(json.dumps({"theme": theme, "scheme": scheme,
-                      "choice": "sirius",
+                      "choice": c.get("sysSpicetifyTheme", "sirius"),
+                      "themes": installed_themes(),
                       "follow": c.get("sysSpicetifyFollow", True),
                       "style": c.get("sysSpicetifyStyle", "editorial")},
                      ensure_ascii=False))
