@@ -1,0 +1,4840 @@
+{
+ "source": "fastfetch-cli/fastfetch",
+ "license": "MIT",
+ "count": 537,
+ "arts": [
+  {
+   "id": "distro:adelie",
+   "name": "Adelie",
+   "cat": "distro",
+   "w": 25,
+   "h": 16,
+   "colors": 3,
+   "builtin": "adelie"
+  },
+  {
+   "id": "distro:aeon",
+   "name": "Aeon",
+   "cat": "distro",
+   "w": 18,
+   "h": 14,
+   "colors": 1,
+   "builtin": "aeon"
+  },
+  {
+   "id": "distro:aeros",
+   "name": "Aeros",
+   "cat": "distro",
+   "w": 50,
+   "h": 21,
+   "colors": 0,
+   "builtin": "aeros"
+  },
+  {
+   "id": "distro:aerynos",
+   "name": "Aerynos",
+   "cat": "distro",
+   "w": 38,
+   "h": 18,
+   "colors": 2,
+   "builtin": "aerynos"
+  },
+  {
+   "id": "distro:aerynos_old",
+   "name": "Aerynos Old",
+   "cat": "distro",
+   "w": 46,
+   "h": 16,
+   "colors": 0,
+   "builtin": "aerynos_old"
+  },
+  {
+   "id": "distro:afterglow",
+   "name": "Afterglow",
+   "cat": "distro",
+   "w": 32,
+   "h": 15,
+   "colors": 4,
+   "builtin": "afterglow"
+  },
+  {
+   "id": "distro:aix",
+   "name": "Aix",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "aix"
+  },
+  {
+   "id": "distro:almalinux",
+   "name": "Almalinux",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 5,
+   "builtin": "almalinux"
+  },
+  {
+   "id": "distro:alpine",
+   "name": "Alpine Linux",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "alpine"
+  },
+  {
+   "id": "distro:alpine2",
+   "name": "Alpine2",
+   "cat": "distro",
+   "w": 37,
+   "h": 16,
+   "colors": 2,
+   "builtin": "alpine2"
+  },
+  {
+   "id": "distro:alpine2_small",
+   "name": "Alpine2 (pequena)",
+   "cat": "pequena",
+   "w": 12,
+   "h": 6,
+   "colors": 2,
+   "builtin": "alpine2_small"
+  },
+  {
+   "id": "distro:alpine3_small",
+   "name": "Alpine3 (pequena)",
+   "cat": "pequena",
+   "w": 28,
+   "h": 6,
+   "colors": 0,
+   "builtin": "alpine3_small"
+  },
+  {
+   "id": "distro:alpine_small",
+   "name": "Alpine Linux (pequena)",
+   "cat": "pequena",
+   "w": 12,
+   "h": 6,
+   "colors": 0,
+   "builtin": "alpine_small"
+  },
+  {
+   "id": "distro:alt_atomic",
+   "name": "Alt Atomic",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 9,
+   "builtin": "alt_atomic"
+  },
+  {
+   "id": "distro:alter",
+   "name": "Alter",
+   "cat": "distro",
+   "w": 43,
+   "h": 20,
+   "colors": 0,
+   "builtin": "alter"
+  },
+  {
+   "id": "distro:altlinux",
+   "name": "Altlinux",
+   "cat": "distro",
+   "w": 40,
+   "h": 22,
+   "colors": 3,
+   "builtin": "altlinux"
+  },
+  {
+   "id": "distro:amazon",
+   "name": "Amazon",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 0,
+   "builtin": "amazon"
+  },
+  {
+   "id": "distro:amazon_linux",
+   "name": "Amazon Linux",
+   "cat": "distro",
+   "w": 18,
+   "h": 10,
+   "colors": 2,
+   "builtin": "amazon_linux"
+  },
+  {
+   "id": "distro:amiga",
+   "name": "Amiga",
+   "cat": "distro",
+   "w": 32,
+   "h": 13,
+   "colors": 6,
+   "builtin": "amiga"
+  },
+  {
+   "id": "distro:amogos",
+   "name": "AmogOS",
+   "cat": "distro",
+   "w": 28,
+   "h": 19,
+   "colors": 2,
+   "builtin": "amogos"
+  },
+  {
+   "id": "distro:anarchy",
+   "name": "Anarchy",
+   "cat": "distro",
+   "w": 42,
+   "h": 28,
+   "colors": 2,
+   "builtin": "anarchy"
+  },
+  {
+   "id": "distro:android",
+   "name": "Android",
+   "cat": "distro",
+   "w": 32,
+   "h": 18,
+   "colors": 2,
+   "builtin": "android"
+  },
+  {
+   "id": "distro:android_small",
+   "name": "Android (pequena)",
+   "cat": "pequena",
+   "w": 19,
+   "h": 6,
+   "colors": 0,
+   "builtin": "android_small"
+  },
+  {
+   "id": "distro:anduinos",
+   "name": "Anduinos",
+   "cat": "distro",
+   "w": 45,
+   "h": 19,
+   "colors": 2,
+   "builtin": "anduinos"
+  },
+  {
+   "id": "distro:antergos",
+   "name": "Antergos",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 2,
+   "builtin": "antergos"
+  },
+  {
+   "id": "distro:antix",
+   "name": "Antix",
+   "cat": "distro",
+   "w": 31,
+   "h": 12,
+   "colors": 0,
+   "builtin": "antix"
+  },
+  {
+   "id": "distro:anushos",
+   "name": "Anushos",
+   "cat": "distro",
+   "w": 24,
+   "h": 20,
+   "colors": 5,
+   "builtin": "anushos"
+  },
+  {
+   "id": "distro:aoscos",
+   "name": "Aoscos",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 4,
+   "builtin": "aoscos"
+  },
+  {
+   "id": "distro:aoscos_old",
+   "name": "Aoscos Old",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "aoscos_old"
+  },
+  {
+   "id": "distro:aoscosretro",
+   "name": "Aoscosretro",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 4,
+   "builtin": "aoscosretro"
+  },
+  {
+   "id": "distro:aoscosretro_small",
+   "name": "Aoscosretro (pequena)",
+   "cat": "pequena",
+   "w": 18,
+   "h": 9,
+   "colors": 4,
+   "builtin": "aoscosretro_small"
+  },
+  {
+   "id": "distro:aperture",
+   "name": "Aperture",
+   "cat": "distro",
+   "w": 42,
+   "h": 20,
+   "colors": 8,
+   "builtin": "aperture"
+  },
+  {
+   "id": "distro:apricity",
+   "name": "Apricity",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 0,
+   "builtin": "apricity"
+  },
+  {
+   "id": "distro:arch",
+   "name": "Arch Linux",
+   "cat": "distro",
+   "w": 37,
+   "h": 19,
+   "colors": 2,
+   "builtin": "arch"
+  },
+  {
+   "id": "distro:arch2",
+   "name": "Arch2",
+   "cat": "distro",
+   "w": 37,
+   "h": 19,
+   "colors": 1,
+   "builtin": "arch2"
+  },
+  {
+   "id": "distro:arch3",
+   "name": "Arch3",
+   "cat": "distro",
+   "w": 37,
+   "h": 19,
+   "colors": 1,
+   "builtin": "arch3"
+  },
+  {
+   "id": "distro:arch_old",
+   "name": "Arch Old",
+   "cat": "distro",
+   "w": 35,
+   "h": 16,
+   "colors": 2,
+   "builtin": "arch_old"
+  },
+  {
+   "id": "distro:arch_small",
+   "name": "Arch Linux (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 7,
+   "colors": 1,
+   "builtin": "arch_small"
+  },
+  {
+   "id": "distro:archbox",
+   "name": "Archbox",
+   "cat": "distro",
+   "w": 41,
+   "h": 19,
+   "colors": 0,
+   "builtin": "archbox"
+  },
+  {
+   "id": "distro:archcraft",
+   "name": "Archcraft",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 6,
+   "builtin": "archcraft"
+  },
+  {
+   "id": "distro:archcraft2",
+   "name": "Archcraft2",
+   "cat": "distro",
+   "w": 42,
+   "h": 20,
+   "colors": 0,
+   "builtin": "archcraft2"
+  },
+  {
+   "id": "distro:archlabs",
+   "name": "Archlabs",
+   "cat": "distro",
+   "w": 44,
+   "h": 21,
+   "colors": 2,
+   "builtin": "archlabs"
+  },
+  {
+   "id": "distro:archstrike",
+   "name": "Archstrike",
+   "cat": "distro",
+   "w": 36,
+   "h": 17,
+   "colors": 2,
+   "builtin": "archstrike"
+  },
+  {
+   "id": "distro:arco",
+   "name": "Arco",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "arco"
+  },
+  {
+   "id": "distro:arco_small",
+   "name": "Arco (pequena)",
+   "cat": "pequena",
+   "w": 21,
+   "h": 11,
+   "colors": 2,
+   "builtin": "arco_small"
+  },
+  {
+   "id": "distro:arkane",
+   "name": "Arkane",
+   "cat": "distro",
+   "w": 29,
+   "h": 23,
+   "colors": 3,
+   "builtin": "arkane"
+  },
+  {
+   "id": "distro:armada",
+   "name": "Armada",
+   "cat": "distro",
+   "w": 30,
+   "h": 17,
+   "colors": 0,
+   "builtin": "armada"
+  },
+  {
+   "id": "distro:armbian",
+   "name": "Armbian",
+   "cat": "distro",
+   "w": 35,
+   "h": 22,
+   "colors": 2,
+   "builtin": "armbian"
+  },
+  {
+   "id": "distro:armbian2",
+   "name": "Armbian2",
+   "cat": "distro",
+   "w": 27,
+   "h": 14,
+   "colors": 0,
+   "builtin": "armbian2"
+  },
+  {
+   "id": "distro:arselinux",
+   "name": "Arselinux",
+   "cat": "distro",
+   "w": 36,
+   "h": 15,
+   "colors": 0,
+   "builtin": "arselinux"
+  },
+  {
+   "id": "distro:artix",
+   "name": "Artix",
+   "cat": "distro",
+   "w": 39,
+   "h": 20,
+   "colors": 0,
+   "builtin": "artix"
+  },
+  {
+   "id": "distro:artix2",
+   "name": "Artix2",
+   "cat": "distro",
+   "w": 39,
+   "h": 20,
+   "colors": 0,
+   "builtin": "artix2"
+  },
+  {
+   "id": "distro:artix2_small",
+   "name": "Artix2 (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 7,
+   "colors": 0,
+   "builtin": "artix2_small"
+  },
+  {
+   "id": "distro:artix3",
+   "name": "Artix3",
+   "cat": "distro",
+   "w": 39,
+   "h": 20,
+   "colors": 0,
+   "builtin": "artix3"
+  },
+  {
+   "id": "distro:artix_small",
+   "name": "Artix (pequena)",
+   "cat": "pequena",
+   "w": 25,
+   "h": 13,
+   "colors": 0,
+   "builtin": "artix_small"
+  },
+  {
+   "id": "distro:arya",
+   "name": "Arya",
+   "cat": "distro",
+   "w": 40,
+   "h": 15,
+   "colors": 2,
+   "builtin": "arya"
+  },
+  {
+   "id": "distro:asahi",
+   "name": "Asahi",
+   "cat": "distro",
+   "w": 42,
+   "h": 18,
+   "colors": 6,
+   "builtin": "asahi"
+  },
+  {
+   "id": "distro:asahi2",
+   "name": "Asahi2",
+   "cat": "distro",
+   "w": 42,
+   "h": 18,
+   "colors": 7,
+   "builtin": "asahi2"
+  },
+  {
+   "id": "distro:aster",
+   "name": "Aster",
+   "cat": "distro",
+   "w": 31,
+   "h": 18,
+   "colors": 0,
+   "builtin": "aster"
+  },
+  {
+   "id": "distro:asteroidos",
+   "name": "Asteroidos",
+   "cat": "distro",
+   "w": 41,
+   "h": 17,
+   "colors": 4,
+   "builtin": "asteroidos"
+  },
+  {
+   "id": "distro:astos",
+   "name": "Astos",
+   "cat": "distro",
+   "w": 41,
+   "h": 23,
+   "colors": 0,
+   "builtin": "astos"
+  },
+  {
+   "id": "distro:astra_linux",
+   "name": "Astra Linux",
+   "cat": "distro",
+   "w": 38,
+   "h": 22,
+   "colors": 2,
+   "builtin": "astra_linux"
+  },
+  {
+   "id": "distro:astros",
+   "name": "Astros",
+   "cat": "distro",
+   "w": 49,
+   "h": 20,
+   "colors": 8,
+   "builtin": "astros"
+  },
+  {
+   "id": "distro:athenaos",
+   "name": "Athenaos",
+   "cat": "distro",
+   "w": 49,
+   "h": 29,
+   "colors": 2,
+   "builtin": "athenaos"
+  },
+  {
+   "id": "distro:athenaos_old",
+   "name": "Athenaos Old",
+   "cat": "distro",
+   "w": 28,
+   "h": 24,
+   "colors": 2,
+   "builtin": "athenaos_old"
+  },
+  {
+   "id": "distro:aurora",
+   "name": "Aurora",
+   "cat": "distro",
+   "w": 45,
+   "h": 28,
+   "colors": 4,
+   "builtin": "aurora"
+  },
+  {
+   "id": "distro:axos",
+   "name": "Axos",
+   "cat": "distro",
+   "w": 42,
+   "h": 16,
+   "colors": 0,
+   "builtin": "axos"
+  },
+  {
+   "id": "distro:azos",
+   "name": "Azos",
+   "cat": "distro",
+   "w": 57,
+   "h": 17,
+   "colors": 2,
+   "builtin": "azos"
+  },
+  {
+   "id": "distro:azurelinux",
+   "name": "Azurelinux",
+   "cat": "distro",
+   "w": 38,
+   "h": 16,
+   "colors": 3,
+   "builtin": "azurelinux"
+  },
+  {
+   "id": "distro:azurelinux2",
+   "name": "Azurelinux2",
+   "cat": "distro",
+   "w": 38,
+   "h": 16,
+   "colors": 3,
+   "builtin": "azurelinux2"
+  },
+  {
+   "id": "distro:b1ackos",
+   "name": "B1ackos",
+   "cat": "distro",
+   "w": 34,
+   "h": 15,
+   "colors": 2,
+   "builtin": "b1ackos"
+  },
+  {
+   "id": "distro:bedrock",
+   "name": "Bedrock",
+   "cat": "distro",
+   "w": 38,
+   "h": 17,
+   "colors": 2,
+   "builtin": "bedrock"
+  },
+  {
+   "id": "distro:bedrock_small",
+   "name": "Bedrock (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 6,
+   "colors": 2,
+   "builtin": "bedrock_small"
+  },
+  {
+   "id": "distro:berserkarch",
+   "name": "Berserk Arch",
+   "cat": "distro",
+   "w": 46,
+   "h": 21,
+   "colors": 0,
+   "builtin": "berserkarch"
+  },
+  {
+   "id": "distro:biglinux",
+   "name": "Biglinux",
+   "cat": "distro",
+   "w": 43,
+   "h": 19,
+   "colors": 2,
+   "builtin": "biglinux"
+  },
+  {
+   "id": "distro:bitrig",
+   "name": "Bitrig",
+   "cat": "distro",
+   "w": 15,
+   "h": 17,
+   "colors": 0,
+   "builtin": "bitrig"
+  },
+  {
+   "id": "distro:blackarch",
+   "name": "Blackarch",
+   "cat": "distro",
+   "w": 38,
+   "h": 21,
+   "colors": 3,
+   "builtin": "blackarch"
+  },
+  {
+   "id": "distro:blackmesa",
+   "name": "Black Mesa",
+   "cat": "distro",
+   "w": 41,
+   "h": 20,
+   "colors": 0,
+   "builtin": "blackmesa"
+  },
+  {
+   "id": "distro:blackpanther",
+   "name": "Blackpanther",
+   "cat": "distro",
+   "w": 54,
+   "h": 23,
+   "colors": 3,
+   "builtin": "blackpanther"
+  },
+  {
+   "id": "distro:blag",
+   "name": "Blag",
+   "cat": "distro",
+   "w": 33,
+   "h": 17,
+   "colors": 0,
+   "builtin": "blag"
+  },
+  {
+   "id": "distro:blankon",
+   "name": "Blankon",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 2,
+   "builtin": "blankon"
+  },
+  {
+   "id": "distro:bluelight",
+   "name": "Bluelight",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 2,
+   "builtin": "bluelight"
+  },
+  {
+   "id": "distro:bodhi",
+   "name": "Bodhi",
+   "cat": "distro",
+   "w": 42,
+   "h": 18,
+   "colors": 3,
+   "builtin": "bodhi"
+  },
+  {
+   "id": "distro:bonsai",
+   "name": "Bonsai",
+   "cat": "distro",
+   "w": 27,
+   "h": 16,
+   "colors": 3,
+   "builtin": "bonsai"
+  },
+  {
+   "id": "distro:bredos",
+   "name": "Bredos",
+   "cat": "distro",
+   "w": 44,
+   "h": 9,
+   "colors": 0,
+   "builtin": "bredos"
+  },
+  {
+   "id": "distro:bsd",
+   "name": "Bsd",
+   "cat": "distro",
+   "w": 32,
+   "h": 19,
+   "colors": 5,
+   "builtin": "bsd"
+  },
+  {
+   "id": "distro:bunsenlabs",
+   "name": "Bunsenlabs",
+   "cat": "distro",
+   "w": 18,
+   "h": 20,
+   "colors": 0,
+   "builtin": "bunsenlabs"
+  },
+  {
+   "id": "distro:cachyos",
+   "name": "CachyOS",
+   "cat": "distro",
+   "w": 54,
+   "h": 22,
+   "colors": 3,
+   "builtin": "cachyos"
+  },
+  {
+   "id": "distro:cachyos_old_small",
+   "name": "Cachyos Old (pequena)",
+   "cat": "pequena",
+   "w": 19,
+   "h": 8,
+   "colors": 0,
+   "builtin": "cachyos_old_small"
+  },
+  {
+   "id": "distro:cachyos_small",
+   "name": "CachyOS (pequena)",
+   "cat": "pequena",
+   "w": 24,
+   "h": 11,
+   "colors": 2,
+   "builtin": "cachyos_small"
+  },
+  {
+   "id": "distro:calculate",
+   "name": "Calculate",
+   "cat": "distro",
+   "w": 53,
+   "h": 20,
+   "colors": 2,
+   "builtin": "calculate"
+  },
+  {
+   "id": "distro:calinixos",
+   "name": "Calinixos",
+   "cat": "distro",
+   "w": 50,
+   "h": 25,
+   "colors": 0,
+   "builtin": "calinixos"
+  },
+  {
+   "id": "distro:calinixos_small",
+   "name": "Calinixos (pequena)",
+   "cat": "pequena",
+   "w": 30,
+   "h": 15,
+   "colors": 0,
+   "builtin": "calinixos_small"
+  },
+  {
+   "id": "distro:carbs",
+   "name": "Carbs",
+   "cat": "distro",
+   "w": 29,
+   "h": 18,
+   "colors": 0,
+   "builtin": "carbs"
+  },
+  {
+   "id": "distro:cbl_mariner",
+   "name": "Cbl Mariner",
+   "cat": "distro",
+   "w": 38,
+   "h": 18,
+   "colors": 0,
+   "builtin": "cbl_mariner"
+  },
+  {
+   "id": "distro:celos",
+   "name": "Celos",
+   "cat": "distro",
+   "w": 37,
+   "h": 15,
+   "colors": 2,
+   "builtin": "celos"
+  },
+  {
+   "id": "distro:center",
+   "name": "Center",
+   "cat": "distro",
+   "w": 26,
+   "h": 13,
+   "colors": 0,
+   "builtin": "center"
+  },
+  {
+   "id": "distro:centos",
+   "name": "Centos",
+   "cat": "distro",
+   "w": 36,
+   "h": 19,
+   "colors": 4,
+   "builtin": "centos"
+  },
+  {
+   "id": "distro:centos_small",
+   "name": "Centos (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 7,
+   "colors": 4,
+   "builtin": "centos_small"
+  },
+  {
+   "id": "distro:cereus",
+   "name": "Cereus",
+   "cat": "distro",
+   "w": 52,
+   "h": 27,
+   "colors": 5,
+   "builtin": "cereus"
+  },
+  {
+   "id": "distro:chakra",
+   "name": "Chakra",
+   "cat": "distro",
+   "w": 36,
+   "h": 18,
+   "colors": 0,
+   "builtin": "chakra"
+  },
+  {
+   "id": "distro:chaletos",
+   "name": "Chaletos",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "chaletos"
+  },
+  {
+   "id": "distro:chapeau",
+   "name": "Chapeau",
+   "cat": "distro",
+   "w": 32,
+   "h": 18,
+   "colors": 2,
+   "builtin": "chapeau"
+  },
+  {
+   "id": "distro:chimera_linux",
+   "name": "Chimera Linux",
+   "cat": "distro",
+   "w": 36,
+   "h": 18,
+   "colors": 4,
+   "builtin": "chimera_linux"
+  },
+  {
+   "id": "distro:chimera_linux2",
+   "name": "Chimera Linux2",
+   "cat": "distro",
+   "w": 30,
+   "h": 15,
+   "colors": 3,
+   "builtin": "chimera_linux2"
+  },
+  {
+   "id": "distro:chimera_linux_small",
+   "name": "Chimera Linux (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 7,
+   "colors": 4,
+   "builtin": "chimera_linux_small"
+  },
+  {
+   "id": "distro:chonkysealos",
+   "name": "Chonkysealos",
+   "cat": "distro",
+   "w": 40,
+   "h": 21,
+   "colors": 0,
+   "builtin": "chonkysealos"
+  },
+  {
+   "id": "distro:chrom",
+   "name": "Chrom",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 5,
+   "builtin": "chrom"
+  },
+  {
+   "id": "distro:cleanjaro",
+   "name": "Cleanjaro",
+   "cat": "distro",
+   "w": 25,
+   "h": 12,
+   "colors": 0,
+   "builtin": "cleanjaro"
+  },
+  {
+   "id": "distro:cleanjaro_small",
+   "name": "Cleanjaro (pequena)",
+   "cat": "pequena",
+   "w": 16,
+   "h": 7,
+   "colors": 0,
+   "builtin": "cleanjaro_small"
+  },
+  {
+   "id": "distro:clear_linux",
+   "name": "Clear Linux",
+   "cat": "distro",
+   "w": 26,
+   "h": 20,
+   "colors": 4,
+   "builtin": "clear_linux"
+  },
+  {
+   "id": "distro:clearos",
+   "name": "Clearos",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "clearos"
+  },
+  {
+   "id": "distro:clover",
+   "name": "Clover",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "clover"
+  },
+  {
+   "id": "distro:cobalt",
+   "name": "Cobalt",
+   "cat": "distro",
+   "w": 40,
+   "h": 16,
+   "colors": 4,
+   "builtin": "cobalt"
+  },
+  {
+   "id": "distro:codex",
+   "name": "Codex",
+   "cat": "distro",
+   "w": 25,
+   "h": 12,
+   "colors": 0,
+   "builtin": "codex"
+  },
+  {
+   "id": "distro:condres",
+   "name": "Condres",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 3,
+   "builtin": "condres"
+  },
+  {
+   "id": "distro:cosmic",
+   "name": "Cosmic",
+   "cat": "distro",
+   "w": 28,
+   "h": 11,
+   "colors": 4,
+   "builtin": "cosmic"
+  },
+  {
+   "id": "distro:crux",
+   "name": "Crux",
+   "cat": "distro",
+   "w": 24,
+   "h": 18,
+   "colors": 3,
+   "builtin": "crux"
+  },
+  {
+   "id": "distro:crux_small",
+   "name": "Crux (pequena)",
+   "cat": "pequena",
+   "w": 10,
+   "h": 7,
+   "colors": 3,
+   "builtin": "crux_small"
+  },
+  {
+   "id": "distro:crystal",
+   "name": "Crystal",
+   "cat": "distro",
+   "w": 28,
+   "h": 20,
+   "colors": 0,
+   "builtin": "crystal"
+  },
+  {
+   "id": "distro:cucumber",
+   "name": "Cucumber",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "cucumber"
+  },
+  {
+   "id": "distro:cuerdos",
+   "name": "Cuerdos",
+   "cat": "distro",
+   "w": 35,
+   "h": 14,
+   "colors": 0,
+   "builtin": "cuerdos"
+  },
+  {
+   "id": "distro:cutefishos",
+   "name": "Cutefishos",
+   "cat": "distro",
+   "w": 40,
+   "h": 9,
+   "colors": 1,
+   "builtin": "cutefishos"
+  },
+  {
+   "id": "distro:cuteos",
+   "name": "Cuteos",
+   "cat": "distro",
+   "w": 35,
+   "h": 14,
+   "colors": 3,
+   "builtin": "cuteos"
+  },
+  {
+   "id": "distro:cyberos",
+   "name": "Cyberos",
+   "cat": "distro",
+   "w": 31,
+   "h": 15,
+   "colors": 3,
+   "builtin": "cyberos"
+  },
+  {
+   "id": "distro:cycledream",
+   "name": "Cycledream",
+   "cat": "distro",
+   "w": 43,
+   "h": 21,
+   "colors": 0,
+   "builtin": "cycledream"
+  },
+  {
+   "id": "distro:dahlia",
+   "name": "Dahlia",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 0,
+   "builtin": "dahlia"
+  },
+  {
+   "id": "distro:darkos",
+   "name": "Darkos",
+   "cat": "distro",
+   "w": 43,
+   "h": 20,
+   "colors": 6,
+   "builtin": "darkos"
+  },
+  {
+   "id": "distro:debian",
+   "name": "Debian",
+   "cat": "distro",
+   "w": 39,
+   "h": 17,
+   "colors": 2,
+   "builtin": "debian"
+  },
+  {
+   "id": "distro:debian_small",
+   "name": "Debian (pequena)",
+   "cat": "pequena",
+   "w": 9,
+   "h": 6,
+   "colors": 0,
+   "builtin": "debian_small"
+  },
+  {
+   "id": "distro:deepin",
+   "name": "Deepin",
+   "cat": "distro",
+   "w": 38,
+   "h": 18,
+   "colors": 0,
+   "builtin": "deepin"
+  },
+  {
+   "id": "distro:desaos",
+   "name": "Desaos",
+   "cat": "distro",
+   "w": 30,
+   "h": 16,
+   "colors": 0,
+   "builtin": "desaos"
+  },
+  {
+   "id": "distro:devuan",
+   "name": "Devuan",
+   "cat": "distro",
+   "w": 38,
+   "h": 15,
+   "colors": 0,
+   "builtin": "devuan"
+  },
+  {
+   "id": "distro:devuan_small",
+   "name": "Devuan (pequena)",
+   "cat": "pequena",
+   "w": 12,
+   "h": 7,
+   "colors": 0,
+   "builtin": "devuan_small"
+  },
+  {
+   "id": "distro:dietpi",
+   "name": "Dietpi",
+   "cat": "distro",
+   "w": 30,
+   "h": 19,
+   "colors": 2,
+   "builtin": "dietpi"
+  },
+  {
+   "id": "distro:dracos",
+   "name": "Dracos",
+   "cat": "distro",
+   "w": 40,
+   "h": 13,
+   "colors": 0,
+   "builtin": "dracos"
+  },
+  {
+   "id": "distro:dragonfly",
+   "name": "DragonFly BSD",
+   "cat": "distro",
+   "w": 31,
+   "h": 15,
+   "colors": 2,
+   "builtin": "dragonfly"
+  },
+  {
+   "id": "distro:dragonfly_old",
+   "name": "Dragonfly Old",
+   "cat": "distro",
+   "w": 41,
+   "h": 17,
+   "colors": 3,
+   "builtin": "dragonfly_old"
+  },
+  {
+   "id": "distro:dragonfly_small",
+   "name": "DragonFly BSD (pequena)",
+   "cat": "pequena",
+   "w": 9,
+   "h": 7,
+   "colors": 2,
+   "builtin": "dragonfly_small"
+  },
+  {
+   "id": "distro:drauger",
+   "name": "Drauger",
+   "cat": "distro",
+   "w": 40,
+   "h": 16,
+   "colors": 0,
+   "builtin": "drauger"
+  },
+  {
+   "id": "distro:droidian",
+   "name": "Droidian",
+   "cat": "distro",
+   "w": 39,
+   "h": 15,
+   "colors": 2,
+   "builtin": "droidian"
+  },
+  {
+   "id": "distro:elbrus",
+   "name": "Elbrus",
+   "cat": "distro",
+   "w": 27,
+   "h": 14,
+   "colors": 0,
+   "builtin": "elbrus"
+  },
+  {
+   "id": "distro:elementary",
+   "name": "Elementary",
+   "cat": "distro",
+   "w": 35,
+   "h": 17,
+   "colors": 0,
+   "builtin": "elementary"
+  },
+  {
+   "id": "distro:elementary_small",
+   "name": "Elementary (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 6,
+   "colors": 0,
+   "builtin": "elementary_small"
+  },
+  {
+   "id": "distro:elive",
+   "name": "Elive",
+   "cat": "distro",
+   "w": 41,
+   "h": 17,
+   "colors": 3,
+   "builtin": "elive"
+  },
+  {
+   "id": "distro:emmabuntus",
+   "name": "Emmabuntus",
+   "cat": "distro",
+   "w": 27,
+   "h": 15,
+   "colors": 2,
+   "builtin": "emmabuntus"
+  },
+  {
+   "id": "distro:encryptos",
+   "name": "Encryptos",
+   "cat": "distro",
+   "w": 19,
+   "h": 13,
+   "colors": 0,
+   "builtin": "encryptos"
+  },
+  {
+   "id": "distro:endeavouros",
+   "name": "EndeavourOS",
+   "cat": "distro",
+   "w": 40,
+   "h": 15,
+   "colors": 3,
+   "builtin": "endeavouros"
+  },
+  {
+   "id": "distro:endeavouros_small",
+   "name": "EndeavourOS (pequena)",
+   "cat": "pequena",
+   "w": 20,
+   "h": 7,
+   "colors": 3,
+   "builtin": "endeavouros_small"
+  },
+  {
+   "id": "distro:endless",
+   "name": "Endless",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "endless"
+  },
+  {
+   "id": "distro:enos",
+   "name": "Enos",
+   "cat": "distro",
+   "w": 35,
+   "h": 6,
+   "colors": 0,
+   "builtin": "enos"
+  },
+  {
+   "id": "distro:enso",
+   "name": "Enso",
+   "cat": "distro",
+   "w": 47,
+   "h": 19,
+   "colors": 0,
+   "builtin": "enso"
+  },
+  {
+   "id": "distro:eshanizedos",
+   "name": "Eshanizedos",
+   "cat": "distro",
+   "w": 50,
+   "h": 27,
+   "colors": 0,
+   "builtin": "eshanizedos"
+  },
+  {
+   "id": "distro:eurolinux",
+   "name": "Eurolinux",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 2,
+   "builtin": "eurolinux"
+  },
+  {
+   "id": "distro:evolutionos",
+   "name": "Evolutionos",
+   "cat": "distro",
+   "w": 42,
+   "h": 21,
+   "colors": 2,
+   "builtin": "evolutionos"
+  },
+  {
+   "id": "distro:evolutionos_old",
+   "name": "Evolutionos Old",
+   "cat": "distro",
+   "w": 33,
+   "h": 18,
+   "colors": 0,
+   "builtin": "evolutionos_old"
+  },
+  {
+   "id": "distro:evolutionos_small",
+   "name": "Evolutionos (pequena)",
+   "cat": "pequena",
+   "w": 20,
+   "h": 9,
+   "colors": 2,
+   "builtin": "evolutionos_small"
+  },
+  {
+   "id": "distro:eweos",
+   "name": "Eweos",
+   "cat": "distro",
+   "w": 39,
+   "h": 15,
+   "colors": 5,
+   "builtin": "eweos"
+  },
+  {
+   "id": "distro:exherbo",
+   "name": "Exherbo",
+   "cat": "distro",
+   "w": 42,
+   "h": 22,
+   "colors": 3,
+   "builtin": "exherbo"
+  },
+  {
+   "id": "distro:exodia_predator",
+   "name": "Exodia Predator",
+   "cat": "distro",
+   "w": 36,
+   "h": 24,
+   "colors": 0,
+   "builtin": "exodia_predator"
+  },
+  {
+   "id": "distro:fastfetch",
+   "name": "Fastfetch",
+   "cat": "distro",
+   "w": 25,
+   "h": 11,
+   "colors": 7,
+   "builtin": "fastfetch"
+  },
+  {
+   "id": "distro:fedora",
+   "name": "Fedora",
+   "cat": "distro",
+   "w": 38,
+   "h": 19,
+   "colors": 2,
+   "builtin": "fedora"
+  },
+  {
+   "id": "distro:fedora2_small",
+   "name": "Fedora2 (pequena)",
+   "cat": "pequena",
+   "w": 8,
+   "h": 5,
+   "colors": 0,
+   "builtin": "fedora2_small"
+  },
+  {
+   "id": "distro:fedora_aurora",
+   "name": "Fedora Aurora",
+   "cat": "distro",
+   "w": 36,
+   "h": 18,
+   "colors": 3,
+   "builtin": "fedora_aurora"
+  },
+  {
+   "id": "distro:fedora_coreos",
+   "name": "Fedora Coreos",
+   "cat": "distro",
+   "w": 38,
+   "h": 20,
+   "colors": 3,
+   "builtin": "fedora_coreos"
+  },
+  {
+   "id": "distro:fedora_kinoite",
+   "name": "Fedora Kinoite",
+   "cat": "distro",
+   "w": 33,
+   "h": 18,
+   "colors": 2,
+   "builtin": "fedora_kinoite"
+  },
+  {
+   "id": "distro:fedora_old",
+   "name": "Fedora Old",
+   "cat": "distro",
+   "w": 34,
+   "h": 17,
+   "colors": 2,
+   "builtin": "fedora_old"
+  },
+  {
+   "id": "distro:fedora_sericea",
+   "name": "Fedora Sericea",
+   "cat": "distro",
+   "w": 35,
+   "h": 17,
+   "colors": 2,
+   "builtin": "fedora_sericea"
+  },
+  {
+   "id": "distro:fedora_silverblue",
+   "name": "Fedora Silverblue",
+   "cat": "distro",
+   "w": 35,
+   "h": 17,
+   "colors": 3,
+   "builtin": "fedora_silverblue"
+  },
+  {
+   "id": "distro:fedora_small",
+   "name": "Fedora (pequena)",
+   "cat": "pequena",
+   "w": 16,
+   "h": 9,
+   "colors": 0,
+   "builtin": "fedora_small"
+  },
+  {
+   "id": "distro:femboyos",
+   "name": "Femboyos",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "femboyos"
+  },
+  {
+   "id": "distro:feren",
+   "name": "Feren",
+   "cat": "distro",
+   "w": 40,
+   "h": 16,
+   "colors": 0,
+   "builtin": "feren"
+  },
+  {
+   "id": "distro:filotimo",
+   "name": "Filotimo",
+   "cat": "distro",
+   "w": 42,
+   "h": 20,
+   "colors": 0,
+   "builtin": "filotimo"
+  },
+  {
+   "id": "distro:finnix",
+   "name": "Finnix",
+   "cat": "distro",
+   "w": 33,
+   "h": 17,
+   "colors": 2,
+   "builtin": "finnix"
+  },
+  {
+   "id": "distro:flatcar",
+   "name": "Flatcar",
+   "cat": "distro",
+   "w": 36,
+   "h": 9,
+   "colors": 0,
+   "builtin": "flatcar"
+  },
+  {
+   "id": "distro:floflis",
+   "name": "Floflis",
+   "cat": "distro",
+   "w": 44,
+   "h": 19,
+   "colors": 0,
+   "builtin": "floflis"
+  },
+  {
+   "id": "distro:freebsd",
+   "name": "FreeBSD",
+   "cat": "distro",
+   "w": 32,
+   "h": 15,
+   "colors": 2,
+   "builtin": "freebsd"
+  },
+  {
+   "id": "distro:freebsd_small",
+   "name": "FreeBSD (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 6,
+   "colors": 1,
+   "builtin": "freebsd_small"
+  },
+  {
+   "id": "distro:freemint",
+   "name": "Freemint",
+   "cat": "distro",
+   "w": 32,
+   "h": 15,
+   "colors": 0,
+   "builtin": "freemint"
+  },
+  {
+   "id": "distro:frugalware",
+   "name": "Frugalware",
+   "cat": "distro",
+   "w": 48,
+   "h": 23,
+   "colors": 2,
+   "builtin": "frugalware"
+  },
+  {
+   "id": "distro:funtoo",
+   "name": "Funtoo",
+   "cat": "distro",
+   "w": 46,
+   "h": 10,
+   "colors": 0,
+   "builtin": "funtoo"
+  },
+  {
+   "id": "distro:galliumos",
+   "name": "Galliumos",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 2,
+   "builtin": "galliumos"
+  },
+  {
+   "id": "distro:garuda",
+   "name": "Garuda Linux",
+   "cat": "distro",
+   "w": 46,
+   "h": 18,
+   "colors": 0,
+   "builtin": "garuda"
+  },
+  {
+   "id": "distro:garuda_dragon",
+   "name": "Garuda Dragon",
+   "cat": "distro",
+   "w": 50,
+   "h": 24,
+   "colors": 0,
+   "builtin": "garuda_dragon"
+  },
+  {
+   "id": "distro:garuda_small",
+   "name": "Garuda Linux (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 5,
+   "colors": 0,
+   "builtin": "garuda_small"
+  },
+  {
+   "id": "distro:gentoo",
+   "name": "Gentoo",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 2,
+   "builtin": "gentoo"
+  },
+  {
+   "id": "distro:gentoo_small",
+   "name": "Gentoo (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 7,
+   "colors": 1,
+   "builtin": "gentoo_small"
+  },
+  {
+   "id": "distro:ghostbsd",
+   "name": "GhostBSD",
+   "cat": "distro",
+   "w": 20,
+   "h": 13,
+   "colors": 0,
+   "builtin": "ghostbsd"
+  },
+  {
+   "id": "distro:ghostfreak",
+   "name": "Ghostfreak",
+   "cat": "distro",
+   "w": 42,
+   "h": 19,
+   "colors": 0,
+   "builtin": "ghostfreak"
+  },
+  {
+   "id": "distro:glaucus",
+   "name": "Glaucus",
+   "cat": "distro",
+   "w": 40,
+   "h": 12,
+   "colors": 0,
+   "builtin": "glaucus"
+  },
+  {
+   "id": "distro:gnewsense",
+   "name": "Gnewsense",
+   "cat": "distro",
+   "w": 50,
+   "h": 12,
+   "colors": 0,
+   "builtin": "gnewsense"
+  },
+  {
+   "id": "distro:gnome",
+   "name": "Gnome",
+   "cat": "distro",
+   "w": 41,
+   "h": 21,
+   "colors": 0,
+   "builtin": "gnome"
+  },
+  {
+   "id": "distro:gnu",
+   "name": "Gnu",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 0,
+   "builtin": "gnu"
+  },
+  {
+   "id": "distro:gobolinux",
+   "name": "Gobolinux",
+   "cat": "distro",
+   "w": 26,
+   "h": 6,
+   "colors": 0,
+   "builtin": "gobolinux"
+  },
+  {
+   "id": "distro:goldendoglinux",
+   "name": "Goldendoglinux",
+   "cat": "distro",
+   "w": 42,
+   "h": 19,
+   "colors": 0,
+   "builtin": "goldendoglinux"
+  },
+  {
+   "id": "distro:grapheneos",
+   "name": "Grapheneos",
+   "cat": "distro",
+   "w": 46,
+   "h": 23,
+   "colors": 0,
+   "builtin": "grapheneos"
+  },
+  {
+   "id": "distro:grombyang",
+   "name": "Grombyang",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 3,
+   "builtin": "grombyang"
+  },
+  {
+   "id": "distro:guix",
+   "name": "Guix",
+   "cat": "distro",
+   "w": 34,
+   "h": 10,
+   "colors": 0,
+   "builtin": "guix"
+  },
+  {
+   "id": "distro:guix_small",
+   "name": "Guix (pequena)",
+   "cat": "pequena",
+   "w": 18,
+   "h": 7,
+   "colors": 0,
+   "builtin": "guix_small"
+  },
+  {
+   "id": "distro:gxde",
+   "name": "Gxde",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "gxde"
+  },
+  {
+   "id": "distro:haiku",
+   "name": "Haiku",
+   "cat": "distro",
+   "w": 37,
+   "h": 12,
+   "colors": 2,
+   "builtin": "haiku"
+  },
+  {
+   "id": "distro:haiku2",
+   "name": "Haiku2",
+   "cat": "distro",
+   "w": 33,
+   "h": 17,
+   "colors": 2,
+   "builtin": "haiku2"
+  },
+  {
+   "id": "distro:haiku_small",
+   "name": "Haiku (pequena)",
+   "cat": "pequena",
+   "w": 17,
+   "h": 8,
+   "colors": 0,
+   "builtin": "haiku_small"
+  },
+  {
+   "id": "distro:hamonikr",
+   "name": "Hamonikr",
+   "cat": "distro",
+   "w": 47,
+   "h": 23,
+   "colors": 2,
+   "builtin": "hamonikr"
+  },
+  {
+   "id": "distro:hardclanz",
+   "name": "Hardclanz",
+   "cat": "distro",
+   "w": 39,
+   "h": 19,
+   "colors": 4,
+   "builtin": "hardclanz"
+  },
+  {
+   "id": "distro:harmonyos",
+   "name": "Harmonyos",
+   "cat": "distro",
+   "w": 57,
+   "h": 19,
+   "colors": 2,
+   "builtin": "harmonyos"
+  },
+  {
+   "id": "distro:hash",
+   "name": "Hash",
+   "cat": "distro",
+   "w": 27,
+   "h": 13,
+   "colors": 0,
+   "builtin": "hash"
+  },
+  {
+   "id": "distro:hce",
+   "name": "Hce",
+   "cat": "distro",
+   "w": 22,
+   "h": 24,
+   "colors": 0,
+   "builtin": "hce"
+  },
+  {
+   "id": "distro:heliumos",
+   "name": "Heliumos",
+   "cat": "distro",
+   "w": 43,
+   "h": 20,
+   "colors": 0,
+   "builtin": "heliumos"
+  },
+  {
+   "id": "distro:huayra",
+   "name": "Huayra",
+   "cat": "distro",
+   "w": 38,
+   "h": 17,
+   "colors": 2,
+   "builtin": "huayra"
+  },
+  {
+   "id": "distro:hybrid",
+   "name": "Hybrid",
+   "cat": "distro",
+   "w": 36,
+   "h": 16,
+   "colors": 2,
+   "builtin": "hybrid"
+  },
+  {
+   "id": "distro:hydroos",
+   "name": "Hydroos",
+   "cat": "distro",
+   "w": 44,
+   "h": 8,
+   "colors": 0,
+   "builtin": "hydroos"
+  },
+  {
+   "id": "distro:hyperbola",
+   "name": "Hyperbola",
+   "cat": "distro",
+   "w": 38,
+   "h": 16,
+   "colors": 0,
+   "builtin": "hyperbola"
+  },
+  {
+   "id": "distro:hyperbola_small",
+   "name": "Hyperbola (pequena)",
+   "cat": "pequena",
+   "w": 12,
+   "h": 7,
+   "colors": 0,
+   "builtin": "hyperbola_small"
+  },
+  {
+   "id": "distro:iglunix",
+   "name": "Iglunix",
+   "cat": "distro",
+   "w": 18,
+   "h": 12,
+   "colors": 0,
+   "builtin": "iglunix"
+  },
+  {
+   "id": "distro:instantos",
+   "name": "Instantos",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "instantos"
+  },
+  {
+   "id": "distro:interix",
+   "name": "Interix",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 4,
+   "builtin": "interix"
+  },
+  {
+   "id": "distro:irix",
+   "name": "Irix",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 0,
+   "builtin": "irix"
+  },
+  {
+   "id": "distro:ironclad",
+   "name": "Ironclad",
+   "cat": "distro",
+   "w": 39,
+   "h": 11,
+   "colors": 0,
+   "builtin": "ironclad"
+  },
+  {
+   "id": "distro:itc",
+   "name": "Itc",
+   "cat": "distro",
+   "w": 39,
+   "h": 10,
+   "colors": 1,
+   "builtin": "itc"
+  },
+  {
+   "id": "distro:januslinux",
+   "name": "Januslinux",
+   "cat": "distro",
+   "w": 52,
+   "h": 24,
+   "colors": 2,
+   "builtin": "januslinux"
+  },
+  {
+   "id": "distro:kaisen",
+   "name": "Kaisen",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 0,
+   "builtin": "kaisen"
+  },
+  {
+   "id": "distro:kali",
+   "name": "Kali Linux",
+   "cat": "distro",
+   "w": 48,
+   "h": 21,
+   "colors": 2,
+   "builtin": "kali"
+  },
+  {
+   "id": "distro:kali_small",
+   "name": "Kali Linux (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 16,
+   "colors": 0,
+   "builtin": "kali_small"
+  },
+  {
+   "id": "distro:kalpa_desktop",
+   "name": "Kalpa Desktop",
+   "cat": "distro",
+   "w": 40,
+   "h": 22,
+   "colors": 0,
+   "builtin": "kalpa_desktop"
+  },
+  {
+   "id": "distro:kaos",
+   "name": "Kaos",
+   "cat": "distro",
+   "w": 35,
+   "h": 16,
+   "colors": 0,
+   "builtin": "kaos"
+  },
+  {
+   "id": "distro:kdelinux",
+   "name": "Kdelinux",
+   "cat": "distro",
+   "w": 28,
+   "h": 14,
+   "colors": 2,
+   "builtin": "kdelinux"
+  },
+  {
+   "id": "distro:kdeneon",
+   "name": "Kdeneon",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 0,
+   "builtin": "kdeneon"
+  },
+  {
+   "id": "distro:kernelos",
+   "name": "Kernelos",
+   "cat": "distro",
+   "w": 42,
+   "h": 19,
+   "colors": 2,
+   "builtin": "kernelos"
+  },
+  {
+   "id": "distro:kibaos",
+   "name": "Kibaos",
+   "cat": "distro",
+   "w": 32,
+   "h": 6,
+   "colors": 0,
+   "builtin": "kibaos"
+  },
+  {
+   "id": "distro:kibojoe",
+   "name": "Kibojoe",
+   "cat": "distro",
+   "w": 40,
+   "h": 13,
+   "colors": 3,
+   "builtin": "kibojoe"
+  },
+  {
+   "id": "distro:kiss",
+   "name": "Kiss",
+   "cat": "distro",
+   "w": 13,
+   "h": 7,
+   "colors": 3,
+   "builtin": "kiss"
+  },
+  {
+   "id": "distro:kiss2",
+   "name": "Kiss2",
+   "cat": "distro",
+   "w": 32,
+   "h": 11,
+   "colors": 3,
+   "builtin": "kiss2"
+  },
+  {
+   "id": "distro:kogaion",
+   "name": "Kogaion",
+   "cat": "distro",
+   "w": 29,
+   "h": 20,
+   "colors": 0,
+   "builtin": "kogaion"
+  },
+  {
+   "id": "distro:korora",
+   "name": "Korora",
+   "cat": "distro",
+   "w": 29,
+   "h": 16,
+   "colors": 2,
+   "builtin": "korora"
+  },
+  {
+   "id": "distro:krassos",
+   "name": "Krassos",
+   "cat": "distro",
+   "w": 49,
+   "h": 19,
+   "colors": 2,
+   "builtin": "krassos"
+  },
+  {
+   "id": "distro:kslinux",
+   "name": "Kslinux",
+   "cat": "distro",
+   "w": 23,
+   "h": 11,
+   "colors": 1,
+   "builtin": "kslinux"
+  },
+  {
+   "id": "distro:kubuntu",
+   "name": "Kubuntu",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "kubuntu"
+  },
+  {
+   "id": "distro:kylin",
+   "name": "Kylin",
+   "cat": "distro",
+   "w": 40,
+   "h": 22,
+   "colors": 4,
+   "builtin": "kylin"
+  },
+  {
+   "id": "distro:lainos",
+   "name": "LainOS",
+   "cat": "distro",
+   "w": 44,
+   "h": 20,
+   "colors": 3,
+   "builtin": "lainos"
+  },
+  {
+   "id": "distro:langitketujuh",
+   "name": "Langitketujuh",
+   "cat": "distro",
+   "w": 38,
+   "h": 11,
+   "colors": 2,
+   "builtin": "langitketujuh"
+  },
+  {
+   "id": "distro:laxeros",
+   "name": "Laxeros",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "laxeros"
+  },
+  {
+   "id": "distro:lede",
+   "name": "Lede",
+   "cat": "distro",
+   "w": 17,
+   "h": 9,
+   "colors": 0,
+   "builtin": "lede"
+  },
+  {
+   "id": "distro:lfs",
+   "name": "Lfs",
+   "cat": "distro",
+   "w": 37,
+   "h": 18,
+   "colors": 3,
+   "builtin": "lfs"
+  },
+  {
+   "id": "distro:libreelec",
+   "name": "Libreelec",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 5,
+   "builtin": "libreelec"
+  },
+  {
+   "id": "distro:lilidog",
+   "name": "Lilidog",
+   "cat": "distro",
+   "w": 31,
+   "h": 16,
+   "colors": 0,
+   "builtin": "lilidog"
+  },
+  {
+   "id": "distro:limeos",
+   "name": "Limeos",
+   "cat": "distro",
+   "w": 42,
+   "h": 23,
+   "colors": 0,
+   "builtin": "limeos"
+  },
+  {
+   "id": "distro:lingmo",
+   "name": "Lingmo",
+   "cat": "distro",
+   "w": 42,
+   "h": 20,
+   "colors": 2,
+   "builtin": "lingmo"
+  },
+  {
+   "id": "distro:linspire",
+   "name": "Linspire",
+   "cat": "distro",
+   "w": 63,
+   "h": 12,
+   "colors": 2,
+   "builtin": "linspire"
+  },
+  {
+   "id": "distro:linux",
+   "name": "Linux (Tux)",
+   "cat": "distro",
+   "w": 21,
+   "h": 12,
+   "colors": 3,
+   "builtin": "linux"
+  },
+  {
+   "id": "distro:linux_small",
+   "name": "Linux (Tux) (pequena)",
+   "cat": "pequena",
+   "w": 10,
+   "h": 7,
+   "colors": 3,
+   "builtin": "linux_small"
+  },
+  {
+   "id": "distro:linuxlite",
+   "name": "Linuxlite",
+   "cat": "distro",
+   "w": 18,
+   "h": 20,
+   "colors": 2,
+   "builtin": "linuxlite"
+  },
+  {
+   "id": "distro:linuxlite_small",
+   "name": "Linuxlite (pequena)",
+   "cat": "pequena",
+   "w": 6,
+   "h": 7,
+   "colors": 2,
+   "builtin": "linuxlite_small"
+  },
+  {
+   "id": "distro:linuxmint",
+   "name": "Linux Mint",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 2,
+   "builtin": "linuxmint"
+  },
+  {
+   "id": "distro:linuxmint2",
+   "name": "Linuxmint2",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 2,
+   "builtin": "linuxmint2"
+  },
+  {
+   "id": "distro:linuxmint2_small",
+   "name": "Linuxmint2 (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 7,
+   "colors": 2,
+   "builtin": "linuxmint2_small"
+  },
+  {
+   "id": "distro:linuxmint_old",
+   "name": "Linuxmint Old",
+   "cat": "distro",
+   "w": 35,
+   "h": 16,
+   "colors": 2,
+   "builtin": "linuxmint_old"
+  },
+  {
+   "id": "distro:linuxmint_small",
+   "name": "Linux Mint (pequena)",
+   "cat": "pequena",
+   "w": 23,
+   "h": 10,
+   "colors": 2,
+   "builtin": "linuxmint_small"
+  },
+  {
+   "id": "distro:live_raizo",
+   "name": "Live Raizo",
+   "cat": "distro",
+   "w": 34,
+   "h": 20,
+   "colors": 0,
+   "builtin": "live_raizo"
+  },
+  {
+   "id": "distro:lliurex",
+   "name": "Lliurex",
+   "cat": "distro",
+   "w": 42,
+   "h": 16,
+   "colors": 0,
+   "builtin": "lliurex"
+  },
+  {
+   "id": "distro:lmde",
+   "name": "Lmde",
+   "cat": "distro",
+   "w": 28,
+   "h": 17,
+   "colors": 2,
+   "builtin": "lmde"
+  },
+  {
+   "id": "distro:locos",
+   "name": "Locos",
+   "cat": "distro",
+   "w": 41,
+   "h": 18,
+   "colors": 3,
+   "builtin": "locos"
+  },
+  {
+   "id": "distro:lubuntu",
+   "name": "Lubuntu",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "lubuntu"
+  },
+  {
+   "id": "distro:lunar",
+   "name": "Lunar",
+   "cat": "distro",
+   "w": 39,
+   "h": 13,
+   "colors": 2,
+   "builtin": "lunar"
+  },
+  {
+   "id": "distro:macaronios",
+   "name": "Macaronios",
+   "cat": "distro",
+   "w": 38,
+   "h": 11,
+   "colors": 2,
+   "builtin": "macaronios"
+  },
+  {
+   "id": "distro:macos",
+   "name": "macOS",
+   "cat": "distro",
+   "w": 30,
+   "h": 17,
+   "colors": 5,
+   "builtin": "macos"
+  },
+  {
+   "id": "distro:macos2",
+   "name": "Macos2",
+   "cat": "distro",
+   "w": 30,
+   "h": 17,
+   "colors": 5,
+   "builtin": "macos2"
+  },
+  {
+   "id": "distro:macos2_small",
+   "name": "Macos2 (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 7,
+   "colors": 5,
+   "builtin": "macos2_small"
+  },
+  {
+   "id": "distro:macos3",
+   "name": "Macos3",
+   "cat": "distro",
+   "w": 30,
+   "h": 16,
+   "colors": 5,
+   "builtin": "macos3"
+  },
+  {
+   "id": "distro:macos_old",
+   "name": "Macos Old",
+   "cat": "distro",
+   "w": 41,
+   "h": 17,
+   "colors": 3,
+   "builtin": "macos_old"
+  },
+  {
+   "id": "distro:macos_small",
+   "name": "macOS (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 7,
+   "colors": 5,
+   "builtin": "macos_small"
+  },
+  {
+   "id": "distro:mageia",
+   "name": "Mageia",
+   "cat": "distro",
+   "w": 24,
+   "h": 19,
+   "colors": 2,
+   "builtin": "mageia"
+  },
+  {
+   "id": "distro:mageia_small",
+   "name": "Mageia (pequena)",
+   "cat": "pequena",
+   "w": 8,
+   "h": 7,
+   "colors": 1,
+   "builtin": "mageia_small"
+  },
+  {
+   "id": "distro:mainsailos",
+   "name": "Mainsailos",
+   "cat": "distro",
+   "w": 45,
+   "h": 18,
+   "colors": 0,
+   "builtin": "mainsailos"
+  },
+  {
+   "id": "distro:mainsailos_small",
+   "name": "Mainsailos (pequena)",
+   "cat": "pequena",
+   "w": 18,
+   "h": 7,
+   "colors": 0,
+   "builtin": "mainsailos_small"
+  },
+  {
+   "id": "distro:mandriva",
+   "name": "Mandriva",
+   "cat": "distro",
+   "w": 39,
+   "h": 15,
+   "colors": 2,
+   "builtin": "mandriva"
+  },
+  {
+   "id": "distro:manjaro",
+   "name": "Manjaro",
+   "cat": "distro",
+   "w": 28,
+   "h": 14,
+   "colors": 0,
+   "builtin": "manjaro"
+  },
+  {
+   "id": "distro:manjaro_small",
+   "name": "Manjaro (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 7,
+   "colors": 0,
+   "builtin": "manjaro_small"
+  },
+  {
+   "id": "distro:massos",
+   "name": "Massos",
+   "cat": "distro",
+   "w": 28,
+   "h": 18,
+   "colors": 0,
+   "builtin": "massos"
+  },
+  {
+   "id": "distro:matuusos",
+   "name": "Matuusos",
+   "cat": "distro",
+   "w": 42,
+   "h": 20,
+   "colors": 0,
+   "builtin": "matuusos"
+  },
+  {
+   "id": "distro:maui",
+   "name": "Maui",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "maui"
+  },
+  {
+   "id": "distro:mauna",
+   "name": "Mauna",
+   "cat": "distro",
+   "w": 30,
+   "h": 15,
+   "colors": 2,
+   "builtin": "mauna"
+  },
+  {
+   "id": "distro:meowix",
+   "name": "Meowix",
+   "cat": "distro",
+   "w": 34,
+   "h": 10,
+   "colors": 4,
+   "builtin": "meowix"
+  },
+  {
+   "id": "distro:mer",
+   "name": "Mer",
+   "cat": "distro",
+   "w": 45,
+   "h": 27,
+   "colors": 0,
+   "builtin": "mer"
+  },
+  {
+   "id": "distro:midnightbsd",
+   "name": "Midnightbsd",
+   "cat": "distro",
+   "w": 32,
+   "h": 16,
+   "colors": 0,
+   "builtin": "midnightbsd"
+  },
+  {
+   "id": "distro:midos",
+   "name": "Midos",
+   "cat": "distro",
+   "w": 46,
+   "h": 20,
+   "colors": 0,
+   "builtin": "midos"
+  },
+  {
+   "id": "distro:midos_old",
+   "name": "Midos Old",
+   "cat": "distro",
+   "w": 50,
+   "h": 20,
+   "colors": 2,
+   "builtin": "midos_old"
+  },
+  {
+   "id": "distro:minimal",
+   "name": "Minimal",
+   "cat": "distro",
+   "w": 24,
+   "h": 18,
+   "colors": 0,
+   "builtin": "minimal"
+  },
+  {
+   "id": "distro:minix",
+   "name": "Minix",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 2,
+   "builtin": "minix"
+  },
+  {
+   "id": "distro:miracle_linux",
+   "name": "Miracle Linux",
+   "cat": "distro",
+   "w": 30,
+   "h": 16,
+   "colors": 0,
+   "builtin": "miracle_linux"
+  },
+  {
+   "id": "distro:mos",
+   "name": "Mos",
+   "cat": "distro",
+   "w": 36,
+   "h": 18,
+   "colors": 0,
+   "builtin": "mos"
+  },
+  {
+   "id": "distro:msys2",
+   "name": "Msys2",
+   "cat": "distro",
+   "w": 55,
+   "h": 25,
+   "colors": 3,
+   "builtin": "msys2"
+  },
+  {
+   "id": "distro:mx",
+   "name": "MX Linux",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 0,
+   "builtin": "mx"
+  },
+  {
+   "id": "distro:mx2",
+   "name": "Mx2",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 0,
+   "builtin": "mx2"
+  },
+  {
+   "id": "distro:mx_small",
+   "name": "MX Linux (pequena)",
+   "cat": "pequena",
+   "w": 12,
+   "h": 7,
+   "colors": 0,
+   "builtin": "mx_small"
+  },
+  {
+   "id": "distro:namib",
+   "name": "Namib",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "namib"
+  },
+  {
+   "id": "distro:nebios",
+   "name": "Nebios",
+   "cat": "distro",
+   "w": 32,
+   "h": 19,
+   "colors": 3,
+   "builtin": "nebios"
+  },
+  {
+   "id": "distro:nekos",
+   "name": "Nekos",
+   "cat": "distro",
+   "w": 37,
+   "h": 23,
+   "colors": 3,
+   "builtin": "nekos"
+  },
+  {
+   "id": "distro:neptune",
+   "name": "Neptune",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 0,
+   "builtin": "neptune"
+  },
+  {
+   "id": "distro:netbsd",
+   "name": "NetBSD",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 2,
+   "builtin": "netbsd"
+  },
+  {
+   "id": "distro:netbsd2",
+   "name": "Netbsd2",
+   "cat": "distro",
+   "w": 55,
+   "h": 20,
+   "colors": 2,
+   "builtin": "netbsd2"
+  },
+  {
+   "id": "distro:netbsd_small",
+   "name": "NetBSD (pequena)",
+   "cat": "pequena",
+   "w": 20,
+   "h": 8,
+   "colors": 2,
+   "builtin": "netbsd_small"
+  },
+  {
+   "id": "distro:nethydra",
+   "name": "Nethydra",
+   "cat": "distro",
+   "w": 45,
+   "h": 11,
+   "colors": 0,
+   "builtin": "nethydra"
+  },
+  {
+   "id": "distro:netrunner",
+   "name": "Netrunner",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "netrunner"
+  },
+  {
+   "id": "distro:nexalinux",
+   "name": "Nexalinux",
+   "cat": "distro",
+   "w": 38,
+   "h": 19,
+   "colors": 0,
+   "builtin": "nexalinux"
+  },
+  {
+   "id": "distro:nitrux",
+   "name": "Nitrux",
+   "cat": "distro",
+   "w": 31,
+   "h": 18,
+   "colors": 0,
+   "builtin": "nitrux"
+  },
+  {
+   "id": "distro:nixos",
+   "name": "NixOS",
+   "cat": "distro",
+   "w": 43,
+   "h": 20,
+   "colors": 6,
+   "builtin": "nixos"
+  },
+  {
+   "id": "distro:nixos2",
+   "name": "Nixos2",
+   "cat": "distro",
+   "w": 32,
+   "h": 17,
+   "colors": 2,
+   "builtin": "nixos2"
+  },
+  {
+   "id": "distro:nixos_old",
+   "name": "Nixos Old",
+   "cat": "distro",
+   "w": 58,
+   "h": 28,
+   "colors": 2,
+   "builtin": "nixos_old"
+  },
+  {
+   "id": "distro:nixos_old_small",
+   "name": "Nixos Old (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 7,
+   "colors": 2,
+   "builtin": "nixos_old_small"
+  },
+  {
+   "id": "distro:nixos_small",
+   "name": "NixOS (pequena)",
+   "cat": "pequena",
+   "w": 14,
+   "h": 7,
+   "colors": 6,
+   "builtin": "nixos_small"
+  },
+  {
+   "id": "distro:nobara",
+   "name": "Nobara",
+   "cat": "distro",
+   "w": 38,
+   "h": 17,
+   "colors": 0,
+   "builtin": "nobara"
+  },
+  {
+   "id": "distro:nomadbsd",
+   "name": "Nomadbsd",
+   "cat": "distro",
+   "w": 33,
+   "h": 13,
+   "colors": 0,
+   "builtin": "nomadbsd"
+  },
+  {
+   "id": "distro:nura",
+   "name": "Nura",
+   "cat": "distro",
+   "w": 36,
+   "h": 18,
+   "colors": 0,
+   "builtin": "nura"
+  },
+  {
+   "id": "distro:nura2",
+   "name": "Nura2",
+   "cat": "distro",
+   "w": 34,
+   "h": 17,
+   "colors": 0,
+   "builtin": "nura2"
+  },
+  {
+   "id": "distro:nura_small",
+   "name": "Nura (pequena)",
+   "cat": "pequena",
+   "w": 18,
+   "h": 9,
+   "colors": 0,
+   "builtin": "nura_small"
+  },
+  {
+   "id": "distro:nuros",
+   "name": "Nuros",
+   "cat": "distro",
+   "w": 15,
+   "h": 8,
+   "colors": 3,
+   "builtin": "nuros"
+  },
+  {
+   "id": "distro:nurunner",
+   "name": "Nurunner",
+   "cat": "distro",
+   "w": 39,
+   "h": 19,
+   "colors": 0,
+   "builtin": "nurunner"
+  },
+  {
+   "id": "distro:nutyx",
+   "name": "Nutyx",
+   "cat": "distro",
+   "w": 48,
+   "h": 23,
+   "colors": 0,
+   "builtin": "nutyx"
+  },
+  {
+   "id": "distro:obarun",
+   "name": "Obarun",
+   "cat": "distro",
+   "w": 30,
+   "h": 19,
+   "colors": 0,
+   "builtin": "obarun"
+  },
+  {
+   "id": "distro:obrevenge",
+   "name": "Obrevenge",
+   "cat": "distro",
+   "w": 23,
+   "h": 18,
+   "colors": 0,
+   "builtin": "obrevenge"
+  },
+  {
+   "id": "distro:obsidianos",
+   "name": "Obsidianos",
+   "cat": "distro",
+   "w": 31,
+   "h": 16,
+   "colors": 3,
+   "builtin": "obsidianos"
+  },
+  {
+   "id": "distro:omarchy",
+   "name": "Omarchy",
+   "cat": "distro",
+   "w": 34,
+   "h": 15,
+   "colors": 0,
+   "builtin": "omarchy"
+  },
+  {
+   "id": "distro:omarchy2",
+   "name": "Omarchy2",
+   "cat": "distro",
+   "w": 81,
+   "h": 10,
+   "colors": 0,
+   "builtin": "omarchy2"
+  },
+  {
+   "id": "distro:omnios",
+   "name": "Omnios",
+   "cat": "distro",
+   "w": 33,
+   "h": 8,
+   "colors": 3,
+   "builtin": "omnios"
+  },
+  {
+   "id": "distro:openbsd",
+   "name": "OpenBSD",
+   "cat": "distro",
+   "w": 39,
+   "h": 23,
+   "colors": 4,
+   "builtin": "openbsd"
+  },
+  {
+   "id": "distro:openbsd_small",
+   "name": "OpenBSD (pequena)",
+   "cat": "pequena",
+   "w": 15,
+   "h": 7,
+   "colors": 2,
+   "builtin": "openbsd_small"
+  },
+  {
+   "id": "distro:openeuler",
+   "name": "Openeuler",
+   "cat": "distro",
+   "w": 40,
+   "h": 23,
+   "colors": 2,
+   "builtin": "openeuler"
+  },
+  {
+   "id": "distro:openindiana",
+   "name": "Openindiana",
+   "cat": "distro",
+   "w": 40,
+   "h": 16,
+   "colors": 2,
+   "builtin": "openindiana"
+  },
+  {
+   "id": "distro:openkylin",
+   "name": "Openkylin",
+   "cat": "distro",
+   "w": 33,
+   "h": 18,
+   "colors": 0,
+   "builtin": "openkylin"
+  },
+  {
+   "id": "distro:openmamba",
+   "name": "Openmamba",
+   "cat": "distro",
+   "w": 40,
+   "h": 21,
+   "colors": 2,
+   "builtin": "openmamba"
+  },
+  {
+   "id": "distro:openmandriva",
+   "name": "Openmandriva",
+   "cat": "distro",
+   "w": 41,
+   "h": 22,
+   "colors": 0,
+   "builtin": "openmandriva"
+  },
+  {
+   "id": "distro:openruyi",
+   "name": "Openruyi",
+   "cat": "distro",
+   "w": 30,
+   "h": 12,
+   "colors": 3,
+   "builtin": "openruyi"
+  },
+  {
+   "id": "distro:openstage",
+   "name": "Openstage",
+   "cat": "distro",
+   "w": 36,
+   "h": 17,
+   "colors": 0,
+   "builtin": "openstage"
+  },
+  {
+   "id": "distro:opensuse",
+   "name": "openSUSE",
+   "cat": "distro",
+   "w": 38,
+   "h": 18,
+   "colors": 2,
+   "builtin": "opensuse"
+  },
+  {
+   "id": "distro:opensuse_leap",
+   "name": "Opensuse Leap",
+   "cat": "distro",
+   "w": 24,
+   "h": 18,
+   "colors": 0,
+   "builtin": "opensuse_leap"
+  },
+  {
+   "id": "distro:opensuse_leap_micro",
+   "name": "Opensuse Leap Micro",
+   "cat": "distro",
+   "w": 41,
+   "h": 19,
+   "colors": 0,
+   "builtin": "opensuse_leap_micro"
+  },
+  {
+   "id": "distro:opensuse_leap_old",
+   "name": "Opensuse Leap Old",
+   "cat": "distro",
+   "w": 40,
+   "h": 16,
+   "colors": 0,
+   "builtin": "opensuse_leap_old"
+  },
+  {
+   "id": "distro:opensuse_microos",
+   "name": "Opensuse Microos",
+   "cat": "distro",
+   "w": 40,
+   "h": 10,
+   "colors": 0,
+   "builtin": "opensuse_microos"
+  },
+  {
+   "id": "distro:opensuse_slowroll",
+   "name": "Opensuse Slowroll",
+   "cat": "distro",
+   "w": 42,
+   "h": 20,
+   "colors": 0,
+   "builtin": "opensuse_slowroll"
+  },
+  {
+   "id": "distro:opensuse_small",
+   "name": "openSUSE (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 7,
+   "colors": 0,
+   "builtin": "opensuse_small"
+  },
+  {
+   "id": "distro:opensuse_tumbleweed",
+   "name": "Opensuse Tumbleweed",
+   "cat": "distro",
+   "w": 44,
+   "h": 22,
+   "colors": 0,
+   "builtin": "opensuse_tumbleweed"
+  },
+  {
+   "id": "distro:opensuse_tumbleweed2",
+   "name": "Opensuse Tumbleweed2",
+   "cat": "distro",
+   "w": 38,
+   "h": 19,
+   "colors": 0,
+   "builtin": "opensuse_tumbleweed2"
+  },
+  {
+   "id": "distro:opensuse_tumbleweed_old",
+   "name": "Opensuse Tumbleweed Old",
+   "cat": "distro",
+   "w": 52,
+   "h": 13,
+   "colors": 0,
+   "builtin": "opensuse_tumbleweed_old"
+  },
+  {
+   "id": "distro:opensuse_tumbleweed_small",
+   "name": "Opensuse Tumbleweed (pequena)",
+   "cat": "pequena",
+   "w": 16,
+   "h": 9,
+   "colors": 0,
+   "builtin": "opensuse_tumbleweed_small"
+  },
+  {
+   "id": "distro:openwrt",
+   "name": "Openwrt",
+   "cat": "distro",
+   "w": 30,
+   "h": 18,
+   "colors": 2,
+   "builtin": "openwrt"
+  },
+  {
+   "id": "distro:openwrt_old",
+   "name": "Openwrt Old",
+   "cat": "distro",
+   "w": 28,
+   "h": 9,
+   "colors": 0,
+   "builtin": "openwrt_old"
+  },
+  {
+   "id": "distro:openwrt_small",
+   "name": "Openwrt (pequena)",
+   "cat": "pequena",
+   "w": 15,
+   "h": 9,
+   "colors": 2,
+   "builtin": "openwrt_small"
+  },
+  {
+   "id": "distro:opnsense",
+   "name": "Opnsense",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "opnsense"
+  },
+  {
+   "id": "distro:oracle",
+   "name": "Oracle",
+   "cat": "distro",
+   "w": 35,
+   "h": 11,
+   "colors": 0,
+   "builtin": "oracle"
+  },
+  {
+   "id": "distro:orchid",
+   "name": "Orchid",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 3,
+   "builtin": "orchid"
+  },
+  {
+   "id": "distro:orchid_small",
+   "name": "Orchid (pequena)",
+   "cat": "pequena",
+   "w": 27,
+   "h": 13,
+   "colors": 2,
+   "builtin": "orchid_small"
+  },
+  {
+   "id": "distro:oreon",
+   "name": "Oreon",
+   "cat": "distro",
+   "w": 44,
+   "h": 20,
+   "colors": 0,
+   "builtin": "oreon"
+  },
+  {
+   "id": "distro:origami",
+   "name": "Origami",
+   "cat": "distro",
+   "w": 36,
+   "h": 12,
+   "colors": 2,
+   "builtin": "origami"
+  },
+  {
+   "id": "distro:origami_small",
+   "name": "Origami (pequena)",
+   "cat": "pequena",
+   "w": 30,
+   "h": 8,
+   "colors": 2,
+   "builtin": "origami_small"
+  },
+  {
+   "id": "distro:os2warp",
+   "name": "Os2warp",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 1,
+   "builtin": "os2warp"
+  },
+  {
+   "id": "distro:os_elbrus",
+   "name": "Os Elbrus",
+   "cat": "distro",
+   "w": 27,
+   "h": 14,
+   "colors": 0,
+   "builtin": "os_elbrus"
+  },
+  {
+   "id": "distro:osmc",
+   "name": "Osmc",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "osmc"
+  },
+  {
+   "id": "distro:pacbsd",
+   "name": "Pacbsd",
+   "cat": "distro",
+   "w": 43,
+   "h": 24,
+   "colors": 0,
+   "builtin": "pacbsd"
+  },
+  {
+   "id": "distro:panwah",
+   "name": "Panwah",
+   "cat": "distro",
+   "w": 46,
+   "h": 21,
+   "colors": 3,
+   "builtin": "panwah"
+  },
+  {
+   "id": "distro:parabola",
+   "name": "Parabola",
+   "cat": "distro",
+   "w": 38,
+   "h": 16,
+   "colors": 0,
+   "builtin": "parabola"
+  },
+  {
+   "id": "distro:parabola2_small",
+   "name": "Parabola2 (pequena)",
+   "cat": "pequena",
+   "w": 18,
+   "h": 7,
+   "colors": 0,
+   "builtin": "parabola2_small"
+  },
+  {
+   "id": "distro:parabola_small",
+   "name": "Parabola (pequena)",
+   "cat": "pequena",
+   "w": 15,
+   "h": 6,
+   "colors": 0,
+   "builtin": "parabola_small"
+  },
+  {
+   "id": "distro:parch",
+   "name": "Parch",
+   "cat": "distro",
+   "w": 27,
+   "h": 25,
+   "colors": 0,
+   "builtin": "parch"
+  },
+  {
+   "id": "distro:pardus",
+   "name": "Pardus",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 0,
+   "builtin": "pardus"
+  },
+  {
+   "id": "distro:parrot",
+   "name": "Parrot",
+   "cat": "distro",
+   "w": 39,
+   "h": 24,
+   "colors": 0,
+   "builtin": "parrot"
+  },
+  {
+   "id": "distro:parsix",
+   "name": "Parsix",
+   "cat": "distro",
+   "w": 40,
+   "h": 21,
+   "colors": 4,
+   "builtin": "parsix"
+  },
+  {
+   "id": "distro:pcbsd",
+   "name": "Pcbsd",
+   "cat": "distro",
+   "w": 40,
+   "h": 27,
+   "colors": 0,
+   "builtin": "pcbsd"
+  },
+  {
+   "id": "distro:pclinuxos",
+   "name": "Pclinuxos",
+   "cat": "distro",
+   "w": 37,
+   "h": 19,
+   "colors": 2,
+   "builtin": "pclinuxos"
+  },
+  {
+   "id": "distro:pearos",
+   "name": "Pearos",
+   "cat": "distro",
+   "w": 29,
+   "h": 21,
+   "colors": 4,
+   "builtin": "pearos"
+  },
+  {
+   "id": "distro:pengwin",
+   "name": "Pengwin",
+   "cat": "distro",
+   "w": 28,
+   "h": 15,
+   "colors": 2,
+   "builtin": "pengwin"
+  },
+  {
+   "id": "distro:pentoo",
+   "name": "Pentoo",
+   "cat": "distro",
+   "w": 38,
+   "h": 20,
+   "colors": 2,
+   "builtin": "pentoo"
+  },
+  {
+   "id": "distro:peppermint",
+   "name": "Peppermint",
+   "cat": "distro",
+   "w": 40,
+   "h": 21,
+   "colors": 2,
+   "builtin": "peppermint"
+  },
+  {
+   "id": "distro:peropesis",
+   "name": "Peropesis",
+   "cat": "distro",
+   "w": 48,
+   "h": 5,
+   "colors": 0,
+   "builtin": "peropesis"
+  },
+  {
+   "id": "distro:phyos",
+   "name": "Phyos",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 0,
+   "builtin": "phyos"
+  },
+  {
+   "id": "distro:pikaos",
+   "name": "Pikaos",
+   "cat": "distro",
+   "w": 50,
+   "h": 18,
+   "colors": 0,
+   "builtin": "pikaos"
+  },
+  {
+   "id": "distro:pisi",
+   "name": "Pisi",
+   "cat": "distro",
+   "w": 39,
+   "h": 19,
+   "colors": 2,
+   "builtin": "pisi"
+  },
+  {
+   "id": "distro:pnm_linux",
+   "name": "Pnm Linux",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 4,
+   "builtin": "pnm_linux"
+  },
+  {
+   "id": "distro:pop",
+   "name": "Pop!_OS",
+   "cat": "distro",
+   "w": 39,
+   "h": 20,
+   "colors": 2,
+   "builtin": "pop"
+  },
+  {
+   "id": "distro:pop_small",
+   "name": "Pop!_OS (pequena)",
+   "cat": "pequena",
+   "w": 17,
+   "h": 8,
+   "colors": 0,
+   "builtin": "pop_small"
+  },
+  {
+   "id": "distro:porteus",
+   "name": "Porteus",
+   "cat": "distro",
+   "w": 34,
+   "h": 23,
+   "colors": 0,
+   "builtin": "porteus"
+  },
+  {
+   "id": "distro:prismlinux",
+   "name": "Prismlinux",
+   "cat": "distro",
+   "w": 47,
+   "h": 21,
+   "colors": 0,
+   "builtin": "prismlinux"
+  },
+  {
+   "id": "distro:prismlinux_small",
+   "name": "Prismlinux (pequena)",
+   "cat": "pequena",
+   "w": 28,
+   "h": 13,
+   "colors": 0,
+   "builtin": "prismlinux_small"
+  },
+  {
+   "id": "distro:proxmox",
+   "name": "Proxmox",
+   "cat": "distro",
+   "w": 44,
+   "h": 20,
+   "colors": 2,
+   "builtin": "proxmox"
+  },
+  {
+   "id": "distro:puffos",
+   "name": "Puffos",
+   "cat": "distro",
+   "w": 34,
+   "h": 12,
+   "colors": 0,
+   "builtin": "puffos"
+  },
+  {
+   "id": "distro:puppy",
+   "name": "Puppy",
+   "cat": "distro",
+   "w": 36,
+   "h": 18,
+   "colors": 0,
+   "builtin": "puppy"
+  },
+  {
+   "id": "distro:pureos",
+   "name": "Pureos",
+   "cat": "distro",
+   "w": 40,
+   "h": 12,
+   "colors": 0,
+   "builtin": "pureos"
+  },
+  {
+   "id": "distro:pureos_small",
+   "name": "Pureos (pequena)",
+   "cat": "pequena",
+   "w": 15,
+   "h": 6,
+   "colors": 0,
+   "builtin": "pureos_small"
+  },
+  {
+   "id": "distro:q4os",
+   "name": "Q4os",
+   "cat": "distro",
+   "w": 38,
+   "h": 19,
+   "colors": 2,
+   "builtin": "q4os"
+  },
+  {
+   "id": "distro:qts",
+   "name": "Qts",
+   "cat": "distro",
+   "w": 38,
+   "h": 14,
+   "colors": 2,
+   "builtin": "qts"
+  },
+  {
+   "id": "distro:quasar",
+   "name": "Quasar",
+   "cat": "distro",
+   "w": 41,
+   "h": 25,
+   "colors": 0,
+   "builtin": "quasar"
+  },
+  {
+   "id": "distro:qubes",
+   "name": "Qubes",
+   "cat": "distro",
+   "w": 39,
+   "h": 21,
+   "colors": 0,
+   "builtin": "qubes"
+  },
+  {
+   "id": "distro:qubes_small",
+   "name": "Qubes (pequena)",
+   "cat": "pequena",
+   "w": 27,
+   "h": 14,
+   "colors": 0,
+   "builtin": "qubes_small"
+  },
+  {
+   "id": "distro:qubyt",
+   "name": "Qubyt",
+   "cat": "distro",
+   "w": 32,
+   "h": 15,
+   "colors": 3,
+   "builtin": "qubyt"
+  },
+  {
+   "id": "distro:quibian",
+   "name": "Quibian",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 2,
+   "builtin": "quibian"
+  },
+  {
+   "id": "distro:quirinux",
+   "name": "Quirinux",
+   "cat": "distro",
+   "w": 34,
+   "h": 17,
+   "colors": 2,
+   "builtin": "quirinux"
+  },
+  {
+   "id": "distro:radix",
+   "name": "Radix",
+   "cat": "distro",
+   "w": 25,
+   "h": 18,
+   "colors": 1,
+   "builtin": "radix"
+  },
+  {
+   "id": "distro:raspbian",
+   "name": "Raspbian",
+   "cat": "distro",
+   "w": 35,
+   "h": 23,
+   "colors": 2,
+   "builtin": "raspbian"
+  },
+  {
+   "id": "distro:raspbian_small",
+   "name": "Raspbian (pequena)",
+   "cat": "pequena",
+   "w": 17,
+   "h": 10,
+   "colors": 2,
+   "builtin": "raspbian_small"
+  },
+  {
+   "id": "distro:ravynos",
+   "name": "Ravynos",
+   "cat": "distro",
+   "w": 66,
+   "h": 20,
+   "colors": 0,
+   "builtin": "ravynos"
+  },
+  {
+   "id": "distro:rebornos",
+   "name": "Rebornos",
+   "cat": "distro",
+   "w": 44,
+   "h": 20,
+   "colors": 3,
+   "builtin": "rebornos"
+  },
+  {
+   "id": "distro:rebornos_small",
+   "name": "Rebornos (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 7,
+   "colors": 0,
+   "builtin": "rebornos_small"
+  },
+  {
+   "id": "distro:redcore",
+   "name": "Redcore",
+   "cat": "distro",
+   "w": 39,
+   "h": 16,
+   "colors": 0,
+   "builtin": "redcore"
+  },
+  {
+   "id": "distro:redos",
+   "name": "Redos",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 0,
+   "builtin": "redos"
+  },
+  {
+   "id": "distro:redos_small",
+   "name": "Redos (pequena)",
+   "cat": "pequena",
+   "w": 15,
+   "h": 8,
+   "colors": 0,
+   "builtin": "redos_small"
+  },
+  {
+   "id": "distro:redrose",
+   "name": "Redrose",
+   "cat": "distro",
+   "w": 14,
+   "h": 17,
+   "colors": 1,
+   "builtin": "redrose"
+  },
+  {
+   "id": "distro:redstar",
+   "name": "Redstar",
+   "cat": "distro",
+   "w": 42,
+   "h": 18,
+   "colors": 0,
+   "builtin": "redstar"
+  },
+  {
+   "id": "distro:refracta",
+   "name": "Refracta",
+   "cat": "distro",
+   "w": 38,
+   "h": 18,
+   "colors": 0,
+   "builtin": "refracta"
+  },
+  {
+   "id": "distro:regata",
+   "name": "Regata",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 6,
+   "builtin": "regata"
+  },
+  {
+   "id": "distro:regolith",
+   "name": "Regolith",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 0,
+   "builtin": "regolith"
+  },
+  {
+   "id": "distro:rengeos",
+   "name": "Rengeos",
+   "cat": "distro",
+   "w": 39,
+   "h": 16,
+   "colors": 0,
+   "builtin": "rengeos"
+  },
+  {
+   "id": "distro:rhaymos",
+   "name": "Rhaymos",
+   "cat": "distro",
+   "w": 39,
+   "h": 14,
+   "colors": 0,
+   "builtin": "rhaymos"
+  },
+  {
+   "id": "distro:rhel",
+   "name": "RHEL",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 0,
+   "builtin": "rhel"
+  },
+  {
+   "id": "distro:rhel_old",
+   "name": "Rhel Old",
+   "cat": "distro",
+   "w": 40,
+   "h": 16,
+   "colors": 2,
+   "builtin": "rhel_old"
+  },
+  {
+   "id": "distro:rhel_small",
+   "name": "RHEL (pequena)",
+   "cat": "pequena",
+   "w": 20,
+   "h": 9,
+   "colors": 0,
+   "builtin": "rhel_small"
+  },
+  {
+   "id": "distro:rhino",
+   "name": "Rhino",
+   "cat": "distro",
+   "w": 24,
+   "h": 12,
+   "colors": 4,
+   "builtin": "rhino"
+  },
+  {
+   "id": "distro:rocky",
+   "name": "Rocky",
+   "cat": "distro",
+   "w": 35,
+   "h": 19,
+   "colors": 0,
+   "builtin": "rocky"
+  },
+  {
+   "id": "distro:rocky_small",
+   "name": "Rocky (pequena)",
+   "cat": "pequena",
+   "w": 25,
+   "h": 12,
+   "colors": 0,
+   "builtin": "rocky_small"
+  },
+  {
+   "id": "distro:rosa",
+   "name": "Rosa",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 2,
+   "builtin": "rosa"
+  },
+  {
+   "id": "distro:sabayon",
+   "name": "Sabayon",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 2,
+   "builtin": "sabayon"
+  },
+  {
+   "id": "distro:sabotage",
+   "name": "Sabotage",
+   "cat": "distro",
+   "w": 40,
+   "h": 11,
+   "colors": 0,
+   "builtin": "sabotage"
+  },
+  {
+   "id": "distro:sailfish",
+   "name": "Sailfish",
+   "cat": "distro",
+   "w": 28,
+   "h": 13,
+   "colors": 0,
+   "builtin": "sailfish"
+  },
+  {
+   "id": "distro:salentos",
+   "name": "Salentos",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 4,
+   "builtin": "salentos"
+  },
+  {
+   "id": "distro:salientos",
+   "name": "Salientos",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "salientos"
+  },
+  {
+   "id": "distro:salix",
+   "name": "Salix",
+   "cat": "distro",
+   "w": 40,
+   "h": 18,
+   "colors": 0,
+   "builtin": "salix"
+  },
+  {
+   "id": "distro:sambabox",
+   "name": "Sambabox",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 0,
+   "builtin": "sambabox"
+  },
+  {
+   "id": "distro:sasanqua",
+   "name": "Sasanqua",
+   "cat": "distro",
+   "w": 42,
+   "h": 18,
+   "colors": 0,
+   "builtin": "sasanqua"
+  },
+  {
+   "id": "distro:scientific",
+   "name": "Scientific",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 3,
+   "builtin": "scientific"
+  },
+  {
+   "id": "distro:secureblue",
+   "name": "Secureblue",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 3,
+   "builtin": "secureblue"
+  },
+  {
+   "id": "distro:semc",
+   "name": "Semc",
+   "cat": "distro",
+   "w": 21,
+   "h": 9,
+   "colors": 3,
+   "builtin": "semc"
+  },
+  {
+   "id": "distro:septor",
+   "name": "Septor",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 3,
+   "builtin": "septor"
+  },
+  {
+   "id": "distro:serene",
+   "name": "Serene",
+   "cat": "distro",
+   "w": 43,
+   "h": 20,
+   "colors": 0,
+   "builtin": "serene"
+  },
+  {
+   "id": "distro:serpent_os",
+   "name": "Serpent Os",
+   "cat": "distro",
+   "w": 41,
+   "h": 18,
+   "colors": 0,
+   "builtin": "serpent_os"
+  },
+  {
+   "id": "distro:sharklinux",
+   "name": "Sharklinux",
+   "cat": "distro",
+   "w": 35,
+   "h": 15,
+   "colors": 0,
+   "builtin": "sharklinux"
+  },
+  {
+   "id": "distro:shastraos",
+   "name": "Shastraos",
+   "cat": "distro",
+   "w": 26,
+   "h": 19,
+   "colors": 0,
+   "builtin": "shastraos"
+  },
+  {
+   "id": "distro:shebang",
+   "name": "Shebang",
+   "cat": "distro",
+   "w": 39,
+   "h": 20,
+   "colors": 0,
+   "builtin": "shebang"
+  },
+  {
+   "id": "distro:siduction",
+   "name": "Siduction",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "siduction"
+  },
+  {
+   "id": "distro:skiffos",
+   "name": "Skiffos",
+   "cat": "distro",
+   "w": 40,
+   "h": 9,
+   "colors": 2,
+   "builtin": "skiffos"
+  },
+  {
+   "id": "distro:slackel",
+   "name": "Slackel",
+   "cat": "distro",
+   "w": 40,
+   "h": 22,
+   "colors": 0,
+   "builtin": "slackel"
+  },
+  {
+   "id": "distro:slackware",
+   "name": "Slackware",
+   "cat": "distro",
+   "w": 44,
+   "h": 21,
+   "colors": 2,
+   "builtin": "slackware"
+  },
+  {
+   "id": "distro:slackware_small",
+   "name": "Slackware (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 7,
+   "colors": 0,
+   "builtin": "slackware_small"
+  },
+  {
+   "id": "distro:sleeperos",
+   "name": "Sleeperos",
+   "cat": "distro",
+   "w": 18,
+   "h": 16,
+   "colors": 2,
+   "builtin": "sleeperos"
+  },
+  {
+   "id": "distro:sleeperos_small",
+   "name": "Sleeperos (pequena)",
+   "cat": "pequena",
+   "w": 7,
+   "h": 7,
+   "colors": 2,
+   "builtin": "sleeperos_small"
+  },
+  {
+   "id": "distro:slitaz",
+   "name": "Slitaz",
+   "cat": "distro",
+   "w": 39,
+   "h": 17,
+   "colors": 0,
+   "builtin": "slitaz"
+  },
+  {
+   "id": "distro:smartos",
+   "name": "Smartos",
+   "cat": "distro",
+   "w": 35,
+   "h": 17,
+   "colors": 0,
+   "builtin": "smartos"
+  },
+  {
+   "id": "distro:snigdhaos",
+   "name": "Snigdhaos",
+   "cat": "distro",
+   "w": 29,
+   "h": 20,
+   "colors": 0,
+   "builtin": "snigdhaos"
+  },
+  {
+   "id": "distro:soda",
+   "name": "Soda",
+   "cat": "distro",
+   "w": 36,
+   "h": 15,
+   "colors": 2,
+   "builtin": "soda"
+  },
+  {
+   "id": "distro:solaris",
+   "name": "Solaris",
+   "cat": "distro",
+   "w": 36,
+   "h": 8,
+   "colors": 0,
+   "builtin": "solaris"
+  },
+  {
+   "id": "distro:solaris_small",
+   "name": "Solaris (pequena)",
+   "cat": "pequena",
+   "w": 25,
+   "h": 5,
+   "colors": 0,
+   "builtin": "solaris_small"
+  },
+  {
+   "id": "distro:solus",
+   "name": "Solus",
+   "cat": "distro",
+   "w": 39,
+   "h": 20,
+   "colors": 2,
+   "builtin": "solus"
+  },
+  {
+   "id": "distro:source_mage",
+   "name": "Source Mage",
+   "cat": "distro",
+   "w": 30,
+   "h": 21,
+   "colors": 0,
+   "builtin": "source_mage"
+  },
+  {
+   "id": "distro:sparky",
+   "name": "Sparky",
+   "cat": "distro",
+   "w": 44,
+   "h": 20,
+   "colors": 0,
+   "builtin": "sparky"
+  },
+  {
+   "id": "distro:spoinkos",
+   "name": "Spoinkos",
+   "cat": "distro",
+   "w": 13,
+   "h": 5,
+   "colors": 0,
+   "builtin": "spoinkos"
+  },
+  {
+   "id": "distro:star",
+   "name": "Star",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 0,
+   "builtin": "star"
+  },
+  {
+   "id": "distro:steamdeck",
+   "name": "Steam Deck",
+   "cat": "distro",
+   "w": 37,
+   "h": 24,
+   "colors": 2,
+   "builtin": "steamdeck"
+  },
+  {
+   "id": "distro:steamdeck_small",
+   "name": "Steam Deck (pequena)",
+   "cat": "pequena",
+   "w": 5,
+   "h": 5,
+   "colors": 2,
+   "builtin": "steamdeck_small"
+  },
+  {
+   "id": "distro:steamos",
+   "name": "SteamOS",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 2,
+   "builtin": "steamos"
+  },
+  {
+   "id": "distro:stock_linux",
+   "name": "Stock Linux",
+   "cat": "distro",
+   "w": 35,
+   "h": 19,
+   "colors": 0,
+   "builtin": "stock_linux"
+  },
+  {
+   "id": "distro:sulin",
+   "name": "Sulin",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "sulin"
+  },
+  {
+   "id": "distro:summitos",
+   "name": "Summitos",
+   "cat": "distro",
+   "w": 46,
+   "h": 22,
+   "colors": 3,
+   "builtin": "summitos"
+  },
+  {
+   "id": "distro:suse",
+   "name": "Suse",
+   "cat": "distro",
+   "w": 33,
+   "h": 11,
+   "colors": 0,
+   "builtin": "suse"
+  },
+  {
+   "id": "distro:swagarch",
+   "name": "Swagarch",
+   "cat": "distro",
+   "w": 43,
+   "h": 15,
+   "colors": 2,
+   "builtin": "swagarch"
+  },
+  {
+   "id": "distro:t2",
+   "name": "T2",
+   "cat": "distro",
+   "w": 35,
+   "h": 14,
+   "colors": 4,
+   "builtin": "t2"
+  },
+  {
+   "id": "distro:t2_small",
+   "name": "T2 (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 6,
+   "colors": 2,
+   "builtin": "t2_small"
+  },
+  {
+   "id": "distro:tails",
+   "name": "Tails",
+   "cat": "distro",
+   "w": 29,
+   "h": 19,
+   "colors": 0,
+   "builtin": "tails"
+  },
+  {
+   "id": "distro:tatra",
+   "name": "Tatra",
+   "cat": "distro",
+   "w": 37,
+   "h": 15,
+   "colors": 0,
+   "builtin": "tatra"
+  },
+  {
+   "id": "distro:tearch",
+   "name": "Tearch",
+   "cat": "distro",
+   "w": 40,
+   "h": 21,
+   "colors": 0,
+   "builtin": "tearch"
+  },
+  {
+   "id": "distro:templeos",
+   "name": "Templeos",
+   "cat": "distro",
+   "w": 30,
+   "h": 20,
+   "colors": 3,
+   "builtin": "templeos"
+  },
+  {
+   "id": "distro:tileos",
+   "name": "Tileos",
+   "cat": "distro",
+   "w": 45,
+   "h": 20,
+   "colors": 3,
+   "builtin": "tileos"
+  },
+  {
+   "id": "distro:tinycore",
+   "name": "Tinycore",
+   "cat": "distro",
+   "w": 22,
+   "h": 10,
+   "colors": 2,
+   "builtin": "tinycore"
+  },
+  {
+   "id": "distro:torizoncore",
+   "name": "Torizoncore",
+   "cat": "distro",
+   "w": 60,
+   "h": 29,
+   "colors": 3,
+   "builtin": "torizoncore"
+  },
+  {
+   "id": "distro:trisquel",
+   "name": "Trisquel",
+   "cat": "distro",
+   "w": 53,
+   "h": 17,
+   "colors": 2,
+   "builtin": "trisquel"
+  },
+  {
+   "id": "distro:truenas_scale",
+   "name": "Truenas Scale",
+   "cat": "distro",
+   "w": 50,
+   "h": 18,
+   "colors": 3,
+   "builtin": "truenas_scale"
+  },
+  {
+   "id": "distro:tuxedo_os",
+   "name": "Tuxedo OS",
+   "cat": "distro",
+   "w": 38,
+   "h": 16,
+   "colors": 0,
+   "builtin": "tuxedo_os"
+  },
+  {
+   "id": "distro:twister",
+   "name": "Twister",
+   "cat": "distro",
+   "w": 46,
+   "h": 23,
+   "colors": 3,
+   "builtin": "twister"
+  },
+  {
+   "id": "distro:ublinux",
+   "name": "Ublinux",
+   "cat": "distro",
+   "w": 33,
+   "h": 19,
+   "colors": 3,
+   "builtin": "ublinux"
+  },
+  {
+   "id": "distro:ublinux_small",
+   "name": "Ublinux (pequena)",
+   "cat": "pequena",
+   "w": 18,
+   "h": 11,
+   "colors": 3,
+   "builtin": "ublinux_small"
+  },
+  {
+   "id": "distro:ubuntu",
+   "name": "Ubuntu",
+   "cat": "distro",
+   "w": 43,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu"
+  },
+  {
+   "id": "distro:ubuntu_budgie",
+   "name": "Ubuntu Budgie",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 0,
+   "builtin": "ubuntu_budgie"
+  },
+  {
+   "id": "distro:ubuntu_cinnamon",
+   "name": "Ubuntu Cinnamon",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu_cinnamon"
+  },
+  {
+   "id": "distro:ubuntu_gnome",
+   "name": "Ubuntu Gnome",
+   "cat": "distro",
+   "w": 33,
+   "h": 16,
+   "colors": 2,
+   "builtin": "ubuntu_gnome"
+  },
+  {
+   "id": "distro:ubuntu_kylin",
+   "name": "Ubuntu Kylin",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu_kylin"
+  },
+  {
+   "id": "distro:ubuntu_mate",
+   "name": "Ubuntu Mate",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu_mate"
+  },
+  {
+   "id": "distro:ubuntu_old",
+   "name": "Ubuntu Old",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu_old"
+  },
+  {
+   "id": "distro:ubuntu_old2",
+   "name": "Ubuntu Old2",
+   "cat": "distro",
+   "w": 35,
+   "h": 18,
+   "colors": 3,
+   "builtin": "ubuntu_old2"
+  },
+  {
+   "id": "distro:ubuntu_old2_small",
+   "name": "Ubuntu Old2 (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 6,
+   "colors": 0,
+   "builtin": "ubuntu_old2_small"
+  },
+  {
+   "id": "distro:ubuntu_small",
+   "name": "Ubuntu (pequena)",
+   "cat": "pequena",
+   "w": 22,
+   "h": 11,
+   "colors": 2,
+   "builtin": "ubuntu_small"
+  },
+  {
+   "id": "distro:ubuntu_studio",
+   "name": "Ubuntu Studio",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu_studio"
+  },
+  {
+   "id": "distro:ubuntu_sway",
+   "name": "Ubuntu Sway",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ubuntu_sway"
+  },
+  {
+   "id": "distro:ubuntu_touch",
+   "name": "Ubuntu Touch",
+   "cat": "distro",
+   "w": 21,
+   "h": 7,
+   "colors": 2,
+   "builtin": "ubuntu_touch"
+  },
+  {
+   "id": "distro:ubuntu_unity",
+   "name": "Ubuntu Unity",
+   "cat": "distro",
+   "w": 49,
+   "h": 25,
+   "colors": 2,
+   "builtin": "ubuntu_unity"
+  },
+  {
+   "id": "distro:ultramarine",
+   "name": "Ultramarine",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "ultramarine"
+  },
+  {
+   "id": "distro:ultramarine_small",
+   "name": "Ultramarine (pequena)",
+   "cat": "pequena",
+   "w": 26,
+   "h": 14,
+   "colors": 0,
+   "builtin": "ultramarine_small"
+  },
+  {
+   "id": "distro:unifi",
+   "name": "Unifi",
+   "cat": "distro",
+   "w": 30,
+   "h": 6,
+   "colors": 0,
+   "builtin": "unifi"
+  },
+  {
+   "id": "distro:univalent",
+   "name": "Univalent",
+   "cat": "distro",
+   "w": 33,
+   "h": 18,
+   "colors": 0,
+   "builtin": "univalent"
+  },
+  {
+   "id": "distro:univention",
+   "name": "Univention",
+   "cat": "distro",
+   "w": 40,
+   "h": 20,
+   "colors": 2,
+   "builtin": "univention"
+  },
+  {
+   "id": "distro:unknown",
+   "name": "Desconhecido",
+   "cat": "distro",
+   "w": 23,
+   "h": 18,
+   "colors": 0,
+   "builtin": "unknown"
+  },
+  {
+   "id": "distro:uos",
+   "name": "Uos",
+   "cat": "distro",
+   "w": 52,
+   "h": 20,
+   "colors": 0,
+   "builtin": "uos"
+  },
+  {
+   "id": "distro:urukos",
+   "name": "Urukos",
+   "cat": "distro",
+   "w": 38,
+   "h": 20,
+   "colors": 3,
+   "builtin": "urukos"
+  },
+  {
+   "id": "distro:uwuntu",
+   "name": "Uwuntu",
+   "cat": "distro",
+   "w": 52,
+   "h": 20,
+   "colors": 3,
+   "builtin": "uwuntu"
+  },
+  {
+   "id": "distro:uzbek",
+   "name": "Uzbek",
+   "cat": "distro",
+   "w": 20,
+   "h": 11,
+   "colors": 0,
+   "builtin": "uzbek"
+  },
+  {
+   "id": "distro:valhalla",
+   "name": "Valhalla",
+   "cat": "distro",
+   "w": 30,
+   "h": 10,
+   "colors": 0,
+   "builtin": "valhalla"
+  },
+  {
+   "id": "distro:vanilla",
+   "name": "Vanilla",
+   "cat": "distro",
+   "w": 39,
+   "h": 18,
+   "colors": 0,
+   "builtin": "vanilla"
+  },
+  {
+   "id": "distro:vanilla2",
+   "name": "Vanilla2",
+   "cat": "distro",
+   "w": 30,
+   "h": 16,
+   "colors": 0,
+   "builtin": "vanilla2"
+  },
+  {
+   "id": "distro:vanilla_small",
+   "name": "Vanilla (pequena)",
+   "cat": "pequena",
+   "w": 16,
+   "h": 7,
+   "colors": 2,
+   "builtin": "vanilla_small"
+  },
+  {
+   "id": "distro:venom",
+   "name": "Venom",
+   "cat": "distro",
+   "w": 31,
+   "h": 19,
+   "colors": 0,
+   "builtin": "venom"
+  },
+  {
+   "id": "distro:venom_small",
+   "name": "Venom (pequena)",
+   "cat": "pequena",
+   "w": 20,
+   "h": 11,
+   "colors": 0,
+   "builtin": "venom_small"
+  },
+  {
+   "id": "distro:vincentos",
+   "name": "Vincentos",
+   "cat": "distro",
+   "w": 36,
+   "h": 16,
+   "colors": 2,
+   "builtin": "vincentos"
+  },
+  {
+   "id": "distro:vnux",
+   "name": "Vnux",
+   "cat": "distro",
+   "w": 30,
+   "h": 20,
+   "colors": 5,
+   "builtin": "vnux"
+  },
+  {
+   "id": "distro:void",
+   "name": "Void Linux",
+   "cat": "distro",
+   "w": 45,
+   "h": 18,
+   "colors": 2,
+   "builtin": "void"
+  },
+  {
+   "id": "distro:void2",
+   "name": "Void2",
+   "cat": "distro",
+   "w": 58,
+   "h": 25,
+   "colors": 3,
+   "builtin": "void2"
+  },
+  {
+   "id": "distro:void2_small",
+   "name": "Void2 (pequena)",
+   "cat": "pequena",
+   "w": 13,
+   "h": 7,
+   "colors": 0,
+   "builtin": "void2_small"
+  },
+  {
+   "id": "distro:void_small",
+   "name": "Void Linux (pequena)",
+   "cat": "pequena",
+   "w": 11,
+   "h": 7,
+   "colors": 0,
+   "builtin": "void_small"
+  },
+  {
+   "id": "distro:vzlinux",
+   "name": "Vzlinux",
+   "cat": "distro",
+   "w": 37,
+   "h": 20,
+   "colors": 2,
+   "builtin": "vzlinux"
+  },
+  {
+   "id": "distro:wii_linux",
+   "name": "Wii Linux",
+   "cat": "distro",
+   "w": 67,
+   "h": 16,
+   "colors": 0,
+   "builtin": "wii_linux"
+  },
+  {
+   "id": "distro:windows",
+   "name": "Windows",
+   "cat": "distro",
+   "w": 36,
+   "h": 16,
+   "colors": 4,
+   "builtin": "windows"
+  },
+  {
+   "id": "distro:windows_11",
+   "name": "Windows 11",
+   "cat": "distro",
+   "w": 36,
+   "h": 17,
+   "colors": 4,
+   "builtin": "windows_11"
+  },
+  {
+   "id": "distro:windows_11_small",
+   "name": "Windows 11 (pequena)",
+   "cat": "pequena",
+   "w": 16,
+   "h": 7,
+   "colors": 4,
+   "builtin": "windows_11_small"
+  },
+  {
+   "id": "distro:windows_2025",
+   "name": "Windows 2025",
+   "cat": "distro",
+   "w": 36,
+   "h": 17,
+   "colors": 4,
+   "builtin": "windows_2025"
+  },
+  {
+   "id": "distro:windows_8",
+   "name": "Windows 8",
+   "cat": "distro",
+   "w": 35,
+   "h": 19,
+   "colors": 4,
+   "builtin": "windows_8"
+  },
+  {
+   "id": "distro:windows_95",
+   "name": "Windows 95",
+   "cat": "distro",
+   "w": 34,
+   "h": 18,
+   "colors": 5,
+   "builtin": "windows_95"
+  },
+  {
+   "id": "distro:wolfos",
+   "name": "Wolfos",
+   "cat": "distro",
+   "w": 34,
+   "h": 5,
+   "colors": 0,
+   "builtin": "wolfos"
+  },
+  {
+   "id": "distro:xcp_ng",
+   "name": "Xcp Ng",
+   "cat": "distro",
+   "w": 36,
+   "h": 15,
+   "colors": 6,
+   "builtin": "xcp_ng"
+  },
+  {
+   "id": "distro:xenia",
+   "name": "Xenia",
+   "cat": "distro",
+   "w": 40,
+   "h": 15,
+   "colors": 2,
+   "builtin": "xenia"
+  },
+  {
+   "id": "distro:xenia_old",
+   "name": "Xenia Old",
+   "cat": "distro",
+   "w": 41,
+   "h": 21,
+   "colors": 3,
+   "builtin": "xenia_old"
+  },
+  {
+   "id": "distro:xeroarch",
+   "name": "Xeroarch",
+   "cat": "distro",
+   "w": 40,
+   "h": 19,
+   "colors": 5,
+   "builtin": "xeroarch"
+  },
+  {
+   "id": "distro:xferience",
+   "name": "Xferience",
+   "cat": "distro",
+   "w": 37,
+   "h": 19,
+   "colors": 0,
+   "builtin": "xferience"
+  },
+  {
+   "id": "distro:ximper",
+   "name": "Ximper",
+   "cat": "distro",
+   "w": 34,
+   "h": 13,
+   "colors": 4,
+   "builtin": "ximper"
+  },
+  {
+   "id": "distro:xinux",
+   "name": "Xinux",
+   "cat": "distro",
+   "w": 44,
+   "h": 14,
+   "colors": 2,
+   "builtin": "xinux"
+  },
+  {
+   "id": "distro:xj380",
+   "name": "Xj380",
+   "cat": "distro",
+   "w": 48,
+   "h": 19,
+   "colors": 2,
+   "builtin": "xj380"
+  },
+  {
+   "id": "distro:xray_os",
+   "name": "Xray Os",
+   "cat": "distro",
+   "w": 55,
+   "h": 21,
+   "colors": 3,
+   "builtin": "xray_os"
+  },
+  {
+   "id": "distro:xubuntu",
+   "name": "Xubuntu",
+   "cat": "distro",
+   "w": 45,
+   "h": 19,
+   "colors": 2,
+   "builtin": "xubuntu"
+  },
+  {
+   "id": "distro:yiffos",
+   "name": "Yiffos",
+   "cat": "distro",
+   "w": 37,
+   "h": 19,
+   "colors": 2,
+   "builtin": "yiffos"
+  },
+  {
+   "id": "distro:zinnia",
+   "name": "Zinnia",
+   "cat": "distro",
+   "w": 38,
+   "h": 20,
+   "colors": 2,
+   "builtin": "zinnia"
+  },
+  {
+   "id": "distro:zorin",
+   "name": "Zorin",
+   "cat": "distro",
+   "w": 40,
+   "h": 17,
+   "colors": 0,
+   "builtin": "zorin"
+  },
+  {
+   "id": "distro:zos",
+   "name": "Zos",
+   "cat": "distro",
+   "w": 33,
+   "h": 7,
+   "colors": 0,
+   "builtin": "zos"
+  },
+  {
+   "id": "distro:zraxyl",
+   "name": "Zraxyl",
+   "cat": "distro",
+   "w": 24,
+   "h": 10,
+   "colors": 0,
+   "builtin": "zraxyl"
+  }
+ ]
+}

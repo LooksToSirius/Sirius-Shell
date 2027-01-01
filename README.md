@@ -53,6 +53,12 @@ values, and every control in the interface does what it says.
 - **Caffeine mode**, editable keybinds with a searchable panel
   (Super+H), Caps and Num Lock on screen display, and a task
   manager with grouped processes.
+- **Terminal and fastfetch**: Kitty themes, prompts, shells and
+  plugins from settings, plus a fastfetch art gallery with 537
+  ready-made distro logos and ASCII artworks from the official
+  fastfetch repository (MIT, credits in `assets/fastfetch-art/`),
+  your own uploads, repository sync, random art per terminal and
+  colors that follow the shell palette.
 - **Languages**: eight interface languages. English is the default
   for new installs. Also available: Portuguese (Brazil), Spanish,
   French, German, Italian, Japanese and Chinese. Switching is
@@ -186,6 +192,8 @@ scripts/qt_guard.py       Qt and Quickshell version mismatch check.
 scripts/doctor.py         environment check with honest reporting.
 scripts/catalog.py        downloadable fonts, icons and themes.
 scripts/terminal.py       terminal themes, prompts, plugins, shells.
+scripts/fastfetch.py      fastfetch art gallery, upload and sync.
+assets/fastfetch-art/     ready-made fastfetch logos (MIT) and credits.
 scripts/wallpaper.sh      matugen palette and wallpaper state.
 assets/fonts/             embedded fonts and their licenses.
 assets/logos/             distro logos for the launcher button.

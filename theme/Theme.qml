@@ -153,6 +153,10 @@ Singleton {
     // preset, modo claro/escuro, custom) sincroniza o pywalfox.
     onPaletteChanged: {
         if (Config.sysTermTheme === "sirius") kittySync.restart()
+        // Arte do fastfetch nas cores da paleta acompanha junto.
+        if ((Config.sysFastfetchArt !== "" || Config.sysFastfetchRandom)
+                && Config.sysFastfetchColor !== "distro")
+            fastfetchSync.restart()
         if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
         // Borda das janelas segue a mesma paleta: wallpaper, preset,
         // custom e claro/escuro passam todos por aqui.
@@ -185,6 +189,16 @@ Singleton {
         id: kittyProc
         command: ["python3", Quickshell.shellDir + "/scripts/system.py",
                   "apply-kitty"]
+    }
+    Timer {
+        id: fastfetchSync
+        interval: 900
+        onTriggered: fastfetchProc.running = true
+    }
+    Process {
+        id: fastfetchProc
+        command: ["python3", Quickshell.shellDir + "/scripts/fastfetch.py",
+                  "apply-current"]
     }
     Timer {
         id: pywalfoxSync

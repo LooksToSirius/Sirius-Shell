@@ -15,7 +15,7 @@ Item {
     property bool open: false
     signal closeRequested()
     signal welcomeRequested()
-    function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true; captureStatusProc.running = true; imeStatusProc.running = true }
+    function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true; ffProc.running = true; captureStatusProc.running = true; imeStatusProc.running = true }
     property var captureTools: ({})
     property string captureResolvedDir: ""
     Process { id: captureStatusProc
@@ -264,7 +264,141 @@ clock: I18n.tr("Relógio"),
         for (const sh of list)
             if (sh.path === Config.sysTermShell) return sh.name
         return Config.sysTermShell.split("/").pop() }
-    Component.onCompleted: { listProc.running = true; refreshCatalogs(); termProc.running = true }
+    // ---- Fastfetch (scripts/fastfetch.py) ----
+    property var ffData: ({ arts: [], count: 0, installed: false,
+        current: ({}) })
+    property string ffQuery: ""
+    property string ffCat: "todas"
+    property string ffBusy: ""
+    property string ffMsg: ""
+    property int ffLimit: 24
+    property var ffPreviews: ({})
+    property string ffPreviewId: ""
+    property string ffPreviewText: ""
+    property string ffPreviewImage: ""
+    property int ffPreviewW: 0
+    property int ffPreviewH: 0
+    property string ffPendingApply: ""
+    Process { id: ffProc
+        command: ["python3", Quickshell.shellDir + "/scripts/fastfetch.py",
+            "catalog"]
+        stdout: StdioCollector { onStreamFinished: {
+            try { root.ffData = JSON.parse(text) } catch(e) {}
+            root.ffRefreshPreviews()
+            if (root.ffPreviewId === "")
+                root.ffShowPreview(root.ffSelectedId()) } } }
+    Process { id: ffPreviewsProc
+        stdout: StdioCollector { onStreamFinished: {
+            try {
+                const got = JSON.parse(text).previews || {}
+                const merged = {}
+                for (const k in root.ffPreviews) merged[k] = root.ffPreviews[k]
+                for (const k in got) merged[k] = got[k]
+                root.ffPreviews = merged
+            } catch(e) {} } } }
+    Process { id: ffPreviewProc
+        stdout: StdioCollector { onStreamFinished: {
+            try {
+                const r = JSON.parse(text)
+                root.ffPreviewId = r.id || ""
+                root.ffPreviewText = r.text || ""
+                root.ffPreviewImage = r.image || ""
+                root.ffPreviewW = r.w || 0
+                root.ffPreviewH = r.h || 0
+            } catch(e) {} } } }
+    Process { id: ffActionProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}
+            try { r = JSON.parse(text) } catch(e) {}
+            root.ffBusy = ""
+            root.ffMsg = r.ok ? I18n.tr("Pronto.")
+                : I18n.tr("Falhou: ") + (r.error || "?")
+            ffProc.running = true
+            if (r.ok && root.ffPendingApply !== "") {
+                const id = root.ffPendingApply
+                root.ffPendingApply = ""
+                root.ffApply(id)
+            } else root.ffPendingApply = "" } } }
+    function ffSelectedId() {
+        if (Config.sysFastfetchRandom) return "random"
+        if (Config.sysFastfetchArt !== "") return Config.sysFastfetchArt
+        const cur = ffData.current || {}
+        if (cur.type === "none") return "none"
+        if (cur.type === "builtin" && cur.source)
+            return "distro:" + cur.source
+        return "builtin:auto"
+    }
+    function ffFiltered() {
+        const q = ffQuery.toLowerCase()
+        return (ffData.arts || []).filter(a =>
+            (ffCat === "todas" || a.cat === ffCat)
+            && (q === "" || a.name.toLowerCase().includes(q)
+                || a.id.toLowerCase().includes(q)))
+    }
+    function ffVisible() { return ffFiltered().slice(0, ffLimit) }
+    function ffRefreshPreviews() {
+        const missing = ffVisible().map(a => a.id)
+            .filter(id => ffPreviews[id] === undefined)
+        if (missing.length === 0) return
+        ffPreviewsProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/fastfetch.py",
+            "previews", missing.join(",")]
+        ffPreviewsProc.running = true
+    }
+    function ffShowPreview(id) {
+        if (id === "random" || id === "") return
+        ffPreviewProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/fastfetch.py", "preview", id]
+        ffPreviewProc.running = true
+    }
+    function ffRun(args, busyId) {
+        if (ffBusy !== "") return
+        ffBusy = busyId; ffMsg = ""
+        ffActionProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/fastfetch.py"].concat(args)
+        ffActionProc.running = true
+    }
+    function ffApply(id) {
+        Config.set("sysFastfetchRandom", false)
+        Config.set("sysFastfetchArt", id)
+        root.ffShowPreview(id)
+        root.ffRun(["apply", id, Config.sysFastfetchColor], "apply")
+    }
+    function ffApplyCurrent() {
+        if (Config.sysFastfetchRandom)
+            root.ffRun(["apply-random", Config.sysFastfetchColor],
+                "random")
+        else root.ffApply(root.ffSelectedId())
+    }
+    Process { id: ffUploadPicker
+        command: ["zenity", "--file-selection",
+                  "--title=" + I18n.tr("Enviar minha arte"),
+                  "--file-filter=" + I18n.tr("Artes")
+                      + " | *.txt *.ansi *.png *.jpg *.jpeg *.webp *.svg",
+                  "--filename=" + Quickshell.env("HOME") + "/"]
+        stdout: StdioCollector { onStreamFinished: {
+            const f = text.trim()
+            if (!f) return
+            root.ffPendingApply = ""
+            root.ffBusy = "upload"; root.ffMsg = ""
+            ffUploadProc.command = ["python3",
+                Quickshell.shellDir + "/scripts/fastfetch.py",
+                "upload", f]
+            ffUploadProc.running = true } } }
+    Process { id: ffUploadProc
+        stdout: StdioCollector { onStreamFinished: {
+            let r = {}
+            try { r = JSON.parse(text) } catch(e) {}
+            root.ffBusy = ""
+            if (r.ok && r.id) {
+                root.ffCat = "minha"
+                root.ffPendingApply = r.id
+                ffProc.running = true
+                // ffActionProc nao rodou: aplica direto apos o catalogo
+                root.ffApply(r.id)
+                root.ffPendingApply = ""
+            } else root.ffMsg = I18n.tr("Falhou: ") + (r.error || "?") } } }
+    Component.onCompleted: { listProc.running = true; refreshCatalogs(); termProc.running = true; ffProc.running = true }
     // Todos os wallpapers da pasta escolhida, recursivo (subpastas
     // incluidas), sem corte — antes era `ls *.png | head -24` e a
     // maioria nao aparecia.
@@ -346,7 +480,7 @@ clock: I18n.tr("Relógio"),
         { id: "sons", cat: "audio", glyph: "\uf028", title: I18n.tr("Sons"), keys: "sons som audio notificacao login volume silencio essencial expressivo tema sonoro alerta clique painel workspace" },
         { id: "musica", cat: "audio", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
         { id: "aplicativos", cat: "apps", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem" },
-        { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions" },
+        { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions fastfetch ascii arte logo distro upload enviar sincronizar repositorio fetch" },
         { id: "programacao", cat: "apps", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
         { id: "jogos", cat: "apps", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
         { id: "perfis", cat: "sistema", glyph: "\uf0e8", title: I18n.tr("Perfis de contexto"), keys: "perfis contexto trabalho pessoal jogos dormir modo foco nao perturbe cafeina timer" },
@@ -2096,6 +2230,208 @@ clock: I18n.tr("Relógio"),
                         Label { text: I18n.tr("Baixa pra ~/.config/fish/conf.d como sirius-<plugin>.fish; desligar renomeia pra .off. Vale pra novos fish.")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    SiriusCard {
+                        RowLayout { Layout.fillWidth: true
+                            Label { text: I18n.tr("Arte do fastfetch")
+                                font.pixelSize: Design.textBody
+                                font.weight: Design.weightLabel
+                                Layout.fillWidth: true }
+                            Label { text: root.ffMsg !== "" ? root.ffMsg
+                                    : (root.ffData.count || 0) + " "
+                                        + I18n.tr("artes")
+                                font.pixelSize: Design.textCaption
+                                color: Theme.primary
+                                elide: Text.ElideRight
+                                Layout.maximumWidth: 340 } }
+                        Label { text: I18n.tr("Logos de distro e artes ASCII prontos pra escolher. Vale pro próximo terminal.")
+                            font.pixelSize: Design.textCaption
+                            color: Design.muted; wrapMode: Text.WordWrap
+                            Layout.fillWidth: true }
+                        Label { visible: !root.ffData.installed
+                            text: I18n.tr("Fastfetch não está instalado. A escolha fica guardada e vale quando instalar.")
+                            font.pixelSize: Design.textCaption
+                            color: Design.muted; wrapMode: Text.WordWrap
+                            Layout.fillWidth: true }
+                        Rectangle { Layout.fillWidth: true
+                            radius: Design.radiusMd
+                            color: root.termColor(0, "#131318")
+                            border.width: 1; border.color: Design.hairline
+                            implicitHeight: Math.max(96,
+                                ffPreviewLabel.implicitHeight + 24)
+                            clip: true
+                            Label { id: ffPreviewLabel
+                                anchors.centerIn: parent
+                                visible: root.ffPreviewImage === ""
+                                text: root.ffPreviewText
+                                font.family: Config.sysTermFont
+                                font.pixelSize: Math.max(6, Math.min(13,
+                                    560 / Math.max(20, root.ffPreviewW),
+                                    190 / Math.max(8, root.ffPreviewH)))
+                                lineHeight: 0.95
+                                color: Theme.primary }
+                            Image { anchors.centerIn: parent
+                                visible: root.ffPreviewImage !== ""
+                                source: root.ffPreviewImage === "" ? ""
+                                    : "file://" + root.ffPreviewImage
+                                fillMode: Image.PreserveAspectFit
+                                width: 220; height: 150
+                                sourceSize.width: 440
+                                sourceSize.height: 300 } }
+                        Flow { Layout.fillWidth: true; spacing: Design.space8
+                            SiriusChip { text: I18n.tr("Padrão da distro")
+                                selected: root.ffSelectedId()
+                                    === "builtin:auto"
+                                onTapped: root.ffApply("builtin:auto") }
+                            SiriusChip { text: I18n.tr("Sem logo")
+                                selected: root.ffSelectedId() === "none"
+                                onTapped: root.ffApply("none") } }
+                        SiriusChoiceRow { title: I18n.tr("Cores da arte")
+                            current: Config.sysFastfetchColor
+                            model: [
+                                {id:"paleta",name:I18n.tr("Paleta da Sirius")},
+                                {id:"distro",name:I18n.tr("Cores da distro")},
+                                {id:"mono",name:I18n.tr("Uma cor só")}]
+                            onSelected: id => {
+                                Config.set("sysFastfetchColor", id)
+                                root.ffApplyCurrent() } }
+                        SiriusSwitchRow {
+                            title: I18n.tr("Aleatória a cada terminal")
+                            sub: I18n.tr("Sorteia uma arte de texto a cada abertura.")
+                            on: Config.sysFastfetchRandom
+                            onTapped: {
+                                const v = !Config.sysFastfetchRandom
+                                Config.set("sysFastfetchRandom", v)
+                                if (v) root.ffRun(["apply-random",
+                                    Config.sysFastfetchColor], "random")
+                                else root.ffApply(
+                                    Config.sysFastfetchArt !== ""
+                                        ? Config.sysFastfetchArt
+                                        : "builtin:auto") } }
+                        SiriusSearchField {
+                            placeholder: I18n.tr("Buscar arte ou distro…")
+                            onEdited: t => { root.ffQuery = t
+                                root.ffLimit = 24
+                                root.ffRefreshPreviews() } }
+                        SiriusSegmented { Layout.fillWidth: true
+                            selectedId: root.ffCat
+                            model: [
+                                {id:"todas",name:I18n.tr("Todas")},
+                                {id:"distro",name:I18n.tr("Distros")},
+                                {id:"pequena",name:I18n.tr("Pequenas")},
+                                {id:"minha",name:I18n.tr("Minhas artes")}]
+                            onSelected: id => { root.ffCat = id
+                                root.ffLimit = 24
+                                root.ffRefreshPreviews() } }
+                        Label { visible: root.ffFiltered().length === 0
+                            text: I18n.tr("Nenhuma arte encontrada.")
+                            font.pixelSize: Design.textCaption
+                            color: Design.muted }
+                        Flow { Layout.fillWidth: true; spacing: Design.space8
+                            Repeater { model: root.ffVisible()
+                                Rectangle { required property var modelData
+                                    readonly property bool isSel:
+                                        root.ffSelectedId() === modelData.id
+                                    width: 168; height: 118
+                                    radius: Design.radiusMd
+                                    color: isSel ? Design.activeBgStrong
+                                        : ffHover.hovered
+                                            ? Design.surface2
+                                            : Design.inset
+                                    border.width: isSel || activeFocus
+                                        ? 2 : 1
+                                    border.color: isSel || activeFocus
+                                        ? Theme.primary : Design.hairline
+                                    clip: true
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: modelData.name
+                                    Accessible.selected: isSel
+                                    Keys.onReturnPressed:
+                                        root.ffApply(modelData.id)
+                                    Keys.onSpacePressed:
+                                        root.ffApply(modelData.id)
+                                    HoverHandler { id: ffHover
+                                        onHoveredChanged: if (hovered)
+                                            root.ffShowPreview(
+                                                modelData.id) }
+                                    Label { anchors.centerIn: parent
+                                        anchors.verticalCenterOffset: -12
+                                        visible: modelData.image === ""
+                                        text: root.ffPreviews[modelData.id]
+                                            || ""
+                                        font.family: Config.sysTermFont
+                                        font.pixelSize: Math.max(3,
+                                            Math.min(8,
+                                                250 / Math.max(12,
+                                                    modelData.w),
+                                                74 / Math.max(6,
+                                                    modelData.h)))
+                                        lineHeight: 0.95
+                                        color: Theme.primary }
+                                    Image { anchors.centerIn: parent
+                                        anchors.verticalCenterOffset: -12
+                                        visible: modelData.image !== ""
+                                        source: modelData.image === "" ? ""
+                                            : "file://" + modelData.image
+                                        fillMode: Image.PreserveAspectFit
+                                        width: 120; height: 72
+                                        sourceSize.width: 240
+                                        sourceSize.height: 144 }
+                                    Label { anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: Design.space6
+                                        text: modelData.name
+                                        font.pixelSize: Design.textCaption
+                                        font.weight: isSel
+                                            ? Design.weightLabel
+                                            : Font.Normal
+                                        color: Design.ink
+                                        elide: Text.ElideRight
+                                        horizontalAlignment:
+                                            Text.AlignHCenter }
+                                    MouseArea { anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked:
+                                            root.ffApply(modelData.id) } } } }
+                        RowLayout { Layout.fillWidth: true
+                            spacing: Design.space8
+                            SiriusButton {
+                                visible: root.ffFiltered().length
+                                    > root.ffLimit
+                                text: I18n.tr("Mostrar mais")
+                                onTapped: { root.ffLimit += 24
+                                    root.ffRefreshPreviews() } }
+                            Item { Layout.fillWidth: true }
+                            Label { font.pixelSize: Design.textCaption
+                                color: Design.muted
+                                text: root.ffFiltered().length + " "
+                                    + I18n.tr("artes") } }
+                        SiriusActionRow {
+                            title: I18n.tr("Enviar minha arte")
+                            sub: I18n.tr("Arquivo .txt ou .ansi com arte ASCII, ou imagem. Fica só na sua máquina.")
+                            onTapped: ffUploadPicker.running = true }
+                        SiriusActionRow {
+                            title: root.ffBusy === "sync"
+                                ? I18n.tr("Baixando…")
+                                : I18n.tr("Sincronizar repositório")
+                            sub: I18n.tr("Baixa os logos oficiais mais novos do GitHub do fastfetch.")
+                            onTapped: if (root.ffBusy === "")
+                                root.ffRun(["sync"], "sync") }
+                        SiriusActionRow {
+                            visible: root.ffSelectedId()
+                                .startsWith("user:")
+                            title: I18n.tr("Remover esta arte")
+                            onTapped: {
+                                const id = root.ffSelectedId()
+                                Config.set("sysFastfetchArt",
+                                    "builtin:auto")
+                                root.ffRun(["remove", id], "remove") } }
+                        Label { text: I18n.tr("Artes do repositório oficial do fastfetch (MIT). Suas artes ficam só na sua máquina.")
+                            font.pixelSize: Design.textCaption
+                            color: Design.muted; wrapMode: Text.WordWrap
+                            Layout.fillWidth: true }
                     }
                 }
 
