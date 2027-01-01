@@ -48,3 +48,4 @@ ColorRow 1.0 ColorRow.qml
 WidgetTextRow 1.0 WidgetTextRow.qml
 WidgetActionRow 1.0 WidgetActionRow.qml
 WidgetEditor 1.0 WidgetEditor.qml
+ThemePreview 1.0 ThemePreview.qml

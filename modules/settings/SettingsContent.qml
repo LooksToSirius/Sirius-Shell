@@ -26,6 +26,35 @@ Item {
     // Widget com a pagina de ajustes aberta (engrenagem na
     // lista); "" = nenhuma. So um editor instancia por vez.
     property string barWidgetEditId: ""
+    // Previa de tema sob o mouse: passar o mouse numa opcao mostra
+    // como fica antes de aplicar; clicar aplica de verdade.
+    property var previewPreset: null
+    property string previewBarStyle: ""
+    property string previewMaterial: ""
+    property string previewDesktopStyle: ""
+    property string previewFont: ""
+    property string previewGtk: ""
+    property string previewIcons: ""
+    property string previewCursor: ""
+    property string previewAnalyzerStyle: ""
+    property string previewAnalyzerColor: ""
+    property string previewAnalyzerBg: ""
+    property string previewSpotifyStyle: ""
+    property string previewSpotifyCorners: ""
+    property string previewSpotifyFont: ""
+    function presetPalette(preset) {
+        return Config.mode === "light" && preset.light
+            ? preset.light : preset }
+    function materialName(id) {
+        const names = { opaco: I18n.tr("Opaco"), mica: I18n.tr("Mica"),
+            translucido: I18n.tr("Translúcido"), vidro: I18n.tr("Vidro fosco"),
+            tingido: I18n.tr("Tingido"), acrilico: I18n.tr("Acrílico"),
+            aurora: I18n.tr("Aurora"), gotas: I18n.tr("Gotas"),
+            fluido: I18n.tr("Fluido"), geada: I18n.tr("Geada"),
+            nevoa: I18n.tr("Névoa"), miragem: I18n.tr("Miragem"),
+            prisma: I18n.tr("Prisma"), ondulacao: I18n.tr("Ondulação"),
+            agua: I18n.tr("Água") }
+        return names[id] || id }
     readonly property var barEditLayout: Config.layoutFor(barEditScreen)
     function barZoneTitle(zone) {
         return zone === "left" ? I18n.tr("Esquerda")
@@ -750,6 +779,21 @@ clock: I18n.tr("Relógio"),
 
                 Section { sid: "tema"; title: I18n.tr("Tema")
                     SiriusCard {
+                        RowLayout { Layout.fillWidth: true
+                            Label { text: I18n.tr("Prévia")
+                                font.pixelSize: Design.textBody
+                                font.weight: Design.weightLabel
+                                Layout.fillWidth: true }
+                            Label { text: I18n.tr("Passe o mouse pra ver antes de aplicar; clique pra valer.")
+                                font.pixelSize: Design.textCaption
+                                color: Design.muted } }
+                        ThemePreview { mode: "shell"
+                            paletteOverride: root.previewPreset
+                                ? root.presetPalette(root.previewPreset) : null
+                            caption: root.previewPreset
+                                ? root.previewPreset.name : "" }
+                    }
+                    SiriusCard {
                         SiriusChoiceRow { title: I18n.tr("Fonte do tema"); current: Config.themeSource
                             model: [{id:"wallpaper",name:I18n.tr("Wallpaper")},{id:"preset",name:I18n.tr("Pré-programado")},{id:"custom",name:I18n.tr("Meu tema")}]
                             onSelected: id => Config.set("themeSource", id) }
@@ -916,7 +960,11 @@ clock: I18n.tr("Relógio"),
                                     ColumnLayout { Layout.fillWidth: true; spacing: Design.space1
                                         Label { text: modelData.name; font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                                         Label { text: modelData.desc; font.pixelSize: Design.textCaption; color: Design.muted } } }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
+                                MouseArea { anchors.fill: parent; hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor; preventStealing: true
+                                    onEntered: root.previewPreset = modelData
+                                    onExited: if (root.previewPreset === modelData)
+                                        root.previewPreset = null
                                     onClicked: Config.set("themePreset", modelData.id) } } }
                     }
                     SiriusCard { visible: Config.themeSource === "custom"
@@ -936,8 +984,20 @@ clock: I18n.tr("Relógio"),
 
                 Section { sid: "barra"; title: I18n.tr("Barra")
                     SiriusCard {
+                        Label { text: I18n.tr("Prévia")
+                            font.pixelSize: Design.textBody
+                            font.weight: Design.weightLabel }
+                        ThemePreview { mode: "bar"
+                            barStyleOverride: root.previewBarStyle
+                            caption: { const st = Config.barStyles.find(
+                                    b => b.id === (root.previewBarStyle
+                                        || Config.barStyle))
+                                return st ? st.name : "" } }
+                    }
+                    SiriusCard {
                         SiriusChoiceRow { title: I18n.tr("Estilo da barra"); current: Config.barStyle
                             model: Config.barStyles
+                            onHovered: id => root.previewBarStyle = id
                             onSelected: id => Config.setBarStyle(id) }
                         Label { text: I18n.tr("Cada estilo guarda as próprias opções abaixo.")
                             font.pixelSize: Design.textCaption; color: Design.muted }
@@ -1198,19 +1258,15 @@ clock: I18n.tr("Relógio"),
                 Section { sid: "paineis"; title: I18n.tr("Painéis")
                     SiriusCard {
                         Label { text: I18n.tr("Menus"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                        Rectangle { Layout.fillWidth: true; height: 92
-                            radius: Config.panelRadius; color: Theme.panelColor
-                            border.width: 1; border.color: Design.hairline
-                            ColumnLayout { anchors.centerIn: parent; spacing: Design.space2
-                                Label { text: I18n.tr("Painéis"); font.pixelSize: Design.textTitle
-                                    font.weight: Design.weightStrong
-                                    Layout.alignment: Qt.AlignHCenter }
-                                Label { font.pixelSize: Design.textCaption; color: Design.muted
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: I18n.tr("Opacidade") + " " + Config.panelOpacity.toFixed(2)
-                                        + " · " + I18n.tr("Raio dos cantos") + " " + Config.panelRadius + " px"
-                                        + " · " + I18n.tr("Blur do compositor") + " "
-                                        + (Config.panelBlur ? I18n.tr("Ligado") : I18n.tr("Desligado")) } } }
+                        ThemePreview { mode: "panel"
+                            materialOverride: root.previewMaterial
+                            caption: root.materialName(root.previewMaterial
+                                || Config.panelMaterialEffective) }
+                        Label { font.pixelSize: Design.textCaption; color: Design.muted
+                            text: I18n.tr("Opacidade") + " " + Config.panelOpacity.toFixed(2)
+                                + " · " + I18n.tr("Raio dos cantos") + " " + Config.panelRadius + " px"
+                                + " · " + I18n.tr("Blur do compositor") + " "
+                                + (Config.panelBlur ? I18n.tr("Ligado") : I18n.tr("Desligado")) }
                         SiriusChoiceRow { title: I18n.tr("Tom das superfícies"); current: Config.surfaceTone
                             model: [{id:"cinza",name:I18n.tr("Cinza tingido")},{id:"preto-profundo",name:I18n.tr("Preto profundo")}]
                             onSelected: id => Config.set("surfaceTone", id) }
@@ -1231,6 +1287,7 @@ clock: I18n.tr("Relógio"),
                                 {id:"prisma",name:I18n.tr("Prisma")},
                                 {id:"ondulacao",name:I18n.tr("Ondulação")},
                                 {id:"agua",name:I18n.tr("Água")}]
+                            onHovered: id => root.previewMaterial = id
                             onSelected: id => Config.setPanelMaterial(id) }
                         Label { text: I18n.tr("Opaco e mica são os mais leves, sem blur. Vidro fosco e tingido borram o fundo; acrílico, aurora, gotas, fluido, geada, névoa, miragem, prisma, ondulação e água são variantes do Hyprland, valem pro compositor inteiro e custam mais GPU. A opacidade abaixo controla a força.")
                             font.pixelSize: Design.textCaption; color: Design.muted
@@ -1582,7 +1639,10 @@ clock: I18n.tr("Relógio"),
                             model: [{id:"vidro",name:I18n.tr("Vidro")},{id:"solido",name:I18n.tr("Sólido")},
                                     {id:"minimalista",name:I18n.tr("Minimalista")},{id:"contorno",name:I18n.tr("Contorno")},
                                     {id:"colorido",name:I18n.tr("Colorido")}]
+                            onHovered: id => root.previewDesktopStyle = id
                             onSelected: id => Config.set("desktopStyle", id) }
+                        ThemePreview { mode: "desktop"
+                            desktopStyleOverride: root.previewDesktopStyle }
                         SiriusActionRow { title: I18n.tr("Editar widgets")
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","edit"]) }
                         SiriusActionRow { title: I18n.tr("Organizar widgets")
@@ -1630,9 +1690,12 @@ clock: I18n.tr("Relógio"),
                             onChanged: v => Config.set("fontScale", v) }
                         Label { text: I18n.tr("Prévia: \u201cVocê não é o primeiro a passar por aqui\u201d — 0123456789")
                             wrapMode: Text.WordWrap; Layout.fillWidth: true
-                            font.family: root.currentFont()
+                            font.family: root.previewFont !== ""
+                                ? root.previewFont : root.currentFont()
                             font.pixelSize: Math.round(16 * Config.fontScale) }
-                        Label { text: I18n.tr("Em uso: ") + root.currentFont()
+                        Label { text: I18n.tr("Em uso: ")
+                                + (root.previewFont !== ""
+                                    ? root.previewFont : root.currentFont())
                             font.pixelSize: Design.textCaption; color: Design.muted }
                         Label { text: root.catalogMsg; visible: text !== ""
                             font.pixelSize: Design.textSmall; color: Theme.primary
@@ -1662,8 +1725,12 @@ clock: I18n.tr("Relógio"),
                                         text: modelData.family + (modelData.mono ? " · mono" : "")
                                         font.family: modelData.family; font.pixelSize: Design.textSmall }
                                     MouseArea { anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         preventStealing: true
+                                        onEntered: root.previewFont = modelData.family
+                                        onExited: if (root.previewFont === modelData.family)
+                                            root.previewFont = ""
                                         onClicked: root.applyFont(modelData.family) } } } }
                     }
                     SiriusCard {
@@ -1884,6 +1951,15 @@ clock: I18n.tr("Relógio"),
 
                 Section { sid: "analisador"; title: I18n.tr("Analisador")
                     SiriusCard {
+                        Label { text: I18n.tr("Prévia")
+                            font.pixelSize: Design.textBody
+                            font.weight: Design.weightLabel }
+                        ThemePreview { mode: "analyzer"
+                            analyzerStyleOverride: root.previewAnalyzerStyle
+                            analyzerColorOverride: root.previewAnalyzerColor
+                            analyzerBgOverride: root.previewAnalyzerBg }
+                    }
+                    SiriusCard {
                         SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                             sub: I18n.tr("Processos cava/meter do analisador integrado.")
                             on: Config.analyzerEnabled
@@ -1906,6 +1982,7 @@ clock: I18n.tr("Relógio"),
                                     {id:"espectrograma",name:I18n.tr("Espectrograma")},
                                     {id:"waveform",name:"Waveform"},{id:"linha",name:I18n.tr("Linha")},
                                     {id:"circular",name:"Circular"},{id:"minimalista",name:I18n.tr("Minimalista")}]
+                            onHovered: id => root.previewAnalyzerStyle = id
                             onSelected: id => Config.set("analyzerStyle", id) }
                         SiriusChoiceRow { title: "FPS"; current: String(Config.analyzerFps)
                             model: [15,24,30,45,60,90,120].map(v => ({id:String(v),name:String(v)}))
@@ -1943,6 +2020,7 @@ clock: I18n.tr("Relógio"),
                         SiriusChoiceRow { title: I18n.tr("Fundo do analisador"); current: Config.analyzerBackground
                             model: [{id:"automatico",name:I18n.tr("Automático")},{id:"preto",name:I18n.tr("Preto")},{id:"tema",name:I18n.tr("Do tema")},
                                     {id:"transparente",name:I18n.tr("Transparente")}]
+                            onHovered: id => root.previewAnalyzerBg = id
                             onSelected: id => Config.set("analyzerBackground", id) }
                         SiriusSliderRow { title: I18n.tr("Opacidade do fundo"); min: 0; max: 100; step: 5; unit: "%"
                             value: Config.analyzerBgOpacity; onChanged: v => Config.set("analyzerBgOpacity", Math.round(v)) }
@@ -1971,6 +2049,7 @@ clock: I18n.tr("Relógio"),
                                             Config.set("analyzerModulesRight", R) } } } } }
                         SiriusChoiceRow { title: I18n.tr("Cores"); current: Config.analyzerColorMode
                             model: [{id:"minimeters",name:"MiniMeters"},{id:"tema",name:I18n.tr("Do tema")},{id:"custom",name:I18n.tr("Minhas cores")}]
+                            onHovered: id => root.previewAnalyzerColor = id
                             onSelected: id => Config.set("analyzerColorMode", id) }
                         ColumnLayout { visible: Config.analyzerColorMode === "custom"; spacing: Design.space10
                             ColorRow { title: I18n.tr("Baixo"); value: Config.analyzerColors.low
@@ -2790,14 +2869,24 @@ clock: I18n.tr("Relógio"),
                     }
                     SiriusCard {
                         Label { text: I18n.tr("Temas do sistema"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        ThemePreview { mode: "apps"
+                            gtkName: root.previewGtk !== ""
+                                ? root.previewGtk : Config.sysGtkTheme
+                            iconName: root.previewIcons !== ""
+                                ? root.previewIcons : Config.sysIconTheme
+                            cursorName: root.previewCursor !== ""
+                                ? root.previewCursor : Config.sysCursorTheme }
                         SiriusChoiceRow { title: I18n.tr("Tema GTK"); current: Config.sysGtkTheme
                             model: root.themeData.gtk.map(n => ({ id: n, name: n }))
+                            onHovered: id => root.previewGtk = id
                             onSelected: id => Config.sysSet("sysGtkTheme", id, ["gtk","gtk",id]) }
                         SiriusChoiceRow { title: I18n.tr("Ícones"); current: Config.sysIconTheme
                             model: root.themeData.icons.map(n => ({ id: n, name: n }))
+                            onHovered: id => root.previewIcons = id
                             onSelected: id => Config.sysSet("sysIconTheme", id, ["gtk","icons",id]) }
                         SiriusChoiceRow { title: "Cursor"; current: Config.sysCursorTheme
                             model: root.themeData.cursors.map(n => ({ id: n, name: n }))
+                            onHovered: id => root.previewCursor = id
                             onSelected: id => Config.sysSet("sysCursorTheme", id, ["gtk","cursor",id]) }
                         Label { text: I18n.tr("Listas lidas do sistema: tudo que estiver em ~/.local/share ou /usr/share aparece aqui.")
                             font.pixelSize: Design.textCaption; color: Design.muted
@@ -2865,6 +2954,10 @@ clock: I18n.tr("Relógio"),
                             onSelected: id => Config.sysSet("sysSpicetifyScheme", id, ["spicetify-theme"]) }
                         ColumnLayout { visible: Config.sysSpicetifyTheme === "sirius"
                             Layout.fillWidth: true; spacing: Design.space12
+                            ThemePreview { mode: "spotify"
+                                spotifyStyleOverride: root.previewSpotifyStyle
+                                spotifyCornersOverride: root.previewSpotifyCorners
+                                spotifyFontOverride: root.previewSpotifyFont }
                             SiriusSwitchRow { title: I18n.tr("Seguir paleta da Sirius")
                                 sub: I18n.tr("Wallpaper, preset ou cores próprias. Trocar o wallpaper regenera a paleta sem reiniciar o Spotify.")
                                 on: Config.sysSpicetifyFollow
@@ -2880,12 +2973,15 @@ clock: I18n.tr("Relógio"),
                                 onSelected: id => Config.sysSet("sysSpicetifyMaterial", id, ["spicetify-theme"]) }
                             SiriusChoiceRow { title: I18n.tr("Densidade"); current: Config.sysSpicetifyStyle
                                 model: [{id:"editorial",name:I18n.tr("Editorial")},{id:"compacto",name:I18n.tr("Compacto")},{id:"arejado",name:I18n.tr("Arejado")}]
+                                onHovered: id => root.previewSpotifyStyle = id
                                 onSelected: id => Config.sysSet("sysSpicetifyStyle", id, ["spicetify-theme"]) }
                             SiriusChoiceRow { title: I18n.tr("Cantos"); current: Config.sysSpicetifyCorners
                                 model: [{id:"suaves",name:I18n.tr("Suaves")},{id:"retos",name:I18n.tr("Retos")}]
+                                onHovered: id => root.previewSpotifyCorners = id
                                 onSelected: id => Config.sysSet("sysSpicetifyCorners", id, ["spicetify-theme"]) }
                             SiriusChoiceRow { title: I18n.tr("Fonte"); current: Config.sysSpicetifyFont
                                 model: [{id:"geist",name:"Geist"},{id:"inter",name:"Inter"},{id:"space-grotesk",name:"Space Grotesk"}]
+                                onHovered: id => root.previewSpotifyFont = id
                                 onSelected: id => Config.sysSet("sysSpicetifyFont", id, ["spicetify-theme"]) }
                             SiriusSwitchRow { title: I18n.tr("Ocultar extras")
                                 sub: I18n.tr("Esconde podcasts, vídeos e feed de amigos quando o Spotify mostra.")

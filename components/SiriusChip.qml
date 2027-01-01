@@ -9,6 +9,7 @@ Rectangle {
     property bool selected: false
     property bool enabledChip: true
     signal tapped()
+    signal hovered(bool on)
     width: chipLabel.implicitWidth + Design.space14 * 2
     height: Design.chipH
     radius: Design.radiusPill
@@ -27,7 +28,8 @@ Rectangle {
     Accessible.name: text
     Accessible.checkable: true
     Accessible.checked: selected
-    HoverHandler { id: hover }
+    HoverHandler { id: hover
+        onHoveredChanged: root.hovered(hovered) }
     Label {
         id: chipLabel
         anchors.centerIn: parent

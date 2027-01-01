@@ -9,6 +9,7 @@ ColumnLayout {
     property var model: []
     property string current: ""
     signal selected(string id)
+    signal hovered(string id)
     Layout.fillWidth: true
     spacing: Design.space10
     Label {
@@ -28,6 +29,7 @@ ColumnLayout {
                 text: modelData.name
                 selected: root.current === modelData.id
                 onTapped: root.selected(modelData.id)
+                onHovered: on => root.hovered(on ? modelData.id : "")
             }
         }
     }
