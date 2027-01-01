@@ -205,32 +205,36 @@ notifications.triggerX = tx
         default: panel.toggle(name); break
         }
     }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "launcher"; description: "Sirius: launcher"; onPressed: openOnly("launcher") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "overview"; description: "Sirius: overview"; onPressed: openOnly("overview") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "panel"; description: "Sirius: menu central"; onPressed: openOnly("home") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "notifications"; description: "Sirius: notificações"; onPressed: openOnly("notifications") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "settings"; description: "Sirius: configurações"; onPressed: openOnly("settings") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "binds"; description: "Sirius: painel de atalhos"; onPressed: openOnly("binds") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "tasks"; description: "Sirius: gerenciador de tarefas"; onPressed: openOnly("tasks") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureFull"; description: "Sirius: captura tela cheia"; onPressed: { closeOthers(""); capture.full() } }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureRegion"; description: "Sirius: captura região"; onPressed: { closeOthers(""); capture.region() } }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "player"; description: "Sirius: player"; onPressed: openOnly("player") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "playPause"; description: "Sirius: tocar/pausar"; onPressed: runAction("play-pause") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "nextTrack"; description: "Sirius: próxima faixa"; onPressed: runAction("next") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "prevTrack"; description: "Sirius: faixa anterior"; onPressed: runAction("previous") }
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
+    // GlobalShortcut/IpcHandler sem enabled nesta versao do Quickshell:
+    // Loader so no monitor principal registra atalhos e IPC.
+    Loader { active: root.hostPanels
+        sourceComponent: Component { Item {
+    GlobalShortcut { appid: "sirius"; name: "launcher"; description: "Sirius: launcher"; onPressed: openOnly("launcher") }
+    GlobalShortcut { appid: "sirius"; name: "overview"; description: "Sirius: overview"; onPressed: openOnly("overview") }
+    GlobalShortcut { appid: "sirius"; name: "panel"; description: "Sirius: menu central"; onPressed: openOnly("home") }
+    GlobalShortcut { appid: "sirius"; name: "notifications"; description: "Sirius: notificações"; onPressed: openOnly("notifications") }
+    GlobalShortcut { appid: "sirius"; name: "settings"; description: "Sirius: configurações"; onPressed: openOnly("settings") }
+    GlobalShortcut { appid: "sirius"; name: "binds"; description: "Sirius: painel de atalhos"; onPressed: openOnly("binds") }
+    GlobalShortcut { appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
+    GlobalShortcut { appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
+    GlobalShortcut { appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
+    GlobalShortcut { appid: "sirius"; name: "tasks"; description: "Sirius: gerenciador de tarefas"; onPressed: openOnly("tasks") }
+    GlobalShortcut { appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
+    GlobalShortcut { appid: "sirius"; name: "captureFull"; description: "Sirius: captura tela cheia"; onPressed: { closeOthers(""); capture.full() } }
+    GlobalShortcut { appid: "sirius"; name: "captureRegion"; description: "Sirius: captura região"; onPressed: { closeOthers(""); capture.region() } }
+    GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
+    GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
+    GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
+    GlobalShortcut { appid: "sirius"; name: "player"; description: "Sirius: player"; onPressed: openOnly("player") }
+    GlobalShortcut { appid: "sirius"; name: "playPause"; description: "Sirius: tocar/pausar"; onPressed: runAction("play-pause") }
+    GlobalShortcut { appid: "sirius"; name: "nextTrack"; description: "Sirius: próxima faixa"; onPressed: runAction("next") }
+    GlobalShortcut { appid: "sirius"; name: "prevTrack"; description: "Sirius: faixa anterior"; onPressed: runAction("previous") }
+    GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
     // Sem combo padrao: Super+B e Super+V sao do Rafael no Hyprland.
     // Proposta registrada no README da frente: SUPER+SHIFT+V, ele decide
     // em Configuracoes > Atalhos (conflito nunca e aplicado sozinho).
-    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "clipboard"; description: "Sirius: clipboard"; onPressed: openOnly("clipboard") }
-    IpcHandler { enabled: root.hostPanels; target: "sirius"
+    GlobalShortcut { appid: "sirius"; name: "clipboard"; description: "Sirius: clipboard"; onPressed: openOnly("clipboard") }
+    IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
         function controlcenter() { openOnly("home") }
         function notifications() { openOnly("notifications") }
@@ -263,10 +267,11 @@ notifications.triggerX = tx
         function barStyle(id: string) { Config.setBarStyle(id) } }
     // Painel de atalhos (Super+H): open fecha os outros paineis,
     // igual ao openOnly; close so fecha ele.
-    IpcHandler { enabled: root.hostPanels; target: "sirius-binds"
+    IpcHandler { target: "sirius-binds"
         function toggle() { openOnly("binds") }
         function open() { closeOthers("binds"); bindsPanel.open = true }
         function close() { bindsPanel.open = false } }
+        } } }
     function runAction(action) {
         switch (action) {
         case "launcher": openOnly("launcher"); break
