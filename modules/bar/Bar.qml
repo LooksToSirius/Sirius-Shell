@@ -191,6 +191,7 @@ notifications.triggerX = tx
             SurfaceMorph.cancel()
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
+        case "startmenu": panel.toggle("home"); break
         case "launcher": launcher.toggle(); break
         case "powermenu": powerMenu.toggle(); break
         case "overview": overview.toggle(); break
@@ -516,7 +517,7 @@ notifications.triggerX = tx
         Row {
             id: leftRow
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
-            Capsule { objectName: "logo"; tooltip: I18n.tr("Menu"); visible: Config.widgetVisible("logo")
+            Capsule { objectName: "logo"; tooltip: I18n.tr("Menu de início"); visible: Config.widgetVisible("logo")
                 onClicked: mouse => root.act("logo", mouse, this)
                 Item {
                     width: 18; height: 18
@@ -525,7 +526,7 @@ notifications.triggerX = tx
                         : Config.logoColorMode === "aleatoria" ? Config.logoRandomColor
                         : Config.logoColor
                     Image { id: logoImg; anchors.fill: parent
-                        source: Config.logoSource(Config.logoDistro)
+                        source: Config.logoSource(Profile.effectiveLogo)
                         sourceSize.width: 36; sourceSize.height: 36
                         fillMode: Image.PreserveAspectFit
                         visible: opacity > 0.01; opacity: parent.tinted ? 0 : 1

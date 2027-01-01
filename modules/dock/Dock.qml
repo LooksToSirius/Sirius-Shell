@@ -528,7 +528,7 @@ PanelWindow {
                             : Config.logoColorMode === "aleatoria"
                                 ? Config.logoRandomColor : Config.logoColor
                         Image { id: startLogo; anchors.fill: parent
-                            source: Config.logoSource(Config.logoDistro)
+                            source: Config.logoSource(Profile.effectiveLogo)
                             sourceSize.width: 64; sourceSize.height: 64
                             fillMode: Image.PreserveAspectFit
                             visible: opacity > 0.01; opacity: parent.tinted ? 0 : 1
@@ -564,7 +564,7 @@ PanelWindow {
                     MouseArea { id: startMa; anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.ipc(["launcher"]) }
+                        onClicked: root.ipc(["menu", "home"]) }
                 }
                 // Busca
                 Item {

@@ -8,6 +8,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
+import "../../services"
 import "../settings"
 import "../../services"
 // Rede de menus estilo Noctalia: painel principal com sidebar de icones,
@@ -23,7 +24,7 @@ PanelWindow {
     screen: screenOverride
     property bool enteredOnce: false
     onOpenChanged: {
-        if (open) { enteredOnce = true; navSearch.input.forceActiveFocus() }
+        if (open) { enteredOnce = true; Profile.refresh(); navSearch.input.forceActiveFocus() }
         else { root.tele = null; root.cpuHist = []; root.ramHist = [] }
     }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
@@ -35,7 +36,7 @@ PanelWindow {
     // Altura por aba (L1): painel do tamanho do conteudo, nao bloco
     // fixo com metade vazia. cfg:* e a mais alta (listas longas).
     readonly property int tabHeight: tab.startsWith("cfg:") ? 820
-        : ({ home: 640, media: 620, audio: 700, display: 620, system: 760,
+        : ({ home: 780, media: 620, audio: 700, display: 620, system: 760,
              network: 700, bluetooth: 700, weather: 640, calendar: 640,
              notifications: 700, clipboard: 700, battery: 620,
              privacy: 620 })[tab] || 700
@@ -136,6 +137,12 @@ PanelWindow {
         }
         out.sort((a, b) => a.score - b.score || a.order - b.order)
         return out
+    }
+    function uptimeText(sec) {
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60)
+        if (h >= 24) return Math.floor(h / 24) + " d " + (h % 24) + " h"
+        if (h > 0) return h + " h " + m + " min"
+        return m + " min"
     }
     function goSearchResult(r) {
         if (!r) return
@@ -865,7 +872,80 @@ PanelWindow {
                             // Som e tela + card Agora lado a lado,
                             // fileira de atalhos. Sem eyebrows e sem
                             // telemetria (stream so na aba Sistema).
-                            ColumnLayout { visible: root.tab === "home"; spacing: Design.space12; Layout.fillWidth: true
+                            // INICIO Retrato: trilho de identidade a
+                            // esquerda, maquina trabalhando a direita.
+                            // Tela estreita empilha o trilho no topo.
+                            GridLayout { visible: root.tab === "home"
+                                columns: root.implicitWidth < 860 ? 1 : 2
+                                columnSpacing: Design.space14
+                                rowSpacing: Design.space14
+                                Layout.fillWidth: true
+                                SiriusCard {
+                                    Layout.preferredWidth: root.implicitWidth < 860 ? -1 : 288
+                                    Layout.fillWidth: root.implicitWidth < 860
+                                    Layout.alignment: Qt.AlignTop
+                                    // Fundo do perfil limpo: sem logo
+                                    // grande nem foto atras. Quem muda
+                                    // e o avatar, no seletor abaixo.
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 196
+                                        radius: Design.radiusLg
+                                        clip: true
+                                        color: Design.surface1
+                                        ColumnLayout {
+                                            anchors.centerIn: parent
+                                            spacing: Design.space6
+                                            ProfileAvatar {
+                                                size: root.implicitWidth < 860 ? 80 : 112
+                                                Layout.alignment: Qt.AlignHCenter }
+                                            Label { text: Profile.displayName
+                                                font.pixelSize: Design.textHeadingSm
+                                                font.weight: Design.weightStrong
+                                                color: root.ink
+                                                elide: Text.ElideRight
+                                                Layout.alignment: Qt.AlignHCenter
+                                                Layout.maximumWidth: 248 }
+                                            Label { text: Profile.machineLine
+                                                visible: text !== ""
+                                                font.pixelSize: Design.textSmall
+                                                color: root.muted
+                                                elide: Text.ElideRight
+                                                Layout.alignment: Qt.AlignHCenter
+                                                Layout.maximumWidth: 248 }
+                                            Label { visible: Profile.uptime > 0
+                                                text: I18n.tr("ligado há %1").arg(root.uptimeText(Profile.uptime))
+                                                font.pixelSize: Design.textCaption
+                                                color: root.faint
+                                                Layout.alignment: Qt.AlignHCenter } }
+                                    }
+                                    // Logo escolhida em destaque.
+                                    RowLayout { Layout.fillWidth: true
+                                        spacing: Design.space10
+                                        Image { width: 34; height: 34
+                                            source: Config.logoSource(Profile.effectiveLogo)
+                                            sourceSize.width: 68
+                                            sourceSize.height: 68
+                                            fillMode: Image.PreserveAspectFit }
+                                        Label { text: I18n.tr("Logo do botão de início")
+                                            font.pixelSize: Design.textBody
+                                            font.weight: Design.weightLabel
+                                            color: root.ink
+                                            Layout.fillWidth: true } }
+                                    DistroLogoPicker { compact: true }
+                                    ProfileAvatarPicker { }
+                                    RowLayout { Layout.fillWidth: true; spacing: Design.space8
+                                            SiriusShortcutTile { glyph: "\uf023"; title: I18n.tr("Bloquear")
+                                                onTapped: { root.open = false; Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc", "call", "sirius-lock", "lock"]) } }
+                                            SiriusShortcutTile { glyph: "\uf011"; title: I18n.tr("Energia")
+                                                onTapped: { root.open = false; Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc", "call", "sirius", "powermenu"]) } }
+                                            SiriusShortcutTile { glyph: "\uf013"; title: I18n.tr("Configurações")
+                                                onTapped: root.tab = "cfg:perfil" } }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignTop
+                                    spacing: Design.space12
                                 GridLayout { columns: 3; columnSpacing: 10; rowSpacing: 10; Layout.fillWidth: true
                                     Toggle { glyph: "\uf1eb"; title: "Wi-Fi"; on: root.wifiState === "enabled"
                                         state: on ? I18n.tr("Ligado") : I18n.tr("Desligado")
@@ -955,6 +1035,7 @@ PanelWindow {
                                     SiriusShortcutTile { glyph: "\uf21e"; title: I18n.tr("Sistema")
                                         subtitle: I18n.tr("Uso de recursos")
                                         onTapped: root.tab = "system" }
+                                }
                                 }
                             }
                             // MIDIA

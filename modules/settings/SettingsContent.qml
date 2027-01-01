@@ -338,6 +338,7 @@ clock: I18n.tr("Relógio"),
         { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
+        { id: "perfil", cat: "aparencia", glyph: "\uf007", title: I18n.tr("Perfil"), keys: "perfil menu inicio foto avatar nome maquina hostname usuario" },
         { id: "fonte", cat: "aparencia", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "animacoes", cat: "aparencia", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
         { id: "transparencia", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
@@ -464,6 +465,7 @@ clock: I18n.tr("Relógio"),
             dock: I18n.tr("Estilo e comportamento da dock; cada estilo guarda as próprias opções."),
             desktop: I18n.tr("Widgets no desktop, em grade, estilo Pentad."),
             paineis: I18n.tr("Superfícies translúcidas dos menus."),
+            perfil: I18n.tr("Foto e nome do menu de início, lidos do seu sistema."),
             fonte: I18n.tr("Fontes instaladas e catálogo pra baixar, com prévia de verdade."),
             idioma: I18n.tr("Idioma de toda a interface."),
             teclado: I18n.tr("Layout, repetição e teclas especiais do Hyprland."),
@@ -737,7 +739,7 @@ clock: I18n.tr("Relógio"),
                         SiriusSwitchRow { title: I18n.tr("Restaurar padrão do estilo"); on: false
                             onTapped: Config.resetBarStyle() }
                         SiriusChoiceRow { title: I18n.tr("Logo de distro"); current: Config.logoDistro
-                            model: Config.logoDistros
+                            model: [{id:"",name:I18n.tr("Automática")}].concat(Config.logoDistros)
                             onSelected: id => Config.setLogo(id) }
                         SiriusChoiceRow { title: I18n.tr("Cor da logo"); current: Config.logoColorMode
                             model: [{id:"original",name:I18n.tr("Original da distro")},
@@ -903,6 +905,42 @@ clock: I18n.tr("Relógio"),
                     }
                 }
 
+                Section { sid: "perfil"; title: I18n.tr("Perfil")
+                    SiriusCard {
+                        RowLayout { Layout.fillWidth: true; spacing: Design.space16
+                            ProfileAvatar { size: 72 }
+                            ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
+                                Label { text: Profile.displayName
+                                    font.pixelSize: Design.textHeadingSm
+                                    font.weight: Design.weightStrong; color: Design.ink
+                                    elide: Text.ElideRight; Layout.fillWidth: true }
+                                Label { text: Profile.machineLine; visible: text !== ""
+                                    font.pixelSize: Design.textSmall; color: Design.muted
+                                    elide: Text.ElideRight; Layout.fillWidth: true }
+                                Label { visible: Profile.avatarMode === "photo"
+                                        && Profile.avatarPath === ""
+                                    text: I18n.tr("Sem foto: a inicial do nome aparece no lugar.")
+                                    font.pixelSize: Design.textCaption; color: Design.faint
+                                    wrapMode: Text.WordWrap; Layout.fillWidth: true } } }
+                        Label { text: I18n.tr("Nome exibido")
+                            font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSearchField { id: profileNameField
+                            placeholder: Profile.systemName
+                            Component.onCompleted: text = Config.profileDisplayName
+                            onAccepted: Config.set("profileDisplayName", text.trim()) }
+                        ProfileAvatarPicker { }
+                        DistroLogoPicker { }
+                        RowLayout { spacing: Design.space8
+                            SiriusButton { text: I18n.tr("Salvar")
+                                onTapped: Config.set("profileDisplayName", profileNameField.text.trim()) }
+                            SiriusButton { text: I18n.tr("Usar dados do sistema")
+                                onTapped: { profileNameField.text = ""
+                                    Config.set("profileDisplayName", "")
+                                    Config.set("profileAvatarMode", "photo")
+                                    Config.set("profileAvatarLogo", "")
+                                    Config.set("profileAvatarPath", ""); Profile.refresh() } } }
+                    }
+                }
                 Section { sid: "paineis"; title: I18n.tr("Painéis")
                     SiriusCard {
                         Rectangle { Layout.fillWidth: true; height: 92

@@ -16,6 +16,17 @@ Singleton {
     // settings antigo) abre uma vez; concluir/pular grava true.
     property bool welcomeDone: false
     property string wallpaper: ""
+    // Perfil do menu de inicio: vazio = ler do sistema da pessoa
+    property string profileDisplayName: ""
+    property string profileAvatarPath: ""
+    // Avatar do perfil: "photo" foto propria ou do sistema, com
+    // inicial de fallback; "initial" so a inicial; "logo" uma das
+    // variantes da logo da Sirius, guardada em
+    // profileAvatarLogo. Logo de distro nao entra no avatar: ela
+    // e so do botao de inicio. O fundo do perfil e limpo, sem
+    // logo grande nem foto atras.
+    property string profileAvatarMode: "photo"
+    property string profileAvatarLogo: ""
     // Pasta de wallpapers (recursiva, subpastas incluidas) + recentes
     property string wallpaperDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
     property var wallpaperRecentDirs: []
@@ -101,7 +112,7 @@ Singleton {
         return Math.max(22, t - 8)
     }
     property string logoPath: "/usr/share/pixmaps/archlinux-logo.png"
-    property string logoDistro: "archlinux"
+    property string logoDistro: "" // vazio = automatica, distro detectada
     // Cor da logo: "original" | "tema" | "escolhida" | "aleatoria"
     property string logoColorMode: "original"
     property string logoColor: "#7ee7e0"
@@ -273,6 +284,26 @@ Singleton {
         {id:"cachyos",name:I18n.tr("CachyOS")},{id:"artix",name:I18n.tr("Artix")},{id:"rhel",name:I18n.tr("RHEL")},
         {id:"solus",name:I18n.tr("Solus")},{id:"deepin",name:I18n.tr("Deepin")},{id:"mx",name:I18n.tr("MX Linux")}]
     function logoSource(id) { return "file://" + Quickshell.shellDir + "/assets/logos/" + id + ".svg" }
+    // Variantes da logo da Sirius para o avatar: so a logo da
+    // shell, nas cores principais. Separado de logoDistros de
+    // proposito, que e a grade do botao de inicio. Cor vazia =
+    // segue o tema, a UI resolve com Theme.primary/onPrimaryColor.
+    // Ambar e laranja sao matizes distintos, violeta cobre o roxo.
+    readonly property var avatarLogos: [
+        {id:"sirius-tema",name:I18n.tr("Sirius (tema)"),color:"",onColor:""},
+        {id:"sirius-vermelho",name:I18n.tr("Sirius vermelho"),color:"#e5484d",onColor:"#ffffff"},
+        {id:"sirius-laranja",name:I18n.tr("Sirius laranja"),color:"#f2762e",onColor:"#2e1605"},
+        {id:"sirius-ambar",name:I18n.tr("Sirius âmbar"),color:"#f2a93b",onColor:"#2e1c05"},
+        {id:"sirius-amarelo",name:I18n.tr("Sirius amarelo"),color:"#f2d13b",onColor:"#2e2705"},
+        {id:"sirius-verde",name:I18n.tr("Sirius verde"),color:"#3fbf8f",onColor:"#06251a"},
+        {id:"sirius-azul",name:I18n.tr("Sirius azul"),color:"#4f8ff7",onColor:"#ffffff"},
+        {id:"sirius-violeta",name:I18n.tr("Sirius violeta"),color:"#7c6cf0",onColor:"#ffffff"},
+        {id:"sirius-rosa",name:I18n.tr("Sirius rosa"),color:"#f27bb5",onColor:"#33101f"},
+        {id:"sirius-branco",name:I18n.tr("Sirius branco"),color:"#f2f2f5",onColor:"#17171c"},
+        {id:"sirius-preto",name:I18n.tr("Sirius preto"),color:"#17171c",onColor:"#f2f2f5"}]
+    function avatarLogoVariant(id) {
+        return avatarLogos.find(v => v.id === id) || avatarLogos[0]
+    }
     function randomLogoColor() {
         // Cor viva aleatoria (HSL: saturacao/luz fixas pra nao sair apagada)
         const h = Math.random(), s = 0.72, l = 0.62
@@ -283,7 +314,8 @@ Singleton {
     }
     function setLogo(id) {
         set("logoDistro", id)
-        set("logoPath", Quickshell.shellDir + "/assets/logos/" + id + ".svg")
+        set("logoPath", id === "" ? ""
+            : Quickshell.shellDir + "/assets/logos/" + id + ".svg")
     }
     // Lancamento de apps com ambiente de sessao garantido.
     // entry.execute() herda o ambiente da shell; se ela subiu fora da
@@ -917,7 +949,7 @@ Singleton {
         return false
     }
     readonly property var knownKeys: ["language","welcomeDone","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
-                    "customColors","barPosition","barThickness","barMargin","barSideMargin",
+                    "profileDisplayName","profileAvatarPath","profileAvatarMode","profileAvatarLogo","customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
                     "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
@@ -949,7 +981,7 @@ Singleton {
         if (a !== "") return a
         // Padroes: gesto ausente/vazio no settings.json nao e clique morto
         const d = {
-            logo: { left: "launcher", right: "settings" },
+            logo: { left: "startmenu", right: "settings" },
             workspaces: { left: "overview" },
             system: { left: "menu-system" },
             analyzer: { left: "controlcenter-media" },

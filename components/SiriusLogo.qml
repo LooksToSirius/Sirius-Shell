@@ -14,6 +14,10 @@ RowLayout {
     property string text: ""
     property real fontSize: Design.textHeadingSm
     property color ink: Design.ink
+    // Cores da marca; padrao segue o tema. O avatar passa as
+    // cores fixas da variante S6d escolhida.
+    property color markColor: Theme.primary
+    property color markOnColor: Theme.onPrimaryColor
     spacing: Design.space10
     Item {
         Layout.preferredWidth: root.markSize
@@ -25,7 +29,7 @@ RowLayout {
             sourceSize.width: 256; sourceSize.height: 256
             fillMode: Image.PreserveAspectFit; visible: false }
         MultiEffect { anchors.fill: parent; source: bg
-            colorization: 1.0; colorizationColor: Theme.primary
+            colorization: 1.0; colorizationColor: root.markColor
             Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } }
         // S vazado preenchido com onPrimary, alinhado no mesmo
         // sistema de coordenadas 240x240 do S6d.
@@ -34,7 +38,7 @@ RowLayout {
             sourceSize.width: 256; sourceSize.height: 256
             fillMode: Image.PreserveAspectFit; visible: false }
         MultiEffect { anchors.fill: parent; source: sMark
-            colorization: 1.0; colorizationColor: Theme.onPrimaryColor
+            colorization: 1.0; colorizationColor: root.markOnColor
             Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } }
     }
     Label { visible: root.text !== ""; text: root.text
