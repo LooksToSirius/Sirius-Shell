@@ -65,7 +65,7 @@ def main():
                 "sysFirefoxDynamic", "sysZenDynamic",
                 "sysChromiumDynamic", "sysSpicetifyTheme",
                 "sysSpicetifyFollow"):
-        if key in overrides:
+        if overrides.get(key) is not None:
             c[key] = overrides[key]
 
     steps = []
