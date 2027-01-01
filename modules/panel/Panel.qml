@@ -29,14 +29,13 @@ PanelWindow {
     }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property string tab: "home"
-    // Sidebar em dois modos (L1): a lista mostra OU o Menu OU as
-    // Configuracoes; o modo segue a aba aberta. A busca unificada
-    // continua uma so e substitui a lista dos dois grupos.
-    property string navMode: "menu"   // menu | cfg
+    // Sidebar em rolagem unica: Menu e Configuracoes na mesma
+    // lista, separados por rotulos visiveis, sem abas. A busca
+    // unificada continua uma so e substitui a lista inteira.
     // Altura por aba (L1): painel do tamanho do conteudo, nao bloco
     // fixo com metade vazia. cfg:* e a mais alta (listas longas).
     readonly property int tabHeight: tab.startsWith("cfg:") ? 820
-        : ({ home: 780, media: 620, audio: 700, display: 620, system: 760,
+        : ({ home: 780, media: 620, audio: 700, system: 760,
              network: 700, bluetooth: 700, weather: 640, calendar: 640,
              notifications: 700, clipboard: 700, battery: 620,
              privacy: 620 })[tab] || 700
@@ -57,8 +56,13 @@ PanelWindow {
     readonly property int screenH: root.screen ? root.screen.height : 1080
     margins.top: Design.surfaceTop
     margins.left: Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
-    implicitWidth: Math.min(Design.widthPanel, screenW - Design.space24 * 2)
-    implicitHeight: Math.min(820, screenH - Design.surfaceTop - Design.space24)
+    // Inicio Retrato precisa de largura real: sidebar + trilho +
+    // coluna de trabalho. Em 1060 a direita nascia espremida,
+    // tiles sem rotulo e sliders sobrepostos. Outras abas seguem
+    // na largura historica do painel.
+    implicitWidth: Math.min(tab === "home" ? Design.widthPanelHome
+        : Design.widthPanel, screenW - Design.space24 * 2)
+    implicitHeight: Math.min(tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -87,7 +91,6 @@ PanelWindow {
         { id: "home", glyph: "\uf015", title: I18n.tr("Início"), sub: I18n.tr("Acesso rápido"), keys: "inicio acesso rapido toggles wifi bluetooth cafeina" },
         { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora"), keys: "midia musica tocando spotify player reproduzindo fila dispositivos volume" },
         { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps"), keys: "audio som volume saida entrada microfone apps fone dispositivos mutar" },
-        { id: "display", glyph: "\uf108", title: I18n.tr("Tela"), sub: I18n.tr("Brilho e modo noturno"), keys: "tela brilho modo noturno monitor temperatura kelvin" },
         { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos"), keys: "sistema cpu ram gpu memoria telemetria recursos processos" },
         { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões"), keys: "rede wifi wi-fi conexoes internet esquecer ip dns desconectar salvas" },
         { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone bateria esquecer confiar" },
@@ -111,7 +114,7 @@ PanelWindow {
     readonly property var searchResults: {
         const q = normSearch(searchQuery.trim())
         if (q === "") return []
-        const menuLabel = normSearch("Menu")
+        const menuLabel = normSearch(I18n.tr("Monitoramento"))
         const cfgLabel = normSearch(I18n.tr("CONFIGURAÇÕES"))
         const out = []
         const score = (title, sub, keys, group) => {
@@ -127,7 +130,7 @@ PanelWindow {
         for (const t of tabs) {
             const sc = score(t.title, t.sub, t.keys, menuLabel)
             if (sc >= 0) out.push({ id: t.id, glyph: t.glyph, title: t.title,
-                group: "Menu", score: sc, order: out.length })
+                group: I18n.tr("Monitoramento"), score: sc, order: out.length })
         }
         for (const sec of settingsContent.sections) {
             const sc = score(sec.title, "", sec.keys, cfgLabel)
@@ -169,7 +172,7 @@ PanelWindow {
         const map = { "clock": "calendar", "controlcenter": "home", "controlcenter-media": "media",
                       "settings": "cfg:tema", "settings-tab": "cfg:tema",
                       "inicio": "home", "midia": "media", "audio": "audio",
-                      "tela": "display", "sistema": "system", "rede": "network",
+                      "tela": "cfg:tela", "display": "cfg:tela", "sistema": "system", "rede": "network",
                       "clima": "weather", "calendario": "calendar",
                       "notificacoes": "notifications", "notifications-tab": "notifications",
                       "bateria": "battery",
@@ -333,7 +336,7 @@ PanelWindow {
         if (!open) return
         if (tab === "home" || tab === "network") wifiStateProc.running = true
         if (tab === "home" || tab === "bluetooth") btStateProc.running = true
-        if (tab === "home" || tab === "display") { briProc.running = true; nightProc.running = true }
+        if (tab === "home") { briProc.running = true; nightProc.running = true }
         if (tab === "network") wifiScan(false)
         if (tab === "bluetooth") btProc.running = true
         // Coletores menus.py da aba aberta (MenusProc abaixo):
@@ -366,7 +369,6 @@ PanelWindow {
             weatherFcProc.running = true
     }
     onTabChanged: {
-        navMode = tab.startsWith("cfg:") ? "cfg" : "menu"
         const ids = tabs.map(t => t.id)
         for (const sec of settingsContent.sections) ids.push("cfg:" + sec.id)
         tabDir = ids.indexOf(tab) >= ids.indexOf(prevTab) ? 1 : -1
@@ -531,16 +533,16 @@ PanelWindow {
         property bool on: false
         property bool nav: false   // navegacao (Midia): chevron, sem switch
         signal tapped()
-        Layout.fillWidth: true; height: 96; radius: Design.radiusLg
+        Layout.fillWidth: true; height: 88; radius: Design.radiusLg
         color: on ? root.activeBgStrong : hover.hovered ? root.cardHover : root.cardBg
         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
         scale: ma.pressed ? Motion.cardPressScale : hover.hovered ? Motion.cardHoverScale : 1
         Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
         HoverHandler { id: hover }
-        RowLayout { anchors.fill: parent; anchors.margins: Design.space14; spacing: Design.space12
-            SiriusIconBadge { glyph: parent.parent.glyph; size: 44; active: parent.parent.on }
+        RowLayout { anchors.fill: parent; anchors.margins: Design.space12; spacing: Design.space8
+            SiriusIconBadge { glyph: parent.parent.glyph; size: 38; active: parent.parent.on }
             ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
-                Label { text: parent.parent.parent.title; font.pixelSize: Design.textTitle
+                Label { text: parent.parent.parent.title; font.pixelSize: Design.textBodyLg
                     font.weight: Design.weightStrong; color: root.ink
                     elide: Text.ElideRight; Layout.fillWidth: true }
                 Label { text: parent.parent.parent.state; font.pixelSize: Design.textSmall
@@ -656,22 +658,6 @@ PanelWindow {
                     onEdited: root.searchQuery = navSearch.text
                     onAccepted: if (root.searchResults.length > 0)
                         root.goSearchResult(root.searchResults[0]) }
-                // Segmentado Menu|Configuracoes (L1): some durante a
-                // busca unificada e volta ao limpar. Clicar so troca
-                // a lista; se a aba atual nao e do modo, vai pra
-                // primeira dele (home / cfg:tema).
-                SiriusSegmented {
-                    Layout.fillWidth: true; segmentH: 38
-                    visible: root.searchQuery.trim() === ""
-                    model: [{ id: "menu", name: I18n.tr("Menu") },
-                            { id: "cfg", name: I18n.tr("Configurações") }]
-                    selectedId: root.navMode
-                    onSelected: id => {
-                        root.navMode = id
-                        if (id === "cfg" && !root.isCfg) root.tab = "cfg:tema"
-                        else if (id === "menu" && root.isCfg) root.tab = "home"
-                    }
-                }
                 Item { Layout.fillWidth: true; Layout.fillHeight: true
                 Flickable { id: navFlick; anchors.fill: parent; anchors.rightMargin: Design.space8; clip: true
                     contentHeight: navCol.implicitHeight; boundsBehavior: Flickable.StopAtBounds
@@ -715,7 +701,13 @@ PanelWindow {
                                 Layout.alignment: Qt.AlignHCenter }
                             Label { text: I18n.tr("Tenta outro termo."); font.pixelSize: Design.textSmall
                                 color: root.faint; Layout.alignment: Qt.AlignHCenter } }
-                        Repeater { model: root.searchQuery.trim() === "" && root.navMode === "menu" ? root.tabs : []
+                        Label { visible: root.searchQuery.trim() === ""
+                            text: I18n.tr("Monitoramento").toUpperCase()
+                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                            color: root.faint; font.letterSpacing: Design.letterSpacingEyebrow
+                            Layout.leftMargin: Design.space8
+                            Layout.topMargin: Design.space6; Layout.bottomMargin: Design.space2 }
+                        Repeater { model: root.searchQuery.trim() === "" ? root.tabs : []
                             Rectangle { required property var modelData
                                 required property int index
                                 Layout.fillWidth: true; height: 36; radius: Design.radiusMd
@@ -756,7 +748,7 @@ PanelWindow {
                                 Keys.onSpacePressed: { root.tab = modelData.id; navSearch.text = "" }
                                 MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
-                        Repeater { model: root.searchQuery.trim() === "" && root.navMode === "cfg" ? settingsContent.categories : []
+                        Repeater { model: root.searchQuery.trim() === "" ? settingsContent.categories : []
                             ColumnLayout { required property var modelData
                                 readonly property var catData: modelData
                                 Layout.fillWidth: true; spacing: Design.space2
@@ -807,12 +799,11 @@ PanelWindow {
                                             onClicked: { root.tab = "cfg:" + modelData.id; navSearch.text = "" } } } }
                             } }
                     } }
-                // Scrollbar so onde ha lista longa: modo
-                // Configuracoes (21 secoes) ou resultados de busca.
-                // Modo Menu (13x42) cabe sem scroll, sem fade.
+                // Lista unica longa (Menu + Configuracoes):
+                // scrollbar sempre que o conteudo passa da altura.
                 SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top
                     anchors.bottom: parent.bottom; target: navFlick
-                    visible: root.navMode === "cfg" || root.searchQuery.trim() !== "" }
+                    visible: navFlick.contentHeight > navFlick.height }
                 }
                 SiriusLogo { markSize: 18; text: "Sirius Shell"; fontSize: Design.textCaption; ink: root.faint }
             }
@@ -889,7 +880,7 @@ PanelWindow {
                                     // e o avatar, no seletor abaixo.
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        implicitHeight: 196
+                                        implicitHeight: 150
                                         radius: Design.radiusLg
                                         clip: true
                                         color: Design.surface1
@@ -897,7 +888,7 @@ PanelWindow {
                                             anchors.centerIn: parent
                                             spacing: Design.space6
                                             ProfileAvatar {
-                                                size: root.implicitWidth < 860 ? 80 : 112
+                                                size: root.implicitWidth < 860 ? 80 : 80
                                                 Layout.alignment: Qt.AlignHCenter }
                                             Label { text: Profile.displayName
                                                 font.pixelSize: Design.textHeadingSm
@@ -919,31 +910,19 @@ PanelWindow {
                                                 color: root.faint
                                                 Layout.alignment: Qt.AlignHCenter } }
                                     }
-                                    // Logo escolhida em destaque.
-                                    RowLayout { Layout.fillWidth: true
-                                        spacing: Design.space10
-                                        Image { width: 34; height: 34
-                                            source: Config.logoSource(Profile.effectiveLogo)
-                                            sourceSize.width: 68
-                                            sourceSize.height: 68
-                                            fillMode: Image.PreserveAspectFit }
-                                        Label { text: I18n.tr("Logo do botão de início")
-                                            font.pixelSize: Design.textBody
-                                            font.weight: Design.weightLabel
-                                            color: root.ink
-                                            Layout.fillWidth: true } }
                                     DistroLogoPicker { compact: true }
-                                    ProfileAvatarPicker { }
-                                    RowLayout { Layout.fillWidth: true; spacing: Design.space8
-                                            SiriusShortcutTile { glyph: "\uf023"; title: I18n.tr("Bloquear")
+                                    ProfileAvatarPicker { compact: true }
+                                    Flow { Layout.fillWidth: true; spacing: Design.space8
+                                            SiriusChip { text: I18n.tr("Bloquear")
                                                 onTapped: { root.open = false; Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc", "call", "sirius-lock", "lock"]) } }
-                                            SiriusShortcutTile { glyph: "\uf011"; title: I18n.tr("Energia")
+                                            SiriusChip { text: I18n.tr("Energia")
                                                 onTapped: { root.open = false; Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc", "call", "sirius", "powermenu"]) } }
-                                            SiriusShortcutTile { glyph: "\uf013"; title: I18n.tr("Configurações")
+                                            SiriusChip { text: I18n.tr("Configurações")
                                                 onTapped: root.tab = "cfg:perfil" } }
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
+                                    Layout.fillHeight: false
                                     Layout.alignment: Qt.AlignTop
                                     spacing: Design.space12
                                 GridLayout { columns: 3; columnSpacing: 10; rowSpacing: 10; Layout.fillWidth: true
@@ -970,9 +949,11 @@ PanelWindow {
                                         onTapped: root.tab = "media" }
                                 }
                                 RowLayout { Layout.fillWidth: true; spacing: Design.space12
-                                        Layout.preferredHeight: 222
+                                        Layout.preferredHeight: 190
+                                        Layout.maximumHeight: 190
+                                        Layout.fillHeight: false
                                     SiriusCard {
-                                        Layout.preferredWidth: 500; Layout.fillWidth: true
+                                        Layout.preferredWidth: 360; Layout.fillWidth: true
                                         Layout.fillHeight: true
                                         SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
                                             value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
@@ -992,7 +973,7 @@ PanelWindow {
                                     // clima so com cidade definida E dado
                                     // real da mesma busca da aba Clima.
                                     Rectangle {
-                                        Layout.preferredWidth: 255; Layout.fillHeight: true
+                                        Layout.preferredWidth: 232; Layout.fillHeight: true
                                         implicitHeight: 148
                                         radius: Design.radiusLg
                                         color: agoraHover.hovered ? root.cardHover : root.cardBg
@@ -1206,64 +1187,6 @@ PanelWindow {
                                             subtitle: modelData.audio && modelData.audio.muted ? I18n.tr("Silenciado") : I18n.tr("Som ativo")
                                             on: !!(modelData.audio && modelData.audio.muted)
                                             onTapped: if (modelData.audio) modelData.audio.muted = !modelData.audio.muted } }
-                                }
-                            }
-                            // TELA
-                            ColumnLayout { visible: root.tab === "display"; spacing: Design.space14; Layout.fillWidth: true
-                                SiriusCard { pad: 20
-                                    RowLayout { spacing: Design.space18; Layout.fillWidth: true
-                                        SiriusIconBadge { glyph: "\uf108"; size: 64; active: root.night }
-                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space3
-                                            Label { text: I18n.tr("Tela"); font.pixelSize: Design.textHeading
-                                                font.weight: Design.weightStrong; color: root.ink }
-                                            Label { text: I18n.tr("Brilho e modo noturno")
-                                                font.pixelSize: Design.textSmall; color: root.muted }
-                                            Label { font.pixelSize: Design.textSmall; color: Theme.primary
-                                                text: (root.brightness >= 0
-                                                        ? I18n.tr("Brilho") + " " + root.brightness + "%"
-                                                        : I18n.tr("Brilho indisponível neste monitor"))
-                                                    + " · " + I18n.tr("Modo noturno") + " "
-                                                    + (root.night ? I18n.tr("Ligado") : I18n.tr("Desligado")) } }
-                                    }
-                                }
-                                SiriusSectionLabel { text: I18n.tr("BRILHO") }
-                                SiriusCard {
-                                    SiriusSliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true
-                                        visible: root.brightness >= 0
-                                        value: root.brightness >= 0 ? root.brightness / 100 : 0
-                                        onMoved: v => { root.brightness = Math.round(v * 100)
-                                            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", Math.round(v * 100) + "%"]) } }
-                                    Label { visible: root.brightness === -1
-                                        text: I18n.tr("Brilho indisponível neste monitor")
-                                        font.pixelSize: Design.textCaption; color: root.muted; Layout.fillWidth: true }
-                                }
-                                SiriusSectionLabel { text: I18n.tr("APARÊNCIA") }
-                                SiriusListCard {
-                                    SiriusSwitchRow { glyph: "\uf186"; text: I18n.tr("Modo noturno")
-                                        subtitle: I18n.tr("Temperatura quente") + " (" + root.nightTemp + "K)"
-                                        on: root.night
-                                        onTapped: { root.night = !root.night
-                                            if (root.night) Quickshell.execDetached(["hyprsunset", "-t", String(root.nightTemp)])
-                                            else Quickshell.execDetached(["pkill", "-x", "hyprsunset"]) } }
-                                    SiriusRow { glyph: "\uf03e"; text: I18n.tr("Wallpaper e temas")
-                                        subtitle: I18n.tr("Trocar papel de parede e esquema de cores"); chevron: true
-                                        onTapped: root.tab = "cfg:tema" }
-                                }
-                                SiriusSectionLabel { text: I18n.tr("TEMPERATURA DO MODO NOTURNO") }
-                                SiriusCard {
-                                    SiriusSliderRow { glyph: "\uf186"; name: I18n.tr("Temperatura"); Layout.fillWidth: true
-                                        min: 2500; max: 6500; step: 100; unit: "K"; decimals: 0
-                                        value: root.nightTemp
-                                        onMoved: v => { root.nightTemp = Math.round(v)
-                                            if (root.night) Quickshell.execDetached(["sh", "-c",
-                                                "pkill -x hyprsunset; hyprsunset -t \"$1\"", "sh", String(root.nightTemp)]) } }
-                                    RowLayout { spacing: Design.space8; Layout.fillWidth: true
-                                        Repeater { model: [2700, 3500, 4500]
-                                            SiriusChip { required property int modelData
-                                                text: modelData + "K"; selected: root.nightTemp === modelData
-                                                onTapped: { root.nightTemp = modelData
-                                                    if (root.night) Quickshell.execDetached(["sh", "-c",
-                                                        "pkill -x hyprsunset; hyprsunset -t \"$1\"", "sh", String(modelData)]) } } } }
                                 }
                             }
                             // SISTEMA: telemetria ao vivo (1 Hz, so com

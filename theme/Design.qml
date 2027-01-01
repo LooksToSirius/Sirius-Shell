@@ -57,6 +57,7 @@ QtObject {
     readonly property int widthHistory: 480
     readonly property int widthLauncher: 680
     readonly property int widthPanel: 1060
+    readonly property int widthPanelHome: 1320
     readonly property int widthWelcome: 940
 
     // ---- raios (escala unica) ----

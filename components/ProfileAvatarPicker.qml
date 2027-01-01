@@ -14,6 +14,7 @@ ColumnLayout {
     id: root
     Layout.fillWidth: true
     spacing: Design.space8
+    property bool compact: false
     Label { text: I18n.tr("Avatar")
         font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
     Flow {
@@ -23,7 +24,7 @@ ColumnLayout {
                     { id: "initial", name: I18n.tr("Inicial") }]
             Rectangle {
                 required property var modelData
-                width: lbl.implicitWidth + 24; height: 36
+                width: lbl.implicitWidth + 24; height: root.compact ? 30 : 36
                 radius: Design.radiusMd
                 readonly property bool selected:
                     Profile.avatarMode === modelData.id
@@ -54,7 +55,7 @@ ColumnLayout {
             model: Config.avatarLogos
             Rectangle {
                 required property var modelData
-                width: 40; height: 36; radius: Design.radiusMd
+                width: root.compact ? 36 : 40; height: root.compact ? 30 : 36; radius: Design.radiusMd
                 readonly property bool selected:
                     Profile.avatarMode === "logo"
                     && Profile.avatarLogo === modelData.id

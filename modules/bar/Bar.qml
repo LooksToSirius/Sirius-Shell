@@ -133,7 +133,7 @@ PanelWindow {
         const top = Design.surfaceTop
         const r = Config.panelRadius
         if (name === "panel") {
-            const w = Math.min(Design.widthPanel, sw - Design.space24 * 2)
+            const w = Math.min(Design.widthPanelHome, sw - Design.space24 * 2)
             return { x: Math.max(Design.surfaceSide, (sw - w) / 2), y: top,
                 width: w, height: Math.min(820, sh - top - Design.space24),
                 radius: r }
@@ -276,6 +276,7 @@ notifications.triggerX = tx
     function runAction(action) {
         switch (action) {
         case "launcher": openOnly("launcher"); break
+        case "startmenu": openOnly("startmenu"); break
         case "controlcenter": openOnly("home"); break
         case "controlcenter-media": openOnly("media"); break
         case "notifications": openOnly("notifications"); break
@@ -517,7 +518,7 @@ notifications.triggerX = tx
         Row {
             id: leftRow
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
-            Capsule { objectName: "logo"; tooltip: I18n.tr("Menu de início"); visible: Config.widgetVisible("logo")
+            Capsule { objectName: "logo"; tooltip: I18n.tr("Menu de início"); hoverScaleEnabled: false; visible: Config.widgetVisible("logo")
                 onClicked: mouse => root.act("logo", mouse, this)
                 Item {
                     width: 18; height: 18

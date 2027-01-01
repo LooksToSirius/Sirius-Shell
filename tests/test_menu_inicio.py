@@ -48,6 +48,32 @@ class WiringTest(unittest.TestCase):
         self.assertIn('logo: { left: "startmenu"', config)
         bar = self.read("modules/bar/Bar.qml")
         self.assertIn('case "startmenu": panel.toggle("home")', bar)
+        # O clique da capsula passa por runAction, nao so openOnly:
+        # sem este case a acao padrao era clique morto.
+        self.assertIn('case "startmenu": openOnly("startmenu")', bar)
+        # Settings antigo logo->launcher migra uma vez; depois a
+        # escolha da pessoa volta a valer.
+        self.assertIn("migrateLegacyLogoAction", config)
+        self.assertIn("startMenuLogoMigrated", config)
+        self.assertIn('next.logo.actions.left = "startmenu"', config)
+        # Tooltip preso na janela e logo sem escala de hover.
+        capsule = self.read("components/Capsule.qml")
+        self.assertIn("hoverScaleEnabled", capsule)
+        self.assertIn("Window.window.width", capsule)
+        self.assertIn("hoverScaleEnabled: false", bar)
+        # Retrato com largura propria, sem espremer a direita.
+        panel = self.read("modules/panel/Panel.qml")
+        self.assertIn("Design.widthPanelHome", panel)
+        self.assertNotIn("Layout.preferredWidth: 500", panel)
+        # Navegacao em rolagem unica: sem segmentado Menu|Cfg,
+        # rotulos visiveis separando as duas listas na mesma coluna.
+        self.assertNotIn("navMode", panel)
+        self.assertIn('I18n.tr("Monitoramento").toUpperCase()', panel)
+        self.assertNotIn('I18n.tr("Configurações").toUpperCase()', panel)
+        # Tela existe uma vez so (Configuracoes); alias antigo cai nela.
+        self.assertNotIn('{ id: "display"', panel)
+        self.assertIn('"display": "cfg:tela"', panel)
+        self.assertIn("settingsContent.categories", panel)
         # Launcher segue existindo na busca e no atalho.
         self.assertIn('case "launcher": launcher.toggle()', bar)
         self.assertIn('name: "launcher"', bar)
@@ -72,7 +98,7 @@ class WiringTest(unittest.TestCase):
     def test_header_in_home(self):
         panel = self.read("modules/panel/Panel.qml")
         self.assertIn("ProfileAvatar {", panel)
-        self.assertIn("112", panel)  # foto grande do trilho Retrato
+        self.assertIn("size: root.implicitWidth < 860 ? 80 : 80", panel)
         self.assertIn("Profile.displayName", panel)
         self.assertIn("Profile.machineLine", panel)
 
@@ -86,7 +112,7 @@ class RetratoTest(unittest.TestCase):
         self.assertIn("INICIO Retrato", panel)
         self.assertIn("columns: root.implicitWidth < 860 ? 1 : 2", panel)
         self.assertIn("DistroLogoPicker { compact: true }", panel)
-        self.assertIn("ProfileAvatarPicker { }", panel)
+        self.assertIn("ProfileAvatarPicker { compact: true }", panel)
 
     def test_avatar_config_and_picker(self):
         # Avatar escolhivel, nao fundo: foto propria, inicial ou
@@ -136,7 +162,7 @@ class RetratoTest(unittest.TestCase):
         self.assertIn("Config.logoSource", distro_picker)
         panel = self.read("modules/panel/Panel.qml")
         settings = self.read("modules/settings/SettingsContent.qml")
-        self.assertIn("ProfileAvatarPicker", settings)
+        self.assertNotIn("ProfileAvatarPicker", settings)  # picker so no Inicio, sem duplicar
         for text in (config, picker, profile, avatar, panel, settings):
             self.assertNotIn("Backdrop", text)
             self.assertNotIn("backdrop", text)
@@ -174,6 +200,6 @@ class LogoChoiceTest(unittest.TestCase):
         config = (root / "config/Config.qml").read_text()
         bar = (root / "modules/bar/Bar.qml").read_text()
         self.assertIn("DistroLogoPicker", panel)
-        self.assertIn("DistroLogoPicker", settings)
+        self.assertNotIn("DistroLogoPicker", settings)  # idem
         self.assertIn('property string logoDistro: ""', config)
         self.assertIn("Profile.effectiveLogo", bar)

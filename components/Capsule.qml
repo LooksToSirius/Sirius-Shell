@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import "../theme"
 import "../config"
 // Capsula unica da Sirius: responsabilidade da barra (licao Noctalia),
@@ -9,6 +10,7 @@ Rectangle {
     property int thickness: Config.barThickness
     property int hPad: Design.space12
     property string tooltip: ""
+    property bool hoverScaleEnabled: true
     signal clicked(var mouse)
     signal wheel(var wheel)
     // Estilo da barra: capsulas tem fundo proprio; nos outros estilos o
@@ -26,7 +28,7 @@ Rectangle {
         opacity: ma.pressed ? 0.11 : ma.containsMouse ? 0.07 : 0
         Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
     }
-    scale: ma.pressed ? Motion.pressScale : hover.hovered ? Motion.hoverScale : 1
+    scale: ma.pressed ? Motion.pressScale : hover.hovered && hoverScaleEnabled ? Motion.hoverScale : 1
     Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
     height: Config.barCapsuleHeight()
     // Guarda anti-NaN: um implicitWidth invalido de qualquer conteudo
@@ -37,7 +39,15 @@ Rectangle {
         x: (parent.width - width) / 2; y: (parent.height - height) / 2 }
     HoverHandler { id: hover }
     SiriusTooltip {
-        anchors.horizontalCenter: parent.horizontalCenter
+        // Nunca cortado pela borda: centro desejado, preso dentro
+        // da janela da barra (logo na esquerda, sessao na direita).
+        x: {
+            const gx = root.mapToItem(null, 0, 0).x
+            const winW = root.Window.window ? root.Window.window.width : gx + root.width
+            const centered = (root.width - width) / 2
+            return Math.max(-gx + Design.space8,
+                Math.min(centered, winW - gx - width - Design.space8))
+        }
         anchors.top: Config.barPosition !== "bottom" ? parent.bottom : undefined
         anchors.bottom: Config.barPosition === "bottom" ? parent.top : undefined
         anchors.topMargin: Design.space8

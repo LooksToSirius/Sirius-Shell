@@ -325,7 +325,7 @@ clock: I18n.tr("Relógio"),
         { id: "aparencia", title: I18n.tr("Aparência") },
         { id: "audio", title: I18n.tr("Áudio e mídia") },
         { id: "apps", title: I18n.tr("Apps e desenvolvimento") },
-        { id: "sistema", title: I18n.tr("Sistema") }
+        { id: "sistema", title: I18n.tr("Dispositivo") }
     ]
     function sectionsIn(cat) { return sections.filter(s => s.cat === cat) }
     function categoryTitle(secId) {
@@ -349,13 +349,13 @@ clock: I18n.tr("Relógio"),
         { id: "programacao", cat: "apps", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
         { id: "jogos", cat: "apps", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
         { id: "perfis", cat: "sistema", glyph: "\uf0e8", title: I18n.tr("Perfis de contexto"), keys: "perfis contexto trabalho pessoal jogos dormir modo foco nao perturbe cafeina timer" },
-        { id: "tela", cat: "sistema", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset" },
+        { id: "tela", cat: "sistema", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset brilho modo noturno temperatura kelvin" },
         { id: "teclado", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
         { id: "idioma", cat: "sistema", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
         { id: "captura", cat: "sistema", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
         { id: "atalhos", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
         { id: "otimizacoes", cat: "sistema", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
-        { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" },
+        { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Geral"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" },
     ]
     function sectionVisible(s) {
         if (query === "") return section === s.id
@@ -953,8 +953,6 @@ clock: I18n.tr("Relógio"),
                             placeholder: Profile.systemName
                             Component.onCompleted: text = Config.profileDisplayName
                             onAccepted: Config.set("profileDisplayName", text.trim()) }
-                        ProfileAvatarPicker { }
-                        DistroLogoPicker { }
                         RowLayout { spacing: Design.space8
                             SiriusButton { text: I18n.tr("Salvar")
                                 onTapped: Config.set("profileDisplayName", profileNameField.text.trim()) }
@@ -2586,7 +2584,7 @@ clock: I18n.tr("Relógio"),
                 }
 
 
-                Section { sid: "sistema"; title: I18n.tr("Sistema")
+                Section { sid: "sistema"; title: I18n.tr("Geral")
                     SiriusCard {
                         SiriusLogo { markSize: 44; text: "Sirius Shell"; fontSize: Design.textHeading }
                         Label { text: I18n.tr("Shell de Hyprland com analisador de áudio profissional. Measured, not decorated.")

@@ -19,7 +19,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true; spacing: compact ? Design.space6 : Design.space8
         Rectangle {
-            width: autoLabel.implicitWidth + 28; height: root.compact ? 38 : 44
+            width: autoLabel.implicitWidth + 28; height: root.compact ? 32 : 44
             radius: Design.radiusMd
             color: Config.logoDistro === "" ? Design.activeBgStrong
                 : autoHover.hovered ? Design.surface2 : Design.surface1
@@ -45,7 +45,7 @@ ColumnLayout {
             model: Config.logoDistros
             Rectangle {
                 required property var modelData
-                width: root.compact ? 40 : 52; height: root.compact ? 38 : 44; radius: Design.radiusMd
+                width: root.compact ? 36 : 52; height: root.compact ? 32 : 44; radius: Design.radiusMd
                 readonly property bool selected:
                     Profile.effectiveLogo === modelData.id
                 color: selected ? Design.activeBgStrong
@@ -57,7 +57,7 @@ ColumnLayout {
                     active: logoHover.hovered
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height + 6 }
-                Image { anchors.centerIn: parent; width: root.compact ? 22 : 28; height: root.compact ? 22 : 28
+                Image { anchors.centerIn: parent; width: root.compact ? 20 : 28; height: root.compact ? 20 : 28
                     source: Config.logoSource(modelData.id)
                     sourceSize.width: 56; sourceSize.height: 56
                     fillMode: Image.PreserveAspectFit }
