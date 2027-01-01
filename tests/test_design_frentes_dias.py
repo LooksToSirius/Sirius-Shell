@@ -62,14 +62,20 @@ const moved = b.move(legacy, 'clock', 0);
 const locked = b.move(legacy, 'analyzer', 0);
 console.log(JSON.stringify({legacy, moved, locked,
   reset: b.defaults()}))""")
-        self.assertEqual(r["legacy"]["left"],
+        # Formato Lego (v2): entries com id proprio, centro vazio,
+        # migracao do legado sem perder nem duplicar widget.
+        self.assertEqual([e["id"] for e in r["legacy"]["left"]],
                          ["logo", "workspaces", "system"])
-        self.assertEqual(r["legacy"]["right"][:2], ["clock", "recording"])
-        self.assertNotIn("lixo", r["legacy"]["right"])
+        self.assertEqual(r["legacy"]["center"], [])
+        self.assertEqual([e["id"] for e in r["legacy"]["right"][:2]],
+                         ["clock", "recording"])
+        self.assertNotIn("lixo",
+                         [e["id"] for e in r["legacy"]["right"]])
         self.assertEqual(len(r["legacy"]["right"]), 13)
-        self.assertEqual(r["moved"]["right"][0], "clock")
-        self.assertNotIn("analyzer", r["locked"]["left"])
-        self.assertNotIn("analyzer", r["locked"]["right"])
+        self.assertEqual(r["moved"]["right"][0]["id"], "clock")
+        for zone in ("left", "center", "right"):
+            self.assertNotIn("analyzer",
+                             [e["id"] for e in r["locked"][zone]])
 
 
 class TestFocus(unittest.TestCase):

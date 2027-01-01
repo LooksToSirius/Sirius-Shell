@@ -17,6 +17,52 @@ Item {
     signal welcomeRequested()
     function refreshInfo() { listProc.running = true; infoProc.running = true; keybindProc.running = true; refreshCatalogs(); termProc.running = true; ffProc.running = true; captureStatusProc.running = true; imeStatusProc.running = true }
     property var captureTools: ({})
+    // Editor Lego da barra: monitor em edicao ("" = layout geral)
+    // e zona onde o "adicionar widget" coloca a instancia nova.
+    property string barEditScreen: ""
+    property string barAddZone: "right"
+    readonly property var barEditLayout: Config.layoutFor(barEditScreen)
+    function barZoneTitle(zone) {
+        return zone === "left" ? I18n.tr("Esquerda")
+            : zone === "center" ? I18n.tr("Centro") : I18n.tr("Direita")
+    }
+    function barFlatIndex(zone, index) {
+        const l = barEditLayout
+        return (zone === "left" ? 0
+            : zone === "center" ? l.left.length
+            : l.left.length + l.center.length) + index
+    }
+    function barFlatCount() {
+        const l = barEditLayout
+        return l.left.length + l.center.length + l.right.length
+    }
+    function barZoneOf(id) {
+        for (const zone of ["left", "center", "right"])
+            if (barEditLayout[zone].some(e => e.id === id)) return zone
+        return ""
+    }
+    function barMoveZone(id, dir) {
+        const zones = ["left", "center", "right"]
+        const zi = zones.indexOf(barZoneOf(id)) + dir
+        if (zi < 0 || zi >= zones.length) return
+        Config.moveWidgetZone(id, zones[zi], barEditScreen)
+    }
+    function barCycleZone(id) {
+        const zones = ["left", "center", "right"]
+        const zi = (zones.indexOf(barZoneOf(id)) + 1) % zones.length
+        Config.moveWidgetZone(id, zones[zi], barEditScreen)
+    }
+    function barAddableTypes() {
+        const present = {}
+        for (const zone of ["left", "center", "right"])
+            for (const e of barEditLayout[zone]) present[e.type] = true
+        const builtin = ["logo","workspaces","system","media",
+            "recording","tray","privacy","network","bluetooth",
+            "audio","clipboard","battery","notifications","clock",
+            "caffeine","session"]
+        return builtin.filter(t => !present[t])
+            .concat(["spacer", "separator", "text"])
+    }
     property string captureResolvedDir: ""
     Process { id: captureStatusProc
         command: ["python3", Quickshell.shellDir + "/scripts/capture.py",
@@ -118,11 +164,15 @@ Item {
             system: I18n.tr("Sistema"), analyzer: I18n.tr("Analisador"),
             media: I18n.tr("Mídia"), tray: I18n.tr("Bandeja"),
             privacy: I18n.tr("Privacidade"), network: I18n.tr("Rede"),
-            audio: I18n.tr("Áudio"), clipboard: "Clipboard",
+            audio: I18n.tr("Áudio"), clipboard: I18n.tr("Clipboard"),
             battery: I18n.tr("Bateria"), notifications: I18n.tr("Notificações"),
 clock: I18n.tr("Relógio"),
-            caffeine: I18n.tr("Cafeína"), bluetooth: "Bluetooth", recording: I18n.tr("Gravação de tela"), session: I18n.tr("Sessão") }
-        return names[id] || id }
+            caffeine: I18n.tr("Cafeína"), bluetooth: "Bluetooth", recording: I18n.tr("Gravação de tela"), session: I18n.tr("Sessão"),
+            spacer: I18n.tr("Espaçador"), separator: I18n.tr("Separador"),
+            text: I18n.tr("Texto livre") }
+        const parts = String(id).split("#")
+        const base = names[parts[0]] || parts[0]
+        return parts.length > 1 ? base + " " + parts[1] : base }
     readonly property var keyboardLayouts: [
         {id:"sistema",name:I18n.tr("Sistema (Hyprland)")},
         {id:"br:abnt2",name:I18n.tr("Português (Brasil) ABNT2")},
@@ -468,7 +518,7 @@ clock: I18n.tr("Relógio"),
         return cat ? cat.title : I18n.tr("Configurações") }
     readonly property var sections: [
         { id: "tema", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
-        { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
+        { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato autohide ocultar intellihide largura alinhamento monitor duplicar espacador separador texto zona lego" },
         { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies animacao estilo movimento suave rapida elastica janela apps sombra" },
@@ -943,47 +993,132 @@ clock: I18n.tr("Relógio"),
                                     onClicked: Config.randomLogoColor() } } }
                     }
                     SiriusCard {
-                        Label { text: I18n.tr("Widgets visíveis e ordem"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                        Label { text: I18n.tr("Botão direito num app aberto fixa; num fixado, desafixa. Arrastar fixado reordena.")
+                        Label { text: I18n.tr("Comportamento da barra"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusChoiceRow { title: I18n.tr("Ocultar a barra"); current: Config.barAutohide
+                            model: [{id:"off",name:I18n.tr("Nunca")},
+                                {id:"autohide",name:I18n.tr("Automaticamente")},
+                                {id:"intellihide",name:I18n.tr("Quando uma janela encostar")}]
+                            onSelected: id => Config.set("barAutohide", id) }
+                        Label { text: I18n.tr("A barra some e volta ao encostar o mouse na borda da tela. Desligado é o padrão.")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                        Label { text: I18n.tr("Esquerda").toUpperCase()
-                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
-                            color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
-                        Repeater { model: Config.barLayout.left
-                            BarWidgetRow { required property string modelData
-                                required property int index
-                                widgetId: modelData; index: index
-                                count: Config.barLayout.left.length
-                                title: root.widgetName(modelData)
-                                on: Config.widgetVisible(modelData)
-                                onToggled: Config.setWidgetVisible(modelData,
-                                    !Config.widgetVisible(modelData))
-                                onMoveTo: i => Config.moveWidgetTo(modelData, i) } }
-                        Label { text: I18n.tr("Centro").toUpperCase()
-                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
-                            color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
-                        SiriusSwitchRow { title: root.widgetName("analyzer")
-                            sub: I18n.tr("Espectro e medidores do centro da barra.")
-                            on: Config.widgetVisible("analyzer")
-                            onTapped: Config.setWidgetVisible("analyzer",
-                                !Config.widgetVisible("analyzer")) }
-                        Label { text: I18n.tr("Barra").toUpperCase()
-                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
-                            color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
-                        Repeater { model: Config.barLayout.right
-                            BarWidgetRow { required property string modelData
-                                required property int index
-                                widgetId: modelData; index: index
-                                count: Config.barLayout.right.length
-                                title: root.widgetName(modelData)
-                                on: Config.widgetVisible(modelData)
-                                onToggled: Config.setWidgetVisible(modelData,
-                                    !Config.widgetVisible(modelData))
-                                onMoveTo: i => Config.moveWidgetTo(modelData, i) } }
+                        SiriusSliderRow { title: I18n.tr("Tempo até ocultar"); min: 0; max: 3000; step: 100; unit: " ms"
+                            visible: Config.barAutohide !== "off"
+                            value: Config.barAutohideDelay
+                            onChanged: v => Config.set("barAutohideDelay", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Largura da barra"); min: 40; max: 100; step: 1; unit: "%"
+                            value: Config.barWidthPercent
+                            onChanged: v => Config.set("barWidthPercent", Math.round(v)) }
+                        SiriusChoiceRow { title: I18n.tr("Alinhamento da barra"); current: Config.barAlign
+                            visible: Config.barWidthPercent < 100
+                            model: [{id:"left",name:I18n.tr("Esquerda")},
+                                {id:"center",name:I18n.tr("Centro")},
+                                {id:"right",name:I18n.tr("Direita")}]
+                            onSelected: id => Config.set("barAlign", id) }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Widgets da barra"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: I18n.tr("Monte a barra como quiser: arraste entre as zonas, duplique, remova e adicione. O analisador fica travado no centro.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        SiriusChoiceRow { title: I18n.tr("Monitor"); current: root.barEditScreen
+                            visible: Screens.multi
+                            model: [{id:"",name:I18n.tr("Todos (layout geral)")}]
+                                .concat(Screens.names.map(n => ({id:n, name:n})))
+                            onSelected: id => root.barEditScreen = id }
+                        Label { visible: Screens.multi && root.barEditScreen !== ""
+                                && !Config.hasScreenLayout(root.barEditScreen)
+                            text: I18n.tr("A primeira mudança cria o layout próprio deste monitor. Os outros seguem o layout geral.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        SiriusSwitchRow { title: I18n.tr("Usar layout geral neste monitor")
+                            visible: Screens.multi && root.barEditScreen !== ""
+                                && Config.hasScreenLayout(root.barEditScreen)
+                            on: false
+                            onTapped: Config.clearScreenLayout(root.barEditScreen) }
+                        Repeater { model: [{zone:"left"},{zone:"center"},{zone:"right"}]
+                            delegate: ColumnLayout {
+                                id: zoneCol
+                                required property var modelData
+                                readonly property string zone: modelData.zone
+                                Layout.fillWidth: true
+                                spacing: Design.space8
+                                Label { text: root.barZoneTitle(zoneCol.zone).toUpperCase()
+                                    font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                                    color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
+                                SiriusSwitchRow { title: root.widgetName("analyzer")
+                                    visible: zoneCol.zone === "center"
+                                    sub: I18n.tr("Analisador travado no centro; widgets do centro ficam ao redor dele.")
+                                    on: Config.widgetVisible("analyzer")
+                                    onTapped: Config.setWidgetVisible("analyzer",
+                                        !Config.widgetVisible("analyzer")) }
+                                Repeater { model: root.barEditLayout[zoneCol.zone]
+                                    delegate: ColumnLayout {
+                                        required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        spacing: Design.space4
+                                        BarWidgetRow {
+                                            widgetId: modelData.id
+                                            title: root.widgetName(modelData.id)
+                                            flatIndex: root.barFlatIndex(zoneCol.zone, index)
+                                            flatCount: root.barFlatCount()
+                                            on: Config.widgetVisible(modelData.id)
+                                            onToggled: Config.setWidgetVisible(modelData.id,
+                                                !Config.widgetVisible(modelData.id))
+                                            onMoveSteps: steps => Config.moveWidgetFlat(
+                                                modelData.id, steps, root.barEditScreen)
+                                            onMoveZone: dir => root.barMoveZone(modelData.id, dir)
+                                            onCycleZone: root.barCycleZone(modelData.id)
+                                            onDuplicate: Config.duplicateWidget(
+                                                modelData.id, root.barEditScreen)
+                                            onRemove: Config.removeWidget(
+                                                modelData.id, root.barEditScreen) }
+                                        RowLayout { Layout.fillWidth: true; spacing: Design.space8
+                                            visible: modelData.type === "text"
+                                            Label { text: I18n.tr("Texto do widget")
+                                                font.pixelSize: Design.textCaption; color: Design.muted }
+                                            Rectangle { Layout.fillWidth: true; height: 34
+                                                radius: Design.radiusSm; color: Design.inset
+                                                TextInput { anchors.fill: parent
+                                                    anchors.leftMargin: Design.space10
+                                                    anchors.rightMargin: Design.space10
+                                                    verticalAlignment: TextInput.AlignVCenter
+                                                    clip: true; color: Theme.textColor
+                                                    font.pixelSize: Design.textSmall
+                                                    text: modelData.text || ""
+                                                    onAccepted: Config.setWidgetEntry(
+                                                        modelData.id, {text: text},
+                                                        root.barEditScreen)
+                                                    onActiveFocusChanged: if (!activeFocus)
+                                                        Config.setWidgetEntry(modelData.id,
+                                                            {text: text}, root.barEditScreen) } } }
+                                        SiriusSliderRow { title: I18n.tr("Largura do espaçador")
+                                            visible: modelData.type === "spacer"
+                                            min: 2; max: 96; step: 1; unit: " px"
+                                            value: modelData.size || 16
+                                            onChanged: v => Config.setWidgetEntry(
+                                                modelData.id, {size: Math.round(v)},
+                                                root.barEditScreen) }
+                                    } }
+                            } }
+                        Label { text: I18n.tr("Adicionar widget")
+                            font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusChoiceRow { title: I18n.tr("Zona"); current: root.barAddZone
+                            model: [{id:"left",name:I18n.tr("Esquerda")},
+                                {id:"center",name:I18n.tr("Centro")},
+                                {id:"right",name:I18n.tr("Direita")}]
+                            onSelected: id => root.barAddZone = id }
+                        Flow { Layout.fillWidth: true; spacing: Design.space8
+                            Repeater { model: root.barAddableTypes()
+                                delegate: SiriusChip {
+                                    required property string modelData
+                                    text: "+ " + root.widgetName(modelData)
+                                    onTapped: Config.addWidget(modelData,
+                                        root.barAddZone, root.barEditScreen) } } }
                         SiriusSwitchRow { title: I18n.tr("Restaurar layout")
                             on: false
-                            onTapped: Config.resetBarLayout() }
+                            onTapped: Config.resetBarLayout(root.barEditScreen) }
                     }
                     SiriusCard {
                         Label { text: I18n.tr("Bateria"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }

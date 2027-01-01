@@ -9,7 +9,9 @@ class TrayIcons(unittest.TestCase):
         # reservado mas o icone nunca pintava (Spotify tocando,
         # tray vazio). O delegate precisa decodificar na hora.
         bar = read("modules/bar/Bar.qml")
-        i = bar.index('objectName: "tray"')
+        # Lego: a capsula do tray e um componente por tipo, com
+        # objectName da instancia (tray, tray#2, ...).
+        i = bar.index('objectName: entry.id || "tray"')
         seg = bar[i:i+1600]
         self.assertIn("source: modelData.icon", seg)
         self.assertIn("cache: false", seg)

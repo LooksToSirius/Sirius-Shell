@@ -70,6 +70,10 @@ Singleton {
     property int focusedWsId: -1
     property double lastWsAt: 0
     property var occupiedWs: ({})
+    // Geometria das janelas, so com o intellihide da barra ligado
+    // (ws-events --windows). Desligado, fica vazio e nao custa nada.
+    property var windows: []
+    property var activeWsByScreen: ({})
 
     Process { id: netProc
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
@@ -109,6 +113,8 @@ Singleton {
         id: wsProc
         running: true
         command: ["python3", Quickshell.shellDir + "/scripts/ws-events.py"]
+            .concat(Config.barAutohide === "intellihide"
+                ? ["--windows"] : [])
         stdout: SplitParser {
             onRead: line => {
                 try {
@@ -118,11 +124,24 @@ Singleton {
                     const occ = {}
                     for (const id of d.occupied) occ[id] = true
                     root.occupiedWs = occ
+                    if (d.windows !== undefined) {
+                        root.windows = d.windows
+                        root.activeWsByScreen = d.activeWs || {}
+                    }
                 } catch (e) {}
             }
         }
         onExited: wsRestart.restart()
     }
+    // Ligar/desligar o intellihide religa o coletor no modo certo.
+    Connections { target: Config
+        function onBarAutohideChanged() {
+            if (Config.barAutohide !== "intellihide") {
+                root.windows = []; root.activeWsByScreen = {}
+            }
+            wsProc.running = false
+            wsRestart.restart()
+        } }
     Timer { id: wsRestart; interval: 2000
         onTriggered: wsProc.running = true }
     Timer { interval: 4000; running: true; repeat: true

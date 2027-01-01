@@ -17,7 +17,10 @@ class DesignPolimento(unittest.TestCase):
         self.assertIn("SiriusTooltip", read("modules/dock/Dock.qml"))
         bar = read("modules/bar/Bar.qml")
         self.assertGreaterEqual(bar.count("tooltip: I18n.tr("), 14)
-        self.assertIn("mask: Region { item: barContent }", bar)
+        # Mascara no conteudo (tooltip cabe); com autohide e a
+        # barra escondida, a mascara vira a faixa da borda.
+        self.assertIn("mask: Region { item: root.autoHidden"
+                      " ? edgeStrip : barContent }", bar)
     def test_stagger_limitado_oito(self):
         for f in ("modules/overview/Overview.qml",
                   "modules/desktop/Desktop.qml",

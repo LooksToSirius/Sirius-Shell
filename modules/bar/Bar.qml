@@ -11,6 +11,7 @@ import "../../theme"
 import "../../config"
 import "../../components"
 import "../../services"
+import "../../config/barlayout.js" as BarLayout
 import "../launcher"
 import "../notifications"
 import "../powermenu"
@@ -33,7 +34,11 @@ PanelWindow {
     anchors.top: Config.barPosition !== "bottom"
     anchors.bottom: Config.barPosition === "bottom"
     anchors.left: true; anchors.right: true
-    margins.top: Config.barOpt("margin"); margins.bottom: Config.barOpt("margin")
+    // Com autohide a janela encosta na borda (margem zero) pra
+    // faixa de revelacao de 3px funcionar; a margem vira respiro
+    // interno do conteudo e a barra fica no mesmo lugar.
+    margins.top: Config.barAutohide !== "off" ? 0 : Config.barOpt("margin")
+    margins.bottom: Config.barAutohide !== "off" ? 0 : Config.barOpt("margin")
     margins.left: Config.barOpt("sideMargin"); margins.right: Config.barOpt("sideMargin")
     // Dock fundida (Base inferior): a barra de
     // cima sai e tudo integra na dock. Conteudo some; IPC e paineis
@@ -70,12 +75,16 @@ PanelWindow {
     // capsula; mascara limita o clique ao conteudo, o resto atravessa.
     implicitHeight: barCollapsed ? 1
         : Config.barOpt("thickness") + Design.space48
-    mask: Region { item: barContent }
+            + (Config.barAutohide !== "off" ? Config.barOpt("margin") : 0)
+    mask: Region { item: root.autoHidden ? edgeStrip : barContent }
     // Espaco exclusivo: janelas nao ficam embaixo da barra, em
     // qualquer estilo. O compositor soma a margem ao exclusiveZone,
     // entao aqui vai so a espessura. Com a dock Base a barra sai e
     // quem reserva e a dock; em fullscreen ninguem reserva.
-    exclusiveZone: barHidden ? 0 : Config.barOpt("thickness")
+    // Com autohide/intellihide a barra sobrepoe ao revelar: nao
+    // reserva espaco, senao cada hover empurraria as janelas.
+    exclusiveZone: barHidden || Config.barAutohide !== "off"
+        ? 0 : Config.barOpt("thickness")
     color: "transparent"
     WlrLayershell.namespace: Config.barBlurActive ? "sirius:bar" : "siriusnoblur:bar"
     IdleInhibitor { window: root
@@ -127,8 +136,13 @@ PanelWindow {
         || powerMenu.open || overview.open
         || welcome.open || taskManager.open || wallpaperPicker.open
         || PlayerState.open
-    onAnySurfaceOpenChanged: if (!anySurfaceOpen && hostPanels)
-        focusRestoreTimer.restart()
+    onAnySurfaceOpenChanged: {
+        if (anySurfaceOpen) { revealed = true; hideTimer.stop() }
+        else {
+            if (hostPanels) focusRestoreTimer.restart()
+            maybeHide()
+        }
+    }
     Timer { id: focusRestoreTimer; interval: 120
         onTriggered: Quickshell.execDetached(["python3",
             Quickshell.shellDir + "/scripts/hypr.py", "focus-top"]) }
@@ -371,8 +385,6 @@ notifications.triggerX = tx
     readonly property string gpuInfo: BarStats.gpuInfo
     readonly property string batteryInfo: BarStats.batteryInfo
     readonly property var batteryDevice: BarStats.batteryBarDevice
-    readonly property bool batteryExpected:
-        Config.widgetVisible("battery") && BarStats.batteryHasAny
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var player: PlayerService.player
     // Tray estavel: item registrado aparece, sempre. Esconder o
@@ -381,55 +393,93 @@ notifications.triggerX = tx
     // capsula e escolha de quem liga o widget de midia.
     readonly property bool trayHasVisible: SystemTray.items.values.length > 0
 
-    // Visibilidade das ilhas SEMPRE pela condicao-fonte, nunca por
-    // cap.visible: em QML, visible lido e a visibilidade EFETIVA
-    // (filho de pai invisivel le false). Ilha visivel = filhos
-    // visiveis e circular: quando applyWidgetOrder reatribui
-    // children, os filhos leem false por um instante, a ilha cai
-    // pra false e nunca mais volta (foi assim que a ilha de status
-    // sumiu quando recordCap entrou fora da ordem declarada).
-    readonly property bool mediaExpected:
-        Config.widgetVisible("media") && root.player !== null
-    // L3: status em duas capsulas — conectividade e alerta — cada
-    // uma visivel pela SUA condicao-fonte (nunca cap.visible).
-    readonly property bool connectivityExpected:
-        (Config.widgetVisible("tray") && root.trayHasVisible)
-        || capture.recording
-        || Config.widgetVisible("privacy")
-        || Config.widgetVisible("network")
-        || Config.widgetVisible("bluetooth")
-        || Config.widgetVisible("audio")
-        || Config.widgetVisible("clipboard")
-    readonly property bool alertExpected:
-        root.batteryExpected
-        || Config.widgetVisible("notifications")
-    readonly property bool statusExpected:
-        connectivityExpected || alertExpected
-    readonly property bool clockExpected:
-        Config.widgetVisible("clock")
-        || Config.widgetVisible("caffeine") || Config.widgetVisible("session")
-    function applyWidgetOrder() {
-        const layout = Config.barLayout || {}
-        const order = (layout.left || []).concat(layout.right || [])
-        for (const row of [leftRow, mediaRow, statusRow, alertRow, clockRow]) {
-            const kids = []
-            for (let i = 0; i < row.children.length; i++) kids.push(row.children[i])
-            kids.sort((a, b) => {
-                const ia = order.indexOf(a.objectName); const ib = order.indexOf(b.objectName)
-                return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
-            })
-            // Reatribuir children sem necessidade e suspeito no sumico
-            // da direita (so as fileiras da direita passam por aqui):
-            // so mexe se a ordem realmente mudou.
-            let same = kids.length === row.children.length
-            for (let i = 0; same && i < kids.length; i++)
-                if (kids[i] !== row.children[i]) same = false
-            if (!same) row.children = kids
+    // Layout efetivo deste monitor (proprio ou geral). Binding
+    // reavalia quando barLayout/barLayoutsByScreen mudam, porque
+    // layoutFor le as duas propriedades.
+    readonly property var layout: Config.layoutFor(
+        root.screen ? root.screen.name : "")
+    // Visibilidade de cada instancia SEMPRE pela condicao-fonte,
+    // nunca por cap.visible: em QML, visible lido e a
+    // visibilidade EFETIVA (filho de pai invisivel le false) e
+    // ilha que depende de filho cai pra false e nunca mais volta
+    // (foi assim que a ilha de status sumiu uma vez).
+    function anyTypeVisible(types) {
+        for (const zone of ["left", "center", "right"])
+            for (const e of root.layout[zone])
+                if (types.includes(e.type) && root.entryVisible(e))
+                    return true
+        return false
+    }
+    function entryVisible(entry) {
+        if (!entry || !entry.type) return false
+        if (entry.type === "_appname") return true
+        if (entry.type === "_filete")
+            return root.anyTypeVisible(["tray", "recording"])
+                && root.anyTypeVisible(["privacy", "network",
+                    "bluetooth", "audio", "clipboard"])
+        if (!Config.widgetVisible(entry.id)) return false
+        switch (entry.type) {
+        case "media": return root.player !== null
+        case "tray": return root.trayHasVisible
+        case "battery": return BarStats.batteryHasAny
+        case "recording": return capture.recording
+        default: return true
         }
     }
-    Connections { target: Config
-        function onWidgetOrderChanged() { root.applyWidgetOrder() }
-        function onBarLayoutChanged() { root.applyWidgetOrder() } }
+    // Autohide/intellihide (desligado por padrao). Revela na
+    // borda da tela, com o mouse sobre a barra, com painel aberto
+    // ou gravando. Intellihide so some quando uma janela do
+    // workspace ativo deste monitor invade a faixa da barra.
+    readonly property string autohideMode: Config.barAutohide
+    property bool revealed: true
+    property bool barHovered: false
+    readonly property bool autoHidden:
+        autohideMode !== "off" && !revealed
+    readonly property bool effectiveHidden: barHidden || autoHidden
+    readonly property var barRect: {
+        const sw = root.screen ? root.screen.width : 1920
+        const sh = root.screen ? root.screen.height : 1080
+        const w = (sw - Config.barOpt("sideMargin") * 2)
+            * Math.max(30, Math.min(100, Config.barWidthPercent)) / 100
+        const x = Config.barOpt("sideMargin")
+            + (Config.barAlign === "left" ? 0
+               : Config.barAlign === "right"
+                 ? sw - Config.barOpt("sideMargin") * 2 - w
+                 : (sw - Config.barOpt("sideMargin") * 2 - w) / 2)
+        const y = Config.barPosition === "bottom"
+            ? sh - Config.barOpt("margin") - Config.barOpt("thickness")
+            : Config.barOpt("margin")
+        return { x: x, y: y, w: w, h: Config.barOpt("thickness") }
+    }
+    readonly property bool intellihideBlocked:
+        autohideMode === "intellihide" && BarLayout.windowOverlapsBar(
+            BarStats.windows, root.screen ? root.screen.name : "",
+            BarStats.activeWsByScreen[
+                root.screen ? root.screen.name : ""],
+            root.barRect)
+    function maybeHide() {
+        if (autohideMode === "off" || barHovered || anySurfaceOpen
+                || capture.recording) {
+            revealed = true; hideTimer.stop(); return
+        }
+        if (autohideMode === "intellihide" && !intellihideBlocked) {
+            revealed = true; hideTimer.stop(); return
+        }
+        hideTimer.restart()
+    }
+    onBarHoveredChanged: if (barHovered) {
+        revealed = true; hideTimer.stop()
+    } else maybeHide()
+    onAutohideModeChanged: { revealed = true; maybeHide() }
+    onIntellihideBlockedChanged: maybeHide()
+    Timer { id: hideTimer
+        interval: Math.max(0, Config.barAutohideDelay)
+        onTriggered: if (!root.barHovered
+                && root.autohideMode !== "off"
+                && !root.anySurfaceOpen && !capture.recording
+                && (root.autohideMode === "autohide"
+                    || root.intellihideBlocked))
+            root.revealed = false }
     // Workspaces: atual pelo focusedWorkspace, ocupados pelas janelas
     // do Hyprland (toplevel.workspace) e pelos toplevels de cada
     // workspace. Sem refresh* no boot os modelos do Quickshell 0.3.2
@@ -443,73 +493,82 @@ notifications.triggerX = tx
     readonly property var occupiedWs: BarStats.occupiedWs
     property var urgentWs: ({})
     Component.onCompleted: {
-        applyWidgetOrder()
         Hyprland.refreshWorkspaces()
         Hyprland.refreshToplevels()
+        maybeHide()
     }
     // Largura de ilha com guarda anti-NaN (ver Capsule.qml): sem isso,
     // um implicitWidth invalido some com a direita inteira em silencio.
-    function islandWidth(row) {
+    function groupWidth(row, island) {
         const w = row.implicitWidth
-        return (isFinite(w) ? w : 0) + (Config.barStyle === "capsulas" ? 8 : 0)
+        return (isFinite(w) ? w : 0)
+            + (island && Config.barStyle === "capsulas" ? 8 : 0)
     }
-    // Vigia da direita: se as ilhas deveriam aparecer mas a fileira
-    // esta sem largura/posicao valida, registra e forca relayout.
-    // Instrumentacao minima para a proxima ocorrencia ter evidencia.
+    // Vigia das zonas: se alguma fileira ficar sem largura/posicao
+    // valida, registra e forca relayout. Instrumentacao minima
+    // para a proxima ocorrencia ter evidencia.
     Timer { interval: 30000; running: true; repeat: true
         onTriggered: {
-            if (root.barHidden) return
-            const expected = mediaIsland.visible || statusIsland.visible
-                || alertIsland.visible || clockIsland.visible
-            const islandDown = (root.connectivityExpected && !statusIsland.visible)
-                || (root.alertExpected && !alertIsland.visible)
-                || (root.mediaExpected && !mediaIsland.visible)
-                || (root.clockExpected && !clockIsland.visible)
-            const broken = !isFinite(rightRow.width) || !isFinite(rightRow.x)
-                || (expected && rightRow.width <= 0) || islandDown
-            if (broken) {
-                console.warn("[sirius:bar] direita da barra invalida:"
-                    + " width=" + rightRow.width + " x=" + rightRow.x
-                    + " media=" + mediaIsland.visible
-                    + " status=" + statusIsland.visible
-                    + " alert=" + alertIsland.visible
-                    + " clock=" + clockIsland.visible
-                    + " tray=" + root.trayHasVisible
-                    + " player=" + (root.player !== null))
-                root.applyWidgetOrder()
-                // Recupera ilha presa invisivel recolocando o binding
-                // pela condicao-fonte (nunca por cap.visible).
-                if (root.connectivityExpected && !statusIsland.visible)
-                    statusIsland.visible = Qt.binding(() => root.connectivityExpected)
-                if (root.alertExpected && !alertIsland.visible)
-                    alertIsland.visible = Qt.binding(() => root.alertExpected)
-                if (root.mediaExpected && !mediaIsland.visible)
-                    mediaIsland.visible = Qt.binding(() => root.mediaExpected)
-                if (root.clockExpected && !clockIsland.visible)
-                    clockIsland.visible = Qt.binding(() => root.clockExpected)
-                rightRow.visible = false; rightRow.visible = true
+            if (root.effectiveHidden) return
+            const rows = [leftZone, centerLeftZone,
+                centerRightZone, rightZone]
+            for (const row of rows) {
+                if (!isFinite(row.width) || !isFinite(row.x)) {
+                    console.warn("[sirius:bar] zona invalida:"
+                        + " zone=" + row.zone
+                        + " width=" + row.width + " x=" + row.x
+                        + " tray=" + root.trayHasVisible
+                        + " player=" + (root.player !== null))
+                    row.visible = false; row.visible = true
+                }
             }
         } }
+    // Faixa de revelacao na borda da tela: com a barra escondida
+    // pelo autohide, a mascara da janela e so esta faixa de 3px;
+    // encostar o mouse nela revela a barra.
+    Item {
+        id: edgeStrip
+        x: barContent.x; width: barContent.width; height: 3
+        y: Config.barPosition === "bottom" ? parent.height - height : 0
+        MouseArea { anchors.fill: parent; hoverEnabled: true
+            onEntered: root.revealed = true
+            onClicked: root.revealed = true }
+    }
     Item {
         id: barContent
-        anchors.left: parent.left; anchors.right: parent.right
+        // Largura menor que a tela com alinhamento: 100% (padrao)
+        // e a barra de sempre, encostada nas margens laterais.
+        width: parent.width
+            * Math.max(30, Math.min(100, Config.barWidthPercent)) / 100
+        x: Config.barAlign === "left" ? 0
+            : Config.barAlign === "right" ? parent.width - width
+            : (parent.width - width) / 2
         anchors.top: Config.barPosition !== "bottom" ? parent.top : undefined
         anchors.bottom: Config.barPosition === "bottom" ? parent.bottom : undefined
+        // Com autohide a janela encosta na borda (margem zero) pra
+        // faixa de revelacao funcionar; a margem vira respiro
+        // interno e a barra fica no mesmo lugar de sempre.
+        anchors.topMargin: root.autohideMode !== "off"
+            ? Config.barOpt("margin") : 0
+        anchors.bottomMargin: root.autohideMode !== "off"
+            ? Config.barOpt("margin") : 0
         height: Config.barOpt("thickness")
-        visible: !root.barHidden || opacity > 0.01
-        opacity: root.barHidden ? 0 : 1
+        visible: !root.effectiveHidden || opacity > 0.01
+        opacity: root.effectiveHidden ? 0 : 1
         // Slide pra fora da tela: embaixo o sinal inverte (exitShift
         // e negativo, pensado pra barra no topo).
-        transform: Translate { y: root.barHidden
+        transform: Translate { y: root.effectiveHidden
             ? (Config.barPosition === "bottom" ? -Motion.exitShift
                : Motion.exitShift) : 0
             Behavior on y { NumberAnimation {
-                duration: root.barHidden ? Motion.exit : Motion.enter
-                easing.type: root.barHidden ? Motion.easeExit : Motion.easeReveal
-                easing.overshoot: root.barHidden ? 0 : Motion.overshoot } } }
+                duration: root.effectiveHidden ? Motion.exit : Motion.enter
+                easing.type: root.effectiveHidden ? Motion.easeExit : Motion.easeReveal
+                easing.overshoot: root.effectiveHidden ? 0 : Motion.overshoot } } }
         Behavior on opacity { NumberAnimation {
-            duration: root.barHidden ? Motion.exit : Motion.enter
-            easing.type: root.barHidden ? Motion.easeExit : Motion.easeOut } }
+            duration: root.effectiveHidden ? Motion.exit : Motion.enter
+            easing.type: root.effectiveHidden ? Motion.easeExit : Motion.easeOut } }
+        HoverHandler { id: barHover
+            onHoveredChanged: root.barHovered = hovered }
         // Fundo do estilo: faixa continua (solida/macos/gnome), pilula
         // flutuante unica, ou tres ilhas (esquerda/centro/direita).
         readonly property color barBg: Qt.rgba(Theme.capsuleColor.r,
@@ -530,119 +589,34 @@ notifications.triggerX = tx
         Rectangle { z: -1; visible: opacity > 0.01
             opacity: Config.barStyle === "ilhas" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-            anchors.fill: leftRow; anchors.margins: -7
+            anchors.fill: leftZone; anchors.margins: -7
             radius: Config.barOpt("radius"); color: parent.barBg
             Behavior on color { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } }
         Rectangle { z: -1; visible: opacity > 0.01
             opacity: Config.barStyle === "ilhas" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-            anchors.fill: rightRow; anchors.margins: -7
+            anchors.fill: rightZone; anchors.margins: -7
             radius: Config.barOpt("radius"); color: parent.barBg
             Behavior on color { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } }
-        Row {
-            id: leftRow
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
-            Capsule { objectName: "logo"; tooltip: I18n.tr("Menu de início"); hoverScaleEnabled: false; visible: Config.widgetVisible("logo")
-                onClicked: mouse => root.act("logo", mouse, this)
-                Item {
-                    width: 18; height: 18
-                    readonly property bool tinted: Config.logoColorMode !== "original"
-                    readonly property color tint: Config.logoColorMode === "tema" ? Theme.primary
-                        : Config.logoColorMode === "aleatoria" ? Config.logoRandomColor
-                        : Config.logoColor
-                    Image { id: logoImg; anchors.fill: parent
-                        source: Config.logoSource(Profile.effectiveLogo)
-                        sourceSize.width: 36; sourceSize.height: 36
-                        fillMode: Image.PreserveAspectFit
-                        visible: opacity > 0.01; opacity: parent.tinted ? 0 : 1
-                        Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
-                    MultiEffect { anchors.fill: parent; source: logoImg
-                        visible: opacity > 0.01; opacity: parent.tinted ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                        colorization: 1.0
-                        colorizationColor: parent.tint
-                        Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } } } }
-            // Workspaces: clique esquerdo num numero VAI pra ele,
-            // nunca abre overview (overview e so o atalho Super+Tab).
-            // A acao configuravel da capsula vale pros outros botoes;
-            // o esquerdo no fundo da capsula nao faz nada, pra nao
-            // competir com o MouseArea de cada numero.
-            Capsule { objectName: "workspaces"; visible: Config.widgetVisible("workspaces")
-                onClicked: mouse => {
-                    if (mouse.button !== Qt.LeftButton)
-                        root.act("workspaces", mouse, this)
-                }
-                Row { spacing: Design.space4
-                Repeater { model: 10
-                    Item { required property int index
-                        readonly property int wsId: index + 1
-                        readonly property bool active: root.focusedWsId === wsId
-                        readonly property bool occupied: root.occupiedWs[wsId] === true
-                        readonly property bool urgent: root.urgentWs[wsId] === true
-                        // Largura por estado, animada (L3): ativo
-                        // 46 pill primary, ocupado 30, vazio 22 faint.
-                        // A pill ativa "viaja" ao trocar de workspace.
-                        width: active ? 46 : (occupied || urgent) ? 30 : 22
-                        height: 22
-                        Behavior on width { NumberAnimation { duration: Motion.content
-                            easing.type: Motion.easeSettle } }
-                        Rectangle { anchors.fill: parent; radius: height / 2
-                            color: parent.active ? Theme.primary
-                                : (parent.occupied || parent.urgent)
-                                  ? Design.activeBgStrong : Design.surface2
-                            opacity: parent.active || parent.occupied
-                                || parent.urgent ? 1 : 0.55
-                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-                        Text { anchors.centerIn: parent; text: parent.wsId
-                            color: parent.active ? Theme.onPrimaryColor
-                                : parent.occupied || parent.urgent
-                                  ? Design.ink : Design.faint
-                            opacity: parent.active || parent.occupied
-                                || parent.urgent ? 1 : 0.75
-                            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                            font.family: Config.fontFamily
-                    font.pixelSize: Design.textCaption
-                            font.weight: parent.active || parent.occupied ? Design.weightStrong : Design.weightBody }
-                        Rectangle { width: 4; height: 4; radius: 2
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom; anchors.bottomMargin: 1
-                            visible: (parent.occupied || parent.urgent)
-                                && !parent.active
-                            color: parent.urgent ? Theme.error : Theme.primary }
-                        MouseArea { id: wsMa; anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton
-                            // Via scripts/hypr.py: descobre a assinatura
-                            // do Hyprland na hora. hyprctl direto morre
-                            // em silencio se a shell subiu sem
-                            // HYPRLAND_INSTANCE_SIGNATURE (bug recorrente:
-                            // clicar workspace nao mudava de desktop).
-                            onClicked: Quickshell.execDetached(["python3",
-                                Quickshell.shellDir + "/scripts/hypr.py",
-                                "workspace", String(parent.wsId)]) } } } } }
-            Capsule { objectName: "appname"
-                visible: Config.barStyle === "macos" || Config.barStyle === "gnome"
-                Label { font.pixelSize: Design.textSmall; font.weight: Config.barStyle === "macos" ? Design.weightStrong : Design.weightBody
-                    width: Math.min(implicitWidth, 180); elide: Text.ElideRight
-                    text: { const tops = ToplevelManager.toplevels.values || []
-                        for (const t of tops) if (t.activated) return t.title || ""
-                        return "Sirius" } } }
-            Capsule { objectName: "system"; tooltip: I18n.tr("Sistema"); visible: Config.widgetVisible("system")
-                onClicked: mouse => root.act("system", mouse, this)
-                Icon { glyph: "\uf2db"; font.pixelSize: Design.textSmall }
-                Label { text: root.cpuInfo; font.pixelSize: Design.textCaption; tabular: true }
-                SiriusMiniMeter { pct: root.cpuPct
-                    anchors.verticalCenter: parent.verticalCenter }
-                Icon { glyph: "\uf1c0"; font.pixelSize: Design.iconSm }
-                Label { text: root.ramInfo; font.pixelSize: Design.textCaption; tabular: true }
-                SiriusMiniMeter { pct: root.ramPct
-                    anchors.verticalCenter: parent.verticalCenter }
-                Icon { glyph: "\uf26c"; font.pixelSize: Design.iconSm; visible: root.gpuInfo !== "" }
-                Label { text: root.gpuInfo; font.pixelSize: Design.textCaption; tabular: true; visible: root.gpuInfo !== "" } }
-        }
+        // Zonas do Lego: esquerda, centro (flanqueando o
+        // analisador) e direita. Qualquer widget em qualquer zona,
+        // duplicado quantas vezes a pessoa montar.
+        BarZoneRow { id: leftZone; zone: "left"; entries: root.layout.left
+            entryVisibleFn: root.entryVisible
+            groupWidthFn: root.groupWidth
+            componentForFn: root.componentFor
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter }
+        BarZoneRow { id: centerLeftZone; zone: "center"
+            entryVisibleFn: root.entryVisible
+            groupWidthFn: root.groupWidth
+            componentForFn: root.componentFor
+            entries: BarLayout.flankSplit(root.layout.center).left
+            anchors.right: analyzerCap.left
+            anchors.rightMargin: Config.barOpt("spacing")
+            anchors.verticalCenter: parent.verticalCenter }
         Capsule {
+            id: analyzerCap
             objectName: "analyzer"; tooltip: I18n.tr("Analisador"); island: Config.barStyle === "ilhas"
             // Quem desenha o fundo e a janela do analisador (preto/
             // tema/transparente + opacidade). Pintar a capsula aqui
@@ -653,7 +627,12 @@ notifications.triggerX = tx
                 && opacity > 0.01
             opacity: { const t = Math.max(0, Math.min(1,
                     1 - PlayerState.morph / 0.06)); return t * t * (3 - 2 * t) }
-            width: Config.analyzerTotalWidth(false)
+            // Escondido, a largura colapsa e os widgets do centro
+            // se encontram no meio da tela. Visivel, o analisador
+            // fica travado no centro, como sempre.
+            width: Config.widgetVisible("analyzer")
+                && Config.analyzerEnabled
+                ? Config.analyzerTotalWidth(false) : 0
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             onClicked: mouse => root.act("analyzer", mouse, this)
@@ -663,203 +642,340 @@ notifications.triggerX = tx
                 text: I18n.tr("analisador"); color: Design.faint; font.family: Config.fontFamily
                     font.pixelSize: Design.textSmall }
         }
-        // Barra direita em 3 ilhas: midia | status | relogio/energia.
-        // Segmentos planos dentro da ilha; nos estilos de faixa as
-        // ilhas somem e os segmentos ficam sobre a faixa.
-        Row {
-            id: rightRow
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
-            Rectangle {
-                id: mediaIsland
-                visible: root.mediaExpected
-                height: Config.barCapsuleHeight()
-                width: root.islandWidth(mediaRow)
-                radius: height / 2
-                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
-                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: mediaRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
-                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; tooltip: I18n.tr("Mídia"); visible: Config.widgetVisible("media") && root.player !== null
-                        onClicked: mouse => root.act("media", mouse, this)
-                        // Capa MPRIS 20x20 (L3); sem arte, badge com glifo.
-                        Rectangle { width: 20; height: 20; radius: 6; clip: true
-                            color: Design.surface2
-                            anchors.verticalCenter: parent.verticalCenter
-                            Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop
-                                source: root.player ? (root.player.trackArtUrl || "") : ""
-                                visible: source !== "" && status === Image.Ready }
-                            Icon { anchors.centerIn: parent; glyph: "\uf001"
-                                font.pixelSize: Design.iconSm; color: Design.muted
-                                visible: !root.player || !root.player.trackArtUrl } }
-                        Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
-                            color: Theme.primary; font.pixelSize: Design.textSmall }
-                        Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: Design.textSmall
-                            width: Math.min(implicitWidth, 140); elide: Text.ElideRight } }
-                }
-            }
-            Rectangle {
-                id: statusIsland
-                visible: root.connectivityExpected
-                height: Config.barCapsuleHeight()
-                width: root.islandWidth(statusRow)
-                radius: height / 2
-                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
-                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: statusRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
-                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && root.trayHasVisible
-                        Row { spacing: Design.space6
-                            Repeater { model: SystemTray.items
-                                // cache/asynchronous/sourceSize nao sao
-                                // enfeite: com o padrao (cache ligado,
-                                // carga assincrona) o slot do tray era
-                                // reservado mas o icone nunca pintava
-                                // nesta maquina (item registrado no
-                                // watcher, imagem Ready, opacidade 1,
-                                // slot vazio; retangulo no lugar
-                                // pintava). Icone de 16px decodifica
-                                // na hora, sem custo perceptivel.
-                                // Sem fade a partir de opacidade 0:
-                                // reload nao pode deixar icone preso
-                                // invisivel.
-                                Image { required property var modelData
-                                    width: 16; height: 16
-                                    source: modelData.icon; fillMode: Image.PreserveAspectFit
-                                    cache: false; asynchronous: false; sourceSize.width: 32; sourceSize.height: 32
-                                    MouseArea { anchors.fill: parent
-                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                        onClicked: mouse => mouse.button === Qt.RightButton
-                                            ? modelData.secondaryActivate() : modelData.activate() } } } } }
-                    Capsule { id: recordCap; grouped: true; hPad: 10; objectName: "recording"; visible: capture.recording
-                        onClicked: capture.recordToggle()
-                        Rectangle { width: 9; height: 9; radius: 5
-                            color: Theme.error
-                            // Indicador funcional: o ponto + o cronometro
-                            // ja dizem "gravando", entao em
-                            // minimalista/desligada o pulso para (ponto
-                            // fixo) e com a barra escondida (fullscreen/
-                            // Base) nao roda invisivel. Meio-ciclo
-                            // derivado do slow pra manter os 600ms do
-                            // suave sem numero fora do Motion (token
-                            // pulse pedido ao coordenador). Ao parar,
-                            // opacidade volta a 1: sem isso o ponto
-                            // congelava no meio do fade.
-                            SequentialAnimation on opacity {
-                                running: capture.recording
-                                    && Motion.continuous && !root.barHidden
-                                loops: Animation.Infinite
-                                onRunningChanged: if (!running)
-                                    parent.opacity = 1
-                                NumberAnimation { to: 0.25
-                                    duration: Motion.pulse
-                                    easing.type: Motion.easeInOut }
-                                NumberAnimation { to: 1
-                                    duration: Motion.pulse
-                                    easing.type: Motion.easeInOut } } }
-                        Label { font.pixelSize: Design.textCaption; font.bold: true
-                            tabular: true
-                            text: Math.floor(capture.recordSeconds / 60) + ":"
-                                + String(capture.recordSeconds % 60).padStart(2, "0") } }
-                    // Separador de grupo semantico (tray | conectividade
-                    // | bateria/notificacao): filete neutro interno, sem
-                    // borda ao redor. objectName duplicado de proposito:
-                    // applyWidgetOrder ordena por objectName e o filete
-                    // precisa ficar colado no grupo anterior.
-                    Rectangle { objectName: "tray"; width: 1; height: 18
-                        y: ((parent ? parent.height : 0) - height) / 2; color: Design.hairline
-                        visible: ((Config.widgetVisible("tray") && root.trayHasVisible)
-                            || capture.recording)
-                            && (Config.widgetVisible("privacy") || Config.widgetVisible("network")
-                            || Config.widgetVisible("bluetooth") || Config.widgetVisible("audio")
-                            || Config.widgetVisible("clipboard")) }
-                    Capsule { id: privacyCap; grouped: true; hPad: 10; objectName: "privacy"; tooltip: I18n.tr("Privacidade"); visible: Config.widgetVisible("privacy")
-                        onClicked: mouse => root.act("privacy", mouse, this)
-                        Icon { glyph: "\uf06e"; color: Design.muted } }
-                    Capsule { id: networkCap; grouped: true; hPad: 10; objectName: "network"; tooltip: I18n.tr("Rede"); visible: Config.widgetVisible("network")
-                        onClicked: mouse => root.act("network", mouse, this)
-                        Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } }
-                    Capsule { id: btCap; grouped: true; hPad: 10; objectName: "bluetooth"; tooltip: I18n.tr("Bluetooth"); visible: Config.widgetVisible("bluetooth")
-                        onClicked: mouse => root.act("bluetooth", mouse, this)
-                        Icon { glyph: "\uf294" } }
-                    Capsule { id: audioCap; grouped: true; hPad: 10; objectName: "audio"; tooltip: I18n.tr("Áudio"); visible: Config.widgetVisible("audio")
-                        onClicked: mouse => root.act("audio", mouse, this)
-                        onWheel: wheel => { if (root.sink && root.sink.audio)
-                            root.sink.audio.volume = Math.max(0, Math.min(1,
-                                root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
-                        Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } }
-                    Capsule { id: clipboardCap; grouped: true; hPad: 10; objectName: "clipboard"; tooltip: I18n.tr("Área de transferência"); visible: Config.widgetVisible("clipboard")
-                        onClicked: mouse => root.act("clipboard", mouse, this)
-                        Icon { glyph: "\uf0ea" } }
-                }
-            }
-            Rectangle {
-                id: alertIsland
-                visible: root.alertExpected
-                height: Config.barCapsuleHeight()
-                width: root.islandWidth(alertRow)
-                radius: height / 2
-                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
-                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: alertRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
-                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"
-                        tooltip: I18n.tr("Bateria") + (root.batteryDevice
-                            ? " · " + (root.batteryDevice.main
-                                ? I18n.tr("Bateria do notebook")
-                                : root.batteryDevice.name)
-                              + " · " + root.batteryInfo : "")
-                        visible: root.batteryExpected
-                        onClicked: mouse => root.act("battery", mouse, this)
-                        Icon { glyph: root.batteryDevice
-                                ? BarStats.batteryGlyph(root.batteryDevice.kind)
-                                : "\uf240"
-                            font.pixelSize: Design.textSmall }
-                        Icon { glyph: "\uf0e7"; visible: !!(root.batteryDevice
-                                && root.batteryDevice.charging)
-                            font.pixelSize: Design.textCaption
-                            color: Theme.primary }
-                        Label { font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
-                            tabular: true; visible: Config.batteryShowPercent
-                            text: root.batteryInfo } }
-                    Capsule { id: notifCap; grouped: true; hPad: 10; objectName: "notifications"; tooltip: I18n.tr("Notificações"); visible: Config.widgetVisible("notifications")
-                        onClicked: mouse => root.act("notifications", mouse, this)
-                        Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
-                            color: notifications.history.length > 0 ? Theme.primary : Design.ink } }
-                }
-            }
-            Rectangle {
-                id: clockIsland
-                visible: root.clockExpected
-                height: Config.barCapsuleHeight()
-                width: root.islandWidth(clockRow)
-                radius: height / 2
-                color: Config.barStyle === "capsulas" ? Theme.capsuleColor : "transparent"
-                Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                Row { id: clockRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
-                    spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; tooltip: I18n.tr("Relógio"); visible: Config.widgetVisible("clock")
-                        onClicked: mouse => root.act("clock", mouse, this)
-                        Label { visible: Config.barStyle === "macos" || Config.clockShowDate
-                            text: I18n.dateString(clock.date, "ddd d MMM")
-                            font.pixelSize: Design.textBodyLg; color: Design.muted }
-                        Label { font.pixelSize: Design.textBodyLg
-                            font.weight: Design.weightStrong; tabular: true
-                            text: Qt.formatTime(clock.date,
-                                Config.clockFormat === "12"
-                                    ? (Config.clockShowSeconds ? "h:mm:ss AP" : "h:mm AP")
-                                    : (Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm"))
-                            SystemClock { id: clock
-                                precision: Config.clockShowSeconds
-                                    ? SystemClock.Seconds : SystemClock.Minutes } } }
-                    Capsule { id: caffeineCap; grouped: true; hPad: 10; objectName: "caffeine"; tooltip: I18n.tr("Cafeína"); visible: Config.widgetVisible("caffeine")
-                        onClicked: mouse => root.act("caffeine", mouse, this)
-                        Icon { glyph: "\uf0f4"
-                            color: Caffeine.active ? Theme.primary : Design.faint } }
-                    Capsule { id: sessionCap; grouped: true; hPad: 10; objectName: "session"; tooltip: I18n.tr("Sessão"); visible: Config.widgetVisible("session")
-                        onClicked: mouse => root.act("session", mouse, this)
-                        Icon { glyph: "\uf011" } }
-                }
-            }
-        }
+        BarZoneRow { id: centerRightZone; zone: "center"
+            entryVisibleFn: root.entryVisible
+            groupWidthFn: root.groupWidth
+            componentForFn: root.componentFor
+            entries: BarLayout.flankSplit(root.layout.center).right
+            anchors.left: analyzerCap.right
+            anchors.leftMargin: Config.barOpt("spacing")
+            anchors.verticalCenter: parent.verticalCenter }
+        BarZoneRow { id: rightZone; zone: "right"; entries: root.layout.right
+            entryVisibleFn: root.entryVisible
+            groupWidthFn: root.groupWidth
+            componentForFn: root.componentFor
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter }
     }
+
+    function componentFor(type) {
+        const map = { logo: logoComp, workspaces: workspacesComp,
+            system: systemComp, media: mediaComp,
+            recording: recordingComp, tray: trayComp,
+            privacy: privacyComp, network: networkComp,
+            bluetooth: bluetoothComp, audio: audioComp,
+            clipboard: clipboardComp, battery: batteryComp,
+            notifications: notificationsComp, clock: clockComp,
+            caffeine: caffeineComp, session: sessionComp,
+            spacer: spacerComp, separator: separatorComp,
+            text: textComp, _appname: appnameComp,
+            _filete: fileteComp }
+        return map[type] || null
+    }
+
+    Component { id: logoComp
+        Capsule { property var entry: ({})
+            objectName: entry.id || "logo"
+            tooltip: I18n.tr("Menu de início"); hoverScaleEnabled: false
+            onClicked: mouse => root.act(entry.id || "logo", mouse, this)
+            Item {
+                width: 18; height: 18
+                readonly property bool tinted: Config.logoColorMode !== "original"
+                readonly property color tint: Config.logoColorMode === "tema" ? Theme.primary
+                    : Config.logoColorMode === "aleatoria" ? Config.logoRandomColor
+                    : Config.logoColor
+                Image { id: logoImg; anchors.fill: parent
+                    source: Config.logoSource(Profile.effectiveLogo)
+                    sourceSize.width: 36; sourceSize.height: 36
+                    fillMode: Image.PreserveAspectFit
+                    visible: opacity > 0.01; opacity: parent.tinted ? 0 : 1
+                    Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
+                MultiEffect { anchors.fill: parent; source: logoImg
+                    visible: opacity > 0.01; opacity: parent.tinted ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
+                    colorization: 1.0
+                    colorizationColor: parent.tint
+                    Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } } } } }
+    // Workspaces: clique esquerdo num numero VAI pra ele,
+    // nunca abre overview (overview e so o atalho Super+Tab).
+    // A acao configuravel da capsula vale pros outros botoes;
+    // o esquerdo no fundo da capsula nao faz nada, pra nao
+    // competir com o MouseArea de cada numero.
+    Component { id: workspacesComp
+        Capsule { property var entry: ({})
+            objectName: entry.id || "workspaces"
+            onClicked: mouse => {
+                if (mouse.button !== Qt.LeftButton)
+                    root.act(entry.id || "workspaces", mouse, this)
+            }
+            Row { spacing: Design.space4
+            Repeater { model: 10
+                Item { required property int index
+                    readonly property int wsId: index + 1
+                    readonly property bool active: root.focusedWsId === wsId
+                    readonly property bool occupied: root.occupiedWs[wsId] === true
+                    readonly property bool urgent: root.urgentWs[wsId] === true
+                    // Largura por estado, animada (L3): ativo
+                    // 46 pill primary, ocupado 30, vazio 22 faint.
+                    // A pill ativa "viaja" ao trocar de workspace.
+                    width: active ? 46 : (occupied || urgent) ? 30 : 22
+                    height: 22
+                    Behavior on width { NumberAnimation { duration: Motion.content
+                        easing.type: Motion.easeSettle } }
+                    Rectangle { anchors.fill: parent; radius: height / 2
+                        color: parent.active ? Theme.primary
+                            : (parent.occupied || parent.urgent)
+                              ? Design.activeBgStrong : Design.surface2
+                        opacity: parent.active || parent.occupied
+                            || parent.urgent ? 1 : 0.55
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+                    Text { anchors.centerIn: parent; text: parent.wsId
+                        color: parent.active ? Theme.onPrimaryColor
+                            : parent.occupied || parent.urgent
+                              ? Design.ink : Design.faint
+                        opacity: parent.active || parent.occupied
+                            || parent.urgent ? 1 : 0.75
+                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                        font.family: Config.fontFamily
+                font.pixelSize: Design.textCaption
+                        font.weight: parent.active || parent.occupied ? Design.weightStrong : Design.weightBody }
+                    Rectangle { width: 4; height: 4; radius: 2
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 1
+                        visible: (parent.occupied || parent.urgent)
+                            && !parent.active
+                        color: parent.urgent ? Theme.error : Theme.primary }
+                    MouseArea { anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        acceptedButtons: Qt.LeftButton
+                        // Via scripts/hypr.py: descobre a assinatura
+                        // do Hyprland na hora. hyprctl direto morre
+                        // em silencio se a shell subiu sem
+                        // HYPRLAND_INSTANCE_SIGNATURE (bug recorrente:
+                        // clicar workspace nao mudava de desktop).
+                        onClicked: Quickshell.execDetached(["python3",
+                            Quickshell.shellDir + "/scripts/hypr.py",
+                            "workspace", String(parent.wsId)]) } } } } } }
+    Component { id: appnameComp
+        Capsule { property var entry: ({})
+            objectName: "appname"
+            Label { font.pixelSize: Design.textSmall; font.weight: Config.barStyle === "macos" ? Design.weightStrong : Design.weightBody
+                width: Math.min(implicitWidth, 180); elide: Text.ElideRight
+                text: { const tops = ToplevelManager.toplevels.values || []
+                    for (const t of tops) if (t.activated) return t.title || ""
+                    return "Sirius" } } } }
+    Component { id: systemComp
+        Capsule { property var entry: ({})
+            objectName: entry.id || "system"
+            tooltip: I18n.tr("Sistema")
+            onClicked: mouse => root.act(entry.id || "system", mouse, this)
+            Icon { glyph: "\uf2db"; font.pixelSize: Design.textSmall }
+            Label { text: root.cpuInfo; font.pixelSize: Design.textCaption; tabular: true }
+            SiriusMiniMeter { pct: root.cpuPct
+                anchors.verticalCenter: parent.verticalCenter }
+            Icon { glyph: "\uf1c0"; font.pixelSize: Design.iconSm }
+            Label { text: root.ramInfo; font.pixelSize: Design.textCaption; tabular: true }
+            SiriusMiniMeter { pct: root.ramPct
+                anchors.verticalCenter: parent.verticalCenter }
+            Icon { glyph: "\uf26c"; font.pixelSize: Design.iconSm; visible: root.gpuInfo !== "" }
+            Label { text: root.gpuInfo; font.pixelSize: Design.textCaption; tabular: true; visible: root.gpuInfo !== "" } } }
+    Component { id: mediaComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "media"
+            tooltip: I18n.tr("Mídia")
+            onClicked: mouse => root.act(entry.id || "media", mouse, this)
+            // Capa MPRIS 20x20 (L3); sem arte, badge com glifo.
+            Rectangle { width: 20; height: 20; radius: 6; clip: true
+                color: Design.surface2
+                anchors.verticalCenter: parent.verticalCenter
+                Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+                    source: root.player ? (root.player.trackArtUrl || "") : ""
+                    visible: source !== "" && status === Image.Ready }
+                Icon { anchors.centerIn: parent; glyph: "\uf001"
+                    font.pixelSize: Design.iconSm; color: Design.muted
+                    visible: !root.player || !root.player.trackArtUrl } }
+            Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
+                color: Theme.primary; font.pixelSize: Design.textSmall }
+            Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: Design.textSmall
+                width: Math.min(implicitWidth, 140); elide: Text.ElideRight } } }
+    Component { id: trayComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "tray"
+            Row { spacing: Design.space6
+                Repeater { model: SystemTray.items
+                    // cache/asynchronous/sourceSize nao sao
+                    // enfeite: com o padrao (cache ligado,
+                    // carga assincrona) o slot do tray era
+                    // reservado mas o icone nunca pintava
+                    // nesta maquina (item registrado no
+                    // watcher, imagem Ready, opacidade 1,
+                    // slot vazio; retangulo no lugar
+                    // pintava). Icone de 16px decodifica
+                    // na hora, sem custo perceptivel.
+                    // Sem fade a partir de opacidade 0:
+                    // reload nao pode deixar icone preso
+                    // invisivel.
+                    Image { required property var modelData
+                        width: 16; height: 16
+                        source: modelData.icon; fillMode: Image.PreserveAspectFit
+                        cache: false; asynchronous: false; sourceSize.width: 32; sourceSize.height: 32
+                        MouseArea { anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: mouse => mouse.button === Qt.RightButton
+                                ? modelData.secondaryActivate() : modelData.activate() } } } } } }
+    Component { id: recordingComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "recording"
+            onClicked: capture.recordToggle()
+            Rectangle { width: 9; height: 9; radius: 5
+                color: Theme.error
+                // Indicador funcional: o ponto + o cronometro
+                // ja dizem "gravando", entao em
+                // minimalista/desligada o pulso para (ponto
+                // fixo) e com a barra escondida (fullscreen/
+                // Base) nao roda invisivel. Meio-ciclo
+                // derivado do slow pra manter os 600ms do
+                // suave sem numero fora do Motion (token
+                // pulse pedido ao coordenador). Ao parar,
+                // opacidade volta a 1: sem isso o ponto
+                // congelava no meio do fade.
+                SequentialAnimation on opacity {
+                    running: capture.recording
+                        && Motion.continuous && !root.barHidden
+                    loops: Animation.Infinite
+                    onRunningChanged: if (!running)
+                        parent.opacity = 1
+                    NumberAnimation { to: 0.25
+                        duration: Motion.pulse
+                        easing.type: Motion.easeInOut }
+                    NumberAnimation { to: 1
+                        duration: Motion.pulse
+                        easing.type: Motion.easeInOut } } }
+            Label { font.pixelSize: Design.textCaption; font.bold: true
+                tabular: true
+                text: Math.floor(capture.recordSeconds / 60) + ":"
+                    + String(capture.recordSeconds % 60).padStart(2, "0") } } }
+    // Filete interno do grupo de status (bandeja/gravacao |
+    // conectividade), inserido pelo modelo de layout.
+    Component { id: fileteComp
+        Rectangle { property var entry: ({})
+            objectName: "_filete"; width: 1; height: 18
+            y: (Config.barCapsuleHeight() - height) / 2
+            color: Design.hairline } }
+    Component { id: privacyComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "privacy"
+            tooltip: I18n.tr("Privacidade")
+            onClicked: mouse => root.act(entry.id || "privacy", mouse, this)
+            Icon { glyph: "\uf06e"; color: Design.muted } } }
+    Component { id: networkComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "network"
+            tooltip: I18n.tr("Rede")
+            onClicked: mouse => root.act(entry.id || "network", mouse, this)
+            Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } } }
+    Component { id: bluetoothComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "bluetooth"
+            tooltip: I18n.tr("Bluetooth")
+            onClicked: mouse => root.act(entry.id || "bluetooth", mouse, this)
+            Icon { glyph: "\uf294" } } }
+    Component { id: audioComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "audio"
+            tooltip: I18n.tr("Áudio")
+            onClicked: mouse => root.act(entry.id || "audio", mouse, this)
+            onWheel: wheel => { if (root.sink && root.sink.audio)
+                root.sink.audio.volume = Math.max(0, Math.min(1,
+                    root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
+            Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } } }
+    Component { id: clipboardComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "clipboard"
+            tooltip: I18n.tr("Área de transferência")
+            onClicked: mouse => root.act(entry.id || "clipboard", mouse, this)
+            Icon { glyph: "\uf0ea" } } }
+    Component { id: batteryComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "battery"
+            tooltip: I18n.tr("Bateria") + (root.batteryDevice
+                ? " · " + (root.batteryDevice.main
+                    ? I18n.tr("Bateria do notebook")
+                    : root.batteryDevice.name)
+                  + " · " + root.batteryInfo : "")
+            onClicked: mouse => root.act(entry.id || "battery", mouse, this)
+            Icon { glyph: root.batteryDevice
+                    ? BarStats.batteryGlyph(root.batteryDevice.kind)
+                    : "\uf240"
+                font.pixelSize: Design.textSmall }
+            Icon { glyph: "\uf0e7"; visible: !!(root.batteryDevice
+                    && root.batteryDevice.charging)
+                font.pixelSize: Design.textCaption
+                color: Theme.primary }
+            Label { font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
+                tabular: true; visible: Config.batteryShowPercent
+                text: root.batteryInfo } } }
+    Component { id: notificationsComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10
+            objectName: entry.id || "notifications"
+            tooltip: I18n.tr("Notificações")
+            onClicked: mouse => root.act(
+                entry.id || "notifications", mouse, this)
+            Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
+                color: notifications.history.length > 0 ? Theme.primary : Design.ink } } }
+    Component { id: clockComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "clock"
+            tooltip: I18n.tr("Relógio")
+            onClicked: mouse => root.act(entry.id || "clock", mouse, this)
+            Label { visible: Config.barStyle === "macos" || Config.clockShowDate
+                text: I18n.dateString(clock.date, "ddd d MMM")
+                font.pixelSize: Design.textBodyLg; color: Design.muted }
+            Label { font.pixelSize: Design.textBodyLg
+                font.weight: Design.weightStrong; tabular: true
+                text: Qt.formatTime(clock.date,
+                    Config.clockFormat === "12"
+                        ? (Config.clockShowSeconds ? "h:mm:ss AP" : "h:mm AP")
+                        : (Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm"))
+                SystemClock { id: clock
+                    precision: Config.clockShowSeconds
+                        ? SystemClock.Seconds : SystemClock.Minutes } } } }
+    Component { id: caffeineComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "caffeine"
+            tooltip: I18n.tr("Cafeína")
+            onClicked: mouse => root.act(entry.id || "caffeine", mouse, this)
+            Icon { glyph: "\uf0f4"
+                color: Caffeine.active ? Theme.primary : Design.faint } } }
+    Component { id: sessionComp
+        Capsule { property var entry: ({})
+            grouped: true; hPad: 10; objectName: entry.id || "session"
+            tooltip: I18n.tr("Sessão")
+            onClicked: mouse => root.act(entry.id || "session", mouse, this)
+            Icon { glyph: "\uf011" } } }
+    // Lego livre: espacador (largura ajustavel), separador e
+    // texto da pessoa. Sem capsula de fundo pro espacador e o
+    // separador; o texto ganha capsula como qualquer widget.
+    Component { id: spacerComp
+        Item { property var entry: ({})
+            objectName: entry.id || "spacer"
+            width: entry.size || 16
+            height: Config.barCapsuleHeight() } }
+    Component { id: separatorComp
+        Item { property var entry: ({})
+            objectName: entry.id || "separator"
+            width: 9; height: Config.barCapsuleHeight()
+            Rectangle { width: 1; height: 18
+                anchors.centerIn: parent; color: Design.hairline } } }
+    Component { id: textComp
+        Capsule { property var entry: ({})
+            objectName: entry.id || "text"
+            onClicked: mouse => root.act(entry.id || "text", mouse, this)
+            Label { text: entry.text || ""
+                font.pixelSize: Design.textSmall
+                width: Math.min(implicitWidth, 220)
+                elide: Text.ElideRight } } }
 }

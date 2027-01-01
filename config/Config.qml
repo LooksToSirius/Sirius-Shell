@@ -128,10 +128,26 @@ Singleton {
     property var widgetVisibility: ({})
     property var widgetOrder: ["media","recording","tray","privacy","network","bluetooth","audio",
         "clipboard","battery","notifications","clock","caffeine","session"]
-    // Layout rearranjavel da barra por zona. widgetOrder segue
-    // gravado como espelho da direita (compatibilidade e rollback);
-    // barLayout e a fonte. Analisador fica fora: centro fixo.
+    // Layout da barra como Lego: tres zonas, instancias com id
+    // proprio, duplicar/remover, espacador/separador/texto.
+    // widgetOrder segue gravado como espelho dos ids da direita
+    // (compatibilidade e rollback); barLayout e a fonte.
+    // Analisador fica fora: centro fixo por decisao do autor.
     property var barLayout: BarLayout.defaults()
+    // Layout proprio por monitor: { nomeDaTela: layout }. Sem
+    // entrada, o monitor usa o layout geral. Um monitor so nunca
+    // cria entrada e nada muda.
+    property var barLayoutsByScreen: ({})
+    // Autohide da barra: "off" (padrao, maquina fraca), "autohide"
+    // some e revela na borda, "intellihide" some so quando uma
+    // janela invade a faixa da barra. Nos dois modos a barra
+    // sobrepoe ao revelar, sem empurrar janela a cada hover.
+    property string barAutohide: "off"
+    property int barAutohideDelay: 700
+    // Largura da barra em % da tela (100 = tela toda, padrao) e
+    // alinhamento quando menor que a tela.
+    property int barWidthPercent: 100
+    property string barAlign: "center"
     property bool dockEnabled: false
     property var pinned: []
     // Dock unica: a Base, barra inferior fundida de largura total
@@ -1124,7 +1140,7 @@ Singleton {
                     "profileDisplayName","profileAvatarPath","profileAvatarMode","profileAvatarLogo","customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius","menuPositions",
+                    "widgetVisibility","widgetOrder","barLayout","barLayoutsByScreen","barAutohide","barAutohideDelay","barWidthPercent","barAlign","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius","menuPositions",
                     "panelBlur","surfaceTone","panelGlass","panelMaterial","panelBlurScope","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
@@ -1148,7 +1164,10 @@ Singleton {
     onLogoPathChanged: persistDirect("logoPath", logoPath)
 
     function actionFor(widget, gesture) {
-        const w = widgets[widget]
+        // Instancia duplicada (clock#2) herda a acao do tipo, salvo
+        // acao propria gravada pelo id da instancia.
+        const type = String(widget).split("#")[0]
+        const w = widgets[widget] || widgets[type]
         const a = (w && w.actions && w.actions[gesture]) || ""
         if (a !== "") return a
         // Padroes: gesto ausente/vazio no settings.json nao e clique morto
@@ -1167,7 +1186,7 @@ Singleton {
             notifications: { left: "notifications", right: "dnd" },
 clock: { left: "menu-clock" },
             caffeine: { left: "caffeine" }, session: { left: "powermenu" } }
-        return (d[widget] && d[widget][gesture]) || ""
+        return (d[type] && d[type][gesture]) || ""
     }
     function widgetVisible(name) { return widgetVisibility[name] !== false }
     function setWidgetVisible(name, on) {
@@ -1177,26 +1196,95 @@ clock: { left: "menu-clock" },
 
     // Ordem salva antiga nao pode esconder widget novo (bluetooth,
     // recording): o que falta entra na posicao padrao, sem mexer
-    // na ordem que o usuario ja tinha.
+    // na ordem que o usuario ja tinha. Layout legado migra pro
+    // formato Lego (v2) com os mesmos widgets na mesma ordem:
+    // nada muda visualmente ate a pessoa mexer.
     function normalizeWidgetOrder() {
         const next = BarLayout.normalize(barLayout, widgetOrder)
-        if (!BarLayout.same(next, barLayout)) set("barLayout", next)
+        if (JSON.stringify(next) !== JSON.stringify(barLayout))
+            set("barLayout", next)
         else barLayout = next
-        if (JSON.stringify(widgetOrder) !== JSON.stringify(next.right))
-            set("widgetOrder", next.right)
+        const rightIds = next.right.map(e => e.id)
+        if (JSON.stringify(widgetOrder) !== JSON.stringify(rightIds))
+            set("widgetOrder", rightIds)
+        const byScreen = {}
+        let changed = false
+        for (const name in barLayoutsByScreen) {
+            byScreen[name] = BarLayout.normalize(
+                barLayoutsByScreen[name])
+            if (JSON.stringify(byScreen[name])
+                    !== JSON.stringify(barLayoutsByScreen[name]))
+                changed = true
+        }
+        if (changed) set("barLayoutsByScreen", byScreen)
     }
-    function setBarLayout(layout) {
-        const next = BarLayout.normalize(layout, widgetOrder)
+    // Layout efetivo de um monitor: o proprio, se houver; senao o
+    // geral. screenName vazio = geral (configuracoes sem monitor
+    // escolhido, ou um monitor so).
+    function layoutFor(screenName) {
+        if (screenName && barLayoutsByScreen
+                && barLayoutsByScreen[screenName])
+            return BarLayout.normalize(barLayoutsByScreen[screenName])
+        return BarLayout.normalize(barLayout, widgetOrder)
+    }
+    function hasScreenLayout(screenName) {
+        return !!(screenName && barLayoutsByScreen
+            && barLayoutsByScreen[screenName])
+    }
+    function setBarLayout(layout, screenName) {
+        const next = BarLayout.normalize(layout)
+        if (screenName) {
+            const all = {}
+            for (const k in barLayoutsByScreen)
+                all[k] = barLayoutsByScreen[k]
+            all[screenName] = next
+            set("barLayoutsByScreen", all)
+            return
+        }
         set("barLayout", next)
-        set("widgetOrder", next.right)
+        set("widgetOrder", next.right.map(e => e.id))
     }
-    function moveWidget(name, dir) {
-        setBarLayout(BarLayout.moveBy(barLayout, name, dir))
+    function clearScreenLayout(screenName) {
+        if (!hasScreenLayout(screenName)) return
+        const all = {}
+        for (const k in barLayoutsByScreen)
+            if (k !== screenName) all[k] = barLayoutsByScreen[k]
+        set("barLayoutsByScreen", all)
     }
-    function moveWidgetTo(name, index) {
-        setBarLayout(BarLayout.move(barLayout, name, index))
+    function moveWidget(name, dir, screenName) {
+        setBarLayout(BarLayout.moveBy(layoutFor(screenName), name, dir),
+            screenName)
     }
-    function resetBarLayout() {
+    function moveWidgetTo(name, zone, index, screenName) {
+        setBarLayout(BarLayout.move(layoutFor(screenName), name,
+            zone, index), screenName)
+    }
+    function moveWidgetFlat(name, steps, screenName) {
+        setBarLayout(BarLayout.flatMove(layoutFor(screenName),
+            name, steps), screenName)
+    }
+    function moveWidgetZone(name, zone, screenName) {
+        setBarLayout(BarLayout.moveToZone(layoutFor(screenName),
+            name, zone), screenName)
+    }
+    function duplicateWidget(name, screenName) {
+        setBarLayout(BarLayout.duplicate(layoutFor(screenName), name),
+            screenName)
+    }
+    function addWidget(type, zone, screenName) {
+        setBarLayout(BarLayout.add(layoutFor(screenName), type, zone),
+            screenName)
+    }
+    function removeWidget(name, screenName) {
+        setBarLayout(BarLayout.remove(layoutFor(screenName), name),
+            screenName)
+    }
+    function setWidgetEntry(name, patch, screenName) {
+        setBarLayout(BarLayout.setEntry(layoutFor(screenName),
+            name, patch), screenName)
+    }
+    function resetBarLayout(screenName) {
+        if (screenName) { clearScreenLayout(screenName); return }
         setBarLayout(BarLayout.defaults())
     }
     function setCustomColor(key, value) {
