@@ -192,7 +192,7 @@ PanelWindow {
 notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
         bindsPanel.triggerX = tx
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado"]
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","sons","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado"]
         const dest = canonicalSurface(name, panelTabs)
         const from = currentSurface
         // So morfoseia quando o destino vai ABRIR vindo de outra
@@ -212,7 +212,10 @@ notifications.triggerX = tx
             "bluetooth","weather","calendar","clipboard",
             "battery","privacy"]
         if (tx >= 0 && moduleTabs.includes(name)) {
-            panel.toggleModule(name); return
+            panel.toggleModule(name)
+            Sounds.panelSound(panel.open, tx,
+                root.screen ? root.screen.width : 1920)
+            return
         }
         switch (name) {
         case "startmenu": panel.toggle("home"); break
@@ -229,6 +232,11 @@ notifications.triggerX = tx
         case "player": PlayerState.toggle(); break
         default: panel.toggle(name); break
         }
+        // Som espacial do modulo clicado (expressivo): abrir sobe,
+        // fechar desce, panorama pela posicao na barra.
+        Sounds.panelSound(currentSurface !== "" || panel.open
+            || launcher.open || overview.open, tx,
+            root.screen ? root.screen.width : 1920)
     }
     // GlobalShortcut/IpcHandler sem enabled nesta versao do Quickshell:
     // Loader so no monitor principal registra atalhos e IPC.

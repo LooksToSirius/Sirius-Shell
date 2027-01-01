@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
+import "../../services"
 // Passo 5: toasts topo-direito + central agrupada por app com acoes.
 // O NotificationServer so registra com as notificacoes da Sirius
 // ligadas (Configuracoes -> Sistema); padrao desligado.
@@ -134,6 +135,10 @@ Item {
                 delete toastSilence[k]
         // Central aberta ja mostra a notificacao: sem toast por cima.
         if (!Config.dnd && !centerOpen) {
+            // Urgencia critica soa erro; comum, as duas notas do
+            // motivo. Rajada agrupa dentro do servico de sons.
+            Sounds.play(urgency >= 2 ? "dialog-error"
+                : "message-new-instant")
             const next = [item].concat(toasts)
             // O 5o toast nao some de uma vez: sai animado como os
             // outros e o timer de saida remove (teto temporario 5).

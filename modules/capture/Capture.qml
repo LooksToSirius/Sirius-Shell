@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
+import "../../services"
 
 // Captura de tela da Sirius: tela cheia, regiao com seletor proprio
 // (sem slurp), janela ativa, anotacao no satty e gravacao com
@@ -20,6 +21,11 @@ Item {
     property string resolvedDir: ""
     property var toast: null
     property bool recording: false
+    onRecordingChanged: {
+        SessionState.recording = recording
+        Sounds.play(recording ? "x-sirius-record-start"
+            : "x-sirius-record-stop")
+    }
     property string recordPath: ""
     property int recordSeconds: 0
     readonly property string script: Quickshell.shellDir + "/scripts/capture.py"
@@ -50,10 +56,11 @@ Item {
             flash.opacity = 0.55
             flashFade.restart()
         }
+        // Obturador proprio da Sirius, pelo motor de sons (sem
+        // processo novo). captureSound continua sendo a chave
+        // especifica da captura, alem do perfil geral.
         if (Config.captureSound)
-            Quickshell.execDetached(["sh", "-c",
-                "f=/usr/share/sounds/freedesktop/stereo/camera-shutter.oga; "
-                + "[ -f \"$f\" ] && pw-play \"$f\" >/dev/null 2>&1"])
+            Sounds.play("screen-capture")
     }
 
     function runShot(mode, geometry, annotate) {

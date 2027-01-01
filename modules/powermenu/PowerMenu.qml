@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
+import "../../services"
 // Menu de sessao (L6): faixa centrada abaixo da barra, tiles grandes
 // agrupados por risco — Bloquear/Suspender neutros a esquerda, vao +
 // filete, Sair/Reiniciar/Desligar danger a direita. Comandos, IPC e
@@ -67,6 +68,7 @@ PanelWindow {
     function runSelected() {
         const e = entries[selected]
         if (!e) return
+        if (selected >= 2) Sounds.play("desktop-logout")
         root.open = false
         Quickshell.execDetached(e.cmd)
     }

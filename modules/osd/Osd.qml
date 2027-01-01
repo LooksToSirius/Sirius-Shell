@@ -41,15 +41,21 @@ Item {
                 root.showTrack(title, artist) } }
     Connections {
         target: Locks
-        function onCapsChangedTo(on) { if (root.ready) root.showLock("caps", on) }
-        function onNumChangedTo(on) { if (root.ready) root.showLock("num", on) }
+        function onCapsChangedTo(on) { if (root.ready) {
+            root.showLock("caps", on)
+            Sounds.play(on ? "x-sirius-lock-on" : "x-sirius-lock-off") } }
+        function onNumChangedTo(on) { if (root.ready) {
+            root.showLock("num", on)
+            Sounds.play(on ? "x-sirius-lock-on" : "x-sirius-lock-off") } }
     }
     function showBrightness() { brightProc.running = true }
 
     // So reage a mudancas depois da inicializacao (nao pipoca no boot)
     Timer { interval: 1500; running: true; onTriggered: root.ready = true }
-    onVolumeChanged: if (ready) showVolume()
-    onSinkMutedChanged: if (ready) showVolume()
+    onVolumeChanged: if (ready) { showVolume()
+        Sounds.volumeNote(volume, sinkMuted) }
+    onSinkMutedChanged: if (ready) { showVolume()
+        Sounds.volumeNote(volume, sinkMuted) }
 
     Process {
         id: brightProc

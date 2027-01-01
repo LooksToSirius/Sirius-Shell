@@ -8,4 +8,7 @@ import QtQuick
 // Quem escreve e o Lock; ninguem destrava por aqui.
 Singleton {
     property bool locked: false
+    // Gravacao de tela em andamento (Capture escreve): sons de
+    // interface calam durante gravacao com microfone.
+    property bool recording: false
 }

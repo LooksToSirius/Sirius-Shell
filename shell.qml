@@ -57,6 +57,9 @@ ShellRoot {
         awake: analyzer.awake }
     Loader { active: Config.dockEnabled; sourceComponent: Component { Dock {} } }
     Shelf {}
+    // Sons da shell: singleton criado aqui pro login soar uma
+    // vez por sessao; perfil silencioso nao carrega o motor.
+    QtObject { Component.onCompleted: Sounds.profile }
     // Notifications ja instanciado em modules/bar/Bar.qml (toggle/historico na barra)
     Osd {}
     Lock {}

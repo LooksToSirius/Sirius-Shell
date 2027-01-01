@@ -343,6 +343,7 @@ clock: I18n.tr("Relógio"),
         { id: "animacoes", cat: "aparencia", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
         { id: "transparencia", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
         { id: "analisador", cat: "audio", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
+        { id: "sons", cat: "audio", glyph: "\uf028", title: I18n.tr("Sons"), keys: "sons som audio notificacao login volume silencio essencial expressivo tema sonoro alerta clique painel workspace" },
         { id: "musica", cat: "audio", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
         { id: "aplicativos", cat: "apps", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem" },
         { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions" },
@@ -1447,6 +1448,62 @@ clock: I18n.tr("Relógio"),
                                 onChanged: v => Config.setAnalyzerColor("mid", v) }
                             ColorRow { title: I18n.tr("Pico"); value: Config.analyzerColors.high
                                 onChanged: v => Config.setAnalyzerColor("high", v) } }
+                    }
+                }
+
+                Section { sid: "sons"; title: I18n.tr("Sons")
+                    SiriusCard {
+                        SiriusChoiceRow { title: I18n.tr("Perfil de sons")
+                            current: Config.soundProfile
+                            model: [{id:"silencioso",name:I18n.tr("Silencioso")},
+                                    {id:"essencial",name:I18n.tr("Essencial")},
+                                    {id:"expressivo",name:I18n.tr("Expressivo")}]
+                            onSelected: id => Config.set("soundProfile", id) }
+                        Label { text: I18n.tr("Essencial: login, notificação, erro, captura, bateria e volume. Expressivo soma painel, workspace e toggle. Silencioso não carrega o motor de sons.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusSliderRow { title: I18n.tr("Volume dos sons")
+                            min: 0; max: 100; step: 1; unit: "%"
+                            value: Config.soundVolume
+                            onChanged: v => Config.set("soundVolume", Math.round(v)) }
+                        SiriusActionRow { title: I18n.tr("Ouvir")
+                            sub: I18n.tr("Tema sonoro") + ": Sirius"
+                            onTapped: Sounds.preview("message-new-instant") }
+                    }
+                    SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Notificações")
+                            on: Config.soundCatNotifications
+                            onTapped: Config.set("soundCatNotifications",
+                                !Config.soundCatNotifications) }
+                        SiriusSwitchRow { title: I18n.tr("Alertas")
+                            on: Config.soundCatAlerts
+                            onTapped: Config.set("soundCatAlerts",
+                                !Config.soundCatAlerts) }
+                        SiriusSwitchRow { title: I18n.tr("Sistema")
+                            on: Config.soundCatSystem
+                            onTapped: Config.set("soundCatSystem",
+                                !Config.soundCatSystem) }
+                        SiriusSwitchRow { title: I18n.tr("Interface")
+                            sub: I18n.tr("Painel, workspace e toggle, no perfil Expressivo.")
+                            on: Config.soundCatInterface
+                            onTapped: Config.set("soundCatInterface",
+                                !Config.soundCatInterface) }
+                        SiriusSwitchRow { title: I18n.tr("Silenciar em tela cheia")
+                            sub: I18n.tr("Em tela cheia e gravação, só alertas soam, com volume reduzido.")
+                            on: Config.soundFullscreenMute
+                            onTapped: Config.set("soundFullscreenMute",
+                                !Config.soundFullscreenMute) }
+                    }
+                    SiriusCard {
+                        SiriusActionRow { title: I18n.tr("Ouvir") + ": " + I18n.tr("Notificações")
+                            onTapped: Sounds.preview("message-new-instant") }
+                        SiriusActionRow { title: I18n.tr("Ouvir") + ": " + I18n.tr("Alertas")
+                            onTapped: Sounds.preview("dialog-warning") }
+                        SiriusActionRow { title: I18n.tr("Ouvir") + ": " + I18n.tr("Sistema")
+                            onTapped: Sounds.preview("desktop-login") }
+                        SiriusActionRow { title: I18n.tr("Ouvir") + ": " + I18n.tr("Interface")
+                            onTapped: Sounds.play("x-sirius-panel-open",
+                                { force: true, pan: 0 }) }
                     }
                 }
 

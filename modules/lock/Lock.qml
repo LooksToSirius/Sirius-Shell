@@ -20,8 +20,11 @@ Scope {
     property string status: ""
     property int failedAttempts: 0
 
-    function lock() { sessionLock.locked = true; SessionState.locked = true }
-    function unlock() { pam.abort(); password = ""; status = ""; sessionLock.locked = false; SessionState.locked = false }
+    function lock() { Sounds.play("desktop-screen-lock")
+        sessionLock.locked = true; SessionState.locked = true }
+    function unlock() { pam.abort(); password = ""; status = ""
+        sessionLock.locked = false; SessionState.locked = false
+        Sounds.play("x-sirius-unlock") }
     function submit() { if (password.length) pam.start() }
 
 
@@ -31,7 +34,8 @@ Scope {
         onPamMessage: if (responseRequired) respond(root.password)
         onCompleted: result => {
             if (result === PamResult.Success) root.unlock()
-            else { root.status = I18n.tr("Senha incorreta"); root.password = ""; root.failedAttempts++ }
+            else { root.status = I18n.tr("Senha incorreta"); root.password = ""; root.failedAttempts++
+                Sounds.play("dialog-error") }
         }
         onError: error => { root.status = I18n.tr("Erro de autenticação"); root.password = ""; root.failedAttempts++ }
     }

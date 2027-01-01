@@ -336,6 +336,15 @@ def cmd_store():
     status, _ = add_text(data, text)
     if status in ("stored", "duplicate"):
         save(data)
+    elif status == "sensitive":
+        # Carimbo de recusa pro som de negar da shell: so a hora,
+        # nunca o conteudo recusado.
+        try:
+            with open(os.path.join(state_dir(), "clipboard-denied"),
+                      "w", encoding="utf-8") as f:
+                f.write(str(int(time.time())))
+        except OSError:
+            pass
     emit({"status": status})
     return 0
 
