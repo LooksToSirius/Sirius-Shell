@@ -230,6 +230,17 @@ Singleton {
     }
     property real panelOpacity: 0.72
     property int panelRadius: 24
+    // Menus moviveis: posicao por menu (panel, compact, launcher,
+    // player, power, shelf). Ausente ou mode "anchored" = nasce
+    // onde sempre nasceu. mode "free" guarda x/y normalizados e o
+    // monitor; ver components/MenuMover.qml.
+    property var menuPositions: ({})
+    function setMenuPosition(key, value) {
+        const next = {}; for (const k in menuPositions)
+            next[k] = menuPositions[k]
+        next[key] = value; set("menuPositions", next)
+    }
+    function resetMenuPositions() { set("menuPositions", {}) }
     property bool panelBlur: true
     // Tom das superficies: "cinza" (padrao, cinza tingido pela
     // paleta, aprovado 2027-01-01) ou "preto-profundo" pra quem
@@ -1113,7 +1124,7 @@ Singleton {
                     "profileDisplayName","profileAvatarPath","profileAvatarMode","profileAvatarLogo","customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
+                    "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius","menuPositions",
                     "panelBlur","surfaceTone","panelGlass","panelMaterial","panelBlurScope","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",

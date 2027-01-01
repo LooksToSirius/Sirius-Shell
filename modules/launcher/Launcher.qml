@@ -22,9 +22,11 @@ PanelWindow {
     visible: true
     mask: Region { item: root.open || panel.opacity > 0.01 ? panel : null }
     anchors.top: true; anchors.left: true
-    margins.top: Design.surfaceTop
-    margins.left: Math.max(Design.surfaceSide,
+    readonly property real anchoredX: Math.max(Design.surfaceSide,
         ((root.screen ? root.screen.width : 1920) - implicitWidth) / 2)
+    readonly property real anchoredY: Design.surfaceTop
+    margins.top: mover.y
+    margins.left: mover.x
     implicitWidth: Math.min(Design.widthLauncher,
         (root.screen ? root.screen.width : 1920) - Design.space24)
     // Altura fixa 680x580 (L4): grade e lista ocupam a mesma janela,
@@ -164,6 +166,18 @@ PanelWindow {
         triggerX: root.triggerX
         originX: root.margins.left; originY: root.margins.top
         targetWidth: root.implicitWidth; targetHeight: root.implicitHeight
+        dragLift: mover.lift; dragTilt: mover.tilt
+        MenuMover {
+            id: mover; z: 20
+            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
+            menuKey: "launcher"
+            anchoredX: root.anchoredX; anchoredY: root.anchoredY
+            menuW: root.implicitWidth; menuH: root.implicitHeight
+            screenW: root.screen ? root.screen.width : 1920
+            screenH: root.screen ? root.screen.height : 1080
+            monitor: root.screen ? root.screen.name : ""
+            active: root.open
+        }
         CloseButton { onTapped: root.open = false }
 
         ColumnLayout {

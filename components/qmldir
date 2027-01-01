@@ -37,6 +37,7 @@ SiriusLogo 1.0 SiriusLogo.qml
 SiriusTooltip 1.0 SiriusTooltip.qml
 MorphSurface 1.0 MorphSurface.qml
 BarWidgetRow 1.0 BarWidgetRow.qml
+BarZoneRow 1.0 BarZoneRow.qml
 FocusRing 1.0 FocusRing.qml
 KeyboardScope 1.0 KeyboardScope.qml
 ProfileAvatar 1.0 ProfileAvatar.qml

@@ -72,12 +72,17 @@ PanelWindow {
     // (L1), sempre clampada a tela; trocar de aba anima a altura.
     readonly property int screenW: root.screen ? root.screen.width : 1920
     readonly property int screenH: root.screen ? root.screen.height : 1080
-    margins.top: Design.surfaceTop
-    margins.left: compact && triggerX >= 0
+    // Ancora de fabrica: compacto centrado na capsula clicada,
+    // principal centrado na tela. Menu movivel (MenuMover) so
+    // desvia daqui depois de arrasto deliberado pela alca.
+    readonly property real anchoredX: compact && triggerX >= 0
         ? Math.max(Design.surfaceSide,
             Math.min(screenW - implicitWidth - Design.surfaceSide,
                      triggerX - implicitWidth / 2))
         : Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
+    readonly property real anchoredY: Design.surfaceTop
+    margins.top: mover.y
+    margins.left: mover.x
     // Inicio Retrato precisa de largura real: sidebar + trilho +
     // coluna de trabalho. Em 1060 a direita nascia espremida,
     // tiles sem rotulo e sliders sobrepostos. Outras abas seguem
@@ -674,6 +679,17 @@ PanelWindow {
         triggerX: root.triggerX
         originX: root.margins.left; originY: root.margins.top
         targetWidth: root.implicitWidth; targetHeight: root.implicitHeight
+        dragLift: mover.lift; dragTilt: mover.tilt
+        MenuMover {
+            id: mover; z: 20
+            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
+            menuKey: root.compact ? "compact" : "panel"
+            anchoredX: root.anchoredX; anchoredY: root.anchoredY
+            menuW: root.implicitWidth; menuH: root.implicitHeight
+            screenW: root.screenW; screenH: root.screenH
+            monitor: root.screen ? root.screen.name : ""
+            active: root.open
+        }
 
         RowLayout {
             anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space20

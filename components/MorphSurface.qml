@@ -26,6 +26,11 @@ SiriusSurface {
     property real targetHeight: parent ? parent.height : 0
     property real centerX: originX + targetWidth / 2
     property int transformOriginX: Item.Top
+    // Arrasto de menu (MenuMover): elevacao, escala minima e
+    // inclinacao leve pela velocidade. Sem deformacao.
+    property real dragLift: 0
+    property real dragTilt: 0
+    shadowBoost: dragLift
 
     readonly property var morphRect:
         Services.SurfaceMorph.rectFor(surfaceName)
@@ -51,8 +56,10 @@ SiriusSurface {
     opacity: open ? 1 : 0
     // Na morfose a geometria ja e o movimento; escala extra
     // deformaria o retangulo capturado da superficie anterior.
-    scale: morphing || open ? 1
-        : (enteredOnce ? Motion.exitScale : Motion.revealScale)
+    scale: (morphing || open ? 1
+        : (enteredOnce ? Motion.exitScale : Motion.revealScale))
+        * (1 + 0.008 * dragLift)
+    rotation: dragTilt
     transformOrigin: transformOriginX
     transform: Translate {
         x: root.morphing || root.open ? 0
@@ -71,6 +78,8 @@ SiriusSurface {
     Behavior on opacity { NumberAnimation {
         duration: root.open ? Motion.enter : Motion.exit
         easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+    Behavior on rotation { NumberAnimation {
+        duration: 90; easing.type: Motion.easeOut } }
     Behavior on scale { NumberAnimation {
         duration: root.open ? Motion.enter : Motion.exit
         easing.type: root.open ? Motion.easeReveal : Motion.easeExit

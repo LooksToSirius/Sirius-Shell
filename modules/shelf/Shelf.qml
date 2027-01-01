@@ -192,9 +192,12 @@ Item {
     PanelWindow {
         id: win
         visible: Config.shelfEnabled && !root.fullscreenActive
-        anchors.right: true
+        // Menu movivel: ancora de fabrica e a borda direita
+        // centrada; arrastar pela alca (aberta) destaca e lembra.
+        anchors.left: true
         anchors.top: true
-        margins.top: Math.max(72, (screen.height - 560) / 2)
+        margins.left: mover.x
+        margins.top: mover.y
         implicitWidth: 376
         implicitHeight: 560
         color: "transparent"
@@ -231,6 +234,27 @@ Item {
                 duration: Motion.fast; easing.type: Motion.easeOut } }
             focus: root.open
             Keys.onEscapePressed: root.open = false
+            shadowBoost: mover.lift
+            scale: 1 + 0.008 * mover.lift
+            rotation: mover.tilt
+            transformOrigin: Item.Top
+            Behavior on rotation { NumberAnimation {
+                duration: 90; easing.type: Motion.easeOut } }
+            MenuMover {
+                id: mover; z: 20
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.open
+                menuKey: "shelf"
+                anchoredX: (win.screen ? win.screen.width : 1920) - 376
+                anchoredY: Math.max(72,
+                    ((win.screen ? win.screen.height : 1080) - 560) / 2)
+                menuW: 376; menuH: 560
+                screenW: win.screen ? win.screen.width : 1920
+                screenH: win.screen ? win.screen.height : 1080
+                monitor: win.screen ? win.screen.name : ""
+                active: root.open
+            }
 
             DropArea {
                 anchors.fill: parent

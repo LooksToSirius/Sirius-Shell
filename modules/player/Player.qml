@@ -137,7 +137,15 @@ PanelWindow {
         ? Math.max(0, p) : gp
     readonly property real morphW: capW + (expW - capW) * gSurface
     readonly property real morphH: capH + (expH - capH) * gSurface
-    readonly property real morphY: capY + (expY - capY) * gSurface
+    // Menu movivel: destino da morfose e a posicao do mover
+    // (ancorada de fabrica, livre depois do arrasto). A capsula
+    // continua sendo a origem, o player nasce dela e assenta
+    // onde o usuario deixou.
+    readonly property real anchoredX: (screenW - expW) / 2
+    readonly property real anchoredY: expY
+    readonly property real morphY: capY + (mover.y - capY) * gSurface
+    readonly property real morphX: (screenW - capW) / 2
+        + (mover.x - (screenW - capW) / 2) * gSurface
     // Raio da capsula (metade da espessura) pro raio do painel,
     // em smoothstep: nada de pill ate o ultimo instante.
     readonly property real morphRadius: {
@@ -147,7 +155,11 @@ PanelWindow {
 
     visible: open || p > 0.001
     anchors.top: true; anchors.left: true; anchors.right: true
-    implicitHeight: expY + expH + Design.space24
+    // Altura cheia: o player arrastado pra baixo nao pode ser
+    // cortado pela janela. Mascara so na superficie, clique fora
+    // cai no OutsideCatcher e fecha, como nos outros menus.
+    implicitHeight: screenH
+    mask: Region { item: surface }
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlurActive ? "sirius:player"
         : "siriusnoblur:" + "sirius:player".slice(7)
@@ -169,7 +181,25 @@ PanelWindow {
     SiriusSurface {
         id: surface
         width: root.morphW; height: root.morphH
-        x: (parent.width - width) / 2; y: root.morphY
+        x: root.morphX; y: root.morphY
+        shadowBoost: mover.lift
+        scale: 1 + 0.008 * mover.lift
+        rotation: mover.tilt
+        transformOrigin: Item.Top
+        Behavior on rotation { NumberAnimation {
+            duration: 90; easing.type: Motion.easeOut } }
+        MenuMover {
+            id: mover; z: 20
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.p > 0.9
+            menuKey: "player"
+            anchoredX: root.anchoredX; anchoredY: root.anchoredY
+            menuW: root.expW; menuH: root.expH
+            screenW: root.screenW; screenH: root.screenH
+            monitor: root.screen ? root.screen.name : ""
+            active: root.open && root.p > 0.9
+        }
         radius: root.morphRadius
         // Cor nasce a da capsula e vira a do painel: sem troca seca.
         color: Qt.rgba(
