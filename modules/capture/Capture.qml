@@ -70,12 +70,14 @@ Item {
             "--format", Config.captureFormat,
             Config.captureCopy ? "--copy" : "--no-copy"]
             .concat(annotate || Config.captureAnnotate ? ["--annotate"] : [])
-        // Espera o painel/overlay sair da frente antes do grim.
+        // Menu aberto fica aberto e entra no print. A espera e so
+        // para o overlay de selecao de regiao sair da frente.
         shotDelay.restart()
     }
-    // Espera a saida da superficie que chamou: no elastica o exit e
-    // 260ms (o fixo 220 fotografava o painel ainda sumindo); no
-    // desligada nao precisa esperar quase nada.
+    // Espera a saida do overlay de selecao: no elastica o exit e
+    // 260ms (o fixo 220 fotografava o overlay ainda sumindo); no
+    // desligada nao precisa esperar quase nada. Painel/menu aberto
+    // nao fecha: ele faz parte da tela fotografada.
     Timer { id: shotDelay; interval: Math.max(50, Motion.exit + 40)
         onTriggered: shotProc.running = true }
     Process { id: shotProc

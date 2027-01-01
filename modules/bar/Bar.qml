@@ -298,11 +298,11 @@ notifications.triggerX = tx
     GlobalShortcut { appid: "sirius"; name: "caffeine"; description: I18n.tr("Sirius: cafeína"); onPressed: Caffeine.toggle() }
     GlobalShortcut { appid: "sirius"; name: "tasks"; description: I18n.tr("Sirius: gerenciador de tarefas"); onPressed: openOnly("tasks") }
     GlobalShortcut { appid: "sirius"; name: "analyzer"; description: I18n.tr("Sirius: analisador"); onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
-    GlobalShortcut { appid: "sirius"; name: "captureFull"; description: I18n.tr("Sirius: captura tela cheia"); onPressed: { closeOthers(""); capture.full() } }
-    GlobalShortcut { appid: "sirius"; name: "captureRegion"; description: I18n.tr("Sirius: captura região"); onPressed: { closeOthers(""); capture.region() } }
-    GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: I18n.tr("Sirius: captura janela"); onPressed: { closeOthers(""); capture.window() } }
-    GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: I18n.tr("Sirius: captura e anota"); onPressed: { closeOthers(""); capture.annotateFull() } }
-    GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: I18n.tr("Sirius: gravação de tela"); onPressed: { closeOthers(""); capture.recordToggle() } }
+    GlobalShortcut { appid: "sirius"; name: "captureFull"; description: I18n.tr("Sirius: captura tela cheia"); onPressed: { capture.full() } }
+    GlobalShortcut { appid: "sirius"; name: "captureRegion"; description: I18n.tr("Sirius: captura região"); onPressed: { capture.region() } }
+    GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: I18n.tr("Sirius: captura janela"); onPressed: { capture.window() } }
+    GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: I18n.tr("Sirius: captura e anota"); onPressed: { capture.annotateFull() } }
+    GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: I18n.tr("Sirius: gravação de tela"); onPressed: { capture.recordToggle() } }
     GlobalShortcut { appid: "sirius"; name: "player"; description: I18n.tr("Sirius: player"); onPressed: openOnly("player") }
     GlobalShortcut { appid: "sirius"; name: "playPause"; description: I18n.tr("Sirius: tocar/pausar"); onPressed: runAction("play-pause") }
     GlobalShortcut { appid: "sirius"; name: "nextTrack"; description: I18n.tr("Sirius: próxima faixa"); onPressed: runAction("next") }
@@ -321,12 +321,12 @@ notifications.triggerX = tx
         function tasks() { openOnly("tasks") }
         function wallpaper() { openOnly("wallpaper") }
         function player() { openOnly("player") }
-        function captureFull() { closeOthers(""); capture.full() }
-        function captureRegion() { closeOthers(""); capture.region() }
-        function captureWindow() { closeOthers(""); capture.window() }
-        function captureAnnotate() { closeOthers(""); capture.annotateFull() }
-        function captureRecord() { closeOthers(""); capture.recordToggle() }
-        function captureRecordRegion() { closeOthers(""); capture.recordRegion() }
+        function captureFull() { capture.full() }
+        function captureRegion() { capture.region() }
+        function captureWindow() { capture.window() }
+        function captureAnnotate() { capture.annotateFull() }
+        function captureRecord() { capture.recordToggle() }
+        function captureRecordRegion() { capture.recordRegion() }
         function settings() { openOnly("settings") }
         function welcome() { openOnly("welcome") }
         function welcomeStep(n: int) { closeOthers("welcome"); ensureSurface(welcomeLoader).show(n) }
@@ -379,11 +379,11 @@ notifications.triggerX = tx
         case "overview": case "workspace": openOnly("overview"); break
         case "tasks": openOnly("tasks"); break
         case "wallpaper": openOnly("wallpaper"); break
-        case "capture-full": closeOthers(""); capture.full(); break
-        case "capture-region": closeOthers(""); capture.region(); break
-        case "capture-window": closeOthers(""); capture.window(); break
-        case "capture-annotate": closeOthers(""); capture.annotateFull(); break
-        case "capture-record": closeOthers(""); capture.recordToggle(); break
+        case "capture-full": capture.full(); break
+        case "capture-region": capture.region(); break
+        case "capture-window": capture.window(); break
+        case "capture-annotate": capture.annotateFull(); break
+        case "capture-record": capture.recordToggle(); break
         case "player": openOnly("player"); break
         case "play-pause": if (player) player.togglePlaying(); break
         case "next": if (player) player.next(); break

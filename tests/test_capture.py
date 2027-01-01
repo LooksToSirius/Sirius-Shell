@@ -87,3 +87,9 @@ class CaptureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CaptureKeepsMenusOpenTest(unittest.TestCase):
+    def test_capture_never_closes_open_menus(self):
+        bar = (ROOT / "modules" / "bar" / "Bar.qml").read_text()
+        self.assertNotIn("closeOthers(""); capture.", bar)
