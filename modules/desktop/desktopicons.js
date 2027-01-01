@@ -13,7 +13,7 @@
 // livre (alinhar desligado). Os dois pares andam juntos pra
 // alternar o modo sem perder o lugar aproximado.
 
-var MARGIN_X = 24
+var MARGIN_X = 28
 var TOP_Y = 76
 var MAX_ITEMS = 120
 
@@ -196,6 +196,21 @@ function makeItem(list, kind, ref, name, icon, now,
         y: cellY(cell.row, iconSize, spacing)
     }
 }
+// Item novo perto do ponto clicado (menu de contexto): celula
+// mais perto se livre, senao primeira vaga. Sem ponto, makeItem.
+function makeItemAt(list, kind, ref, name, icon, now,
+                    screenW, screenH, iconSize, spacing, nearX, nearY) {
+    const item = makeItem(list, kind, ref, name, icon, now,
+                          screenW, screenH, iconSize, spacing)
+    if (!item || nearX === undefined || nearX < 0) return item
+    const cell = nearestCell(nearX, nearY, screenW, screenH,
+                             iconSize, spacing)
+    if (occupant(list, cell.col, cell.row, "")) return item
+    item.col = cell.col; item.row = cell.row
+    item.x = cellX(cell.col, iconSize, spacing)
+    item.y = cellY(cell.row, iconSize, spacing)
+    return item
+}
 if (typeof module !== "undefined" && module.exports) {
     module.exports = { MARGIN_X: MARGIN_X, TOP_Y: TOP_Y,
         MAX_ITEMS: MAX_ITEMS, cellW: cellW, cellH: cellH,
@@ -204,5 +219,6 @@ if (typeof module !== "undefined" && module.exports) {
         findFreeCell: findFreeCell, placeAt: placeAt,
         placeFree: placeFree, organize: organize, snapAll: snapAll,
         basename: basename, parentDir: parentDir,
-        iconForPath: iconForPath, makeItem: makeItem }
+        iconForPath: iconForPath, makeItem: makeItem,
+        makeItemAt: makeItemAt }
 }

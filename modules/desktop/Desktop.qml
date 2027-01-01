@@ -74,7 +74,7 @@ Scope {
                 if (!overlaps(list, "", c, r, w, h)) return { col: c, row: r }
         return null
     }
-    function addWidget(type, screenW, screenH) {
+    function addWidget(type, screenW, screenH, nearX, nearY) {
         // fetch/htop antigos (IPC/scripts) viram Sistema no modo.
         let mode = ""
         if (type === "fetch" || type === "htop") { mode = type; type = "system" }
@@ -83,7 +83,17 @@ Scope {
         const w = mode === "htop" ? 4 : mode === "fetch" ? 3 : cat.w
         const h = mode === "htop" ? 3 : cat.h
         const list = clone(Config.desktopWidgets)
-        const spot = findSpot(list, w, h, screenW, screenH)
+        // Nasce onde o usuario clicou com o direito, se couber;
+        // senao primeira vaga livre.
+        let spot = null
+        if (nearX !== undefined && nearX > 0) {
+            const c = Math.max(0, Math.min(cols(screenW) - w,
+                Math.round((nearX - marginX) / pitchX)))
+            const r = Math.max(0, Math.min(rows(screenH) - h,
+                Math.round((nearY - topY) / pitchY)))
+            if (!overlaps(list, "", c, r, w, h)) spot = { col: c, row: r }
+        }
+        if (!spot) spot = findSpot(list, w, h, screenW, screenH)
         if (!spot) return
         list.push({ uid: type + "-" + Date.now(), type: type,
                     col: spot.col, row: spot.row, w: w, h: h,
@@ -127,6 +137,10 @@ Scope {
     // clique com outra superficie Background. Modelo puro em
     // desktopicons.js; camada visual em DesktopIconLayer.qml.
     property bool iconPickerOpen: false
+    property string selectedIconUid: ""
+    property string renamingIconUid: ""
+    property real pendingIconX: -1
+    property real pendingIconY: -1
     property bool pickerLoaded: false
     onIconPickerOpenChanged: if (iconPickerOpen) pickerLoaded = true
     Timer { interval: 800
@@ -144,14 +158,15 @@ Scope {
         if (existing) {
             if (!Config.desktopIconsEnabled)
                 Config.set("desktopIconsEnabled", true)
-            if (iconLoader.item)
-                iconLoader.item.selectedUid = existing.uid
+            root.selectedIconUid = existing.uid
             return true
         }
-        const item = Icons.makeItem(Config.desktopIcons, kind, ref, name,
+        const item = Icons.makeItemAt(Config.desktopIcons, kind, ref, name,
                                     icon, Date.now(), iconScreenW(),
                                     iconScreenH(), Config.desktopIconSize,
-                                    Config.desktopIconSpacing)
+                                    Config.desktopIconSpacing,
+                                    pendingIconX, pendingIconY)
+        pendingIconX = -1; pendingIconY = -1
         if (!item) return false
         if (!Config.desktopIconsEnabled)
             Config.set("desktopIconsEnabled", true)
@@ -167,12 +182,12 @@ Scope {
     }
     function removeIcon(uid) {
         saveIcons(clone(Config.desktopIcons).filter(i => i.uid !== uid))
-        if (iconLoader.item && iconLoader.item.selectedUid === uid)
-            iconLoader.item.selectedUid = ""
+        if (root.selectedIconUid === uid)
+            root.selectedIconUid = ""
     }
     function renameIcon(uid, name) {
         const clean = (name || "").trim()
-        if (iconLoader.item) iconLoader.item.renamingUid = ""
+        root.renamingIconUid = ""
         if (!clean) return
         const list = clone(Config.desktopIcons)
         const it = list.find(i => i.uid === uid)
@@ -316,6 +331,11 @@ Scope {
     function menuItems() {
         const items = []
         if (menuSection === "root") {
+            // Adicionar direto no menu raiz: nada de cacar submenu
+            // pra por um app na area de trabalho.
+            items.push({ label: I18n.tr("Adicionar aplicativo…"), glyph: "\uf067", action: "icons-add-app" })
+            items.push({ label: I18n.tr("Adicionar pasta…"), glyph: "\uf07b", action: "icons-add-folder" })
+            items.push({ label: I18n.tr("Adicionar arquivo…"), glyph: "\uf15b", action: "icons-add-file" })
             if (Config.desktopEnabled) {
                 items.push({ label: I18n.tr("Adicionar widget"), glyph: "\uf067", action: "go-add" })
                 items.push({ label: I18n.tr("Estilo dos widgets"), glyph: "\uf042", action: "go-style" })
@@ -458,7 +478,8 @@ Scope {
                                       root.cols(screenW),
                                       root.rows(screenH))
         }
-        else if (action.startsWith("add:")) addWidget(action.slice(4), screenW, screenH)
+        else if (action.startsWith("add:"))
+            addWidget(action.slice(4), screenW, screenH, menuX, menuY)
         else if (action.startsWith("style:")) Config.set("desktopStyle", action.slice(6))
         else if (action.startsWith("wmode:"))
             updateWidget(menuUid, { mode: action.slice(6) === "tiles" ? "" : action.slice(6) })
@@ -483,9 +504,18 @@ Scope {
             Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc",
                                      "call", "sirius", "settings"])
         else if (action === "hide") Config.set("desktopEnabled", false)
-        else if (action === "icons-add-app") iconPickerOpen = true
-        else if (action === "icons-add-folder") iconFolderPicker.running = true
-        else if (action === "icons-add-file") iconFilePicker.running = true
+        else if (action === "icons-add-app") {
+            pendingIconX = menuX; pendingIconY = menuY
+            iconPickerOpen = true
+        }
+        else if (action === "icons-add-folder") {
+            pendingIconX = menuX; pendingIconY = menuY
+            iconFolderPicker.running = true
+        }
+        else if (action === "icons-add-file") {
+            pendingIconX = menuX; pendingIconY = menuY
+            iconFilePicker.running = true
+        }
         else if (action === "icons-toggle")
             Config.set("desktopIconsEnabled", !Config.desktopIconsEnabled)
         else if (action === "icons-snap") setIconsSnap(!Config.desktopIconsSnap)
@@ -495,7 +525,7 @@ Scope {
         else if (action === "icon-open") openIcon(menuUid)
         else if (action === "icon-location") openIconLocation(menuUid)
         else if (action === "icon-rename") {
-            if (iconLoader.item) iconLoader.item.renamingUid = menuUid
+            root.renamingIconUid = menuUid
         }
         else if (action === "icon-remove") removeIcon(menuUid)
         else if (action === "remove") {
@@ -572,15 +602,15 @@ Scope {
             // trabalho (nunca apaga arquivo). So com a janela do
             // desktop focada (clique no vazio/icone) e fora do rename.
             Shortcut { sequence: "Return"
-                enabled: Config.desktopIconsEnabled && iconLoader.item
-                         && iconLoader.item.selectedUid !== ""
-                         && iconLoader.item.renamingUid === ""
-                onActivated: root.openIcon(iconLoader.item.selectedUid) }
+                enabled: Config.desktopIconsEnabled
+                         && root.selectedIconUid !== ""
+                         && root.renamingIconUid === ""
+                onActivated: root.openIcon(root.selectedIconUid) }
             Shortcut { sequence: "Delete"
-                enabled: Config.desktopIconsEnabled && iconLoader.item
-                         && iconLoader.item.selectedUid !== ""
-                         && iconLoader.item.renamingUid === ""
-                onActivated: root.removeIcon(iconLoader.item.selectedUid) }
+                enabled: Config.desktopIconsEnabled
+                         && root.selectedIconUid !== ""
+                         && root.renamingIconUid === ""
+                onActivated: root.removeIcon(root.selectedIconUid) }
 
             // Clique no vazio: direito abre menu, esquerdo sai da edicao
             MouseArea {
@@ -591,8 +621,7 @@ Scope {
                         root.openMenu(mouse.x, mouse.y, "")
                     else {
                         if (root.editMode) root.editMode = false
-                        if (iconLoader.item)
-                            iconLoader.item.selectedUid = ""
+                        root.selectedIconUid = ""
                     }
                 }
             }
@@ -604,6 +633,7 @@ Scope {
                 visible: opacity > 0.01
                 opacity: Config.desktopEnabled
                          && (root.editMode || root.dragUid !== ""
+                             || root.menuOpen
                              || Config.desktopGridShow) ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                 onWidthChanged: if (opacity > 0.01) requestPaint()
@@ -615,15 +645,15 @@ Scope {
                     if (opacity <= 0.01) return
                     const ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
-                    ctx.fillStyle = Design.veil(0.22)
+                    ctx.strokeStyle = Design.veil(0.28)
+                    ctx.lineWidth = 1
                     const cs = root.cols(width), rs = root.rows(height)
-                    for (let c = 0; c <= cs; c++)
-                        for (let r = 0; r <= rs; r++) {
+                    for (let c = 0; c < cs; c++)
+                        for (let r = 0; r < rs; r++) {
                             ctx.beginPath()
-                            ctx.arc(root.marginX + c * root.pitchX - root.gap / 2,
-                                    root.topY + r * root.pitchY - root.gap / 2,
-                                    2, 0, Math.PI * 2)
-                            ctx.fill()
+                            ctx.rect(root.cellX(c), root.cellY(r),
+                                          root.cellW, root.cellH)
+                            ctx.stroke()
                         }
                 }
             }
@@ -824,22 +854,142 @@ Scope {
                 }
             }
 
-            // Icones sobre os widgets; desligado, o Loader nao cria
-            // nada (custo zero pra quem nao usa).
-            Loader {
-                id: iconLoader
-                anchors.fill: parent
-                z: 5
-                active: Config.desktopIconsEnabled
-                sourceComponent: Component {
-                    DesktopIconLayer {
+            // Icones sobre os widgets. Componente direto, sem
+            // Loader: com Loader a camada nao instanciava e os
+            // icones gravados ficavam invisiveis.
+            // Icones inline: o componente separado instanciava
+            // delegates com tamanho zero e os icones gravados
+            // ficavam invisiveis.
+            Repeater {
+                model: Config.desktopIconsEnabled ? Config.desktopIcons : []
+                delegate: Item {
+                    id: iconHolder
+                    required property var modelData
+                    required property int index
+                    property bool dragging: false
+                    property real dragX: 0
+                    property real dragY: 0
+                    property real pressX: 0
+                    property real pressY: 0
+                    readonly property real targetX: Config.desktopIconsSnap
+                        ? Icons.cellX(modelData.col || 0,
+                                      Config.desktopIconSize,
+                                      Config.desktopIconSpacing)
+                        : (modelData.x || 0)
+                    readonly property real targetY: Config.desktopIconsSnap
+                        ? Icons.cellY(modelData.row || 0,
+                                      Config.desktopIconSize,
+                                      Config.desktopIconSpacing)
+                        : (modelData.y || 0)
+                    x: dragging ? dragX : targetX
+                    y: dragging ? dragY : targetY
+                    width: Icons.cellW(Config.desktopIconSize)
+                    height: Icons.cellH(Config.desktopIconSize)
+                    z: dragging ? 15 : 5
+                    Rectangle {
                         anchors.fill: parent
-                        onOpenRequested: uid => root.openIcon(uid)
-                        onContextRequested: (x, y, uid) =>
-                            root.openIconMenu(x, y, uid)
-                        onDropped: (uid, x, y) => root.dropIcon(uid, x, y)
-                        onRenameCommitted: (uid, name) =>
-                            root.renameIcon(uid, name)
+                        radius: Design.radiusMd
+                        color: root.selectedIconUid === iconHolder.modelData.uid
+                            ? Qt.rgba(Theme.primary.r, Theme.primary.g,
+                                      Theme.primary.b, 0.30)
+                            : iconArea.containsMouse ? Design.veil(0.10)
+                                                     : "transparent"
+                    }
+                    Image {
+                        width: Config.desktopIconSize
+                        height: Config.desktopIconSize
+                        anchors.top: parent.top; anchors.topMargin: 6
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        source: Quickshell.iconPath(
+                            iconHolder.modelData.icon || "",
+                            iconHolder.modelData.kind === "folder" ? "folder"
+                            : iconHolder.modelData.kind === "file"
+                                ? "text-x-generic"
+                                : "application-x-executable")
+                        sourceSize.width: Config.desktopIconSize * 2
+                        sourceSize.height: Config.desktopIconSize * 2
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                    Label {
+                        visible: root.renamingIconUid !== iconHolder.modelData.uid
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.leftMargin: 4; anchors.rightMargin: 4
+                        text: iconHolder.modelData.name || ""
+                        color: "#ffffff"
+                        style: Text.Raised
+                        styleColor: Qt.rgba(0, 0, 0, 0.65)
+                        font.pixelSize: Design.textCaption
+                        font.weight: Design.weightLabel
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    TextInput {
+                        visible: root.renamingIconUid === iconHolder.modelData.uid
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+                        anchors.left: parent.left; anchors.right: parent.right
+                        text: iconHolder.modelData.name || ""
+                        color: Design.ink
+                        font.family: Config.fontFamily
+                        font.pixelSize: Design.textCaption
+                        horizontalAlignment: Text.AlignHCenter
+                        selectByMouse: true
+                        onVisibleChanged: if (visible) {
+                            text = iconHolder.modelData.name || ""
+                            forceActiveFocus(); selectAll()
+                        }
+                        Keys.onReturnPressed: root.renameIcon(
+                            iconHolder.modelData.uid, text)
+                        Keys.onEnterPressed: root.renameIcon(
+                            iconHolder.modelData.uid, text)
+                        Keys.onEscapePressed: root.renamingIconUid = ""
+                    }
+                    MouseArea {
+                        id: iconArea
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        hoverEnabled: true
+                        enabled: root.renamingIconUid !== iconHolder.modelData.uid
+                        onPressed: mouse => {
+                            root.selectedIconUid = iconHolder.modelData.uid
+                            const p = mapToItem(desk, mouse.x, mouse.y)
+                            iconHolder.pressX = p.x; iconHolder.pressY = p.y
+                            iconHolder.dragX = iconHolder.x
+                            iconHolder.dragY = iconHolder.y
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed
+                                    || (pressedButtons & Qt.LeftButton) === 0)
+                                return
+                            const p = mapToItem(desk, mouse.x, mouse.y)
+                            const dx = p.x - iconHolder.pressX
+                            const dy = p.y - iconHolder.pressY
+                            if (!iconHolder.dragging
+                                    && Math.abs(dx) + Math.abs(dy) < 7) return
+                            iconHolder.dragging = true
+                            iconHolder.dragX = iconHolder.targetX + dx
+                            iconHolder.dragY = iconHolder.targetY + dy
+                        }
+                        onReleased: {
+                            if (!iconHolder.dragging) return
+                            iconHolder.dragging = false
+                            root.dropIcon(iconHolder.modelData.uid,
+                                          iconHolder.dragX, iconHolder.dragY)
+                        }
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                const p = mapToItem(desk, mouse.x, mouse.y)
+                                root.openIconMenu(p.x, p.y,
+                                                  iconHolder.modelData.uid)
+                            }
+                        }
+                        onDoubleClicked: mouse => {
+                            if (mouse.button === Qt.LeftButton)
+                                root.openIcon(iconHolder.modelData.uid)
+                        }
                     }
                 }
             }

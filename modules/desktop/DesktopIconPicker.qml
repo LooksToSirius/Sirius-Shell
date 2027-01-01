@@ -8,11 +8,19 @@ import "../../components"
 // Escolher aplicativo pra fixar na area de trabalho: busca +
 // grade alfabetica, clique fixa e fecha. Vive na janela overlay
 // do menu de contexto (Desktop.qml), so existe aberto.
-Rectangle {
-    id: picker
+Item {
+    id: pickerRoot
     property bool open: false
     signal picked(var entry)
     signal closed()
+    anchors.fill: parent
+Rectangle {
+    id: picker
+    property bool open: pickerRoot.open
+    signal picked(var entry)
+    signal closed()
+    onPicked: entry => pickerRoot.picked(entry)
+    onClosed: pickerRoot.closed()
     width: Math.min(560, parent ? parent.width - 32 : 560)
     height: Math.min(520, parent ? parent.height - 32 : 520)
     anchors.centerIn: parent
@@ -160,4 +168,5 @@ Rectangle {
             }
         }
     }
+}
 }

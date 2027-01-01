@@ -49,7 +49,7 @@ console.log(JSON.stringify({
   nearest: I.nearestCell(99999, -50, 1920, 1080, 48, 18)}))""")
         self.assertEqual(r["a"], [0, 0])
         self.assertEqual(r["b"], [0, 1])  # coluna por coluna
-        self.assertEqual((r["ax"], r["ay"]), (24, 76))
+        self.assertEqual((r["ax"], r["ay"]), (28, 76))
         self.assertEqual(r["nearest"],
                          {"col": r["cols"] - 1, "row": 0})
 
@@ -119,6 +119,22 @@ console.log(JSON.stringify({
         self.assertEqual(r["folderIcon"], "folder")
 
 
+    def test_add_at_clicked_cell(self):
+        r = node("""
+const I = require('./modules/desktop/desktopicons.js');
+const at = I.makeItemAt([], 'app', 'firefox.desktop', 'Firefox',
+                        'firefox', 1, 1920, 1080, 48, 18, 700, 400);
+const busy = I.makeItemAt([at], 'app', 'steam.desktop', 'Steam',
+                          'steam', 2, 1920, 1080, 48, 18, 700, 400);
+const none = I.makeItemAt([], 'app', 'x.desktop', 'X', 'x', 3,
+                          1920, 1080, 48, 18, -1, -1);
+console.log(JSON.stringify({at: [at.col, at.row],
+  busy: [busy.col, busy.row], none: [none.col, none.row]}))""")
+        self.assertNotEqual(r["at"], [0, 0])
+        self.assertNotEqual(r["busy"], r["at"])
+        self.assertEqual(r["none"], [0, 0])
+
+
 class TestWiring(unittest.TestCase):
     def test_off_by_default_and_persisted(self):
         config = read("config/Config.qml")
@@ -131,7 +147,7 @@ class TestWiring(unittest.TestCase):
 
     def test_zero_cost_when_off(self):
         desktop = read("modules/desktop/Desktop.qml")
-        self.assertIn("active: Config.desktopIconsEnabled", desktop)
+        self.assertIn("model: Config.desktopIconsEnabled ? Config.desktopIcons : []", desktop)
         self.assertIn("Config.desktopEnabled || Config.desktopIconsEnabled",
                       desktop)
 
