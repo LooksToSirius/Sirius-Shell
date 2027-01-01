@@ -17,7 +17,7 @@ import "../config"
 //
 // Contrato: quem usa informa menuKey, anchoredX/anchoredY (a
 // posicao de fabrica), menuW/menuH, screenW/screenH e monitor, e
-// liga margins.left/top em x/y. A alca se posiciona sozinha no
+// liga margins.left/top em posX/posY. A alca se posiciona sozinha no
 // topo central do menu (o pai ancora este item la).
 Item {
     id: root
@@ -43,10 +43,10 @@ Item {
     property bool settling: false
     property real dragX: 0
     property real dragY: 0
-    readonly property real x: dragging || settling ? dragX
+    readonly property real posX: dragging || settling ? dragX
         : detached ? clampX(saved.x * Math.max(1, screenW - menuW))
         : anchoredX
-    readonly property real y: dragging || settling ? dragY
+    readonly property real posY: dragging || settling ? dragY
         : detached ? clampY(saved.y * Math.max(1, screenH - menuH))
         : anchoredY
 
@@ -102,14 +102,14 @@ Item {
     // encaixe suave e so entao volta ao modo ancorado.
     function reanchor() {
         if (dragging) return
-        dragX = x; dragY = y
+        dragX = posX; dragY = posY
         settling = true
         settleAnim.toX = anchoredX; settleAnim.toY = anchoredY
         settleAnim.reanchoring = true
         settleAnim.restart()
     }
     function settleTo(px, py) {
-        dragX = x; dragY = y
+        dragX = posX; dragY = posY
         settling = true
         settleAnim.toX = px; settleAnim.toY = py
         settleAnim.reanchoring = false
@@ -159,8 +159,8 @@ Item {
                  || event.key === Qt.Key_Enter) {
             root.reanchor(); event.accepted = true; return
         } else return
-        const nx = root.clampX(root.x + dx)
-        const ny = root.clampY(root.y + dy)
+        const nx = root.clampX(root.posX + dx)
+        const ny = root.clampY(root.posY + dy)
         root.saveFree(nx, ny)
         event.accepted = true
     }
@@ -207,7 +207,7 @@ Item {
             root.forceActiveFocus()
             settleAnim.stop(); root.settling = false
             pressX = mouse.x; pressY = mouse.y
-            startX = root.x; startY = root.y
+            startX = root.posX; startY = root.posY
             root.dragX = startX; root.dragY = startY
             lastRawX = startX; lastRawY = startY
             lastT = Date.now(); moved = false

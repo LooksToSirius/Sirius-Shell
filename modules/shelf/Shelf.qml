@@ -196,8 +196,8 @@ Item {
         // centrada; arrastar pela alca (aberta) destaca e lembra.
         anchors.left: true
         anchors.top: true
-        margins.left: mover.x
-        margins.top: mover.y
+        margins.left: mover.posX
+        margins.top: mover.posY
         implicitWidth: 376
         implicitHeight: 560
         color: "transparent"

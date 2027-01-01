@@ -219,7 +219,7 @@ Scope {
             for (const c of catalog)
                 if (c.cat !== "enfeite")
                     items.push({ label: c.name, glyph: c.glyph, action: "add:" + c.type })
-            items.push({ label: I18n.tr("Enfeite"), glyph: "\uf005", action: "go-add-enfeite" })
+            items.push({ label: I18n.tr("Enfeite"), glyph: "\uf1fc", action: "go-add-enfeite" })
         } else if (menuSection === "add-enfeite") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-add" })
             for (const c of catalog)

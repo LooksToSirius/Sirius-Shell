@@ -81,8 +81,8 @@ PanelWindow {
                      triggerX - implicitWidth / 2))
         : Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
     readonly property real anchoredY: Design.surfaceTop
-    margins.top: mover.y
-    margins.left: mover.x
+    margins.top: mover.posY
+    margins.left: mover.posX
     // Inicio Retrato precisa de largura real: sidebar + trilho +
     // coluna de trabalho. Em 1060 a direita nascia espremida,
     // tiles sem rotulo e sliders sobrepostos. Outras abas seguem

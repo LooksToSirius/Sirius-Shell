@@ -25,8 +25,8 @@ PanelWindow {
     readonly property real anchoredX: Math.max(Design.surfaceSide,
         ((root.screen ? root.screen.width : 1920) - implicitWidth) / 2)
     readonly property real anchoredY: Design.surfaceTop
-    margins.top: mover.y
-    margins.left: mover.x
+    margins.top: mover.posY
+    margins.left: mover.posX
     implicitWidth: Math.min(Design.widthLauncher,
         (root.screen ? root.screen.width : 1920) - Design.space24)
     // Altura fixa 680x580 (L4): grade e lista ocupam a mesma janela,

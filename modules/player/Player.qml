@@ -143,9 +143,9 @@ PanelWindow {
     // onde o usuario deixou.
     readonly property real anchoredX: (screenW - expW) / 2
     readonly property real anchoredY: expY
-    readonly property real morphY: capY + (mover.y - capY) * gSurface
+    readonly property real morphY: capY + (mover.posY - capY) * gSurface
     readonly property real morphX: (screenW - capW) / 2
-        + (mover.x - (screenW - capW) / 2) * gSurface
+        + (mover.posX - (screenW - capW) / 2) * gSurface
     // Raio da capsula (metade da espessura) pro raio do painel,
     // em smoothstep: nada de pill ate o ultimo instante.
     readonly property real morphRadius: {
