@@ -2487,7 +2487,7 @@ clock: I18n.tr("Relógio"),
                                     captureWindow:"SUPER+SHIFT+PRINT",
                                     captureAnnotate:"SUPER+SHIFT+P",
                                     captureRecord:"SUPER+SHIFT+R", wallpaper:"SUPER+W",
-                                    player:"SUPER+SHIFT+M", clipboard:"", playPause:"XF86AUDIOPLAY",
+                                    player:"SUPER+SHIFT+M", clipboard:"SUPER+SHIFT+V", playPause:"XF86AUDIOPLAY",
                                     nextTrack:"XF86AUDIONEXT", prevTrack:"XF86AUDIOPREV" }
                                 for (const k in defaults) Config.setKeybind(k, defaults[k])
                                 keybindRefresh.restart() } }

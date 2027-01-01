@@ -21,11 +21,11 @@ class ClipboardUI(unittest.TestCase):
         self.assertIn("ensure-watcher", panel)
         self.assertIn("Senhas e tokens ficam fora do histórico", panel)
 
-    def test_clipboard_bind_has_no_default_combo(self):
-        # Super+B e Super+V sao do Rafael no Hyprland; a acao nasce
-        # sem combo e ele decide (proposta SUPER+SHIFT+V no README).
-        self.assertIn('clipboard: ""', read("config/Config.qml"))
-        self.assertIn('("clipboard", "Clipboard", "")',
+    def test_clipboard_bind_default_combo(self):
+        # Super+B e Super+V sao do Rafael no Hyprland; ele aprovou
+        # SUPER+SHIFT+V como padrao do clipboard em 2027-01-01.
+        self.assertIn('clipboard: "SUPER+SHIFT+V"', read("config/Config.qml"))
+        self.assertIn('("clipboard", "Clipboard", "SUPER+SHIFT+V")',
                       read("scripts/keybinds.py"))
         self.assertIn('name: "clipboard"', read("modules/bar/Bar.qml"))
 

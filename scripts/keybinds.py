@@ -51,7 +51,7 @@ ACTIONS = [
     ("captureRecord", "Gravação de tela", "SUPER+SHIFT+R"),
     ("wallpaper", "Seletor de wallpaper", "SUPER+W"),
     ("player", "Sirius Player", "SUPER+SHIFT+M"),
-    ("clipboard", "Clipboard", ""),
+    ("clipboard", "Clipboard", "SUPER+SHIFT+V"),
     ("playPause", "Tocar/pausar", "XF86AUDIOPLAY"),
     ("nextTrack", "Próxima faixa", "XF86AUDIONEXT"),
     ("prevTrack", "Faixa anterior", "XF86AUDIOPREV"),

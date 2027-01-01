@@ -833,7 +833,7 @@ Singleton {
         captureFull: "PRINT", captureRegion: "SUPER+CTRL+P",
         captureWindow: "SUPER+SHIFT+PRINT", captureAnnotate: "SUPER+SHIFT+P",
         captureRecord: "SUPER+SHIFT+R", wallpaper: "SUPER+W",
-        player: "SUPER+SHIFT+M", clipboard: "",
+        player: "SUPER+SHIFT+M", clipboard: "SUPER+SHIFT+V",
         playPause: "XF86AUDIOPLAY",
         nextTrack: "XF86AUDIONEXT", prevTrack: "XF86AUDIOPREV" })
     property var keybinds: defaultKeybinds
