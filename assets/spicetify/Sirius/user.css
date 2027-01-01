@@ -33,7 +33,6 @@ body, .Root, .main-view-container, .Root__main-view {
   font-family: var(--sirius-ui-font) !important;
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 ::selection { background: color-mix(in srgb, var(--spice-button) 38%, transparent); }
 :focus-visible {

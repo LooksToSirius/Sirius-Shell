@@ -48,6 +48,9 @@ Item {
 
     visible: entry !== null && Config.wallpaperAnimated
     opacity: running ? 1 : 0
+    // Shader opaco cobrindo a tela: o Background esconde a imagem
+    // estatica embaixo (uma composicao fullscreen a menos/frame).
+    readonly property bool covering: running && opacity >= 0.99
     Behavior on opacity { NumberAnimation { duration: 400 } }
 
     // Tempo do shader: avanca so rodando, no FPS escolhido.
@@ -87,14 +90,14 @@ Item {
     property bool spectrumHeld: false
     function publishBand(i, v) {
         switch (i) {
-        case 0: if (Math.abs(band0 - v) > 0.001 || v === 0) band0 = v; break
-        case 1: if (Math.abs(band1 - v) > 0.001 || v === 0) band1 = v; break
-        case 2: if (Math.abs(band2 - v) > 0.001 || v === 0) band2 = v; break
-        case 3: if (Math.abs(band3 - v) > 0.001 || v === 0) band3 = v; break
-        case 4: if (Math.abs(band4 - v) > 0.001 || v === 0) band4 = v; break
-        case 5: if (Math.abs(band5 - v) > 0.001 || v === 0) band5 = v; break
-        case 6: if (Math.abs(band6 - v) > 0.001 || v === 0) band6 = v; break
-        case 7: if (Math.abs(band7 - v) > 0.001 || v === 0) band7 = v; break
+        case 0: if (Math.abs(band0 - v) > 0.004 || v === 0) band0 = v; break
+        case 1: if (Math.abs(band1 - v) > 0.004 || v === 0) band1 = v; break
+        case 2: if (Math.abs(band2 - v) > 0.004 || v === 0) band2 = v; break
+        case 3: if (Math.abs(band3 - v) > 0.004 || v === 0) band3 = v; break
+        case 4: if (Math.abs(band4 - v) > 0.004 || v === 0) band4 = v; break
+        case 5: if (Math.abs(band5 - v) > 0.004 || v === 0) band5 = v; break
+        case 6: if (Math.abs(band6 - v) > 0.004 || v === 0) band6 = v; break
+        case 7: if (Math.abs(band7 - v) > 0.004 || v === 0) band7 = v; break
         }
     }
     function resetBands() {
@@ -188,6 +191,15 @@ Item {
     ShaderEffect {
         anchors.fill: parent
         visible: root.entry !== null
+        // Render em 70% e upscale suave: os seis shaders sao nevoa/
+        // gradiente macio, a diferenca some no upscale, e o custo
+        // por frame cai para ~49% dos pixels no Liverpool (fbm de
+        // 5 oitavas a 1080p/60 saturava a GPU integrada).
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(
+            Math.max(2, Math.round(root.width * 0.7)),
+            Math.max(2, Math.round(root.height * 0.7)))
         fragmentShader: root.entry
             ? "file://" + Quickshell.shellDir
               + "/assets/wallpapers-shader/shaders/"

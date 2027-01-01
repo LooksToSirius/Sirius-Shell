@@ -168,10 +168,12 @@ def generate(c, pal=None):
     }
     display = fonts.get(c.get("sysSpicetifyFont", "geist"), fonts["geist"])
     material = c.get("sysSpicetifyMaterial", "vidro")
-    blur, glass = {"vidro": ("blur(18px) saturate(1.35)", "78%"),
+    # blur(14px) em vez de 18px: mesmo vidro fosco sobre fundo
+    # escuro, menos area de amostragem por repaint no Liverpool.
+    blur, glass = {"vidro": ("blur(14px) saturate(1.25)", "78%"),
                    "solido": ("none", "100%"),
                    "translucido": ("none", "82%")}.get(
-                       material, ("blur(18px) saturate(1.35)", "78%"))
+                       material, ("blur(14px) saturate(1.25)", "78%"))
     extras = ""
     if c.get("sysSpicetifyHideExtras", False):
         extras = ("/* Extras ocultos (opção da Sirius) */\n"

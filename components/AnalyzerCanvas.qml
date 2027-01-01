@@ -70,6 +70,9 @@ Canvas {
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     renderStrategy: Canvas.Threaded
+    // FBO: rasteriza na GPU em vez de software (QQuickContext2D
+    // comia ~11% de um nucleo a 60 FPS na capsula de 350px).
+    renderTarget: Canvas.FramebufferObject
     onPaint: {
         if (width <= 0 || height <= 0) return
         const ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)

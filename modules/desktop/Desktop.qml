@@ -534,8 +534,9 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
-        WlrLayershell.namespace: Config.panelBlur ? "sirius:desktop"
-                                                  : "desktop-noblur"
+        WlrLayershell.namespace: Config.panelBlur
+            && Config.desktopWidgets.length > 0
+            ? "sirius:desktop" : "siriusnoblur:desktop"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         color: "transparent"
 

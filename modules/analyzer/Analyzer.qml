@@ -61,7 +61,8 @@ PanelWindow {
     margins.bottom: Config.barOpt("margin")
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "sirius:analyzer"
+    WlrLayershell.namespace: Config.barBlurActive
+        ? "sirius:analyzer" : "siriusnoblur:analyzer"
     readonly property string style: Config.analyzerStyle
     // Fundo efetivo: automatico segue a aparencia (escuro = tom
     // das superficies, cinza tingido ou preto profundo; claro =

@@ -12,7 +12,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "sirius:background"
+    WlrLayershell.namespace: "siriusnoblur:background"
     color: Theme.background
     property string shown: ""
     property string pending: ""
@@ -65,6 +65,7 @@ PanelWindow {
     // amostra por frame) em resolucao nativa numa TV 1080p. So a
     // largura, pra nao distorcer o PreserveAspectCrop.
     Image { id: imgA; anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+        visible: !animated.covering
         asynchronous: true; mipmap: true
         sourceSize.width: Math.max(1, root.width)
         z: root.flip ? 0 : 1; opacity: root.opacityA
@@ -76,6 +77,7 @@ PanelWindow {
             else if (status === Image.Error) root.pending = ""
         } }
     Image { id: imgB; anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+        visible: !animated.covering
         asynchronous: true; mipmap: true
         sourceSize.width: Math.max(1, root.width)
         z: root.flip ? 1 : 0; opacity: root.opacityB
@@ -90,6 +92,7 @@ PanelWindow {
     // mesmo shader segue embaixo (matugen, fallback se o shader
     // nao carregar, quadro parado com a animacao desligada).
     AnimatedWallpaper {
+        id: animated
         anchors.fill: parent
         z: 2
         screen: root.screen

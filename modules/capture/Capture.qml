@@ -178,7 +178,7 @@ Item {
         anchors.top: true; anchors.left: true
         anchors.right: true; anchors.bottom: true
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "sirius:capture"
+        WlrLayershell.namespace: "siriusnoblur:capture"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.selecting
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -272,7 +272,7 @@ Item {
         anchors.top: true; anchors.left: true
         anchors.right: true; anchors.bottom: true
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "sirius:capture-flash"
+        WlrLayershell.namespace: "siriusnoblur:capture-flash"
         WlrLayershell.layer: WlrLayer.Overlay
         Rectangle { id: flash; anchors.fill: parent; color: "#ffffff"
             opacity: 0 }
