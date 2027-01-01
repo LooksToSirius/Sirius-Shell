@@ -42,6 +42,18 @@ class CatalogoTest(unittest.TestCase):
             # Reacao de verdade: audio entra na conta, nao so declara.
             self.assertRegex(src, r"u_audio[12]?\.[xyzw]\s*\*\s*u_intensity")
 
+    def test_glow_da_logo_some_na_borda_da_mascara(self):
+        # O canal G da mascara nao chega a zero na borda da caixa;
+        # sem a queda, o glow desenha o quadrado do PNG no fundo.
+        for sid in SHADERS:
+            src = read("assets", "wallpapers-shader", "shaders",
+                       sid + ".frag")
+            self.assertIn("vec2 edge = smoothstep(vec2(0.0), vec2(0.08), lp)",
+                          src, sid)
+            self.assertIn("smoothstep(vec2(1.0), vec2(0.92), lp)",
+                          src, sid)
+            self.assertIn("glow * edge.x * edge.y", src, sid)
+
     def test_seletor_lista_animados_com_id(self):
         items, error = wallpapers.list_items("/pasta-que-nao-existe")
         # Pasta do usuario inexistente: erro, mas embutidos a parte.
