@@ -17,10 +17,13 @@ Rectangle {
     // item e um segmento plano sobre a faixa/ilhas (so hover/press veu).
     property bool island: false // ilha central (analisador) tem fundo proprio
     property bool grouped: false // segmento dentro de uma ilha da barra direita
+    // Fundo forcado (ex.: transparente atras do analisador, cuja
+    // janela propria ja desenha o fundo configurado). null = padrao.
+    property var bgOverride: null
     readonly property bool flat: grouped || (Config.barStyle !== "capsulas" && !island)
     radius: Math.min(Config.barOpt("radius"), height / 2)
     Behavior on radius { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-    color: flat ? "transparent" : island ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g, Theme.capsuleColor.b, Config.barOpt("opacity")) : Theme.capsuleColor
+    color: bgOverride !== null ? bgOverride : flat ? "transparent" : island ? Qt.rgba(Theme.capsuleColor.r, Theme.capsuleColor.g, Theme.capsuleColor.b, Config.barOpt("opacity")) : Theme.capsuleColor
     Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
     Rectangle {
         anchors.fill: parent; radius: parent.radius

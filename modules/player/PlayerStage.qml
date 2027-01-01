@@ -28,7 +28,7 @@ Item {
     readonly property string bg: Config.analyzerBackground === "automatico"
         ? (Theme.light ? "transparent" : "#030308")
         : Config.analyzerBackground === "transparente" ? "transparent"
-        : Config.analyzerBackground === "tema" ? String(Theme.capsuleColor)
+        : Config.analyzerBackground === "tema" ? String(Theme.surface)
         : "#030308"
     Rectangle { anchors.fill: parent; radius: Design.radiusLg
         color: root.bg; opacity: Config.analyzerBgOpacity / 100 }

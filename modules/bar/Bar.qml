@@ -620,6 +620,11 @@ notifications.triggerX = tx
         }
         Capsule {
             objectName: "analyzer"; tooltip: I18n.tr("Analisador"); island: Config.barStyle === "ilhas"
+            // Quem desenha o fundo e a janela do analisador (preto/
+            // tema/transparente + opacidade). Pintar a capsula aqui
+            // por baixo fazia transparente e opacidade nao mudarem
+            // nada na tela.
+            bgOverride: "transparent"
             visible: Config.widgetVisible("analyzer") && Config.analyzerEnabled
                 && opacity > 0.01
             opacity: { const t = Math.max(0, Math.min(1,

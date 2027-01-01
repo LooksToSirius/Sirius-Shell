@@ -566,11 +566,14 @@ PanelWindow {
                 // fundo proprio so em capsulas/ilhas; nos outros estilos
                 // a faixa/pilula da barra ja esta atras
                 // fundo preto #030308 do aprovado (configuravel)
+                // tema = superficie da paleta (matugen/preset), nao
+                // capsuleColor: no tema wallpaper capsuleColor e o
+                // mesmo #030308 do preto e trocar nao mudava nada.
                 color: root.effectiveBackground === "transparente" ? "transparent"
-                    : root.effectiveBackground === "tema"
-                    ? ((Config.barStyle === "capsulas" || Config.barStyle === "ilhas")
-                        ? Theme.capsuleColor : "transparent")
+                    : root.effectiveBackground === "tema" ? Theme.surface
                     : "#030308"
+                Behavior on color { ColorAnimation {
+                    duration: Motion.content; easing.type: Motion.easeOut } }
                 opacity: Config.analyzerBgOpacity / 100 }
             Text { anchors.centerIn: parent; visible: root.minimalFallback
                 text: "LUFS " + root.lufs.toFixed(0) + "  ·  TP " + root.tp.toFixed(1)
@@ -614,10 +617,14 @@ PanelWindow {
         Item {
             width: Config.analyzerModuleWidth(mod); height: Config.barCapsuleHeight()
             Rectangle { anchors.fill: parent; radius: Math.min(Config.barOpt("radius"), height/2)
-                // fundo proprio so em capsulas/ilhas; nos outros estilos
-                // a faixa/pilula da barra ja esta atras
-                color: (Config.barStyle === "capsulas" || Config.barStyle === "ilhas")
-                    ? Theme.capsuleColor : "transparent" }
+                // Modulo segue o fundo escolhido pro analisador:
+                // transparente nao deixa caixa preta sobrando.
+                color: root.effectiveBackground === "transparente" ? "transparent"
+                    : root.effectiveBackground === "tema" ? Theme.surface
+                    : "#030308"
+                Behavior on color { ColorAnimation {
+                    duration: Motion.content; easing.type: Motion.easeOut } }
+                opacity: Config.analyzerBgOpacity / 100 }
             Item { anchors.fill: parent; visible: mod === "tp"
                 Text { anchors.centerIn: parent; text: root.tp.toFixed(1)
                     color: root.meterStatus !== "ok" || root.tp > -1 ? "#ff3b30" : Theme.textColor
