@@ -20,12 +20,48 @@ Scope {
     property string status: ""
     property int failedAttempts: 0
 
-    function lock() { Sounds.play("desktop-screen-lock")
+    // Reload da shell destroi o WlSessionLock; sem registro, a
+    // instancia nova nasce destravada e o compositor segura a
+    // sessao na tela de lock crashado. O flag (com boot id, pra
+    // nao travar login novo) faz a instancia nova retravar.
+    function markLocked() { Quickshell.execDetached(["python3",
+        Quickshell.shellDir + "/scripts/lock-state.py", "set"]) }
+    function markUnlocked() { Quickshell.execDetached(["python3",
+        Quickshell.shellDir + "/scripts/lock-state.py", "clear"]) }
+    function lock() { Sounds.play("desktop-screen-lock"); markLocked()
         sessionLock.locked = true; SessionState.locked = true }
     function unlock() { pam.abort(); password = ""; status = ""
+        markUnlocked()
         sessionLock.locked = false; SessionState.locked = false
         Sounds.play("x-sirius-unlock") }
     function submit() { if (password.length) pam.start() }
+
+    Process {
+        id: restoreCheck
+        command: ["python3", Quickshell.shellDir
+            + "/scripts/lock-state.py", "check"]
+        onExited: code => {
+            if (code !== 0) return
+            SessionState.locked = true
+            sessionLock.locked = true
+            restoreRetry.tries = 0
+            restoreRetry.start()
+        }
+    }
+    // O manager antigo pode ainda estar morrendo quando a
+    // instancia nova pede o lock; repete ate o compositor
+    // confirmar (secure) ou desistir sem travar a shell.
+    Timer {
+        id: restoreRetry
+        property int tries: 0
+        interval: 500; repeat: true
+        onTriggered: {
+            if (sessionLock.secure || ++tries > 20) { stop(); return }
+            sessionLock.locked = false
+            Qt.callLater(() => { sessionLock.locked = true })
+        }
+    }
+    Component.onCompleted: restoreCheck.running = true
 
 
     PamContext {
