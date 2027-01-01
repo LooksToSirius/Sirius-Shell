@@ -43,6 +43,17 @@ PanelWindow {
         else { root.tele = null; settingsLoaded = false
             gcTimer.restart() }
     }
+    // Sidebar longa: ao abrir/trocar de aba, o item ativo tem que
+    // estar visivel (antes herdava o scroll das configuracoes e o
+    // Inicio nascia cortado acima da dobra).
+    function scrollNavTo(item) {
+        if (!item || compact) return
+        const y = item.mapToItem(navCol, 0, 0).y
+        const maxY = Math.max(0, navFlick.contentHeight - navFlick.height)
+        if (y < navFlick.contentY
+                || y + 36 > navFlick.contentY + navFlick.height)
+            navFlick.contentY = Math.max(0, Math.min(maxY, y - 8))
+    }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property string tab: "home"
     // Sidebar em rolagem unica: Menu e Configuracoes na mesma
@@ -99,7 +110,7 @@ PanelWindow {
         : tab === "home" ? Design.widthPanelHome
         : Design.widthPanel, screenW - Design.space24 * 2)
     readonly property real menuH: Math.min(compact ? Math.min(tabHeight, 720)
-        : tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
+        : tab === "home" ? 680 : 820, screenH - Design.surfaceTop - Design.space24)
     implicitWidth: menuW
     implicitHeight: menuH
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
@@ -761,7 +772,11 @@ PanelWindow {
                             Layout.leftMargin: Design.space8
                             Layout.topMargin: Design.space6; Layout.bottomMargin: Design.space2 }
                         Repeater { model: root.searchQuery.trim() === "" ? root.tabs : []
-                            Rectangle { required property var modelData
+                            Rectangle { id: navItem; required property var modelData
+                                property var panelRoot: root
+                                onActiveChanged: if (active) Qt.callLater(() => navItem.panelRoot.scrollNavTo(navItem))
+                                Connections { target: root
+                                    function onOpenChanged() { if (root.open && navItem.active) Qt.callLater(() => navItem.panelRoot.scrollNavTo(navItem)) } }
                                 required property int index
                                 Layout.fillWidth: true; height: 36; radius: Design.radiusMd
                                 readonly property bool active: root.tab === modelData.id
@@ -813,7 +828,11 @@ PanelWindow {
                                     Layout.topMargin: Design.space10
                                     Layout.bottomMargin: Design.space2 }
         Repeater { model: SettingsCatalog.sectionsIn(catData.id)
-                                    Rectangle { required property var modelData
+                                    Rectangle { id: cfgItem; required property var modelData
+                                        property var panelRoot: root
+                                        onActiveChanged: if (active) Qt.callLater(() => cfgItem.panelRoot.scrollNavTo(cfgItem))
+                                        Connections { target: root
+                                            function onOpenChanged() { if (root.open && cfgItem.active) Qt.callLater(() => cfgItem.panelRoot.scrollNavTo(cfgItem)) } }
                                         required property int index
                                         Layout.fillWidth: true; height: 36; radius: Design.radiusMd
                                         visible: true
@@ -977,8 +996,7 @@ PanelWindow {
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    Layout.fillHeight: false
-                                    Layout.alignment: Qt.AlignTop
+                                    Layout.fillHeight: true
                                     spacing: Design.space12
                                 GridLayout { columns: 3; columnSpacing: 10; rowSpacing: 10; Layout.fillWidth: true
                                     Toggle { glyph: "\uf1eb"; title: "Wi-Fi"; on: root.wifiState === "enabled"
@@ -1004,15 +1022,18 @@ PanelWindow {
                                         onTapped: root.tab = "media" }
                                 }
                                 RowLayout { Layout.fillWidth: true; spacing: Design.space12
-                                        Layout.preferredHeight: 190
-                                        Layout.maximumHeight: 190
-                                        Layout.fillHeight: false
+                                        Layout.minimumHeight: 190
+                                        Layout.fillHeight: true
                                     SiriusCard {
                                         Layout.preferredWidth: 360; Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        Item { Layout.fillHeight: true }
                                         SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
                                             value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
                                             onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
+                                        SiriusSliderRow { glyph: ""; name: I18n.tr("Volume do microfone"); Layout.fillWidth: true
+                                            value: root.source && root.source.audio ? root.source.audio.volume : 0
+                                            onMoved: v => { if (root.source && root.source.audio) root.source.audio.volume = v } }
                                         Item { Layout.fillHeight: true }
                                         SiriusDivider { visible: root.brightness >= 0 }
                                         SiriusSliderRow { glyph: "\uf185"; name: I18n.tr("Brilho"); Layout.fillWidth: true

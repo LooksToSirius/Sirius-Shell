@@ -703,6 +703,9 @@ notifications.triggerX = tx
             groupWidthFn: root.groupWidth
             componentForFn: root.componentFor
             anchors.left: parent.left
+            // Ilha desenha 7px alem da zona; sem recuo a ponta sai
+            // da janela da barra e o compositor corta o arredondado.
+            anchors.leftMargin: Config.barStyle === "ilhas" ? 7 : 0
             anchors.verticalCenter: parent.verticalCenter }
         BarZoneRow { id: centerLeftZone; zone: "center"
             entryVisibleFn: root.entryVisible
@@ -753,6 +756,7 @@ notifications.triggerX = tx
             groupWidthFn: root.groupWidth
             componentForFn: root.componentFor
             anchors.right: parent.right
+            anchors.rightMargin: Config.barStyle === "ilhas" ? 7 : 0
             anchors.verticalCenter: parent.verticalCenter }
     }
 

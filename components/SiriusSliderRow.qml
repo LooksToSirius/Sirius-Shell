@@ -8,8 +8,9 @@ import "../config"
 // rotulo em %; Settings/Welcome title/value/min/max/step/unit/
 // decimals/changed(v). Os dois sinais disparam; name e alias de
 // title; sem unit/decimals definidos, rotulo e % (uso do Panel).
-RowLayout {
+Item {
     id: root
+    implicitHeight: sliderLayout.implicitHeight
     property string glyph: ""
     property string title: ""
     property alias name: root.title
@@ -23,13 +24,15 @@ RowLayout {
     signal moved(real v)
     signal changed(real v)
     Layout.fillWidth: true
-    spacing: Design.rowGap
     opacity: enabledRow ? 1 : Design.disabledOpacity
     readonly property real frac: Math.max(0, Math.min(1,
         (value - min) / Math.max(0.0001, max - min)))
     activeFocusOnTab: enabledRow
     Accessible.role: Accessible.Slider
     Accessible.name: title
+    // FocusRing ancora no pai: dentro de um RowLayout ele virava
+    // filho do layout com largura do pai e espremia badge+slider
+    // na borda direita. Raiz Item + layout interno, como ActionRow.
     FocusRing { active: root.activeFocus }
     function nudge(dir, big) {
         if (!enabledRow) return
@@ -54,6 +57,8 @@ RowLayout {
             moved(max); changed(max); event.accepted = true
         }
     }
+    RowLayout { id: sliderLayout; anchors.fill: parent
+        spacing: Design.rowGap
     SiriusIconBadge { glyph: root.glyph; visible: root.glyph !== "" }
     ColumnLayout {
         Layout.fillWidth: true
@@ -145,4 +150,5 @@ RowLayout {
             }
         }
     }
+}
 }
