@@ -11,7 +11,7 @@ class DesignCores(unittest.TestCase):
         p = read("modules/panel/Panel.qml"); b = read("modules/bar/Bar.qml")
         self.assertIn("function toggleModule", p)
         self.assertIn("compact ? 540", p)
-        self.assertIn("triggerX - implicitWidth / 2", p)
+        self.assertIn("triggerX - menuW / 2", p)
         self.assertIn("visible: !root.compact", p)
         self.assertIn("panel.toggleModule(name)", b)
         self.assertIn('const moduleTabs = ["media","audio","system","network"', b)

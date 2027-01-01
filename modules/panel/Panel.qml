@@ -66,7 +66,11 @@ PanelWindow {
     Timer { interval: 2000; running: true
         onTriggered: root.prewarmed = true }
     visible: root.prewarmed || open || panel.opacity > 0.01
-    mask: Region { item: root.open || panel.opacity > 0.01 ? panel : null }
+    // No arrasto a mascara cobre a tela: cursor fora do menu nao
+    // perde o gesto (ver MenuMover).
+    Item { id: dragMask; anchors.fill: parent }
+    mask: Region { item: mover.dragging ? dragMask
+        : root.open || panel.opacity > 0.01 ? panel : null }
     anchors.top: true; anchors.left: true
     // Geometria derivada da tela: 1060 de largura e altura por aba
     // (L1), sempre clampada a tela; trocar de aba anima a altura.
@@ -77,21 +81,24 @@ PanelWindow {
     // desvia daqui depois de arrasto deliberado pela alca.
     readonly property real anchoredX: compact && triggerX >= 0
         ? Math.max(Design.surfaceSide,
-            Math.min(screenW - implicitWidth - Design.surfaceSide,
-                     triggerX - implicitWidth / 2))
-        : Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
+            Math.min(screenW - menuW - Design.surfaceSide,
+                     triggerX - menuW / 2))
+        : Math.max(Design.surfaceSide, (screenW - menuW) / 2)
     readonly property real anchoredY: Design.surfaceTop
-    margins.top: mover.posY
-    margins.left: mover.posX
+    // Arrasto em superficie fixa tela-cheia (ver MenuMover).
+    margins.top: mover.dragging ? 0 : mover.posY
+    margins.left: mover.dragging ? 0 : mover.posX
     // Inicio Retrato precisa de largura real: sidebar + trilho +
     // coluna de trabalho. Em 1060 a direita nascia espremida,
     // tiles sem rotulo e sliders sobrepostos. Outras abas seguem
     // na largura historica do painel.
-    implicitWidth: Math.min(compact ? 540
+    readonly property real menuW: Math.min(compact ? 540
         : tab === "home" ? Design.widthPanelHome
         : Design.widthPanel, screenW - Design.space24 * 2)
-    implicitHeight: Math.min(compact ? Math.min(tabHeight, 720)
+    readonly property real menuH: Math.min(compact ? Math.min(tabHeight, 720)
         : tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
+    implicitWidth: mover.dragging ? screenW : menuW
+    implicitHeight: mover.dragging ? screenH : menuH
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlurActive ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -677,17 +684,22 @@ PanelWindow {
         surfaceName: "panel"
         open: root.open; enteredOnce: root.enteredOnce
         triggerX: root.triggerX
-        originX: root.margins.left; originY: root.margins.top
-        targetWidth: root.implicitWidth; targetHeight: root.implicitHeight
+        originX: mover.posX; originY: mover.posY
+        targetWidth: root.menuW; targetHeight: root.menuH
         dragLift: mover.lift; dragTilt: mover.tilt
+        dragActive: mover.dragging
+        dragOffsetX: mover.dragging ? mover.posX : 0
+        dragOffsetY: mover.dragging ? mover.posY : 0
         MenuMover {
             id: mover; z: 20
             anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
             menuKey: root.compact ? "compact" : "panel"
             anchoredX: root.anchoredX; anchoredY: root.anchoredY
-            menuW: root.implicitWidth; menuH: root.implicitHeight
+            menuW: root.menuW; menuH: root.menuH
             screenW: root.screenW; screenH: root.screenH
             monitor: root.screen ? root.screen.name : ""
+            screenX: root.screen ? root.screen.x : 0
+            screenY: root.screen ? root.screen.y : 0
             active: root.open
         }
 
@@ -921,13 +933,13 @@ PanelWindow {
                             // esquerda, maquina trabalhando a direita.
                             // Tela estreita empilha o trilho no topo.
                             GridLayout { visible: root.tab === "home"
-                                columns: root.implicitWidth < 860 ? 1 : 2
+                                columns: root.menuW < 860 ? 1 : 2
                                 columnSpacing: Design.space14
                                 rowSpacing: Design.space14
                                 Layout.fillWidth: true
                                 SiriusCard {
-                                    Layout.preferredWidth: root.implicitWidth < 860 ? -1 : 288
-                                    Layout.fillWidth: root.implicitWidth < 860
+                                    Layout.preferredWidth: root.menuW < 860 ? -1 : 288
+                                    Layout.fillWidth: root.menuW < 860
                                     Layout.alignment: Qt.AlignTop
                                     // Fundo do perfil limpo: sem logo
                                     // grande nem foto atras. Quem muda
@@ -942,7 +954,7 @@ PanelWindow {
                                             anchors.centerIn: parent
                                             spacing: Design.space6
                                             ProfileAvatar {
-                                                size: root.implicitWidth < 860 ? 80 : 80
+                                                size: root.menuW < 860 ? 80 : 80
                                                 Layout.alignment: Qt.AlignHCenter }
                                             Label { text: Profile.displayName
                                                 font.pixelSize: Design.textHeadingSm

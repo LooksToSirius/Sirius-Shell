@@ -196,10 +196,13 @@ Item {
         // centrada; arrastar pela alca (aberta) destaca e lembra.
         anchors.left: true
         anchors.top: true
-        margins.left: mover.posX
-        margins.top: mover.posY
-        implicitWidth: 376
-        implicitHeight: 560
+        // Arrasto em superficie fixa tela-cheia (ver MenuMover).
+        margins.left: mover.dragging ? 0 : mover.posX
+        margins.top: mover.dragging ? 0 : mover.posY
+        implicitWidth: mover.dragging
+            ? (win.screen ? win.screen.width : 1920) : 376
+        implicitHeight: mover.dragging
+            ? (win.screen ? win.screen.height : 1080) : 560
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlurActive ? "sirius:shelf"
@@ -209,13 +212,17 @@ Item {
             ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         // So a superficie visivel captura ponteiro e arraste; o resto
         // da janela e clique atravessando pro app de baixo.
-        mask: Region { item: surface }
+        Item { id: dragMask; anchors.fill: parent }
+        mask: Region { item: mover.dragging ? dragMask : surface }
 
         SiriusSurface {
             id: surface
-            anchors.right: parent.right
-            anchors.rightMargin: -Design.radiusLg
-            anchors.verticalCenter: parent.verticalCenter
+            // Posicao explicita (antes ancoras): no arrasto soma a
+            // posicao livre dentro da janela tela-cheia.
+            x: (mover.dragging ? mover.posX : 0)
+                + 376 - width + Design.radiusLg
+            y: (mover.dragging ? mover.posY : 0)
+                + (560 - height) / 2
             width: (root.open || root.dragOver) ? 358 : 48
             height: (root.open || root.dragOver) ? 520 : 124
             radius: Design.radiusLg
@@ -235,7 +242,6 @@ Item {
             focus: root.open
             Keys.onEscapePressed: root.open = false
             shadowBoost: mover.lift
-            scale: 1 + 0.008 * mover.lift
             rotation: mover.tilt
             transformOrigin: Item.Top
             Behavior on rotation { NumberAnimation {
@@ -253,6 +259,8 @@ Item {
                 screenW: win.screen ? win.screen.width : 1920
                 screenH: win.screen ? win.screen.height : 1080
                 monitor: win.screen ? win.screen.name : ""
+            screenX: win.screen ? win.screen.x : 0
+            screenY: win.screen ? win.screen.y : 0
                 active: root.open
             }
 

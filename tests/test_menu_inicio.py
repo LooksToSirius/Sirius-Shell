@@ -100,7 +100,7 @@ class WiringTest(unittest.TestCase):
     def test_header_in_home(self):
         panel = self.read("modules/panel/Panel.qml")
         self.assertIn("ProfileAvatar {", panel)
-        self.assertIn("size: root.implicitWidth < 860 ? 80 : 80", panel)
+        self.assertIn("size: root.menuW < 860 ? 80 : 80", panel)
         self.assertIn("Profile.displayName", panel)
         self.assertIn("Profile.machineLine", panel)
 
@@ -112,7 +112,7 @@ class RetratoTest(unittest.TestCase):
     def test_rail_and_responsive(self):
         panel = self.read("modules/panel/Panel.qml")
         self.assertIn("INICIO Retrato", panel)
-        self.assertIn("columns: root.implicitWidth < 860 ? 1 : 2", panel)
+        self.assertIn("columns: root.menuW < 860 ? 1 : 2", panel)
         self.assertIn("DistroLogoPicker { compact: true }", panel)
         self.assertIn("ProfileAvatarPicker { compact: true }", panel)
 

@@ -159,7 +159,10 @@ PanelWindow {
     // cortado pela janela. Mascara so na superficie, clique fora
     // cai no OutsideCatcher e fecha, como nos outros menus.
     implicitHeight: screenH
-    mask: Region { item: surface }
+    // No arrasto a mascara cobre a tela: cursor fora do player
+    // nao perde o gesto (ver MenuMover).
+    Item { id: dragMask; anchors.fill: parent }
+    mask: Region { item: mover.dragging ? dragMask : surface }
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlurActive ? "sirius:player"
         : "siriusnoblur:" + "sirius:player".slice(7)
@@ -183,7 +186,6 @@ PanelWindow {
         width: root.morphW; height: root.morphH
         x: root.morphX; y: root.morphY
         shadowBoost: mover.lift
-        scale: 1 + 0.008 * mover.lift
         rotation: mover.tilt
         transformOrigin: Item.Top
         Behavior on rotation { NumberAnimation {
@@ -198,6 +200,8 @@ PanelWindow {
             menuW: root.expW; menuH: root.expH
             screenW: root.screenW; screenH: root.screenH
             monitor: root.screen ? root.screen.name : ""
+            screenX: root.screen ? root.screen.x : 0
+            screenY: root.screen ? root.screen.y : 0
             active: root.open && root.p > 0.9
         }
         radius: root.morphRadius
