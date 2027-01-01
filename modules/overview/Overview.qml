@@ -56,6 +56,26 @@ PanelWindow {
     }
     // Workspace da janela via Hyprland (o foreign toplevel nao sabe).
     // Sem correspondencia, 0 e o selo nem aparece.
+    // Endereco Hyprland da janela (identidade estavel pro arrastar).
+    // Sem endereco, cai pro titulo e o hypr.py so move se for unico.
+    function addressOf(t) {
+        const vals = (Hyprland.toplevels && Hyprland.toplevels.values) || []
+        for (const h of vals) {
+            const same = (h.wayland && h.wayland === t)
+                || ((h.title || "") === (t.title || "")
+                    && (h.class || h.appId || "") === (t.appId || ""))
+            if (same && h.address) return h.address
+        }
+        return t.title || t.appId || ""
+    }
+    property string dragTitle: ""
+    property int dropWs: -1
+    function moveWindow(t, ws) {
+        if (!t || ws < 1 || ws > 10 || workspaceOf(t) === ws) return
+        Quickshell.execDetached(["python3",
+            Quickshell.shellDir + "/scripts/hypr.py",
+            "move-window", String(ws), addressOf(t)])
+    }
     function workspaceOf(t) {
         const vals = (Hyprland.toplevels && Hyprland.toplevels.values) || []
         for (const h of vals) {
@@ -172,6 +192,31 @@ PanelWindow {
                                 required property int index
                                 Layout.fillWidth: true; spacing: Design.space12
                                 readonly property int secWs: modelData.ws
+                                Rectangle {
+                                    anchors.fill: parent; z: -1
+                                    radius: Design.radiusLg
+                                    color: Design.activeBg
+                                    opacity: root.dropWs === parent.secWs
+                                        && parent.secWs > 0 ? 1 : 0
+                                    Behavior on opacity { NumberAnimation {
+                                        duration: Motion.fast
+                                        easing.type: Motion.easeOut } }
+                                }
+                                DropArea {
+                                    anchors.fill: parent
+                                    keys: ["sirius-window"]
+                                    onEntered: drag => {
+                                        if (parent.secWs > 0)
+                                            root.dropWs = parent.secWs }
+                                    onExited: if (root.dropWs === parent.secWs)
+                                        root.dropWs = -1
+                                    onDropped: drop => {
+                                        if (parent.secWs > 0 && drop.source)
+                                            root.moveWindow(
+                                                drop.source.win, parent.secWs)
+                                        root.dropWs = -1
+                                    }
+                                }
                                 readonly property bool secFocused:
                                     Hyprland.focusedWorkspace
                                     && Hyprland.focusedWorkspace.id === secWs
@@ -215,8 +260,10 @@ PanelWindow {
                                                            Theme.background.b, 1)
                                             // Ativada: filete interno ink 35%
                                             // (foco neutro, nao borda colorida)
-                                            border.width: modelData.activated ? 2 : 1
-                                            border.color: modelData.activated
+                                            border.width: activeFocus
+                                                || modelData.activated ? 2 : 1
+                                            border.color: activeFocus
+                                                || modelData.activated
                                                 ? Design.focusRing : Design.hairline
                                             opacity: root.open ? 1 : 0
                                             scale: cardMa.pressed ? Motion.cardPressScale
@@ -270,9 +317,54 @@ PanelWindow {
                                                     }
                                                 }
                                             }
+                                            property var win: modelData
+                                            activeFocusOnTab: true
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: modelData.title
+                                                || modelData.appId || ""
+                                            Keys.onReturnPressed: {
+                                                modelData.activate()
+                                                root.open = false }
+                                            Keys.onSpacePressed: {
+                                                modelData.activate()
+                                                root.open = false }
+                                            Keys.onPressed: event => {
+                                                const ws = root.workspaceOf(modelData)
+                                                if ((event.modifiers & Qt.ControlModifier)
+                                                        && event.key === Qt.Key_Left) {
+                                                    root.moveWindow(modelData,
+                                                        Math.max(1, ws - 1))
+                                                    event.accepted = true
+                                                } else if ((event.modifiers & Qt.ControlModifier)
+                                                        && event.key === Qt.Key_Right) {
+                                                    root.moveWindow(modelData,
+                                                        Math.min(10, ws + 1))
+                                                    event.accepted = true
+                                                }
+                                            }
+                                            Item { id: dragProxy }
+                                            transform: Translate {
+                                                x: dragProxy.x; y: dragProxy.y }
+                                            Drag.active: cardMa.drag.active
+                                            Drag.keys: ["sirius-window"]
+                                            Drag.source: parent
+                                            Drag.hotSpot.x: width / 2
+                                            Drag.hotSpot.y: height / 2
                                             MouseArea { id: cardMa; anchors.fill: parent; hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: { parent.modelData.activate(); root.open = false } }
+                                                cursorShape: drag.active
+                                                    ? Qt.ClosedHandCursor
+                                                    : Qt.PointingHandCursor
+                                                drag.target: dragProxy
+                                                drag.threshold: 10
+                                                onPressed: parent.forceActiveFocus()
+                                                onReleased: {
+                                                    dragProxy.x = 0
+                                                    dragProxy.y = 0
+                                                    root.dropWs = -1
+                                                }
+                                                onClicked: if (!drag.active) {
+                                                    parent.modelData.activate()
+                                                    root.open = false } }
                                         }
                                     }
                                 }
@@ -304,7 +396,22 @@ PanelWindow {
                 Repeater { model: root.emptyWorkspaces
                     Rectangle { required property var modelData
                         width: 36; height: 28; radius: Design.radiusPill
-                        color: wsMa.containsMouse ? Design.surface3 : Design.inset
+                        color: root.dropWs === modelData
+                            ? Design.activeBgStrong
+                            : wsMa.containsMouse ? Design.surface3 : Design.inset
+                        DropArea {
+                            anchors.fill: parent
+                            keys: ["sirius-window"]
+                            onEntered: root.dropWs = parent.modelData
+                            onExited: if (root.dropWs === parent.modelData)
+                                root.dropWs = -1
+                            onDropped: drop => {
+                                if (drop.source)
+                                    root.moveWindow(drop.source.win,
+                                        parent.modelData)
+                                root.dropWs = -1
+                            }
+                        }
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         scale: wsMa.pressed ? Motion.pressScale
                             : wsMa.containsMouse ? Motion.hoverScale : 1

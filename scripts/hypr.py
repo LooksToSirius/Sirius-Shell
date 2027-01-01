@@ -16,9 +16,11 @@ pra qualquer dispatch (sair da sessao).
 
 Uso:
   hypr.py workspace <n>     foca o workspace n
+  hypr.py move-window <n> <address|titulo>
+                            move a janela pro workspace n sem seguir
   hypr.py dispatch <expr>   hyprctl dispatch <expr>
 """
-import os, subprocess, sys
+import json, os, re, subprocess, sys
 
 
 def hypr_base(env=None):
@@ -77,6 +79,59 @@ def dispatch(expr, env=None, base=None, runner=None):
                   env=hypr_env(env, base), capture_output=True, text=True)
 
 
+ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]+$")
+
+
+def move_expr(workspace, address):
+    """Dispatch Lua (Hyprland 0.57+) pra mover sem seguir a janela."""
+    return ('hl.dsp.window.move({ workspace = "%d", follow = false, '
+            'window = "address:%s" })' % (workspace, address))
+
+
+def resolve_address(clients, needle):
+    """Endereco exato vence; senao titulo/classe unicos. Ambiguo ou
+    ausente retorna None: mover a janela errada e pior que nao mover."""
+    if ADDRESS_RE.match(needle or ""):
+        return needle if any(c.get("address") == needle
+                             for c in clients) else None
+    hits = [c for c in clients
+            if needle in (c.get("title") or "", c.get("class") or "")]
+    return hits[0].get("address") if len(hits) == 1 else None
+
+
+def clients(env=None, base=None, runner=None):
+    runner = subprocess.run if runner is None else runner
+    result = runner(["hyprctl", "clients", "-j"],
+                    env=hypr_env(env, base),
+                    capture_output=True, text=True)
+    if result.returncode != 0:
+        return []
+    try:
+        data = json.loads(result.stdout)
+    except ValueError:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def move_window(workspace, needle, env=None, base=None, runner=None):
+    """Move e VERIFICA em clients: dispatch Lua responde ok mesmo
+    quando a janela nao existe, entao ok nao prova nada."""
+    if not 1 <= workspace <= 10:
+        return 2
+    address = resolve_address(clients(env, base, runner), needle)
+    if not address:
+        return 3
+    result = dispatch(move_expr(workspace, address),
+                      env=env, base=base, runner=runner)
+    if result.returncode != 0:
+        return result.returncode
+    for c in clients(env, base, runner):
+        if c.get("address") == address:
+            ws = (c.get("workspace") or {}).get("id")
+            return 0 if ws == workspace else 4
+    return 4
+
+
 def main(argv):
     if len(argv) >= 3 and argv[1] == "workspace":
         try:
@@ -84,6 +139,12 @@ def main(argv):
         except ValueError:
             return 2
         result = dispatch(f"hl.dsp.focus({{ workspace = {ws} }})")
+    elif len(argv) >= 4 and argv[1] == "move-window":
+        try:
+            ws = int(argv[2])
+        except ValueError:
+            return 2
+        return move_window(ws, " ".join(argv[3:]))
     elif len(argv) >= 3 and argv[1] == "dispatch":
         result = dispatch(" ".join(argv[2:]))
     else:
