@@ -154,6 +154,39 @@ class ApplyTest(unittest.TestCase):
             ff.cmd_upload(str(src))
         self.assertFalse(json.loads(out.getvalue())["ok"])
 
+    def test_apply_current_sem_arte_recolore_o_logo_existente(self):
+        # Caso do autor: wallpaper rosa, tema Sirius no terminal,
+        # nenhuma arte escolhida na galeria. O logo builtin do Arch
+        # ficava ciano e as chaves no magenta generico porque a
+        # sincronizacao pulava quem nao tinha arte.
+        settings = {**PINK, "sysTermTheme": "sirius",
+                    "sysFastfetchColor": "paleta"}
+        Path(ff.SETTINGS).write_text(json.dumps(settings))
+        r = ff.apply_current()
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("skipped", r)
+        data = self.config()
+        # desenho preservado, cores da paleta por cima
+        self.assertEqual(data["logo"]["type"], "builtin")
+        self.assertEqual(data["logo"]["source"], "arch")
+        self.assertEqual(data["logo"]["color"]["1"], "#feb0d1")
+        self.assertEqual(data["logo"]["padding"]["left"], 2)
+        self.assertEqual(data["display"]["color"]["keys"], "#feb0d1")
+        self.assertEqual(data["display"]["color"]["title"], "#feb0d1")
+        self.assertEqual(data["modules"], ["title", "os"])
+
+    def test_apply_current_sem_tema_sirius_nao_mexe(self):
+        antes = Path(ff.CONFIG).read_text()
+        r = ff.apply_current()
+        self.assertTrue(r.get("skipped"), r)
+        self.assertEqual(Path(ff.CONFIG).read_text(), antes)
+        settings = {**PINK, "sysTermTheme": "sirius",
+                    "sysFastfetchColor": "distro"}
+        Path(ff.SETTINGS).write_text(json.dumps(settings))
+        r = ff.apply_current()
+        self.assertTrue(r.get("skipped"), r)
+        self.assertEqual(Path(ff.CONFIG).read_text(), antes)
+
     def test_aleatoria_usa_glob_com_todas(self):
         r = ff.apply_random("paleta")
         self.assertTrue(r["ok"], r)
@@ -185,6 +218,9 @@ class UiWiringTest(unittest.TestCase):
         theme = (ROOT / "theme/Theme.qml").read_text(encoding="utf-8")
         self.assertIn("fastfetchSync", theme)
         self.assertIn('"apply-current"', theme)
+        # sem arte escolhida, o tema Sirius no terminal tambem
+        # dispara a sincronizacao do fastfetch
+        self.assertIn('Config.sysTermTheme === "sirius"', theme)
 
 
 if __name__ == "__main__":

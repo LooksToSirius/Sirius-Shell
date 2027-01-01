@@ -75,6 +75,27 @@ class KittyPaletteTest(unittest.TestCase):
         self.assertIn('"apply-kitty"', src)
         self.assertIn("onSurfaceToneChanged", src)
 
+    def test_preset_sem_nome_de_obra_de_terceiro(self):
+        # Ordem do autor: nada de nome de jogo ou obra de terceiro
+        # nos temas da shell publica. O preset azul profundo e
+        # proprio da Sirius, e a descricao nao referencia obra.
+        src = (ROOT / "theme" / "Theme.qml").read_text(encoding="utf-8")
+        self.assertIn('id: "sirius-abismo"', src)
+        self.assertIn('name: "Sirius Abismo"', src)
+        self.assertNotIn("Rain World", src)
+        self.assertNotIn("rain-world", src)
+        i18n = (ROOT / "config" / "I18n.qml").read_text(encoding="utf-8")
+        self.assertEqual(
+            i18n.count("Azul profundo e ciano abissal"), 7)
+        self.assertNotIn("de iterador", i18n)
+
+    def test_sincronizacao_nao_perde_troca_rapida(self):
+        # Troca de paleta com a sincronizacao anterior ainda rodando
+        # marca again e roda de novo ao sair: a ultima vence.
+        src = (ROOT / "theme" / "Theme.qml").read_text(encoding="utf-8")
+        self.assertEqual(src.count("property bool again"), 4)
+        self.assertEqual(src.count("again = false; running = true"), 4)
+
     def test_catalogo_tem_sirius_primeiro(self):
         src = (ROOT / "scripts" / "terminal.py").read_text(encoding="utf-8")
         self.assertIn('"id": "sirius"', src)

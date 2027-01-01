@@ -308,6 +308,10 @@ def write_config(logo, keys_color):
         color = display.get("color") \
             if isinstance(display.get("color"), dict) else {}
         color["keys"] = keys_color
+        # O titulo (usuario@host) tem cor propria no fastfetch e
+        # ficava no ciano ANSI padrao mesmo com logo e chaves na
+        # paleta: acompanha a mesma cor.
+        color["title"] = keys_color
         display["color"] = color
         data["display"] = display
     if "modules" not in data:
@@ -392,6 +396,42 @@ def apply_random(mode):
     if color_map:
         logo["color"] = color_map
     return {**write_config(logo, keys), "id": "random", "count": count}
+
+
+def apply_current(c=None):
+    """Reaplica as cores da paleta no estado atual.
+
+    Quem escolheu arte na galeria reaplica a arte; quem nunca
+    escolheu, mas usa o tema Sirius no terminal (cores seguindo a
+    paleta), tem o logo que ja existe no config.jsonc recolorido:
+    sem isso o fastfetch antigo ficava com a cor nativa da distro
+    (o ciano do Arch) e as chaves no magenta generico pra sempre,
+    porque a sincronizacao de paleta pulava quem nao tinha arte.
+    O desenho nao muda, so as cores $1..$9 e as chaves. Sem config
+    do fastfetch ou sem tema Sirius no terminal, nao mexe em nada.
+    """
+    c = cfg() if c is None else c
+    mode = c.get("sysFastfetchColor", "paleta")
+    if c.get("sysFastfetchRandom"):
+        return apply_random(mode)
+    if c.get("sysFastfetchArt"):
+        return apply_art(c["sysFastfetchArt"], mode)
+    if c.get("sysTermTheme") != "sirius" or mode == "distro" \
+            or not os.path.exists(CONFIG):
+        return {"ok": True, "id": "", "skipped": True}
+    data, err = read_config()
+    if data is None:
+        return {"ok": False,
+                "error": "config.jsonc ilegivel, nao mexi: " + err}
+    logo = data.get("logo") if isinstance(data.get("logo"), dict) else {}
+    colors = palette_colors(c, mode)
+    color_map, keys = colors if colors else (None, "")
+    merged = {k: v for k, v in logo.items() if k != "color"}
+    if not merged:
+        merged = {"type": "builtin"}
+    if color_map and merged.get("type") != "none":
+        merged["color"] = color_map
+    return {**write_config(merged, keys), "id": "current"}
 
 
 def current_logo():
@@ -611,15 +651,7 @@ if __name__ == "__main__":
     elif cmd == "apply-random":
         print(json.dumps(apply_random(arg), ensure_ascii=False))
     elif cmd == "apply-current":
-        c = cfg()
-        if c.get("sysFastfetchRandom"):
-            result = apply_random(c.get("sysFastfetchColor", "paleta"))
-        elif c.get("sysFastfetchArt"):
-            result = apply_art(c["sysFastfetchArt"],
-                               c.get("sysFastfetchColor", "paleta"))
-        else:
-            result = {"ok": True, "id": "", "skipped": True}
-        print(json.dumps(result, ensure_ascii=False))
+        print(json.dumps(apply_current(), ensure_ascii=False))
     elif cmd == "upload":
         cmd_upload(arg)
     elif cmd == "remove":

@@ -27,7 +27,7 @@ Singleton {
           primary: "#ffb4a3", onPrimary: "#4a1f14", secondary: "#e7bdb4",
           tertiary: "#dbc58c", text: "#f3e9e6", textVariant: "#cbb8b2",
           outline: "#8d7d7a", error: "#ffb4ab" , light: { background: "#faf3ef", surface: "#fffaf7", surfaceVariant: "#ead9d2", primary: "#b3543f", onPrimary: "#ffffff", secondary: "#8a5a4e", tertiary: "#8a6d1f", text: "#2b1d19", textVariant: "#6f554d", outline: "#a68a82", error: "#ba1a1a" }},
-        { id: "rain-world", name: "Rain World", desc: I18n.tr("Azul profundo e ciano de iterador"),
+        { id: "sirius-abismo", name: "Sirius Abismo", desc: I18n.tr("Azul profundo e ciano abissal"),
           background: "#071018", surface: "#0e1c28", surfaceVariant: "#24404f",
           primary: "#7ee7e0", onPrimary: "#06333a", secondary: "#9fc7e8",
           tertiary: "#f2d492", text: "#e6f4f6", textVariant: "#a9c4cc",
@@ -153,8 +153,12 @@ Singleton {
     // preset, modo claro/escuro, custom) sincroniza o pywalfox.
     onPaletteChanged: {
         if (Config.sysTermTheme === "sirius") kittySync.restart()
-        // Arte do fastfetch nas cores da paleta acompanha junto.
-        if ((Config.sysFastfetchArt !== "" || Config.sysFastfetchRandom)
+        // Arte do fastfetch nas cores da paleta acompanha junto,
+        // inclusive quem nunca escolheu arte na galeria mas usa o
+        // tema Sirius no terminal: o logo existente e recolorido,
+        // senao ele fica na cor nativa da distro pra sempre.
+        if ((Config.sysFastfetchArt !== "" || Config.sysFastfetchRandom
+                || Config.sysTermTheme === "sirius")
                 && Config.sysFastfetchColor !== "distro")
             fastfetchSync.restart()
         if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
@@ -165,12 +169,16 @@ Singleton {
     Timer {
         id: borderSync
         interval: 900
-        onTriggered: borderProc.running = true
+        onTriggered: { if (borderProc.running) borderProc.again = true; else borderProc.running = true }
     }
     Process {
         id: borderProc
+        // Troca de paleta com a sincronizacao ainda rodando nao se
+        // perde: marca pra rodar de novo ao sair (a ultima vence).
+        property bool again: false
         command: ["python3", Quickshell.shellDir + "/scripts/system.py",
                   "apply-hypr"]
+        onExited: if (again) { again = false; running = true }
     }
     // Terminal no tema Sirius: paleta nova ou tom de superficie
     // novo regenera as cores do Kitty e recarrega a instancia viva.
@@ -183,31 +191,37 @@ Singleton {
     Timer {
         id: kittySync
         interval: 900
-        onTriggered: kittyProc.running = true
+        onTriggered: { if (kittyProc.running) kittyProc.again = true; else kittyProc.running = true }
     }
     Process {
         id: kittyProc
+        property bool again: false
         command: ["python3", Quickshell.shellDir + "/scripts/system.py",
                   "apply-kitty"]
+        onExited: if (again) { again = false; running = true }
     }
     Timer {
         id: fastfetchSync
         interval: 900
-        onTriggered: fastfetchProc.running = true
+        onTriggered: { if (fastfetchProc.running) fastfetchProc.again = true; else fastfetchProc.running = true }
     }
     Process {
         id: fastfetchProc
+        property bool again: false
         command: ["python3", Quickshell.shellDir + "/scripts/fastfetch.py",
                   "apply-current"]
+        onExited: if (again) { again = false; running = true }
     }
     Timer {
         id: pywalfoxSync
         interval: 900
-        onTriggered: pywalfoxProc.running = true
+        onTriggered: { if (pywalfoxProc.running) pywalfoxProc.again = true; else pywalfoxProc.running = true }
     }
     Process {
         id: pywalfoxProc
+        property bool again: false
         command: ["python3", Quickshell.shellDir + "/scripts/pywalfox.py", "sync"]
+        onExited: if (again) { again = false; running = true }
     }
 
     FileView {
