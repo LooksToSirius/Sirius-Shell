@@ -5,7 +5,7 @@ import QtQuick
 import "../config"
 
 // Perfis de contexto: um toque aplica um conjunto (nao perturbe,
-// cafeina, analisador, dock, widgets, animacoes, wallpaper) e sair
+// cafeina, analisador, widgets, animacoes, wallpaper) e sair
 // restaura exatamente o estado anterior. O snapshot anterior fica
 // persistido (Config.contextPrevious), entao reiniciar a shell com
 // perfil ativo nao perde a volta. Trocar de perfil mantem o
@@ -20,7 +20,6 @@ Singleton {
     function snapshot() {
         return { dnd: Config.dnd, caffeine: Caffeine.active,
             analyzerEnabled: Config.analyzerEnabled,
-            dockEnabled: Config.dockEnabled,
             desktopEnabled: Config.desktopEnabled,
             animationStyle: Config.animationStyle,
             wallpaper: Config.wallpaper }
@@ -30,7 +29,6 @@ Singleton {
         Config.set("dnd", s.dnd === true)
         Caffeine.active = s.caffeine === true
         Config.set("analyzerEnabled", s.analyzerEnabled === true)
-        Config.set("dockEnabled", s.dockEnabled === true)
         Config.set("desktopEnabled", s.desktopEnabled !== false)
         if (s.animationStyle) Config.set("animationStyle", s.animationStyle)
         if (s.wallpaper !== undefined && s.wallpaper !== Config.wallpaper) {
@@ -44,7 +42,7 @@ Singleton {
         if (!Config.contextPrevious)
             Config.set("contextPrevious", snapshot())
         applyState({ dnd: p.dnd, caffeine: p.caffeine,
-            analyzerEnabled: p.analyzer, dockEnabled: p.dock,
+            analyzerEnabled: p.analyzer,
             desktopEnabled: p.desktop,
             animationStyle: p.animations === "manter" ? Config.animationStyle
                 : p.animations,
@@ -78,7 +76,7 @@ Singleton {
         const id = "perfil-" + Date.now()
         const next = profiles.slice()
         next.push({ id: id, name: "", dnd: false, caffeine: false,
-            analyzer: true, dock: false, desktop: true,
+            analyzer: true, desktop: true,
             animations: "manter", wallpaper: "", timerMinutes: 0 })
         Config.set("contextProfiles", next)
         return id

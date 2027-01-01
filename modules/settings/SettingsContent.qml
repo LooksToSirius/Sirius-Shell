@@ -527,7 +527,6 @@ clock: I18n.tr("Relógio"),
     readonly property var sections: [
         { id: "tema", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato autohide ocultar intellihide largura alinhamento monitor duplicar espacador separador texto comando zona lego acoes clique scroll formato cor escala" },
-        { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies animacao estilo movimento suave rapida elastica janela apps sombra" },
         { id: "perfil", cat: "aparencia", glyph: "\uf007", title: I18n.tr("Perfil"), keys: "perfil menu inicio foto avatar nome maquina hostname usuario" },
@@ -542,7 +541,7 @@ clock: I18n.tr("Relógio"),
         { id: "tela", cat: "sistema", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset brilho modo noturno temperatura kelvin" },
         { id: "teclado", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
         { id: "captura", cat: "sistema", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
-        { id: "atalhos", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
+        { id: "atalhos", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
         { id: "otimizacoes", cat: "sistema", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
         { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Geral"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
     ]
@@ -570,7 +569,6 @@ clock: I18n.tr("Relógio"),
         {id:"binds",title:I18n.tr("Painel de atalhos"),sub:I18n.tr("Abre Configurações em Atalhos")},
         {id:"lock",title:I18n.tr("Bloquear"),sub:I18n.tr("Lockscreen da Sirius")},
         {id:"caffeine",title:I18n.tr("Cafeína"),sub:I18n.tr("Segura idle e suspensão")},
-        {id:"dock",title:"Dock",sub:I18n.tr("Mostrar ou ocultar a dock")},
         {id:"analyzer",title:I18n.tr("Analisador"),sub:I18n.tr("Mostrar ou ocultar o analisador")},
         {id:"tasks",title:I18n.tr("Gerenciador de tarefas"),sub:I18n.tr("Processos estilo Windows")},
         {id:"captureFull",title:I18n.tr("Captura: tela cheia"),sub:I18n.tr("Salva e copia a tela inteira")},
@@ -676,7 +674,6 @@ clock: I18n.tr("Relógio"),
         readonly property string desc: ({
             tema: I18n.tr("Cores vindas do wallpaper, de um preset ou das suas próprias cores."),
             barra: I18n.tr("Cápsulas do topo: tamanho, logo da distro e widgets."),
-            dock: I18n.tr("Estilo e comportamento da dock; cada estilo guarda as próprias opções."),
             desktop: I18n.tr("Widgets no desktop, em grade, estilo Pentad."),
             paineis: I18n.tr("Menus, janelas e animações."),
             perfil: I18n.tr("Foto e nome do menu de início, lidos do seu sistema."),
@@ -1141,94 +1138,6 @@ clock: I18n.tr("Relógio"),
                             onTapped: Config.set("clockShowDate", !Config.clockShowDate) }
                         SiriusSwitchRow { title: I18n.tr("Mostrar segundos"); on: Config.clockShowSeconds
                             onTapped: Config.set("clockShowSeconds", !Config.clockShowSeconds) }
-                    }
-                }
-
-                Section { sid: "dock"; title: "Dock"
-                    SiriusCard {
-                        SiriusSwitchRow { title: "Dock"; sub: I18n.tr("Cada estilo guarda as próprias opções abaixo.")
-                            on: Config.dockEnabled
-                            onTapped: Config.set("dockEnabled", !Config.dockEnabled) }
-                        ColumnLayout { visible: Config.dockEnabled
-                            Layout.fillWidth: true; spacing: Design.space12
-                        SiriusChoiceRow { title: I18n.tr("Estilo"); current: Config.dockStyle
-                            model: Config.dockStyles
-                            onSelected: id => Config.setDockStyle(id) }
-                        SiriusSliderRow { title: I18n.tr("Tamanho dos ícones"); min: 24; max: 64; step: 1; unit: " px"
-                            value: Config.dockOpt("iconSize")
-                            onChanged: v => Config.setDockOpt("iconSize", Math.round(v)) }
-                        SiriusSliderRow { title: I18n.tr("Magnificação"); min: 0; max: 1; step: 0.01; decimals: 2
-                            visible: ["capsula","ilha","minima","pier","prisma","veu","sintonia"].includes(Config.dockStyle)
-                            value: Config.dockOpt("magnification")
-                            onChanged: v => Config.setDockOpt("magnification", v) }
-                        SiriusSliderRow { title: I18n.tr("Espaçamento"); min: 0; max: 24; step: 1; unit: " px"
-                            value: Config.dockOpt("spacing")
-                            onChanged: v => Config.setDockOpt("spacing", Math.round(v)) }
-                        SiriusSliderRow { title: I18n.tr("Opacidade do fundo"); min: 0; max: 1; step: 0.01; decimals: 2
-                            value: Config.dockOpt("opacity")
-                            onChanged: v => Config.setDockOpt("opacity", v) }
-                        SiriusSwitchRow { title: I18n.tr("Blur do compositor")
-                            on: Config.dockOpt("blur")
-                            onTapped: Config.setDockOpt("blur", !Config.dockOpt("blur")) }
-                        SiriusChoiceRow { title: I18n.tr("Ocultar automaticamente"); current: Config.dockOpt("autohide")
-                            model: [{id:"off",name:I18n.tr("Nunca")},{id:"autohide",name:"Autohide"},
-                                    {id:"intellihide",name:"Intellihide"}]
-                            onSelected: id => Config.setDockOpt("autohide", id) }
-                        SiriusSliderRow { title: I18n.tr("Delay pra ocultar"); min: 0; max: 3000; step: 100; unit: " ms"
-                            value: Config.dockOpt("autohideDelay")
-                            onChanged: v => Config.setDockOpt("autohideDelay", Math.round(v)) }
-                        SiriusSwitchRow { title: I18n.tr("Indicadores de janela aberta"); on: Config.dockOpt("indicators")
-                            onTapped: Config.setDockOpt("indicators", !Config.dockOpt("indicators")) }
-                        SiriusSwitchRow { title: I18n.tr("Mostrar fixados")
-                            sub: I18n.tr(I18n.tr("Botão direito num app aberto fixa; num fixado, desafixa. Arrastar fixado reordena."))
-                            on: Config.dockOpt("pinned")
-                            onTapped: Config.setDockOpt("pinned", !Config.dockOpt("pinned")) }
-                        SiriusSwitchRow { title: I18n.tr("Mostrar abertos"); on: Config.dockOpt("showOpen")
-                            onTapped: Config.setDockOpt("showOpen", !Config.dockOpt("showOpen")) }
-                        SiriusSwitchRow { title: I18n.tr("Prévia da janela no hover")
-                            visible: ["capsula","ilha","base","notch","pier","prisma","veu","sintonia"].includes(Config.dockStyle)
-                            on: Config.dockOpt("preview")
-                            onTapped: Config.setDockOpt("preview", !Config.dockOpt("preview")) }
-                        SiriusSwitchRow { title: I18n.tr("Lixeira")
-                            visible: ["capsula","base","pier","prisma"].includes(Config.dockStyle)
-                            on: Config.dockOpt("trash")
-                            onTapped: Config.setDockOpt("trash", !Config.dockOpt("trash")) }
-                        SiriusSwitchRow { title: I18n.tr("Workspaces na dock")
-                            on: Config.dockOpt("widgets")
-                            onTapped: Config.setDockOpt("widgets", !Config.dockOpt("widgets")) }
-                        SiriusSwitchRow { title: I18n.tr("Botão iniciar (logo da distro)")
-                            on: Config.dockOpt("winStart")
-                            onTapped: Config.setDockOpt("winStart", !Config.dockOpt("winStart")) }
-                        SiriusSwitchRow { title: I18n.tr("Busca na dock")
-                            on: Config.dockOpt("winSearch")
-                            onTapped: Config.setDockOpt("winSearch", !Config.dockOpt("winSearch")) }
-                        SiriusSwitchRow { title: I18n.tr("Bandeja do sistema")
-                            on: Config.dockOpt("winTray")
-                            onTapped: Config.setDockOpt("winTray", !Config.dockOpt("winTray")) }
-                        SiriusSwitchRow { title: I18n.tr("Relógio e data")
-                            on: Config.dockOpt("winClock")
-                            onTapped: Config.setDockOpt("winClock", !Config.dockOpt("winClock")) }
-                        SiriusChoiceRow { title: I18n.tr("Alinhamento dos apps"); current: Config.dockOpt("winAlign")
-                            model: [{id:"center",name:I18n.tr("Centro")},{id:"left",name:I18n.tr("Esquerda")}]
-                            onSelected: id => Config.setDockOpt("winAlign", id) }
-                        SiriusSwitchRow { title: I18n.tr("Reservar espaço na tela")
-                            on: Config.dockOpt("winReserve")
-                            onTapped: Config.setDockOpt("winReserve", !Config.dockOpt("winReserve")) }
-                        SiriusSwitchRow { title: I18n.tr("Elevar ícone no hover")
-                            visible: Config.dockStyle === "pier"
-                            on: Config.dockOpt("lift")
-                            onTapped: Config.setDockOpt("lift", !Config.dockOpt("lift")) }
-                        SiriusSwitchRow { title: I18n.tr("Nome em pílula no hover")
-                            visible: Config.dockStyle === "veu"
-                            on: Config.dockOpt("pill")
-                            onTapped: Config.setDockOpt("pill", !Config.dockOpt("pill")) }
-                        SiriusSwitchRow { title: I18n.tr("Agulha de nível do áudio")
-                            visible: Config.dockStyle === "sintonia"
-                            on: Config.dockOpt("vu")
-                            onTapped: Config.setDockOpt("vu", !Config.dockOpt("vu")) }
-                        SiriusSwitchRow { title: I18n.tr("Restaurar padrão deste estilo"); on: false
-                            onTapped: Config.resetDockStyle() }
-                        }
                     }
                 }
 
@@ -2849,7 +2758,7 @@ clock: I18n.tr("Relógio"),
                             model: [{id:"waveform14.desktop",name:I18n.tr("Waveform 14")},{id:"ardour9.desktop",name:I18n.tr("Ardour 9")}]
                             onSelected: id => Config.set("sysDaw", id) }
                         // Consumidor real do sysDaw: abre a DAW escolhida
-                        // pelo mesmo lancamento do launcher/dock. Sem a
+                        // pelo mesmo lancamento do launcher. Sem a
                         // DAW instalada, o botao desabilita em vez de fingir.
                         SiriusButton { text: I18n.tr("Abrir DAW padrão")
                             enabledBtn: !!DesktopEntries.byId(Config.sysDaw)
@@ -2977,10 +2886,6 @@ clock: I18n.tr("Relógio"),
                             on: root.contextCurrent ? root.contextCurrent.analyzer : false
                             onTapped: ContextProfiles.update(root.contextCurrent.id,
                                 { analyzer: !root.contextCurrent.analyzer }) }
-                        SiriusSwitchRow { title: I18n.tr("Dock ligada")
-                            on: root.contextCurrent ? root.contextCurrent.dock : false
-                            onTapped: ContextProfiles.update(root.contextCurrent.id,
-                                { dock: !root.contextCurrent.dock }) }
                         SiriusSwitchRow { title: I18n.tr("Widgets do desktop")
                             on: root.contextCurrent ? root.contextCurrent.desktop : false
                             onTapped: ContextProfiles.update(root.contextCurrent.id,
@@ -3163,14 +3068,14 @@ clock: I18n.tr("Relógio"),
                                     keybindRefresh.restart() } } }
                         SiriusSwitchRow { title: I18n.tr("Restaurar atalhos padrão"); on: false
                             onTapped: {
-                                // Todas as 21 binds, igual a
+                                // Todas as 20 binds, igual a
                                 // Config.defaultKeybinds/keybinds.py:
                                 // antes restaurar so voltava 10 e o
                                 // resto ficava como estava, calado.
                                 const defaults = { launcher:"SUPER+SPACE", overview:"SUPER+TAB",
                                     panel:"SUPER+SHIFT+SPACE", notifications:"SUPER+SHIFT+N",
                                     settings:"SUPER+SHIFT+X", binds:"SUPER+H", lock:"SUPER+L",
-                                    caffeine:"SUPER+SHIFT+C", dock:"SUPER+SHIFT+D",
+                                    caffeine:"SUPER+SHIFT+C",
                                     analyzer:"SUPER+SHIFT+A", tasks:"CTRL+SHIFT+ESCAPE",
                                     captureFull:"PRINT", captureRegion:"SUPER+CTRL+P",
                                     captureWindow:"SUPER+SHIFT+PRINT",
@@ -3263,7 +3168,7 @@ clock: I18n.tr("Relógio"),
                     }
                     SiriusCard {
                         SiriusSwitchRow { title: I18n.tr("Boas-vindas")
-                            sub: I18n.tr("Refazer a configuração inicial: idioma, aparência, barra, dock, terminal, teclado.")
+                            sub: I18n.tr("Refazer a configuração inicial: idioma, aparência, barra, terminal, teclado.")
                             on: false
                             onTapped: root.welcomeRequested() }
                     }
@@ -3304,18 +3209,17 @@ clock: I18n.tr("Relógio"),
                     }
                     SiriusCard {
                         SiriusSwitchRow { title: I18n.tr("Restaurar padrões visuais")
-                            sub: I18n.tr("Tema wallpaper, barra no topo, dock na base, painéis e fonte padrão.")
+                            sub: I18n.tr("Tema wallpaper, barra no topo, painéis e fonte padrão.")
                             on: false
                             onTapped: {
                                 Config.set("themeSource", "wallpaper"); Config.set("barPosition", "top")
                                 Config.set("barStyle", "capsulas"); Config.set("barStyleSettings", {})
-                                Config.set("dockStyleSettings", {}); Config.set("animationStyle", "suave")
+                                Config.set("animationStyle", "suave")
                                 Config.set("analyzerModulesLeft", ["tp"])
                                 Config.set("analyzerModulesRight", ["lufs"])
                                 Config.set("barThickness", 46); Config.set("barMargin", 8)
                                 Config.set("barSideMargin", 10); Config.set("barSpacing", 8)
                                 Config.set("capsuleRadius", 17); Config.set("capsuleOpacity", 1)
-                                Config.set("dockEnabled", false); Config.set("dockStyle", "base")
                                 Config.set("panelOpacity", 0.72); Config.set("panelRadius", 24)
                                 Config.set("panelBlur", true); Config.set("surfaceTone", "cinza")
                                 Config.set("panelGlass", false); Config.set("panelMaterial", "")

@@ -26,15 +26,7 @@ class TestBrightnessWatch(unittest.TestCase):
             self.assertIsNone(mod.find_backlight(os.path.join(d, "nope")))
 
 
-class TestDockDelegate(unittest.TestCase):
-    def test_open_groups_delegate_types(self):
-        # Regressao: openGroups() devolve objetos {appId,count,activated};
-        # o delegate nao-fundido atribuia o objeto a appId (QString) e
-        # usava index sem declarar -> warnings no log.
-        src = open(os.path.join(ROOT, "modules/dock/Dock.qml")).read()
-        self.assertNotIn("appId: modelData; pinned: false", src)
-        self.assertIn("appId: modelData.appId; pinned: false", src)
-
+class TestAnalyzerDelegate(unittest.TestCase):
     def test_analyzer_lufs_index_declared(self):
         src = open(os.path.join(ROOT, "modules/analyzer/Analyzer.qml")).read()
         self.assertIn("required property int index", src)

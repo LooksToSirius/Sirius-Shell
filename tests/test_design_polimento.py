@@ -10,11 +10,10 @@ class DesignPolimento(unittest.TestCase):
                       "Design.shadowOffsetY", "shadowEnabled: true"):
             self.assertIn(token, s)
         self.assertNotIn("glow", s.lower().replace("sem glow", ""))
-    def test_tooltip_unico_barra_e_dock(self):
+    def test_tooltip_unico_da_barra(self):
         self.assertTrue(os.path.exists(os.path.join(
             ROOT, "components/SiriusTooltip.qml")))
         self.assertIn("SiriusTooltip", read("components/Capsule.qml"))
-        self.assertIn("SiriusTooltip", read("modules/dock/Dock.qml"))
         bar = read("modules/bar/Bar.qml")
         self.assertGreaterEqual(bar.count("tooltip: I18n.tr("), 14)
         # Mascara no conteudo (tooltip cabe); com autohide e a

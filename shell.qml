@@ -3,7 +3,6 @@ import QtQuick
 import "modules/background"
 import "modules/bar"
 import "modules/analyzer"
-import "modules/dock"
 import "modules/osd"
 import "modules/player"
 import "services"
@@ -55,7 +54,6 @@ ShellRoot {
         analyzerSource: analyzer; lufsM: analyzer.lufsM
         lufsI: analyzer.lufsI; tp: analyzer.tp; corr: analyzer.corr
         awake: analyzer.awake }
-    Loader { active: Config.dockEnabled; sourceComponent: Component { Dock {} } }
     Shelf {}
     // Sons da shell: singleton criado aqui pro login soar uma
     // vez por sessao; perfil silencioso nao carrega o motor.

@@ -41,7 +41,6 @@ ACTIONS = [
     ("binds", "Painel de atalhos", "SUPER+H"),
     ("lock", "Bloquear (Sirius)", "SUPER+L"),
     ("caffeine", "Cafeína", "SUPER+SHIFT+C"),
-    ("dock", "Mostrar/ocultar dock", "SUPER+SHIFT+D"),
     ("analyzer", "Mostrar/ocultar analisador", "SUPER+SHIFT+A"),
     ("tasks", "Gerenciador de tarefas", "CTRL+SHIFT+ESCAPE"),
     ("captureFull", "Captura: tela cheia", "PRINT"),

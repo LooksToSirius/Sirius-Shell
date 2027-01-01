@@ -113,7 +113,7 @@ PanelWindow {
             try { root.fileHits = JSON.parse(text) } catch (e) { root.fileHits = [] } } } }
     function norm(x) { return (x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") }
     readonly property var settingSections: [
-        ["tema","Tema","wallpaper cores tema"],["barra","Barra","barra relogio"],["dock","Dock","dock estilo"],
+        ["tema","Tema","wallpaper cores tema"],["barra","Barra","barra relogio"],
         ["desktop","Desktop","widgets dashboard"],["paineis","Painéis","painel blur"],["fonte","Fonte","fonte tipografia"],
         ["paineis","Animações","animacao movimento"],["paineis","Transparência","blur opacidade"],
         ["analisador","Analisador","espectro lufs"],["musica","Produção Musical","daw audio"],

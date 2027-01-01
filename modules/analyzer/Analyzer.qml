@@ -55,16 +55,10 @@ PanelWindow {
     readonly property bool morphing: PlayerState.morph > 0.001
         && PlayerState.morph < 0.999
     visible: surfaceShown || surface.opacity > 0.01
-    // Dock Base: analisador integrado a barra inferior fundida, a
-    // esquerda, sem duplicar cava/meter (e a mesma janela, so muda
-    // a ancora).
-    readonly property bool winMode: Config.dockFused
-    anchors.top: !winMode && Config.barPosition !== "bottom"
-    anchors.bottom: winMode || Config.barPosition === "bottom"
-    anchors.left: winMode
+    anchors.top: Config.barPosition !== "bottom"
+    anchors.bottom: Config.barPosition === "bottom"
     margins.top: Config.barOpt("margin")
-    margins.bottom: winMode ? 0 : Config.barOpt("margin")
-    margins.left: winMode ? 12 : 0
+    margins.bottom: Config.barOpt("margin")
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "sirius:analyzer"
@@ -85,11 +79,9 @@ PanelWindow {
         && Config.analyzerModules("left").length === 0
         && Config.analyzerModules("right").length === 0
     readonly property int centerW: minimal ? (minimalFallback ? 150 : 0)
-        : winMode ? Math.min(Config.analyzerWidth, 240)
         : Config.analyzerWidth
-    implicitWidth: minimalFallback ? 166 : Config.analyzerTotalWidth(winMode)
-    implicitHeight: winMode ? Math.min(Config.dockOpt("iconSize"), 36) + 28
-        : Config.barOpt("thickness")
+    implicitWidth: minimalFallback ? 166 : Config.analyzerTotalWidth()
+    implicitHeight: Config.barOpt("thickness")
     property var spectrum: []
     property var hold: []
     property var barPeak: []

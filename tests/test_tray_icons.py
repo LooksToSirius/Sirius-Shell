@@ -24,11 +24,5 @@ class TrayIcons(unittest.TestCase):
         bar = read("modules/bar/Bar.qml")
         self.assertNotIn("trayItemHidden", bar)
         self.assertIn("SystemTray.items.values.length > 0", bar)
-    def test_dock_tray_icon_paints(self):
-        dock = read("modules/dock/Dock.qml")
-        i = dock.index("SystemTray.items")
-        seg = dock[i:i+1200]
-        self.assertIn("cache: false", seg)
-        self.assertIn("asynchronous: false", seg)
 if __name__ == "__main__":
     unittest.main()

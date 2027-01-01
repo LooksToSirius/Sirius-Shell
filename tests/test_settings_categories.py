@@ -19,8 +19,8 @@ class SettingsCategorias(unittest.TestCase):
         secs = re.findall(r'\{ id: "(\w+)", cat: "(\w+)",', src)
         self.assertEqual(cats, ["aparencia", "audio", "apps",
                                 "sistema"])
-        self.assertEqual(len(secs), 20)
-        self.assertEqual(len({sid for sid, _ in secs}), 20)
+        self.assertEqual(len(secs), 19)
+        self.assertEqual(len({sid for sid, _ in secs}), 19)
         for sid, cat in secs:
             self.assertIn(cat, cats, sid)
         # nenhuma categoria vazia

@@ -104,7 +104,7 @@ Item {
 
     readonly property bool isLock: kind === "caps" || kind === "num" || kind === "track"
 
-    // Volume/brilho: embaixo, acima da dock
+    // Volume/brilho: embaixo, acima da borda
     PanelWindow {
         anchors.bottom: true
         margins.bottom: 88

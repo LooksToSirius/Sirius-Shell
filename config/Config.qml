@@ -149,102 +149,6 @@ Singleton {
     // alinhamento quando menor que a tela.
     property int barWidthPercent: 100
     property string barAlign: "center"
-    property bool dockEnabled: false
-    property var pinned: []
-    // Dock unica: a Base, barra inferior fundida de largura total
-    // (a barra de cima some e launcher/busca/apps/workspaces/
-    // status/tray/relogio vivem nela). dockStyle fica gravado
-    // so pra migracao: qualquer estilo antigo salvo (capsula, ilha,
-    // notch, grade, minima e os legados mac/orbita/windows/tarefas/
-    // trilho/pilula/prateleira/nuvem/lista/rotulos/transparente/
-    // minimalista/esquerda/direita, ou qualquer outro) cai pra Base
-    // em migrateDockStyle(), sem religar a dock.
-    property string dockStyle: "base"
-    // Opcoes da Base em dockStyleSettings["base"]; dockOpt mescla
-    // com dockDefaults. Chave fora de dockDefaults nao e opcao da
-    // Base (magnificacao/posicao/raio/rotulos eram dos estilos
-    // removidos) e nao entra nem pela migracao nem por setDockOpt.
-    property var dockStyleSettings: ({})
-    // Nomes proprios, descritivos do comportamento (nada de outro
-    // sistema): capsula=magnifica no vidro fixo, ilha=apps+widgets,
-    // base=barra inferior fundida com a barra de cima
-    // de largura total (a barra de cima some e vive nela),
-    // notch=colada so com abertos, grade=duas fileiras, minima=sem fundo.
-    readonly property var dockStyles: [
-        {id:"base",name:I18n.tr("Base")},
-        {id:"pier",name:I18n.tr("Píer")},{id:"prisma",name:I18n.tr("Prisma")},
-        {id:"veu",name:I18n.tr("Véu")},{id:"sintonia",name:I18n.tr("Sintonia")},{id:"vidro",name:I18n.tr("Vidro")}]
-    // Estilos fundidos: a barra de cima some e os widgets dela
-    // vivem na dock (nunca nos dois lugares).
-    readonly property bool dockFused: dockEnabled
-        && dockStyle === "base"
-    readonly property var dockStyleMigration: ({
-        "mac":"capsula","minimalista":"capsula","orbita":"capsula",
-        "prateleira":"capsula","esquerda":"base","direita":"base","trilho":"base",
-        "windows":"base","tarefas":"base","pilula":"capsula",
-        "transparente":"veu","nuvem":"veu","rotulos":"base",
-        "lista":"base","capsula":"pier","ilha":"pier",
-        "notch":"base","grade":"base","minima":"veu" })
-    function migrateDockStyle() {
-        const map = dockStyleMigration
-        if (map[dockStyle]) set("dockStyle", map[dockStyle])
-        const all = {}; let changed = false
-        for (const k in dockStyleSettings) {
-            const nk = map[k] || k
-            if (nk !== k) changed = true
-            if (!all[nk]) all[nk] = dockStyleSettings[k]
-        }
-        if (changed) set("dockStyleSettings", all)
-    }
-    readonly property var dockStyleDefaults: ({
-        "capsula": {iconSize:52,magnification:0.65,spacing:6,opacity:0.32,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
-        "ilha":    {iconSize:42,magnification:0.35,spacing:6,opacity:0.55,blur:true,radius:28,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true},
-        "base":    {iconSize:38,magnification:0,spacing:6,opacity:0.85,blur:true,radius:0,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,widgets:true,winStart:true,winSearch:true,winTray:true,winClock:true,winAlign:"center",winReserve:true},
-        "notch":   {iconSize:38,magnification:0,spacing:5,opacity:0.9,blur:true,radius:18,position:"bottom",autohide:"intellihide",autohideDelay:450,indicators:true,labels:false,pinned:false,showOpen:true,preview:true,trash:false},
-        "grade":   {iconSize:40,magnification:0,spacing:10,opacity:0.7,blur:true,radius:24,position:"bottom",autohide:"off",autohideDelay:900,indicators:true,labels:true,pinned:true,showOpen:true,preview:false,trash:false},
-        "minima":  {iconSize:44,magnification:0.35,spacing:14,opacity:0,blur:false,radius:24,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:false,trash:false},
-        "pier":    {iconSize:48,magnification:0.22,spacing:10,opacity:0.82,blur:true,radius:22,position:"bottom",autohide:"intellihide",autohideDelay:700,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true,lift:true},
-        "prisma":  {iconSize:46,magnification:0.55,spacing:8,opacity:0.42,blur:true,radius:26,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
-        "veu":     {iconSize:50,magnification:0.68,spacing:6,opacity:0.42,blur:true,radius:20,position:"bottom",autohide:"intellihide",autohideDelay:550,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,pill:true},
-        "vidro":   {iconSize:44,magnification:0.45,spacing:4,opacity:0.28,blur:true,radius:18,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:true},
-        "sintonia":{iconSize:42,magnification:0.25,spacing:8,opacity:0.85,blur:true,radius:20,position:"bottom",autohide:"off",autohideDelay:800,indicators:true,labels:false,pinned:true,showOpen:true,preview:true,trash:false,vu:true}
-    })
-
-    function dockOpt(key) {
-        const stored = (dockStyleSettings || {})[dockStyle] || {}
-        if (stored[key] !== undefined) return stored[key]
-        // compat: Orbita herda os valores legados ja configurados
-        if (dockStyle === "capsula") {
-            if (key === "iconSize") return dockIconSize
-            if (key === "magnification") return dockMagnification
-            if (key === "position") return dockPosition
-        }
-        const d = dockStyleDefaults[dockStyle] || dockStyleDefaults["capsula"]
-        if (d[key] !== undefined) return d[key]
-        // chave de outro estilo (ex.: winStart fora do windows):
-        // padrao daquele estilo, nunca undefined pra UI
-        for (const s in dockStyleDefaults)
-            if (dockStyleDefaults[s][key] !== undefined)
-                return dockStyleDefaults[s][key]
-        return undefined
-    }
-    function setDockOpt(key, value) {
-        const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
-        const cur = {}; const prev = all[dockStyle] || {}
-        for (const k in prev) cur[k] = prev[k]
-        cur[key] = value; all[dockStyle] = cur
-        set("dockStyleSettings", all)
-        if (dockStyle === "capsula") { // mantem legado em sincronia
-            if (key === "iconSize") set("dockIconSize", value)
-            if (key === "magnification") set("dockMagnification", value)
-            if (key === "position") set("dockPosition", value)
-        }
-    }
-    function setDockStyle(id) { set("dockStyle", dockStyleMigration[id] || id) }
-    function resetDockStyle() {
-        const all = {}; for (const k in dockStyleSettings) all[k] = dockStyleSettings[k]
-        delete all[dockStyle]; set("dockStyleSettings", all)
-    }
     property real panelOpacity: 0.72
     property int panelRadius: 24
     // Menus moviveis: posicao por menu (panel, compact, launcher,
@@ -358,9 +262,9 @@ Singleton {
     }
     // Largura total do analisador (capsula da barra e janela dele
     // usam a mesma conta, senao desalinham do centro).
-    function analyzerTotalWidth(winMode) {
+    function analyzerTotalWidth() {
         const center = analyzerStyle === "minimalista" ? 0
-            : winMode ? Math.min(analyzerWidth, 240) : analyzerWidth
+            : analyzerWidth
         return Math.max(120, analyzerSideWidth("left") + center
             + analyzerSideWidth("right")
             + (analyzerStyle === "minimalista" ? 8 : 16))
@@ -978,16 +882,16 @@ Singleton {
     // snapshot pra restaurar ao sair; null = nenhum perfil ativo.
     property var contextProfiles: [
         { id: "trabalho", name: "", dnd: true, caffeine: true,
-          analyzer: false, dock: false, desktop: false,
+          analyzer: false, desktop: false,
           animations: "manter", wallpaper: "", timerMinutes: 0 },
         { id: "pessoal", name: "", dnd: false, caffeine: false,
-          analyzer: true, dock: false, desktop: true,
+          analyzer: true, desktop: true,
           animations: "manter", wallpaper: "", timerMinutes: 0 },
         { id: "jogos", name: "", dnd: true, caffeine: true,
-          analyzer: false, dock: false, desktop: false,
+          analyzer: false, desktop: false,
           animations: "desligada", wallpaper: "", timerMinutes: 0 },
         { id: "dormir", name: "", dnd: true, caffeine: false,
-          analyzer: false, dock: false, desktop: false,
+          analyzer: false, desktop: false,
           animations: "desligada", wallpaper: "", timerMinutes: 0 } ]
     property string contextActive: ""
     property var contextPrevious: null
@@ -998,7 +902,7 @@ Singleton {
         overview: "SUPER+TAB", panel: "SUPER+SHIFT+SPACE",
         notifications: "SUPER+SHIFT+N", settings: "SUPER+SHIFT+X",
         binds: "SUPER+H", lock: "SUPER+L",
-        caffeine: "SUPER+SHIFT+C", dock: "SUPER+SHIFT+D",
+        caffeine: "SUPER+SHIFT+C",
         analyzer: "SUPER+SHIFT+A", tasks: "CTRL+SHIFT+ESCAPE",
         captureFull: "PRINT", captureRegion: "SUPER+CTRL+P",
         captureWindow: "SUPER+SHIFT+PRINT", captureAnnotate: "SUPER+SHIFT+P",
@@ -1013,7 +917,8 @@ Singleton {
     function withKeybindDefaults(stored) {
         const next = {}
         for (const k in defaultKeybinds) next[k] = defaultKeybinds[k]
-        if (stored) for (const k in stored) next[k] = stored[k]
+        if (stored) for (const k in stored)
+            if (defaultKeybinds[k] !== undefined) next[k] = stored[k]
         return next
     }
     property bool searchFilesEnabled: true
@@ -1061,7 +966,7 @@ Singleton {
     }
     property var data: ({})
     property bool loaded: false
-    onLoadedChanged: if (loaded) { migrateDockStyle(); migrateLegacyLogoAction();
+    onLoadedChanged: if (loaded) { migrateLegacyLogoAction();
         migrateOptionalSections(); migrateSystemWidgetModes() }
     // Settings antigo (sem as chaves novas) ja usava as secoes
     // abertas: migra ligado. Arquivo vazio/novo fica desligado.
@@ -1141,7 +1046,7 @@ Singleton {
                     "profileDisplayName","profileAvatarPath","profileAvatarMode","profileAvatarLogo","customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","barLayout","barLayoutsByScreen","barAutohide","barAutohideDelay","barWidthPercent","barAlign","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius","menuPositions",
+                    "widgetVisibility","widgetOrder","barLayout","barLayoutsByScreen","barAutohide","barAutohideDelay","barWidthPercent","barAlign","panelOpacity","panelRadius","menuPositions",
                     "panelBlur","surfaceTone","panelGlass","panelMaterial","panelBlurScope","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
@@ -1159,7 +1064,6 @@ Singleton {
     }
     onDndChanged: persistDirect("dnd", dnd)
     onNotificationsEnabledChanged: persistDirect("notificationsEnabled", notificationsEnabled)
-    onDockEnabledChanged: persistDirect("dockEnabled", dockEnabled)
     onAnalyzerEnabledChanged: persistDirect("analyzerEnabled", analyzerEnabled)
     onLogoDistroChanged: persistDirect("logoDistro", logoDistro)
     onLogoPathChanged: persistDirect("logoPath", logoPath)

@@ -42,7 +42,7 @@ class WelcomeAtualizado(unittest.TestCase):
                      "Sintonia mostra", "logo da distro abre o launcher"):
             self.assertNotIn(dead, WELCOME)
         self.assertIn("logo da distro abre o menu de início", WELCOME)
-        self.assertIn("A dock é a Base", WELCOME)
+        self.assertNotIn("dock", WELCOME.lower())
 
 
 class SecoesFundidas(unittest.TestCase):
@@ -76,7 +76,6 @@ class SecoesFundidas(unittest.TestCase):
 
 class OpcionaisRecolhidas(unittest.TestCase):
     def test_interruptores_e_conteudo_condicional(self):
-        self.assertIn("visible: Config.dockEnabled", SETTINGS)
         self.assertIn("musicSectionEnabled", SETTINGS)
         self.assertIn("gamesSectionEnabled", SETTINGS)
         self.assertIn("visible: Config.musicSectionEnabled", SETTINGS)

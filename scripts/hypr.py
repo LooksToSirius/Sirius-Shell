@@ -11,7 +11,7 @@ mascarando a falha.
 
 Aqui a assinatura e descoberta na hora, do socket vivo mais recente
 em $XDG_RUNTIME_DIR/hypr/*/.socket.sock, e injetada no ambiente do
-hyprctl. Vale pra clique de workspace (barra, dock, overview) e
+hyprctl. Vale pra clique de workspace (barra, overview) e
 pra qualquer dispatch (sair da sessao).
 
 Uso:

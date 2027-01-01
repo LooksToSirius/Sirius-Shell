@@ -41,11 +41,6 @@ PanelWindow {
     margins.top: Config.barAutohide !== "off" ? 0 : Config.barOpt("margin")
     margins.bottom: Config.barAutohide !== "off" ? 0 : Config.barOpt("margin")
     margins.left: Config.barOpt("sideMargin"); margins.right: Config.barOpt("sideMargin")
-    // Dock fundida (Base inferior): a barra de
-    // cima sai e tudo integra na dock. Conteudo some; IPC e paineis
-    // continuam vivos. Sair do estilo restaura a barra como estava
-    // (nenhuma setting da barra e tocada).
-    readonly property bool winMode: Config.dockFused
     // Fullscreen de verdade (video, jogo) esconde a barra inteira e
     // libera o espaco exclusivo. Estado vem do toplevel Wayland
     // (evento, sem polling); maximizada nao e fullscreen e nao
@@ -60,9 +55,9 @@ PanelWindow {
         }
         return false
     }
-    readonly property bool barHidden: winMode || fullscreenActive
+    readonly property bool barHidden: fullscreenActive
     onFullscreenActiveChanged: if (fullscreenActive) closeOthers("")
-    // Ao esconder (dock Base ou fullscreen), primeiro fade/slide da
+    // Ao esconder (fullscreen), primeiro fade/slide da
     // barra; so depois a janela encolhe. Ao voltar, expande e o
     // conteudo entra animado.
     property bool barCollapsed: false
@@ -80,8 +75,8 @@ PanelWindow {
     mask: Region { item: root.autoHidden ? edgeStrip : barContent }
     // Espaco exclusivo: janelas nao ficam embaixo da barra, em
     // qualquer estilo. O compositor soma a margem ao exclusiveZone,
-    // entao aqui vai so a espessura. Com a dock Base a barra sai e
-    // quem reserva e a dock; em fullscreen ninguem reserva.
+    // entao aqui vai so a espessura. Em fullscreen ninguem
+    // reserva.
     // Com autohide/intellihide a barra sobrepoe ao revelar: nao
     // reserva espaco, senao cada hover empurraria as janelas.
     exclusiveZone: barHidden || Config.barAutohide !== "off"
@@ -204,7 +199,7 @@ PanelWindow {
         panel.triggerX = tx; launcher.triggerX = tx
 notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","perfil","desktop","fonte","analisador","sons","terminal","aplicativos","musica","jogos","perfis","otimizacoes","tela","captura","sistema","atalhos","teclado"]
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","paineis","perfil","desktop","fonte","analisador","sons","terminal","aplicativos","musica","jogos","perfis","otimizacoes","tela","captura","sistema","atalhos","teclado"]
         const dest = canonicalSurface(name, panelTabs)
         const from = currentSurface
         // So morfoseia quando o destino vai ABRIR vindo de outra
@@ -262,7 +257,6 @@ notifications.triggerX = tx
     GlobalShortcut { appid: "sirius"; name: "binds"; description: I18n.tr("Sirius: painel de atalhos"); onPressed: openOnly("binds") }
     GlobalShortcut { appid: "sirius"; name: "lock"; description: I18n.tr("Sirius: bloquear"); onPressed: runAction("lock") }
     GlobalShortcut { appid: "sirius"; name: "caffeine"; description: I18n.tr("Sirius: cafeína"); onPressed: Caffeine.toggle() }
-    GlobalShortcut { appid: "sirius"; name: "dock"; description: I18n.tr("Sirius: dock"); onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
     GlobalShortcut { appid: "sirius"; name: "tasks"; description: I18n.tr("Sirius: gerenciador de tarefas"); onPressed: openOnly("tasks") }
     GlobalShortcut { appid: "sirius"; name: "analyzer"; description: I18n.tr("Sirius: analisador"); onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
     GlobalShortcut { appid: "sirius"; name: "captureFull"; description: I18n.tr("Sirius: captura tela cheia"); onPressed: { closeOthers(""); capture.full() } }
@@ -302,7 +296,6 @@ notifications.triggerX = tx
         function keybinds() { openOnly("atalhos") }
         function binds() { openOnly("binds") }
         function caffeine() { Caffeine.toggle() }
-        function dock() { Config.set("dockEnabled", !Config.dockEnabled) }
         function analyzer() { Config.set("analyzerEnabled", !Config.analyzerEnabled) }
         function lock() { runAction("lock") }
         function keybind(action: string, combo: string) { Config.setKeybind(action, combo) }
@@ -330,7 +323,6 @@ notifications.triggerX = tx
         case "settings": openOnly("settings"); break
         case "atalhos": case "keybinds": openOnly("atalhos"); break
         case "binds": openOnly("binds"); break
-        case "dock": Config.set("dockEnabled", !Config.dockEnabled); break
         case "analyzer": Config.set("analyzerEnabled", !Config.analyzerEnabled); break
         case "lock": Quickshell.execDetached(["qs", "-c", "sirius-shell",
             "ipc", "call", "sirius-lock", "lock"]); break
@@ -698,7 +690,7 @@ notifications.triggerX = tx
             // fica travado no centro, como sempre.
             width: Config.widgetVisible("analyzer")
                 && Config.analyzerEnabled
-                ? Config.analyzerTotalWidth(false) : 0
+                ? Config.analyzerTotalWidth() : 0
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             onClicked: mouse => root.act("analyzer", mouse, this)
@@ -1014,8 +1006,8 @@ notifications.triggerX = tx
                 // Indicador funcional: o ponto + o cronometro
                 // ja dizem "gravando", entao em
                 // minimalista/desligada o pulso para (ponto
-                // fixo) e com a barra escondida (fullscreen/
-                // Base) nao roda invisivel. Meio-ciclo
+                // fixo) e com a barra escondida (fullscreen)
+                // nao roda invisivel. Meio-ciclo
                 // derivado do slow pra manter os 600ms do
                 // suave sem numero fora do Motion (token
                 // pulse pedido ao coordenador). Ao parar,

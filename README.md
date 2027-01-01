@@ -3,7 +3,7 @@
 By LooksToSirius.
 
 A desktop shell for Hyprland, built with Quickshell and QML. Capsule
-bar at the top, one central menu, launcher, dock, a real audio
+bar at the top, one central menu, launcher, a real audio
 analyzer, notifications and a lock screen.
 
 Measured, not decorated: the analyzer shows real LUFS and true peak
@@ -26,9 +26,6 @@ values, and every control in the interface does what it says.
   place.
 - **Launcher**: real applications, a calculator and commands.
   Nothing else.
-- **Dock**: six styles (Base, Pier, Prisma, Veu, Sintonia, Vidro),
-  magnification, pinned and running apps, no colored borders.
-  Disabled by default for new users.
 - **Wallpaper and theme**: the palette follows your wallpaper
   through matugen, or use a preset or your own colors. Window
   borders, browser themes (Firefox, Chromium, Zen) and the Spotify
@@ -134,7 +131,7 @@ If a new surface is added, it goes on this map or it does not go in.
 
 ```
 shell.qml                 root: Background, Desktop, Bar, Analyzer,
-                          Dock, Osd, Lock
+                          Osd, Lock
 config/Config.qml         the single configuration source
                           (singleton). The interface writes through
                           Config.set and Config.sysSet. State
@@ -163,8 +160,6 @@ modules/panel/            the single central menu: quick tabs plus
 modules/settings/         settings content, organized in categories:
                           Appearance, Audio and media, Apps and
                           development, System.
-modules/dock/             six dock styles. The Base style is a fused
-                          bottom bar and hides the top bar.
 modules/analyzer/         spectrum and side modules. cava and
                           meter.py run only while the analyzer is on.
 modules/desktop/          grid widgets and dashboards.
@@ -172,7 +167,7 @@ modules/launcher/         real apps, calculator and `>` commands.
 modules/notifications/    toasts and history; the one center
                           is the menu Notifications tab.
 modules/lock/             WlSessionLock and PAM.
-modules/welcome/          first run setup in eight steps, skippable
+modules/welcome/          first run setup in six steps, skippable
                           and reopenable from settings.
                           Shortcuts (Super+H by default) live in
                           Settings > Shortcuts: editable Sirius
@@ -208,10 +203,9 @@ assets/spicetify/         Sirius Editorial theme for Spotify.
 Call with `qs -c sirius-shell ipc call <target> <function>`.
 
 - `sirius`: launcher, notifications, powermenu, overview,
-  settings, binds, panel, section, menu, caffeine, dock, analyzer,
+  settings, binds, panel, section, menu, caffeine, analyzer,
   lock, keybind, barStyle
 - `sirius-binds`: toggle, open, close
-- `sirius-dock`: opt, toggle
 - `sirius-desktop`: toggle, edit, menu, add, organize, style,
   reset, remove, closemenu, dashboard
 - `sirius-lock`: lock (unlock only with your password, through PAM)

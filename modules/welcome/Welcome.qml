@@ -20,7 +20,7 @@ PanelWindow {
     property bool enteredOnce: false
     property bool dismissed: false
     property int step: 0
-    readonly property int stepCount: 8
+    readonly property int stepCount: 6
     signal openSettingsRequested()
 
     visible: open || panel.opacity > 0.01
@@ -35,7 +35,7 @@ PanelWindow {
     // layer surface (e o blur) a cada frame e relayouta a coluna
     // inteira, com o rodape fugindo do cursor entre um passo e outro.
     // Altura e conteudo trocam juntos, na hora, legiveis.
-    implicitHeight: [620, 660, 680, 700, 800, 650, 630, 690][step]
+    implicitHeight: [620, 660, 680, 800, 650, 690][step]
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlurActive ? "sirius:welcome" : "siriusnoblur:welcome"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -67,7 +67,7 @@ PanelWindow {
     onStepChanged: {
         flick.contentY = 0
         // Resumo honesto: reler instalados ao entrar, pra pegar
-        // instalacao feita fora (pacman no Kitty) durante o passo 4.
+        // instalacao feita fora (pacman no Kitty) durante o passo 3.
         if (step === stepCount - 1) {
             termProc.running = true; infoProc.running = true
         }
@@ -183,7 +183,7 @@ PanelWindow {
             + " · " + I18n.tr("instalado: ")
             + installed.map(e => e.name).join(", ")
     }
-    // Navegador ausente some do resumo (o passo 4 ja mostrou o
+    // Navegador ausente some do resumo (o passo 3 ja mostrou o
     // botao de instalar); nenhum instalado, o resumo diz isso.
     function browsersSummary() {
         const browsers = sysInfo.browsers
@@ -203,7 +203,7 @@ PanelWindow {
 
     readonly property var stepTitles: [
         I18n.tr("Boas-vindas"), I18n.tr("Aparência"), I18n.tr("Barra"),
-        "Dock", I18n.tr("Terminal e aplicativos"),
+        I18n.tr("Terminal e aplicativos"),
         I18n.tr("Teclado e atalhos"), I18n.tr("Resumo")]
 
     // ================= componentes da casa =================
@@ -313,51 +313,6 @@ PanelWindow {
                     Label { text: "12:00"; font.pixelSize: Design.textSmall
                         anchors.verticalCenter: parent.verticalCenter } } } }
     }
-    // ---- previa esquematica da dock (Base) ----
-    component DockPreview: Rectangle {
-        id: dp
-        Layout.fillWidth: true; height: 116; radius: Design.radiusMd
-        color: Design.inset; clip: true
-        Rectangle { id: dockBody
-            radius: dp.styleId === "base" ? 0
-                : dp.styleId === "prisma" ? 26 : 20
-            color: dp.styleId === "veu" ? Qt.rgba(Design.surface3.r,
-                    Design.surface3.g, Design.surface3.b, 0.35)
-                : Design.surface3
-            border.width: dp.styleId === "prisma" ? 1 : 0
-            border.color: Theme.primary
-            width: dp.styleId === "base" ? parent.width
-                : iconRow.implicitWidth + 28
-            height: dp.styleId === "base" ? 44 : 62
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            Row { id: iconRow; anchors.centerIn: parent; spacing: Design.space8
-                Repeater { model: ["\uf07b", "\uf0ac", "\uf120", "\uf001", "\uf121", "\uf013"]
-                    Column { required property string modelData
-                        required property int index
-                        spacing: Design.space2
-                        Rectangle { width: 34
-                            height: width; radius: Design.radiusSm
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            color: index === 2 ? Theme.primary : Design.trackBg
-                            Icon { anchors.centerIn: parent
-                                glyph: parent.parent.modelData
-                                font.pixelSize: Design.textTitle
-                                color: parent.parent.index === 2
-                                    ? Theme.onPrimaryColor : Design.ink } }
-                        Rectangle { width: 4; height: 4; radius: 2
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.primary
-                            visible: index === 2 || index === 0 } } } } }
-        Label { anchors.centerIn: parent
-            visible: !Config.dockEnabled
-            text: I18n.tr("Dock desligada"); font.pixelSize: Design.textBody
-            color: Design.muted }
-        Rectangle { anchors.fill: parent; color: Design.inset
-            opacity: Config.dockEnabled ? 0 : 0.55
-            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-    }
-
     SiriusSurface {
         id: panel
         anchors.fill: parent
@@ -384,8 +339,8 @@ PanelWindow {
             RowLayout { Layout.fillWidth: true; spacing: Design.space12
                 // Icone neutro do assunto de cada passo; estrela nao
                 // e identidade da Sirius (ordem de Rafael).
-                Icon { glyph: ["\uf1ab", "\uf042", "\uf0c9", "\uf2d0",
-                        "\uf120", "\uf11c", "\uf186", "\uf00c"][root.step]
+                Icon { glyph: ["\uf1ab", "\uf042", "\uf0c9",
+                        "\uf120", "\uf11c", "\uf00c"][root.step]
                     font.pixelSize: Design.textTitleLg; color: Theme.primary
                     Layout.alignment: Qt.AlignVCenter }
                 ColumnLayout { spacing: Design.space1
@@ -440,7 +395,7 @@ PanelWindow {
                         Label { text: I18n.tr("Boas-vindas à Sirius")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
                             Layout.fillWidth: true }
-                        Explain { text: I18n.tr("A Sirius é a shell do seu Hyprland: barra, dock, menu central, notificações, lock, tudo num processo só e com a paleta vindo do seu wallpaper. Este passo a passo configura o básico — cada escolha aplica na hora e pode ser mudada depois nas Configurações. Nada aqui é definitivo.") }
+                        Explain { text: I18n.tr("A Sirius é a shell do seu Hyprland: barra, menu central, notificações, lock, tudo num processo só e com a paleta vindo do seu wallpaper. Este passo a passo configura o básico. Cada escolha aplica na hora e pode ser mudada depois nas Configurações. Nada aqui é definitivo.") }
                         SiriusCard {
                             SiriusChoiceRow { title: I18n.tr("Idioma da interface")
                                 current: Config.language
@@ -450,7 +405,7 @@ PanelWindow {
                         SiriusCard {
                             Label { text: I18n.tr("O que você vai configurar")
                                 font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                            Explain { text: I18n.tr("Aparência e transparência, estilo da barra e do analisador, dock, terminal e navegadores, teclado e atalhos.") } } }
+                            Explain { text: I18n.tr("Aparência e transparência, estilo da barra e do analisador, terminal e navegadores, teclado e atalhos.") } } }
 
                     // ===== 1 aparencia =====
                     ColumnLayout { visible: root.step === 1
@@ -495,9 +450,7 @@ PanelWindow {
                             SiriusChoiceRow { title: I18n.tr("Estilo da barra")
                                 current: Config.barStyle
                                 model: Config.barStyles
-                                onSelected: id => Config.setBarStyle(id) }
-                            Explain { visible: Config.dockFused
-                                text: I18n.tr("Com a dock Base, a barra de cima some e se funde na dock: workspaces, status e relógio vivem nela.") } }
+                                onSelected: id => Config.setBarStyle(id) } }
                         SiriusCard {
                             SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                                 sub: I18n.tr("Espectro no centro da barra, com LUFS e true peak reais (EBU R128). Clique nele abre a aba de mídia.")
@@ -505,25 +458,8 @@ PanelWindow {
                                 onTapped: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
                             Explain { text: I18n.tr("Estilos, FPS, bandas, módulos laterais e o modo honesto (sem maquiagem no espectro) ficam em Configurações → Analisador.") } } }
 
-                    // ===== 3 dock =====
+                    // ===== 3 terminal e aplicativos =====
                     ColumnLayout { visible: root.step === 3
-                        Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock é a Base: barra inferior de largura total que funde a barra de cima nela, com apps fixados e abertos, workspaces, status e relógio. Botão direito abre o menu do app, arrastar reordena. Desligada, a barra de cima volta como estava.") }
-                        SiriusCard {
-                            DockPreview {}
-                            SiriusSwitchRow { title: I18n.tr("Mostrar a dock")
-                                on: Config.dockEnabled
-                                onTapped: Config.set("dockEnabled", !Config.dockEnabled) }
-                            SiriusChoiceRow { title: I18n.tr("Ocultar automaticamente")
-                                current: Config.dockOpt("autohide")
-                                model: [{id:"off",name:I18n.tr("Nunca")},
-                                        {id:"autohide",name:"Autohide"},
-                                        {id:"intellihide",name:"Intellihide"}]
-                                onSelected: id => Config.setDockOpt("autohide", id) }
-                            Explain { text: I18n.tr("Autohide esconde até o mouse encostar na borda; intellihide só esconde quando uma janela encosta nela. Tamanho e indicadores ficam em Configurações → Dock.") } } }
-
-                    // ===== 4 terminal e aplicativos =====
-                    ColumnLayout { visible: root.step === 4
                         Layout.fillWidth: true; spacing: Design.space14
                         Explain { text: I18n.tr("O terminal padrão vale pro atalho de terminal, pro menu do desktop e pros apps que pedem um terminal. Instalar um que falta abre o Kitty com o pacman pra você digitar a senha — a Sirius nunca vê a senha. WezTerm baixa o AppImage oficial sem sudo.") }
                         SiriusCard {
@@ -623,8 +559,8 @@ PanelWindow {
                                 color: Design.muted; wrapMode: Text.WordWrap
                                 Layout.fillWidth: true } } }
 
-                    // ===== 5 teclado e atalhos =====
-                    ColumnLayout { visible: root.step === 5
+                    // ===== 4 teclado e atalhos =====
+                    ColumnLayout { visible: root.step === 4
                         Layout.fillWidth: true; spacing: Design.space14
                         Explain { text: I18n.tr("“Sistema” não mexe em nada: vale o layout do seu hyprland.lua. Só vira configuração da Sirius se você escolher um layout aqui — e dá pra restaurar o do sistema depois, em Configurações → Teclado.") }
                         SiriusCard {
@@ -648,8 +584,8 @@ PanelWindow {
                                 value: (Config.keybinds || {}).lock || "" }
                             Explain { text: I18n.tr("Todos editáveis em Configurações → Atalhos, com detecção de conflito: se o combo já for de outro bind do Hyprland, a Sirius pergunta antes de substituir e guarda como restaurar o antigo.") } } }
 
-                    // ===== 6 resumo =====
-                    ColumnLayout { visible: root.step === 6
+                    // ===== 5 resumo =====
+                    ColumnLayout { visible: root.step === 5
                         Layout.fillWidth: true; spacing: Design.space14
                         Label { text: I18n.tr("Tudo pronto")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
@@ -669,19 +605,9 @@ PanelWindow {
                             SummaryRow { label: I18n.tr("Opacidade dos painéis")
                                 value: Config.panelOpacity.toFixed(2) }
                             SummaryRow { label: I18n.tr("Estilo da barra")
-                                value: root.nameOf(Config.barStyles, Config.barStyle)
-                                    + (Config.dockFused
-                                        ? " · " + I18n.tr("fundida na dock")
-                                        : "") }
+                                value: root.nameOf(Config.barStyles, Config.barStyle) }
                             SummaryRow { label: I18n.tr("Analisador de espectro")
                                 value: root.onOff(Config.analyzerEnabled) }
-                            SummaryRow { label: "Dock"
-                                value: Config.dockEnabled
-                                    ? I18n.tr("Base")
-                                        + " · " + I18n.tr("Ocultar automaticamente")
-                                        + ": " + (Config.dockOpt("autohide") === "off"
-                                            ? I18n.tr("Nunca") : Config.dockOpt("autohide"))
-                                    : I18n.tr("Desligado") }
                             SummaryRow { label: I18n.tr("Emulador de terminal")
                                 value: root.terminalSummary() }
                             SummaryRow { label: I18n.tr("Navegadores seguindo o tema")

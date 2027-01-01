@@ -8,7 +8,7 @@ presents itself by name. The launcher button is your distro logo.
 ## What it is
 
 A shell for Hyprland built with Quickshell and QML: a bar in
-capsules, one central menu with complete settings, dock styles, a
+capsules, one central menu with complete settings, a
 launcher, notifications, a lock screen, desktop widgets, an audio
 analyzer with real LUFS and true peak. Eight interface languages.
 A new install starts in English.
@@ -55,7 +55,7 @@ qs -n -c sirius-shell
 ## First use
 
 On first run the welcome flow opens: language, appearance, bar,
-dock, terminal and browsers, keyboard and shortcuts, and a
+terminal and browsers, keyboard and shortcuts, and a
 summary. Every choice applies immediately and can be
 changed later in Settings. You can skip everything and run it
 again from Settings, System. Without a `settings.json`, the

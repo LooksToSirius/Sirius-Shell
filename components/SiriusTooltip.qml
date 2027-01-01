@@ -1,14 +1,14 @@
 import QtQuick
 import "../theme"
 import "../config"
-// Tooltip unico da shell (barra e dock): mesmo veu, raio e coreografia
+// Tooltip unico da shell: mesmo veu, raio e coreografia
 // das superficies. Quem usa posiciona e diz quando mostrar; o atraso
 // de hover mora aqui pra nao piscar ao atravessar a barra.
 Rectangle {
     id: root
     property string text: ""
     property bool active: false
-    // Abaixo do alvo (barra no topo) ou acima (dock embaixo).
+    // Abaixo do alvo (barra no topo) ou acima (barra embaixo).
     property bool below: true
     property bool _shown: false
     Timer {
