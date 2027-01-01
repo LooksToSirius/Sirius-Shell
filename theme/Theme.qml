@@ -101,7 +101,10 @@ Singleton {
     property color textColor: palette.text
     property color textVariant: palette.textVariant
     property color outline: palette.outline
-    property color error: palette.error
+    // Papel erro (Tokens visuais) alcanca tambem quem le
+    // Theme.error direto; vazio = paleta, como sempre.
+    property color error: (Config.roleColors || {}).error
+        || palette.error
     // Superficies dos paineis/capsulas (opacidade configuravel).
     // Decisao de design (2027-01-01): cinza escuro tingido pela
     // paleta, nao preto profundo. O preto #030308 esmagava os

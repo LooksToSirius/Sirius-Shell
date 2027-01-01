@@ -10,7 +10,8 @@ class DesignCores(unittest.TestCase):
     def test_module_opens_compact_anchored_surface(self):
         p = read("modules/panel/Panel.qml"); b = read("modules/bar/Bar.qml")
         self.assertIn("function toggleModule", p)
-        self.assertIn("compact ? 540", p)
+        self.assertIn("compact ? Design.widthCompact", p)
+        self.assertIn("compactWidth: 540", read("config/Config.qml"))
         self.assertIn("triggerX - menuW / 2", p)
         self.assertIn("visible: !root.compact", p)
         self.assertIn("panel.toggleModule(name)", b)

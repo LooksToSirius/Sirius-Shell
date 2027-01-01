@@ -151,6 +151,64 @@ Singleton {
     property string barAlign: "center"
     property real panelOpacity: 0.72
     property int panelRadius: 24
+    // Tokens visuais expostos (Configuracoes > Tokens visuais).
+    // Todo padrao abaixo e exatamente o valor que Design.qml/
+    // Motion.qml tinham fechado: quem nao mexer nao ve mudanca.
+    // Densidade global + espacamento fino por cima dela.
+    property string density: "normal" // compacta|normal|confortavel
+    property int spacingScale: 100 // %
+    property int cardRadius: 18
+    // Larguras de superficie; o teto pela tela continua no Panel
+    // (Math.min com a largura da tela), slider nao estoura monitor.
+    property int panelWidth: 1060
+    property int panelWidthHome: 1320
+    property int compactWidth: 540
+    // Velocidade de animacao em %: 100 = duracao do estilo,
+    // 200 = metade do tempo. Abrir/fechar multiplicam a global.
+    property int animSpeed: 100
+    property int animEnterSpeed: 100
+    property int animExitSpeed: 100
+    property int iconScale: 100 // % sobre a escala da fonte
+    // Cores por papel: chave ausente/vazia = seguir a paleta.
+    // Papeis: error, success, warning, border, hover, selection,
+    // textSecondary, card. Hover/selecao/borda/card entram como
+    // veu translucido no Design, nao bloco solido.
+    property var roleColors: ({})
+    property bool shadowEnabled: true
+    property int shadowSize: 30
+    property int shadowOffset: 12
+    property int panelBorderWidth: 1
+    property string panelBorderColor: "" // vazio = hairline/paleta
+    function setRoleColor(key, value) {
+        const next = {}; for (const k in roleColors) next[k] = roleColors[k]
+        if (!value) delete next[key]; else next[key] = value
+        set("roleColors", next)
+    }
+    // Restaurar padrao por grupo dos tokens (so o grupo, nada alem).
+    function resetVisualGroup(group) {
+        if (group === "density") {
+            set("density", "normal"); set("spacingScale", 100)
+        } else if (group === "radius") {
+            set("panelRadius", 24); set("cardRadius", 18)
+            const d = barStyleDefaults[barStyle]
+                || barStyleDefaults["capsulas"]
+            setBarOpt("radius", d.radius)
+        } else if (group === "width") {
+            set("panelWidth", 1060); set("panelWidthHome", 1320)
+            set("compactWidth", 540)
+        } else if (group === "animation") {
+            set("animationStyle", "suave"); set("animSpeed", 100)
+            set("animEnterSpeed", 100); set("animExitSpeed", 100)
+        } else if (group === "icon") {
+            set("iconScale", 100)
+        } else if (group === "colors") {
+            set("roleColors", {})
+        } else if (group === "shadow") {
+            set("shadowEnabled", true); set("shadowSize", 30)
+            set("shadowOffset", 12); set("panelBorderWidth", 1)
+            set("panelBorderColor", "")
+        }
+    }
     // Menus moviveis: posicao por menu (panel, compact, launcher,
     // player, power, shelf). Ausente ou mode "anchored" = nasce
     // onde sempre nasceu. mode "free" guarda x/y normalizados e o
@@ -411,13 +469,18 @@ Singleton {
     property bool sysZenDynamic: true
     property bool sysChromiumDynamic: true
     property string sysSpicetifyScheme: "Dark"
-    // Spicetify: so o Sirius Editorial (editorial, so CSS, fonte moderna)
+    // Spicetify: Sirius Editorial ou tema instalado da pessoa
+    // (~/.config/spicetify/Themes). Ajustes do nosso tema aplicam em
+    // tempo real (refresh -n + live-reload), sem reiniciar o Spotify.
     property string sysSpicetifyTheme: "sirius"
     property bool sysSpicetifyFollow: true
     property string sysSpicetifyStyle: "editorial"
     property string sysSpicetifyCorners: "suaves"
     property string sysSpicetifyFont: "geist"
     property bool sysSpicetifyHideExtras: false
+    property string sysSpicetifyAccent: "paleta"
+    property string sysSpicetifyTone: "paleta"
+    property string sysSpicetifyMaterial: "vidro"
     property string sysDefaultBrowser: "firefox.desktop"
     property string sysDefaultTerminal: "kitty.desktop"
     property string sysDefaultFiles: "org.gnome.Nautilus.desktop"
@@ -1046,7 +1109,7 @@ Singleton {
                     "profileDisplayName","profileAvatarPath","profileAvatarMode","profileAvatarLogo","customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","barLayout","barLayoutsByScreen","barAutohide","barAutohideDelay","barWidthPercent","barAlign","panelOpacity","panelRadius","menuPositions",
+                    "widgetVisibility","widgetOrder","barLayout","barLayoutsByScreen","barAutohide","barAutohideDelay","barWidthPercent","barAlign","panelOpacity","panelRadius","density","spacingScale","cardRadius","panelWidth","panelWidthHome","compactWidth","animSpeed","animEnterSpeed","animExitSpeed","iconScale","roleColors","shadowEnabled","shadowSize","shadowOffset","panelBorderWidth","panelBorderColor","menuPositions",
                     "panelBlur","surfaceTone","panelGlass","panelMaterial","panelBlurScope","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",

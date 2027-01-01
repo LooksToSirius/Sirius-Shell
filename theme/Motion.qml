@@ -25,18 +25,29 @@ Singleton {
         "desligada":  { pulse:0, magVelocity:10000, typingStep:0, typingHalf:0, flash:180, tabFadeFrom:1, instant:0, fast:0, normal:0, slow:0, enter:0, exit:0, hover:0, press:0, content:0, theme:0, wallpaper:0, stagger:0, overshoot:0, revealScale:1, revealShift:0, exitScale:1, exitShift:0, hoverScale:1, pressScale:1, tabShift:0, toastShift:0, itemShift:0 }
     })
     readonly property var t: table[style] || table["suave"]
-    readonly property int instant: t.instant
-    readonly property int fast: t.fast
-    readonly property int normal: t.normal
-    readonly property int slow: t.slow
-    readonly property int enter: t.enter
-    readonly property int exit: t.exit
-    readonly property int hover: t.hover
-    readonly property int press: t.press
-    readonly property int content: t.content
-    readonly property int theme: t.theme
-    readonly property int wallpaper: t.wallpaper
-    readonly property int stagger: t.stagger
+    // Velocidade em % (Configuracoes > Tokens visuais): 100 =
+    // duracao da tabela, 200 = metade do tempo. Abrir/fechar tem
+    // multiplicador proprio por cima do global. Duracao 0
+    // (desligada) continua 0 em qualquer velocidade.
+    readonly property real speedFactor:
+        Math.max(0.25, Math.min(4, (Config.animSpeed || 100) / 100))
+    readonly property real enterFactor: speedFactor
+        * Math.max(0.25, Math.min(4, (Config.animEnterSpeed || 100) / 100))
+    readonly property real exitFactor: speedFactor
+        * Math.max(0.25, Math.min(4, (Config.animExitSpeed || 100) / 100))
+    function dur(v, f) { return v <= 0 ? 0 : Math.max(1, Math.round(v / (f || speedFactor))) }
+    readonly property int instant: dur(t.instant)
+    readonly property int fast: dur(t.fast)
+    readonly property int normal: dur(t.normal)
+    readonly property int slow: dur(t.slow)
+    readonly property int enter: dur(t.enter, enterFactor)
+    readonly property int exit: dur(t.exit, exitFactor)
+    readonly property int hover: dur(t.hover)
+    readonly property int press: dur(t.press)
+    readonly property int content: dur(t.content)
+    readonly property int theme: dur(t.theme)
+    readonly property int wallpaper: dur(t.wallpaper)
+    readonly property int stagger: dur(t.stagger)
     readonly property int easeOut: Easing.OutQuint
     readonly property int easeReveal: (style === "elastica" || style === "suave") ? Easing.OutBack : Easing.OutQuint
     readonly property int easeSettle: style === "elastica" ? Easing.OutBack : Easing.OutQuint
@@ -56,11 +67,11 @@ Singleton {
     // velocidade da magnificacao, flash de captura
     // (desligada mantem hold: flash e feedback ligado pelo usuario,
     // nao animacao decorativa) e origem do fade de troca de aba.
-    readonly property int pulse: t.pulse
-    readonly property real magVelocity: t.magVelocity
-    readonly property int typingStep: t.typingStep
-    readonly property int typingHalf: t.typingHalf
-    readonly property int flash: t.flash
+    readonly property int pulse: dur(t.pulse)
+    readonly property real magVelocity: t.magVelocity * speedFactor
+    readonly property int typingStep: dur(t.typingStep)
+    readonly property int typingHalf: dur(t.typingHalf)
+    readonly property int flash: dur(t.flash)
     readonly property real tabFadeFrom: t.tabFadeFrom
     // Escalas derivadas pra linhas/cards: respeitam minimalista/desligada
     // sem exagerar numa superficie grande.

@@ -15,12 +15,13 @@ def read(rel):
 class SettingsCategorias(unittest.TestCase):
     def test_toda_secao_em_uma_categoria(self):
         src = read("modules/settings/SettingsContent.qml")
-        cats = re.findall(r'\{ id: "(\w+)", title:', src)
+        block = src.split("readonly property var categories: [")[1].split("]")[0]
+        cats = re.findall(r'\{ id: "(\w+)", title:', block)
         secs = re.findall(r'\{ id: "(\w+)", cat: "(\w+)",', src)
         self.assertEqual(cats, ["aparencia", "audio", "apps",
                                 "sistema"])
-        self.assertEqual(len(secs), 19)
-        self.assertEqual(len({sid for sid, _ in secs}), 19)
+        self.assertEqual(len(secs), 20)
+        self.assertEqual(len({sid for sid, _ in secs}), 20)
         for sid, cat in secs:
             self.assertIn(cat, cats, sid)
         # nenhuma categoria vazia

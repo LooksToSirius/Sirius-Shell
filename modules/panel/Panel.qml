@@ -92,7 +92,7 @@ PanelWindow {
     // coluna de trabalho. Em 1060 a direita nascia espremida,
     // tiles sem rotulo e sliders sobrepostos. Outras abas seguem
     // na largura historica do painel.
-    readonly property real menuW: Math.min(compact ? 540
+    readonly property real menuW: Math.min(compact ? Design.widthCompact
         : tab === "home" ? Design.widthPanelHome
         : Design.widthPanel, screenW - Design.space24 * 2)
     readonly property real menuH: Math.min(compact ? Math.min(tabHeight, 720)

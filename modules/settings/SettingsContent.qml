@@ -123,7 +123,7 @@ Item {
     function contextName(pr) { return pr.name ? pr.name : I18n.tr({trabalho:"Trabalho",pessoal:"Pessoal",jogos:"Jogos",dormir:"Dormir"}[pr.id] || "Novo perfil") }
     readonly property var contextCurrent: (Config.contextProfiles || []).find(pr => pr.id === contextSel) || (Config.contextProfiles || [])[0] || null
     property string query: ""
-    function toggle() { open = !open; if (open) { listProc.running = true; infoProc.running = true } }
+    function toggle() { open = !open; if (open) { listProc.running = true; infoProc.running = true; spiceProc.running = true } }
     property var wallpapers: []
     property var sysInfo: ({})
     readonly property var knownApps: [
@@ -208,6 +208,12 @@ clock: I18n.tr("Relógio"),
         command: ["python3", Quickshell.shellDir + "/scripts/catalog.py", "themes"]
         stdout: StdioCollector { onStreamFinished: {
             try { root.themeData = JSON.parse(text) } catch(e) {} } } }
+    // ---- Spotify/Spicetify (scripts/spicetify.py status) ----
+    property var spiceData: ({ themes: [] })
+    Process { id: spiceProc
+        command: ["python3", Quickshell.shellDir + "/scripts/spicetify.py", "status"]
+        stdout: StdioCollector { onStreamFinished: {
+            try { root.spiceData = JSON.parse(text) } catch(e) {} } } }
     Process { id: iconProc
         command: ["python3", Quickshell.shellDir + "/scripts/catalog.py", "icons"]
         stdout: StdioCollector { onStreamFinished: {
@@ -520,6 +526,18 @@ clock: I18n.tr("Relógio"),
         { id: "sistema", title: I18n.tr("Dispositivo") }
     ]
     function sectionsIn(cat) { return sections.filter(s => s.cat === cat) }
+    // Papeis de cor dos tokens visuais (Design.rolePalette da o
+    // valor de seguir a paleta; Config.roleColors guarda so o
+    // desvio, entao restaurar e esvaziar o mapa).
+    readonly property var roleColorDefs: [
+        { id: "error", title: I18n.tr("Erro") },
+        { id: "success", title: I18n.tr("Sucesso") },
+        { id: "warning", title: I18n.tr("Aviso") },
+        { id: "border", title: I18n.tr("Borda") },
+        { id: "hover", title: I18n.tr("Hover") },
+        { id: "selection", title: I18n.tr("Seleção") },
+        { id: "textSecondary", title: I18n.tr("Texto secundário") },
+        { id: "card", title: I18n.tr("Fundo do card") } ]
     function categoryTitle(secId) {
         const sec = sections.find(s => s.id === secId)
         const cat = sec ? categories.find(c => c.id === sec.cat) : null
@@ -529,6 +547,7 @@ clock: I18n.tr("Relógio"),
         { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato autohide ocultar intellihide largura alinhamento monitor duplicar espacador separador texto comando zona lego acoes clique scroll formato cor escala" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies animacao estilo movimento suave rapida elastica janela apps sombra" },
+        { id: "tokens", cat: "aparencia", glyph: "\uf1de", title: I18n.tr("Tokens visuais"), keys: "tokens visuais densidade compacta normal confortavel espacamento raio painel card capsula largura menu principal compacto animacao velocidade abrir fechar icone tamanho cores papel erro sucesso aviso borda hover selecao texto secundario fundo card paleta sombra deslocamento espessura restaurar padrao" },
         { id: "perfil", cat: "aparencia", glyph: "\uf007", title: I18n.tr("Perfil"), keys: "perfil menu inicio foto avatar nome maquina hostname usuario" },
         { id: "fonte", cat: "aparencia", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "analisador", cat: "audio", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
@@ -676,6 +695,7 @@ clock: I18n.tr("Relógio"),
             barra: I18n.tr("Cápsulas do topo: tamanho, logo da distro e widgets."),
             desktop: I18n.tr("Widgets no desktop, em grade, estilo Pentad."),
             paineis: I18n.tr("Menus, janelas e animações."),
+            tokens: I18n.tr("Densidade, raios, larguras, animação, ícones, cores por papel, sombra e borda. O padrão é exatamente o visual atual."),
             perfil: I18n.tr("Foto e nome do menu de início, lidos do seu sistema."),
             fonte: I18n.tr("Fontes instaladas e catálogo pra baixar, com prévia de verdade."),
             teclado: I18n.tr("Layout, repetição e teclas especiais do Hyprland."),
@@ -1345,6 +1365,188 @@ clock: I18n.tr("Relógio"),
                     }
                 }
 
+
+
+                Section { sid: "tokens"; title: I18n.tr("Tokens visuais")
+                    SiriusCard {
+                        Label { text: I18n.tr("Prévia"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Rectangle { Layout.fillWidth: true
+                            implicitHeight: tokensPreviewCol.implicitHeight
+                                + Design.panelPad * 2
+                            radius: Config.panelRadius; color: Theme.panelColor
+                            border.width: Design.panelBorderWidth
+                            border.color: Design.panelBorderColor
+                            ColumnLayout { id: tokensPreviewCol
+                                anchors.fill: parent
+                                anchors.margins: Design.panelPad
+                                spacing: Design.space10
+                                RowLayout { Layout.fillWidth: true; spacing: Design.rowGap
+                                    Label { text: I18n.tr("Painéis")
+                                        font.pixelSize: Design.textTitle
+                                        font.weight: Design.weightStrong }
+                                    Label { text: I18n.tr("Texto secundário")
+                                        font.pixelSize: Design.textCaption
+                                        color: Design.muted; Layout.fillWidth: true }
+                                    Repeater { model: [Design.danger, Design.success, Design.warning]
+                                        Rectangle { required property var modelData
+                                            width: 12; height: 12
+                                            radius: Design.radiusPill
+                                            color: modelData } } }
+                                Rectangle { Layout.fillWidth: true; height: 44
+                                    radius: Design.radiusLg; color: Design.surface1
+                                    border.width: 1; border.color: Design.hairline
+                                    RowLayout { anchors.fill: parent
+                                        anchors.leftMargin: Design.cardPad
+                                        anchors.rightMargin: Design.cardPad
+                                        spacing: Design.rowGap
+                                        Label { text: "\uf111"
+                                            font.family: "JetBrainsMono Nerd Font"
+                                            font.pixelSize: Design.iconLg
+                                            color: Design.ink }
+                                        Rectangle { width: 92; height: Design.chipH
+                                            radius: Design.radiusPill
+                                            color: Design.activeBgStrong
+                                            Label { anchors.centerIn: parent
+                                                text: I18n.tr("Seleção")
+                                                font.pixelSize: Design.textCaption } }
+                                        Rectangle { width: 72; height: Design.chipH
+                                            radius: Design.radiusPill
+                                            color: Design.hoverBg
+                                            Label { anchors.centerIn: parent
+                                                text: I18n.tr("Hover")
+                                                font.pixelSize: Design.textCaption } }
+                                        Item { Layout.fillWidth: true } } } } }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Densidade e espaçamento"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusChoiceRow { title: I18n.tr("Densidade"); current: Config.density
+                            model: [{id:"compacta",name:I18n.tr("Compacta")},
+                                {id:"normal",name:I18n.tr("Normal")},
+                                {id:"confortavel",name:I18n.tr("Confortável")}]
+                            onSelected: id => Config.set("density", id) }
+                        SiriusSliderRow { title: I18n.tr("Espaçamento"); min: 70; max: 140; step: 1; unit: "%"
+                            value: Config.spacingScale
+                            onChanged: v => Config.set("spacingScale", Math.round(v)) }
+                        Label { text: I18n.tr("A densidade muda respiros e alturas das linhas; o espaçamento afina por cima dela. Normal em 100% é o visual de sempre.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("density") }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Raios por superfície"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSliderRow { title: I18n.tr("Raio do painel"); min: 0; max: 36; step: 1; unit: " px"
+                            value: Config.panelRadius
+                            onChanged: v => Config.set("panelRadius", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Raio do card"); min: 0; max: 32; step: 1; unit: " px"
+                            value: Config.cardRadius
+                            onChanged: v => Config.set("cardRadius", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Raio da cápsula"); min: 0; max: 40; step: 1; unit: " px"
+                            value: Config.barOpt("radius")
+                            onChanged: v => Config.setBarOpt("radius", Math.round(v)) }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("radius") }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Larguras dos painéis"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSliderRow { title: I18n.tr("Menu principal"); min: 720; max: 1600; step: 10; unit: " px"
+                            value: Config.panelWidth
+                            onChanged: v => Config.set("panelWidth", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Menu de início"); min: 900; max: 1800; step: 10; unit: " px"
+                            value: Config.panelWidthHome
+                            onChanged: v => Config.set("panelWidthHome", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Menu compacto"); min: 400; max: 800; step: 10; unit: " px"
+                            value: Config.compactWidth
+                            onChanged: v => Config.set("compactWidth", Math.round(v)) }
+                        Label { text: I18n.tr("A largura nunca passa da tela: em monitor menor, o menu encolhe até caber.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("width") }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Velocidade das animações"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusChoiceRow { title: I18n.tr("Animações"); current: Config.animationStyle
+                            model: Motion.styles.map(s => ({id: s.id, name: s.name}))
+                            onSelected: id => Config.set("animationStyle", id) }
+                        SiriusSliderRow { title: I18n.tr("Velocidade global"); min: 50; max: 200; step: 5; unit: "%"
+                            value: Config.animSpeed
+                            onChanged: v => Config.set("animSpeed", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Velocidade ao abrir"); min: 50; max: 200; step: 5; unit: "%"
+                            value: Config.animEnterSpeed
+                            onChanged: v => Config.set("animEnterSpeed", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Velocidade ao fechar"); min: 50; max: 200; step: 5; unit: "%"
+                            value: Config.animExitSpeed
+                            onChanged: v => Config.set("animExitSpeed", Math.round(v)) }
+                        Label { text: I18n.tr("100% é a duração do estilo escolhido; 200% abre e fecha na metade do tempo.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("animation") }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Tamanho dos ícones"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSliderRow { title: I18n.tr("Escala dos ícones"); min: 70; max: 150; step: 1; unit: "%"
+                            value: Config.iconScale
+                            onChanged: v => Config.set("iconScale", Math.round(v)) }
+                        Label { text: I18n.tr("Vale pros ícones da interface, por cima da escala da fonte.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("icon") }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Cores por papel"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: I18n.tr("Seguir a paleta é o padrão. Hover, seleção, borda e fundo do card entram como véu translúcido, pra não virar bloco sólido.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Repeater { model: root.roleColorDefs
+                            ColumnLayout { required property var modelData
+                                Layout.fillWidth: true; spacing: Design.space6
+                                readonly property bool follows:
+                                    !(Config.roleColors || {})[modelData.id]
+                                SiriusSwitchRow { title: modelData.title
+                                    sub: I18n.tr("Seguir a paleta")
+                                    on: parent.follows
+                                    onTapped: Config.setRoleColor(modelData.id,
+                                        parent.follows
+                                            ? Design.roleHex(modelData.id) : "") }
+                                ColorRow { title: modelData.title
+                                    visible: !parent.follows
+                                    value: Design.roleHex(modelData.id)
+                                    onChanged: v => Config.setRoleColor(
+                                        modelData.id, v) } } }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("colors") }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Sombra e borda do painel"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSwitchRow { title: I18n.tr("Sombra dos painéis")
+                            on: Config.shadowEnabled
+                            onTapped: Config.set("shadowEnabled", !Config.shadowEnabled) }
+                        SiriusSliderRow { title: I18n.tr("Tamanho da sombra"); min: 0; max: 60; step: 1; unit: " px"
+                            value: Config.shadowSize
+                            onChanged: v => Config.set("shadowSize", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Deslocamento da sombra"); min: 0; max: 32; step: 1; unit: " px"
+                            value: Config.shadowOffset
+                            onChanged: v => Config.set("shadowOffset", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Espessura da borda"); min: 0; max: 4; step: 1; unit: " px"
+                            value: Config.panelBorderWidth
+                            onChanged: v => Config.set("panelBorderWidth", Math.round(v)) }
+                        SiriusSwitchRow { title: I18n.tr("Cor da borda")
+                            sub: I18n.tr("Seguir a paleta")
+                            on: Config.panelBorderColor === ""
+                            onTapped: Config.set("panelBorderColor",
+                                Config.panelBorderColor === ""
+                                    ? Design.roleHex("border") : "") }
+                        ColorRow { title: I18n.tr("Cor da borda")
+                            visible: Config.panelBorderColor !== ""
+                            value: Config.panelBorderColor || Design.roleHex("border")
+                            onChanged: v => Config.set("panelBorderColor", v) }
+                        SiriusActionRow { title: I18n.tr("Restaurar padrão deste grupo")
+                            onTapped: Config.resetVisualGroup("shadow") }
+                    }
+                }
 
                 Section { sid: "desktop"; title: I18n.tr("Desktop")
                     SiriusCard {
@@ -2650,16 +2852,32 @@ clock: I18n.tr("Relógio"),
                             font.pixelSize: Design.textCaption; color: Design.muted
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         SiriusChoiceRow { title: I18n.tr("Tema do Spotify"); current: Config.sysSpicetifyTheme
-                            model: [{id:"sirius",name:"Sirius Editorial"}]
+                            model: (root.spiceData.themes && root.spiceData.themes.length
+                                ? root.spiceData.themes : [{id:"sirius",name:"Sirius Editorial"}])
+                                .map(t => ({ id: t.id, name: t.name }))
                             onSelected: id => Config.sysSet("sysSpicetifyTheme", id, ["spicetify-theme"]) }
-                        Label { text: I18n.tr("Sirius Editorial é minimalista, só CSS e segue a paleta da Sirius. Aplicar reinicia o Spotify.")
+                        Label { text: I18n.tr("Nosso tema ou um tema seu já instalado no Spicetify. Ajustes aplicam em tempo real, sem reiniciar o Spotify.")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusChoiceRow { title: I18n.tr("Esquema de cores"); current: Config.sysSpicetifyScheme
+                            visible: Config.sysSpicetifyTheme !== "sirius"
+                            model: (((root.spiceData.themes || []).find(t => t.id === Config.sysSpicetifyTheme) || {}).schemes || [])
+                                .map(n => ({ id: n, name: n }))
+                            onSelected: id => Config.sysSet("sysSpicetifyScheme", id, ["spicetify-theme"]) }
                         ColumnLayout { visible: Config.sysSpicetifyTheme === "sirius"
                             Layout.fillWidth: true; spacing: Design.space12
                             SiriusSwitchRow { title: I18n.tr("Seguir paleta da Sirius")
                                 sub: I18n.tr("Wallpaper, preset ou cores próprias. Trocar o wallpaper regenera a paleta sem reiniciar o Spotify.")
                                 on: Config.sysSpicetifyFollow
                                 onTapped: Config.sysSet("sysSpicetifyFollow", !Config.sysSpicetifyFollow, ["spicetify-theme"]) }
+                            SiriusChoiceRow { title: I18n.tr("Cor de destaque"); current: Config.sysSpicetifyAccent
+                                model: [{id:"paleta",name:I18n.tr("Da paleta")},{id:"verde",name:I18n.tr("Verde")},{id:"azul",name:I18n.tr("Azul")},{id:"rosa",name:I18n.tr("Rosa")},{id:"ambar",name:I18n.tr("Âmbar")},{id:"violeta",name:I18n.tr("Violeta")},{id:"vermelho",name:I18n.tr("Vermelho")}]
+                                onSelected: id => Config.sysSet("sysSpicetifyAccent", id, ["spicetify-theme"]) }
+                            SiriusChoiceRow { title: I18n.tr("Tom das superfícies"); current: Config.sysSpicetifyTone
+                                model: [{id:"paleta",name:I18n.tr("Da paleta")},{id:"preto",name:I18n.tr("Preto profundo")},{id:"cinza",name:I18n.tr("Cinza tingido")}]
+                                onSelected: id => Config.sysSet("sysSpicetifyTone", id, ["spicetify-theme"]) }
+                            SiriusChoiceRow { title: I18n.tr("Material"); current: Config.sysSpicetifyMaterial
+                                model: [{id:"vidro",name:I18n.tr("Vidro")},{id:"translucido",name:I18n.tr("Translúcido")},{id:"solido",name:I18n.tr("Sólido")}]
+                                onSelected: id => Config.sysSet("sysSpicetifyMaterial", id, ["spicetify-theme"]) }
                             SiriusChoiceRow { title: I18n.tr("Densidade"); current: Config.sysSpicetifyStyle
                                 model: [{id:"editorial",name:I18n.tr("Editorial")},{id:"compacto",name:I18n.tr("Compacto")},{id:"arejado",name:I18n.tr("Arejado")}]
                                 onSelected: id => Config.sysSet("sysSpicetifyStyle", id, ["spicetify-theme"]) }
@@ -2673,6 +2891,16 @@ clock: I18n.tr("Relógio"),
                                 sub: I18n.tr("Esconde podcasts, vídeos e feed de amigos quando o Spotify mostra.")
                                 on: Config.sysSpicetifyHideExtras
                                 onTapped: Config.sysSet("sysSpicetifyHideExtras", !Config.sysSpicetifyHideExtras, ["spicetify-theme"]) }
+                            SiriusButton { text: I18n.tr("Voltar ao padrão")
+                                onTapped: {
+                                    Config.set("sysSpicetifyFollow", true)
+                                    Config.set("sysSpicetifyAccent", "paleta")
+                                    Config.set("sysSpicetifyTone", "paleta")
+                                    Config.set("sysSpicetifyMaterial", "vidro")
+                                    Config.set("sysSpicetifyStyle", "editorial")
+                                    Config.set("sysSpicetifyCorners", "suaves")
+                                    Config.set("sysSpicetifyFont", "geist")
+                                    Config.sysSet("sysSpicetifyHideExtras", false, ["spicetify-theme"]) } }
                         }
                     }
                     SiriusCard {
