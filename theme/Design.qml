@@ -34,11 +34,11 @@ QtObject {
     readonly property int space32: 32
     readonly property int space48: 48
     // Aliases semanticos (preferir estes em codigo novo)
-    readonly property int panelPad: 20      // respiro interno de painel
+    readonly property int panelPad: 22      // respiro interno de painel
     readonly property int cardPad: 16       // respiro interno de card
     readonly property int listPad: 6        // respiro de card de lista
     readonly property int rowGap: 12        // gap icone -> texto em linha
-    readonly property int sectionGap: 14    // gap entre blocos de secao
+    readonly property int sectionGap: 18    // gap entre blocos de secao
     readonly property int surfaceGap: 10    // respiro abaixo da barra
     readonly property int surfaceSide: 12   // margem lateral de superficie
     readonly property int rowH: 48          // linha densa padrao
@@ -89,7 +89,7 @@ QtObject {
     // Excecoes nomeadas e unicas (display, nao papel de UI)
     readonly property int textLockClock: Math.round(96 * Config.fontScale)
     readonly property int textEyebrow: textCaption
-    readonly property real letterSpacingEyebrow: 0.8
+    readonly property real letterSpacingEyebrow: 1.1
     readonly property real lineHeightBody: 1.35
     readonly property real lineHeightTitle: 1.2
     // Pesos por papel; Bold so em badge de urgencia/gravacao.
@@ -109,26 +109,26 @@ QtObject {
     // ink = titulo/valor, muted = subtitulo/rotulo, faint = metadado.
     readonly property color ink: Theme.textColor
     readonly property color muted: Theme.textVariant
-    readonly property color faint: Qt.rgba(Theme.textVariant.r, Theme.textVariant.g, Theme.textVariant.b, 0.80)
+    readonly property color faint: Qt.rgba(Theme.textVariant.r, Theme.textVariant.g, Theme.textVariant.b, 0.86)
     readonly property color accent: Theme.primary
     readonly property color onAccent: Theme.onPrimaryColor
     readonly property color danger: Theme.error
 
     // ---- superficies em niveis (veu neutro: branco no escuro, preto no claro) ----
     function veil(a) { return Theme.light ? Qt.rgba(0, 0, 0, Math.min(1, a * 1.5)) : Qt.rgba(1, 1, 1, a) }
-    readonly property color surface1: veil(0.04)   // card
-    readonly property color veilFaint: veil(0.05)  // trilho de scrollbar
-    readonly property color surface2: veil(0.07)   // hover / inset claro
-    readonly property color hairline: veil(0.08)   // divisoria neutra (nao e borda colorida)
-    readonly property color surface3: veil(0.11)   // press / selecionado neutro
-    readonly property color trackBg: veil(0.14)    // trilho de slider/switch desligado
-    readonly property color veilStrong: veil(0.22) // thumb de scrollbar / destaque neutro
-    readonly property color inset: Theme.light ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0, 0, 0, 0.28)
+    readonly property color surface1: veil(0.055)  // card
+    readonly property color veilFaint: veil(0.06)  // trilho de scrollbar
+    readonly property color surface2: veil(0.09)   // hover / inset claro
+    readonly property color hairline: veil(0.11)   // divisoria neutra (nao e borda colorida)
+    readonly property color surface3: veil(0.14)   // press / selecionado neutro
+    readonly property color trackBg: veil(0.18)    // trilho de slider/switch desligado
+    readonly property color veilStrong: veil(0.26) // thumb de scrollbar / destaque neutro
+    readonly property color inset: Theme.light ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(0, 0, 0, 0.20)
 
     // ---- estados ----
     readonly property color hoverBg: surface2
     readonly property color pressBg: surface3
-    readonly property color activeBg: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.16)
+    readonly property color activeBg: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.19)
     readonly property color activeBgStrong: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.26)
     readonly property color activeIconBg: Theme.primary
     readonly property color thumb: Theme.textColor
@@ -137,7 +137,7 @@ QtObject {
     readonly property color focusRing: Qt.rgba(Theme.textColor.r, Theme.textColor.g, Theme.textColor.b, 0.35)
     // Sombra de superficie grande: neutra, estatica, sem glow.
     // (layer cacheado em SiriusSurface; medir fps antes de manter)
-    readonly property color shadowColor: Qt.rgba(0, 0, 0, 0.35)
-    readonly property int shadowBlur: 24
-    readonly property int shadowOffsetY: 8
+    readonly property color shadowColor: Qt.rgba(0, 0, 0, 0.48)
+    readonly property int shadowBlur: 30
+    readonly property int shadowOffsetY: 12
 }

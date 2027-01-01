@@ -21,8 +21,8 @@ Rectangle {
         : hover.hovered && enabledChip ? Motion.hoverScale : 1
     Behavior on scale { NumberAnimation { duration: ma.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
     activeFocusOnTab: true
-    border.width: activeFocus ? 2 : 0
-    border.color: Design.focusRing
+    border.width: activeFocus ? 2 : 1
+    border.color: activeFocus ? Design.focusRing : Design.hairline
     Accessible.role: Accessible.RadioButton
     Accessible.name: text
     Accessible.checkable: true

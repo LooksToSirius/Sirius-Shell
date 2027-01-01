@@ -38,6 +38,14 @@ Rectangle {
     Accessible.name: text
     Accessible.description: subtitle
     HoverHandler { id: hover }
+    Rectangle {
+        anchors.left: parent.left; anchors.leftMargin: Design.space4
+        anchors.verticalCenter: parent.verticalCenter
+        width: 3; height: parent.height * 0.44; radius: 1.5
+        color: Theme.primary
+        opacity: root.active ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+    }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Design.space10

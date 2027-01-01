@@ -97,6 +97,7 @@ PanelWindow {
     WallpaperPicker { id: wallpaperPicker }
     BindsPanel { id: bindsPanel }
     Panel { id: panel; screenOverride: Screens.activeScreen; notifHistory: notifications.history
+        // alias pro IPC: function panel() sombreia o id panel
         onClearNotifications: notifications.history = []
         onWelcomeRequested: openOnly("welcome") }
     Welcome { id: welcome
@@ -190,6 +191,15 @@ notifications.triggerX = tx
         else if (from === dest)
             SurfaceMorph.cancel()
         closeOthers(panelTabs.includes(name) ? "panel" : name)
+        // Modulo da barra clicado abre a propria superficie
+        // compacta ancorada na capsula; teclado/IPC (sem
+        // gatilho) e logo/settings abrem o menu completo.
+        const moduleTabs = ["media","audio","system","network",
+            "bluetooth","weather","calendar","clipboard",
+            "battery","privacy"]
+        if (tx >= 0 && moduleTabs.includes(name)) {
+            panel.toggleModule(name); return
+        }
         switch (name) {
         case "startmenu": panel.toggle("home"); break
         case "launcher": launcher.toggle(); break
@@ -262,9 +272,9 @@ notifications.triggerX = tx
         function analyzer() { Config.set("analyzerEnabled", !Config.analyzerEnabled) }
         function lock() { runAction("lock") }
         function keybind(action: string, combo: string) { Config.setKeybind(action, combo) }
-        function menu(name: string) { closeOthers("panel"); panel.toggle(name) }
-        function panel(name: string) { closeOthers("panel"); panel.toggle(name) }
-        function section(name: string) { closeOthers("panel"); panel.toggle(name) }
+        function menu(name: string) { closeOthers("panel"); root.openOnly(name) }
+        function panel(name: string) { closeOthers("panel"); root.openOnly(name) }
+        function section(name: string) { closeOthers("panel"); root.openOnly(name) }
         function barStyle(id: string) { Config.setBarStyle(id) } }
     // Painel de atalhos (Super+H): open fecha os outros paineis,
     // igual ao openOnly; close so fecha ele.
@@ -692,6 +702,7 @@ notifications.triggerX = tx
                                     source: modelData.icon; fillMode: Image.PreserveAspectFit
                                     opacity: 0; scale: Motion.exitScale
                                     Component.onCompleted: { opacity = 1; scale = 1 }
+                                    Timer { interval: 2500; running: true; onTriggered: { const g=parent.mapToItem(null,0,0); let chain=""; let it=parent; while(it){ chain+=" ["+it+" x="+it.x+" y="+it.y+" w="+it.width+" h="+it.height+" vis="+it.visible+" op="+it.opacity+" clip="+it.clip+"]"; it=it.parent } console.log("[tray-debug] global",g.x,g.y,"srcSize",parent.sourceSize.width,parent.sourceSize.height,"status",parent.status,"chain",chain) } }
                                     Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                                     Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
                                     MouseArea { anchors.fill: parent

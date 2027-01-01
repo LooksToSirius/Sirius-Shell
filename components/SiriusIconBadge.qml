@@ -10,6 +10,8 @@ Rectangle {
     width: size; height: size
     radius: size * 0.34
     color: active ? Theme.primary : Design.surface2
+    border.width: active ? 0 : 1
+    border.color: Design.hairline
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
     Icon {
         anchors.centerIn: parent

@@ -23,8 +23,15 @@ PanelWindow {
     property var screenOverride: null
     screen: screenOverride
     property bool enteredOnce: false
+    // Superficie propria do modulo da barra (decisao 2027-01-01,
+    // referencia KDE/Noctalia): clicar wifi/audio/bateria abre
+    // so aquela secao, compacta e ancorada na capsula, sem o
+    // menu principal inteiro. Botao expandir volta ao menu
+    // completo com sidebar e busca, sem fechar.
+    property bool compact: false
     onOpenChanged: {
-        if (open) { enteredOnce = true; Profile.refresh(); navSearch.input.forceActiveFocus() }
+        if (open) { enteredOnce = true; Profile.refresh()
+            if (!compact) navSearch.input.forceActiveFocus() }
         else { root.tele = null; root.cpuHist = []; root.ramHist = [] }
     }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
@@ -64,14 +71,20 @@ PanelWindow {
     readonly property int screenW: root.screen ? root.screen.width : 1920
     readonly property int screenH: root.screen ? root.screen.height : 1080
     margins.top: Design.surfaceTop
-    margins.left: Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
+    margins.left: compact && triggerX >= 0
+        ? Math.max(Design.surfaceSide,
+            Math.min(screenW - implicitWidth - Design.surfaceSide,
+                     triggerX - implicitWidth / 2))
+        : Math.max(Design.surfaceSide, (screenW - implicitWidth) / 2)
     // Inicio Retrato precisa de largura real: sidebar + trilho +
     // coluna de trabalho. Em 1060 a direita nascia espremida,
     // tiles sem rotulo e sliders sobrepostos. Outras abas seguem
     // na largura historica do painel.
-    implicitWidth: Math.min(tab === "home" ? Design.widthPanelHome
+    implicitWidth: Math.min(compact ? 540
+        : tab === "home" ? Design.widthPanelHome
         : Design.widthPanel, screenW - Design.space24 * 2)
-    implicitHeight: Math.min(tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
+    implicitHeight: Math.min(compact ? Math.min(tabHeight, 720)
+        : tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlur ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -202,7 +215,14 @@ PanelWindow {
     }
     function toggle(name) {
         const target = normalize(name)
-        if (open && tab === target) { open = false; return }
+        if (open && tab === target && !compact) { open = false; return }
+        compact = false
+        show(target)
+    }
+    function toggleModule(name) {
+        const target = normalize(name)
+        if (open && tab === target && compact) { open = false; return }
+        compact = true
         show(target)
     }
     function close() { open = false }
@@ -663,7 +683,9 @@ PanelWindow {
             // NAVEGACAO unica no estilo das configuracoes completas:
             // busca + lista texto com icone, grupos Menu e Configuracoes
             ColumnLayout {
-                Layout.preferredWidth: 232; Layout.maximumWidth: 232
+                visible: !root.compact
+                Layout.preferredWidth: root.compact ? 0 : 232
+                Layout.maximumWidth: root.compact ? 0 : 232
                 Layout.fillHeight: true; spacing: Design.space4
                 SiriusLogo { markSize: 28; text: "Sirius"; ink: root.ink }
                 // Busca unificada (menu + configuracoes) no campo unico
@@ -821,7 +843,8 @@ PanelWindow {
                 }
                 SiriusLogo { markSize: 18; text: "Sirius Shell"; fontSize: Design.textCaption; ink: root.faint }
             }
-            Rectangle { Layout.fillHeight: true; width: 1; color: Design.hairline }
+            Rectangle { visible: !root.compact
+                Layout.fillHeight: true; width: 1; color: Design.hairline }
             // CONTEUDO
             ColumnLayout {
                 Layout.fillWidth: true; Layout.fillHeight: true; spacing: Design.space14
@@ -832,6 +855,8 @@ PanelWindow {
                             font.weight: Design.weightStrong; color: root.ink }
                         Label { text: root.subFor(root.tab); font.pixelSize: Design.textSmall; color: root.muted } }
                     Item { Layout.fillWidth: true }
+                    IconBtn { visible: root.compact; glyph: "\uf065"
+                        onTapped: root.compact = false }
                     IconBtn { glyph: "\uf00d"; onTapped: root.close() }
                 }
                 Item {

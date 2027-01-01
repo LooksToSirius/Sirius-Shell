@@ -102,18 +102,24 @@ Singleton {
     property color textVariant: palette.textVariant
     property color outline: palette.outline
     property color error: palette.error
-    // Superficies translucidas dos paineis/capsulas (opacidade configuravel).
-    // No tema wallpaper mantem o preto aprovado #030308; preset/custom tinge.
+    // Superficies dos paineis/capsulas (opacidade configuravel).
+    // Decisao de design (2027-01-01): cinza escuro tingido pela
+    // paleta, nao preto profundo. O preto #030308 esmagava os
+    // degraus de elevacao (card, hover e divisoria sumiam) e a
+    // tela LCD nao ganha nada com preto puro; o cinza tingido
+    // mantem contraste de texto acima de 13:1 e devolve hierarquia.
+    // Painel um degrau acima do fundo, capsula um degrau abaixo
+    // do painel: barra e menu leem como a mesma familia.
+    function elevate(c, amt, alpha) {
+        return Qt.rgba(c.r + (1 - c.r) * amt, c.g + (1 - c.g) * amt,
+                       c.b + (1 - c.b) * amt, alpha)
+    }
     readonly property color panelColor: light
         ? Qt.rgba(background.r, background.g, background.b, Math.max(Config.panelOpacity, 0.84))
-        : Config.themeSource === "wallpaper"
-        ? Qt.rgba(3/255, 3/255, 8/255, Config.panelOpacity)
-        : Qt.rgba(background.r, background.g, background.b, Config.panelOpacity)
+        : elevate(background, 0.045, Config.panelOpacity)
     readonly property color capsuleColor: light
         ? Qt.rgba(background.r, background.g, background.b, Config.capsuleOpacity)
-        : Config.themeSource === "wallpaper"
-        ? Qt.rgba(3/255, 3/255, 8/255, Config.capsuleOpacity)
-        : Qt.rgba(background.r, background.g, background.b, Config.capsuleOpacity)
+        : elevate(background, 0.018, Config.capsuleOpacity)
     // Veu de tela cheia (overview/lock): claro no claro, preto no escuro.
     readonly property color scrim: light
         ? Qt.rgba(background.r, background.g, background.b, 0.55)
