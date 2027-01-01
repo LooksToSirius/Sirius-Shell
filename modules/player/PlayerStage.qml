@@ -26,10 +26,10 @@ Item {
         return v <= floor ? "—" : v.toFixed(digits)
     }
     readonly property string bg: Config.analyzerBackground === "automatico"
-        ? (Theme.light ? "transparent" : "#030308")
+        ? (Theme.light ? "transparent" : String(Theme.analyzerBase))
         : Config.analyzerBackground === "transparente" ? "transparent"
         : Config.analyzerBackground === "tema" ? String(Theme.surface)
-        : "#030308"
+        : String(Theme.analyzerBase)
     Rectangle { anchors.fill: parent; radius: Design.radiusLg
         color: root.bg; opacity: Config.analyzerBgOpacity / 100 }
     AnalyzerCanvas {

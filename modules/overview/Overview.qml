@@ -91,7 +91,7 @@ PanelWindow {
     visible: open || bg.opacity > 0.01
     anchors.top: true; anchors.left: true; anchors.right: true; anchors.bottom: true
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:overview" : "siriusnoblur:overview"
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:overview" : "siriusnoblur:overview"
     WlrLayershell.layer: WlrLayer.Overlay
     Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

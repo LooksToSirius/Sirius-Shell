@@ -37,7 +37,7 @@ PanelWindow {
     property int selected: 0
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:launcher" : "siriusnoblur:" + "sirius:launcher".slice(7)
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:launcher" : "siriusnoblur:" + "sirius:launcher".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
     Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }
     KeyboardScope { id: keyboardScope; active: root.open

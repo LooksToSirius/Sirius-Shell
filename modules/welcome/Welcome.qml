@@ -37,7 +37,7 @@ PanelWindow {
     // Altura e conteudo trocam juntos, na hora, legiveis.
     implicitHeight: [620, 660, 680, 700, 800, 650, 630, 690][step]
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:welcome" : "siriusnoblur:welcome"
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:welcome" : "siriusnoblur:welcome"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // Sem clique-fora pra fechar: so concluir, pular ou X.

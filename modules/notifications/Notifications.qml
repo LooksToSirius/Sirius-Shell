@@ -162,7 +162,7 @@ Item {
         implicitWidth: Design.widthToast; implicitHeight: Math.max(1, toastCol.implicitHeight)
         visible: root.toasts.length > 0 && !root.centerOpen
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlur ? "sirius:toasts" : "siriusnoblur:" + "sirius:toasts".slice(7)
+        WlrLayershell.namespace: Config.panelBlurActive ? "sirius:toasts" : "siriusnoblur:" + "sirius:toasts".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
         Column {
             id: toastCol; width: parent.width; spacing: 0
@@ -324,7 +324,7 @@ Item {
         visible: true
         mask: Region { item: root.centerOpen || panel.opacity > 0.01 ? panel : null }
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlur ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
+        WlrLayershell.namespace: Config.panelBlurActive ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.centerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         Shortcut { sequence: "Escape"; enabled: root.centerOpen; onActivated: root.centerOpen = false }

@@ -86,7 +86,7 @@ PanelWindow {
     implicitHeight: Math.min(compact ? Math.min(tabHeight, 720)
         : tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
     OutsideCatcher { active: root.open; onClicked: root.open = false }
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

@@ -337,7 +337,7 @@ clock: I18n.tr("Relógio"),
         { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
-        { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia" },
+        { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies" },
         { id: "perfil", cat: "aparencia", glyph: "\uf007", title: I18n.tr("Perfil"), keys: "perfil menu inicio foto avatar nome maquina hostname usuario" },
         { id: "fonte", cat: "aparencia", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
         { id: "animacoes", cat: "aparencia", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
@@ -979,6 +979,13 @@ clock: I18n.tr("Relógio"),
                                         + " · " + I18n.tr("Raio dos cantos") + " " + Config.panelRadius + " px"
                                         + " · " + I18n.tr("Blur do compositor") + " "
                                         + (Config.panelBlur ? I18n.tr("Ligado") : I18n.tr("Desligado")) } } }
+                        SiriusChoiceRow { title: I18n.tr("Tom das superfícies"); current: Config.surfaceTone
+                            model: [{id:"cinza",name:I18n.tr("Cinza tingido")},{id:"preto-profundo",name:I18n.tr("Preto profundo")}]
+                            onSelected: id => Config.set("surfaceTone", id) }
+                        SiriusSwitchRow { title: I18n.tr("Vidro nos menus")
+                            sub: I18n.tr("Menus translúcidos com blur do fundo atrás. Custa mais GPU; desligado, os menus ficam opacos e leves. A opacidade abaixo controla a força do vidro.")
+                            on: Config.panelGlass
+                            onTapped: Config.set("panelGlass", !Config.panelGlass) }
                         SiriusSliderRow { title: I18n.tr("Opacidade"); min: 0.3; max: 1; step: 0.01; decimals: 2
                             value: Config.panelOpacity; onChanged: v => Config.set("panelOpacity", v) }
                         SiriusSliderRow { title: I18n.tr("Raio dos cantos"); min: 0; max: 36; step: 1; unit: " px"
@@ -2669,7 +2676,8 @@ clock: I18n.tr("Relógio"),
                                 Config.set("capsuleRadius", 17); Config.set("capsuleOpacity", 1)
                                 Config.set("dockEnabled", false); Config.set("dockStyle", "base")
                                 Config.set("panelOpacity", 0.72); Config.set("panelRadius", 24)
-                                Config.set("panelBlur", true); Config.set("fontFamily", "Geist")
+                                Config.set("panelBlur", true); Config.set("surfaceTone", "cinza")
+                                Config.set("panelGlass", false); Config.set("fontFamily", "Geist")
                                 Config.set("fontScale", 1); Config.set("analyzerColorMode", "minimeters")
                                 Config.set("analyzerWidth", 380); Config.set("analyzerMeters", true)
                                 Config.set("analyzerFps", 60); Config.set("analyzerBands", 96)

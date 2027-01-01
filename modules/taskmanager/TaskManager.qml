@@ -45,7 +45,7 @@ PanelWindow {
     anchors.top: true; anchors.left: true
     anchors.right: true; anchors.bottom: true
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:tasks" : "siriusnoblur:tasks"
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:tasks" : "siriusnoblur:tasks"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive
                                       : WlrKeyboardFocus.None

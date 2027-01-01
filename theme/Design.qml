@@ -115,7 +115,9 @@ QtObject {
     readonly property color danger: Theme.error
 
     // ---- superficies em niveis (veu neutro: branco no escuro, preto no claro) ----
-    function veil(a) { return Theme.light ? Qt.rgba(0, 0, 0, Math.min(1, a * 1.5)) : Qt.rgba(1, 1, 1, a) }
+    // No preto profundo o veu ganha forca: sem isso card, hover
+    // e divisoria somem no #030308 (era o "mal acabado").
+    function veil(a) { return Theme.light ? Qt.rgba(0, 0, 0, Math.min(1, a * 1.5)) : Qt.rgba(1, 1, 1, Math.min(1, a * (Theme.deepBlack ? 1.4 : 1))) }
     readonly property color surface1: veil(0.055)  // card
     readonly property color veilFaint: veil(0.06)  // trilho de scrollbar
     readonly property color surface2: veil(0.09)   // hover / inset claro

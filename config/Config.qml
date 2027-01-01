@@ -231,6 +231,18 @@ Singleton {
     property real panelOpacity: 0.72
     property int panelRadius: 24
     property bool panelBlur: true
+    // Tom das superficies: "cinza" (padrao, cinza tingido pela
+    // paleta, aprovado 2027-01-01) ou "preto-profundo" pra quem
+    // prefere. Padrao conservador; teto alto e opt-in.
+    property string surfaceTone: "cinza"
+    // Vidro nos menus: translucido + blur do fundo atras.
+    // Desligado por padrao (menus opacos, leves, gosto do Rafael);
+    // quem tem PC forte liga e controla a forca no slider de
+    // opacidade (teto 0.72 com vidro, menos = mais vidro).
+    property bool panelGlass: false
+    readonly property bool panelBlurActive: panelBlur || panelGlass
+    readonly property real panelOpacityEffective: panelGlass
+        ? Math.min(panelOpacity, 0.72) : panelOpacity
     property string fontFamily: "Lexend"
     property real fontScale: 1.0
     property bool analyzerEnabled: false
@@ -978,7 +990,7 @@ Singleton {
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
                     "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
-                    "panelBlur","fontFamily","fontScale","analyzerEnabled",
+                    "panelBlur","surfaceTone","panelGlass","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",

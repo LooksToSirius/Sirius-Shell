@@ -199,7 +199,7 @@ Item {
         implicitHeight: 560
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlur ? "sirius:shelf"
+        WlrLayershell.namespace: Config.panelBlurActive ? "sirius:shelf"
             : "siriusnoblur:" + "sirius:shelf".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.open

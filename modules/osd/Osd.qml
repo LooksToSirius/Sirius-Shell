@@ -105,7 +105,7 @@ Item {
         implicitWidth: 440; implicitHeight: 76
         visible: !root.isLock && (root.shown || bottomCapsule.opacity > 0.01)
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlur ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
+        WlrLayershell.namespace: Config.panelBlurActive ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
         OsdCapsule {
             id: bottomCapsule
@@ -122,7 +122,7 @@ Item {
         implicitWidth: 440; implicitHeight: 76
         visible: root.isLock && (root.shown || topCapsule.opacity > 0.01)
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlur ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
+        WlrLayershell.namespace: Config.panelBlurActive ? "sirius:osd" : "siriusnoblur:" + "sirius:osd".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay
         OsdCapsule {
             id: topCapsule

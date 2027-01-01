@@ -69,8 +69,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "sirius:analyzer"
     readonly property string style: Config.analyzerStyle
-    // Fundo efetivo: automatico segue a aparencia (escuro = preto
-    // aprovado #030308, claro = transparente); escolha manual vence.
+    // Fundo efetivo: automatico segue a aparencia (escuro = tom
+    // das superficies, cinza tingido ou preto profundo; claro =
+    // transparente); escolha manual vence.
     readonly property string effectiveBackground:
         Config.analyzerBackground === "automatico"
             ? (Theme.light ? "transparente" : "preto")
@@ -565,13 +566,11 @@ PanelWindow {
             Rectangle { anchors.fill: parent; radius: Math.min(Config.barOpt("radius"), height/2)
                 // fundo proprio so em capsulas/ilhas; nos outros estilos
                 // a faixa/pilula da barra ja esta atras
-                // fundo preto #030308 do aprovado (configuravel)
-                // tema = superficie da paleta (matugen/preset), nao
-                // capsuleColor: no tema wallpaper capsuleColor e o
-                // mesmo #030308 do preto e trocar nao mudava nada.
+                // preto/automatico = Theme.analyzerBase (familia do
+                // tom escolhido); tema = superficie da paleta.
                 color: root.effectiveBackground === "transparente" ? "transparent"
                     : root.effectiveBackground === "tema" ? Theme.surface
-                    : "#030308"
+                    : Theme.analyzerBase
                 Behavior on color { ColorAnimation {
                     duration: Motion.content; easing.type: Motion.easeOut } }
                 opacity: Config.analyzerBgOpacity / 100 }
@@ -621,7 +620,7 @@ PanelWindow {
                 // transparente nao deixa caixa preta sobrando.
                 color: root.effectiveBackground === "transparente" ? "transparent"
                     : root.effectiveBackground === "tema" ? Theme.surface
-                    : "#030308"
+                    : Theme.analyzerBase
                 Behavior on color { ColorAnimation {
                     duration: Motion.content; easing.type: Motion.easeOut } }
                 opacity: Config.analyzerBgOpacity / 100 }

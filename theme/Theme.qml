@@ -114,12 +114,29 @@ Singleton {
         return Qt.rgba(c.r + (1 - c.r) * amt, c.g + (1 - c.g) * amt,
                        c.b + (1 - c.b) * amt, alpha)
     }
+    // Preto profundo e opt-in (Config.surfaceTone); o padrao e o
+    // cinza tingido acima. No preto, Design.veil reforca os
+    // degraus pra hierarquia nao sumir como sumia antes.
+    readonly property bool deepBlack: !light
+        && Config.surfaceTone === "preto-profundo"
     readonly property color panelColor: light
-        ? Qt.rgba(background.r, background.g, background.b, Math.max(Config.panelOpacity, 0.84))
-        : elevate(background, 0.045, Config.panelOpacity)
+        ? Qt.rgba(background.r, background.g, background.b,
+                  Config.panelGlass ? Config.panelOpacityEffective
+                                    : Math.max(Config.panelOpacity, 0.84))
+        : deepBlack
+        ? Qt.rgba(3/255, 3/255, 8/255, Config.panelOpacityEffective)
+        : elevate(background, 0.045, Config.panelOpacityEffective)
     readonly property color capsuleColor: light
         ? Qt.rgba(background.r, background.g, background.b, Config.capsuleOpacity)
+        : deepBlack
+        ? Qt.rgba(3/255, 3/255, 8/255, Config.capsuleOpacity)
         : elevate(background, 0.018, Config.capsuleOpacity)
+    // Fundo do analisador na mesma familia: cinza tingido no
+    // degrau da capsula, preto profundo no modo preto. A escolha
+    // de fundo dele (preto/tema/transparente) nao muda; "preto"
+    // e "automatico" e que acompanham o tom das superficies.
+    readonly property color analyzerBase: (!light && !deepBlack)
+        ? elevate(background, 0.018, 1) : Qt.rgba(3/255, 3/255, 8/255, 1)
     // Veu de tela cheia (overview/lock): claro no claro, preto no escuro.
     readonly property color scrim: light
         ? Qt.rgba(background.r, background.g, background.b, 0.55)

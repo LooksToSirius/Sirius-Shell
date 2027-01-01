@@ -31,7 +31,7 @@ PanelWindow {
         (root.screen ? root.screen.width : 1920) - Design.space24 * 2)
     implicitHeight: 196
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:powermenu" : "siriusnoblur:" + "sirius:powermenu".slice(7)
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:powermenu" : "siriusnoblur:" + "sirius:powermenu".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.open = false }

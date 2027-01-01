@@ -285,7 +285,7 @@ Item {
         implicitWidth: 380
         implicitHeight: toastCard.implicitHeight
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlur
+        WlrLayershell.namespace: Config.panelBlurActive
             ? "sirius:capture-toast" : "siriusnoblur:capture-toast"
         WlrLayershell.layer: WlrLayer.Overlay
         SiriusSurface {

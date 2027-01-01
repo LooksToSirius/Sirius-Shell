@@ -149,7 +149,7 @@ PanelWindow {
     anchors.top: true; anchors.left: true; anchors.right: true
     implicitHeight: expY + expH + Design.space24
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: Config.panelBlur ? "sirius:player"
+    WlrLayershell.namespace: Config.panelBlurActive ? "sirius:player"
         : "siriusnoblur:" + "sirius:player".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand
