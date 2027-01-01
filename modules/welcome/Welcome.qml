@@ -275,7 +275,7 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             color: index === 0 ? Theme.primary : Design.veilStrong } } } }
             Item { Layout.fillWidth: true }
-            // centro: analisador (ou relogio no GNOME)
+            // centro: analisador (ou relogio central)
             Rectangle { radius: bp.styleId === "ilhas" ? 17
                     : bp.strip || bp.bare ? 8 : 14
                 color: bp.bare ? "transparent"
@@ -444,7 +444,7 @@ PanelWindow {
                     // ===== 2 barra =====
                     ColumnLayout { visible: root.step === 2
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A barra fica no topo: logo da distro abre o menu de início, workspaces à esquerda, analisador no centro e bandeja e relógio à direita. Cada cápsula abre a aba certa do menu central. Os estilos abaixo são fiéis às referências — cada um guarda as próprias opções em Configurações → Barra.") }
+                        Explain { text: I18n.tr("A barra fica no topo: logo da distro abre o menu de início, workspaces à esquerda, analisador no centro e bandeja e relógio à direita. Cada cápsula abre a aba certa do menu central. Os estilos abaixo mudam a forma da barra, e cada um guarda as próprias opções em Configurações → Barra.") }
                         SiriusCard {
                             BarPreview {}
                             SiriusChoiceRow { title: I18n.tr("Estilo da barra")
