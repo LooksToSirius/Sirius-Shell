@@ -3417,7 +3417,7 @@ clock: I18n.tr("Relógio"),
                                 // resto ficava como estava, calado.
                                 const defaults = { launcher:"SUPER+SPACE", overview:"SUPER+TAB",
                                     panel:"SUPER+SHIFT+SPACE", notifications:"SUPER+SHIFT+N",
-                                    settings:"SUPER+SHIFT+X", binds:"SUPER+H", lock:"SUPER+L",
+                                    settings:"SUPER+COMMA", binds:"SUPER+H", lock:"SUPER+L",
                                     caffeine:"SUPER+SHIFT+C",
                                     analyzer:"SUPER+SHIFT+A", tasks:"CTRL+SHIFT+ESCAPE",
                                     captureFull:"PRINT", captureRegion:"SUPER+CTRL+P",

@@ -33,6 +33,20 @@ class BindsAction(unittest.TestCase):
         self.assertIn('binds: "SUPER+H"', config)
         self.assertIn("withKeybindDefaults(c.keybinds)", config)
 
+    def test_settings_super_virgula_padrao(self):
+        # Super+virgula (estilo macOS) abre Configuracoes: o padrao
+        # tem que ser o mesmo nos tres lugares que o declaram.
+        spec = importlib.util.spec_from_file_location(
+            "keybinds", ROOT / "scripts" / "keybinds.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertIn(("settings", "Configurações", "SUPER+COMMA"),
+                      mod.ACTIONS)
+        self.assertIn("settings: \"SUPER+COMMA\"",
+                      read("config/Config.qml"))
+        self.assertIn("settings:\"SUPER+COMMA\"",
+                      read("modules/settings/SettingsContent.qml"))
+
     def test_settings_atalhos_editavel(self):
         settings = read("modules/settings/SettingsContent.qml")
         self.assertIn('{id:"binds",title:I18n.tr("Painel de atalhos")', settings)

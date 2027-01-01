@@ -963,7 +963,7 @@ Singleton {
     // confirmada em keybindOverrides: unbind reversivel da antiga).
     readonly property var defaultKeybinds: ({ launcher: "SUPER+SPACE",
         overview: "SUPER+TAB", panel: "SUPER+SHIFT+SPACE",
-        notifications: "SUPER+SHIFT+N", settings: "SUPER+SHIFT+X",
+        notifications: "SUPER+SHIFT+N", settings: "SUPER+COMMA",
         binds: "SUPER+H", lock: "SUPER+L",
         caffeine: "SUPER+SHIFT+C",
         analyzer: "SUPER+SHIFT+A", tasks: "CTRL+SHIFT+ESCAPE",
