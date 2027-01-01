@@ -14,7 +14,7 @@ def read(rel):
 
 class SettingsCategorias(unittest.TestCase):
     def test_toda_secao_em_uma_categoria(self):
-        src = read("modules/settings/SettingsContent.qml")
+        src = read("services/SettingsCatalog.qml")
         block = src.split("readonly property var categories: [")[1].split("]")[0]
         cats = re.findall(r'\{ id: "(\w+)", title:', block)
         secs = re.findall(r'\{ id: "(\w+)", cat: "(\w+)",', src)
@@ -30,9 +30,9 @@ class SettingsCategorias(unittest.TestCase):
 
     def test_sidebar_agrupa_e_busca_mostra_categoria(self):
         panel = read("modules/panel/Panel.qml")
-        self.assertIn("settingsContent.categories", panel)
-        self.assertIn("settingsContent.sectionsIn(catData.id)", panel)
-        self.assertIn("settingsContent.categoryTitle(sec.id)", panel)
+        self.assertIn("SettingsCatalog.categories", panel)
+        self.assertIn("SettingsCatalog.sectionsIn(catData.id)", panel)
+        self.assertIn("SettingsCatalog.categoryTitle(sec.id)", panel)
 
 
 if __name__ == "__main__":

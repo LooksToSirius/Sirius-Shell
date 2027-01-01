@@ -75,7 +75,7 @@ class WiringTest(unittest.TestCase):
         # Tela existe uma vez so (Configuracoes); alias antigo cai nela.
         self.assertNotIn('{ id: "display"', panel)
         self.assertIn('"display": "cfg:tela"', panel)
-        self.assertIn("settingsContent.categories", panel)
+        self.assertIn("SettingsCatalog.categories", panel)
         # Launcher segue existindo na busca e no atalho.
         self.assertIn('case "launcher": launcher.toggle()', bar)
         self.assertIn('name: "launcher"', bar)

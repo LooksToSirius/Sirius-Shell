@@ -14,3 +14,4 @@ singleton Profile 1.0 Profile.qml
 singleton SessionState 1.0 SessionState.qml
 singleton Sounds 1.0 Sounds.qml
 singleton CommandWidgets 1.0 CommandWidgets.qml
+singleton SettingsCatalog 1.0 SettingsCatalog.qml

@@ -6,6 +6,11 @@
 # se o Hyprland reiniciar, a antiga aponta pra um socket morto.
 # Mesmo sem isso, scripts/hypr.py descobre na hora do clique.
 export LANG=C.UTF-8
+# RAM em repouso: arenas de malloc limitadas e trim agressivo
+# devolvem paginas das superficies descarregadas ao sistema
+# em vez de segurar RSS alto depois de abrir configuracoes.
+export MALLOC_ARENA_MAX=2
+export MALLOC_TRIM_THRESHOLD_=65536
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 [ -z "$WAYLAND_DISPLAY" ] && export WAYLAND_DISPLAY=wayland-1
 discover_signature() {

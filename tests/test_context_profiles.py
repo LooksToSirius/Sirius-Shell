@@ -16,7 +16,8 @@ class ContextProfiles(unittest.TestCase):
         for k in ["contextProfiles", "contextActive", "contextPrevious"]:
             self.assertIn(f'"{k}"', c.split("knownKeys")[1])
         ui = read("modules/settings/SettingsContent.qml")
-        self.assertIn('{ id: "perfis", cat: "sistema"', ui)
+        catalog = read("services/SettingsCatalog.qml")
+        self.assertIn('{ id: "perfis", cat: "sistema"', catalog)
         self.assertIn("ContextProfiles.toggle", ui)
 if __name__ == "__main__":
     unittest.main()

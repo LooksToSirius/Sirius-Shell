@@ -29,10 +29,19 @@ PanelWindow {
     // menu principal inteiro. Botao expandir volta ao menu
     // completo com sidebar e busca, sem fechar.
     property bool compact: false
+    // SettingsContent pesado so nasce com secao de configuracao
+    // aberta e morre ao fechar o painel: fechado, a shell nao
+    // carrega 20 secoes, previews e catalogos na memoria.
+    property bool settingsLoaded: false
+    // Devolve o heap JS das secoes descarregadas em vez de
+    // deixar o coletor segurar as paginas em repouso.
+    Timer { id: gcTimer; interval: 1200; onTriggered: gc() }
     onOpenChanged: {
         if (open) { enteredOnce = true; Profile.refresh()
+            if (isCfg) settingsLoaded = true
             if (!compact) navSearch.input.forceActiveFocus() }
-        else { root.tele = null } // historico vive no BarStats, nao zera
+        else { root.tele = null; settingsLoaded = false
+            gcTimer.restart() }
     }
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property string tab: "home"
@@ -98,7 +107,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     OutsideCatcher { active: root.open; onClicked: root.open = false }
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    Shortcut { sequence: "Escape"; enabled: root.open && !settingsContent.capturing
+    Shortcut { sequence: "Escape"; enabled: root.open && !(settingsLoader.item && settingsLoader.item.capturing)
         onActivated: { if (navSearch.text !== "") navSearch.text = ""; else root.open = false } }
     KeyboardScope { id: keyboardScope; active: root.open
         targetItem: panel }
@@ -121,7 +130,7 @@ PanelWindow {
         { id: "home", glyph: "\uf015", title: I18n.tr("Início"), sub: I18n.tr("Acesso rápido"), keys: "inicio acesso rapido toggles wifi bluetooth cafeina" },
         { id: "media", glyph: "\uf001", title: I18n.tr("Mídia"), sub: I18n.tr("Reproduzindo agora"), keys: "midia musica tocando spotify player reproduzindo fila dispositivos volume" },
         { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps"), keys: "audio som volume saida entrada microfone apps fone dispositivos mutar" },
-        { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos"), keys: "sistema cpu ram gpu memoria telemetria recursos processos" },
+        { id: "system", glyph: "\uf21e", title: I18n.tr("Telemetria"), sub: I18n.tr("Uso de recursos"), keys: "sistema telemetria monitor recursos cpu ram gpu memoria processos" },
         { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões"), keys: "rede wifi wi-fi conexoes internet esquecer ip dns desconectar salvas" },
         { id: "bluetooth", glyph: "\uf294", title: I18n.tr("Bluetooth"), sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone bateria esquecer confiar" },
         { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"),
@@ -162,10 +171,10 @@ PanelWindow {
             if (sc >= 0) out.push({ id: t.id, glyph: t.glyph, title: t.title,
                 group: I18n.tr("Monitoramento"), score: sc, order: out.length })
         }
-        for (const sec of settingsContent.sections) {
+        for (const sec of SettingsCatalog.sections) {
             const sc = score(sec.title, "", sec.keys, cfgLabel)
             if (sc >= 0) out.push({ id: "cfg:" + sec.id, glyph: sec.glyph,
-                title: sec.title, group: settingsContent.categoryTitle(sec.id),
+                title: sec.title, group: SettingsCatalog.categoryTitle(sec.id),
                 score: sc, order: out.length })
         }
         out.sort((a, b) => a.score - b.score || a.order - b.order)
@@ -185,18 +194,18 @@ PanelWindow {
     readonly property bool isCfg: tab.startsWith("cfg:")
     function titleFor(id) {
         if (id.startsWith("cfg:")) {
-            for (const sec of settingsContent.sections)
+            for (const sec of SettingsCatalog.sections)
                 if (sec.id === id.slice(4)) return sec.title
             return I18n.tr("Configurações")
         }
         for (const t of tabs) if (t.id === id) return t.title; return id }
     function subFor(id) {
         if (id.startsWith("cfg:"))
-            return I18n.tr("Configurações") + " · " + settingsContent.categoryTitle(id.slice(4))
+            return I18n.tr("Configurações") + " · " + SettingsCatalog.categoryTitle(id.slice(4))
         for (const t of tabs) if (t.id === id) return t.sub; return "" }
     function normalize(name) {
         if (name.startsWith("cfg:")) {
-            for (const sec of settingsContent.sections)
+            for (const sec of SettingsCatalog.sections)
                 if (sec.id === name.slice(4)) return name
         }
         const map = { "clock": "calendar", "controlcenter": "home", "controlcenter-media": "media",
@@ -215,7 +224,7 @@ PanelWindow {
                       "binds": "cfg:atalhos" }
         if (map[name]) return map[name]
         if (tabs.some(t => t.id === name)) return name
-        for (const sec of settingsContent.sections)
+        for (const sec of SettingsCatalog.sections)
             if (sec.id === name) return "cfg:" + name
         return "home"
     }
@@ -224,8 +233,9 @@ PanelWindow {
         // de aba com o painel aberto dispara onTabChanged. Reiniciar
         // nos dois lugares zerava a opacidade duas vezes (flash).
         tab = normalize(name)
+        if (isCfg) settingsLoaded = true
         open = true; refresh()
-        if (isCfg) settingsContent.refreshInfo()
+        if (isCfg && settingsLoader.item) settingsLoader.item.refreshInfo()
     }
     function toggle(name) {
         const target = normalize(name)
@@ -415,10 +425,11 @@ PanelWindow {
     }
     onTabChanged: {
         const ids = tabs.map(t => t.id)
-        for (const sec of settingsContent.sections) ids.push("cfg:" + sec.id)
+        for (const sec of SettingsCatalog.sections) ids.push("cfg:" + sec.id)
         tabDir = ids.indexOf(tab) >= ids.indexOf(prevTab) ? 1 : -1
         prevTab = tab
-        if (open) { refresh(); contentFade.restart() }
+        if (open) { if (isCfg) settingsLoaded = true
+            refresh(); contentFade.restart() }
     }
     Process { id: wifiStateProc; command: ["nmcli", "radio", "wifi"]
         stdout: StdioCollector { onStreamFinished: root.wifiState = text.trim() } }
@@ -622,27 +633,28 @@ PanelWindow {
             onClicked: parent.tapped() }
     }
     component StatTile: Rectangle {
+        id: tile
         property string glyph: ""; property string label: ""; property string value: ""
         property real pct: -1
         Layout.fillWidth: true; height: 96; radius: Design.radiusLg; color: root.cardBg
         ColumnLayout { anchors.fill: parent; anchors.margins: Design.space14; spacing: Design.space4
             RowLayout { spacing: Design.space7
-                Icon { glyph: parent.parent.parent.glyph; font.pixelSize: Design.textSmall; color: root.muted }
-                Label { text: parent.parent.parent.label; font.pixelSize: Design.textCaption
+                Icon { glyph: tile.glyph; font.pixelSize: Design.textSmall; color: root.muted }
+                Label { text: tile.label; font.pixelSize: Design.textCaption
                     font.weight: Design.weightStrong; color: root.muted; font.letterSpacing: Design.letterSpacingEyebrow } }
-            Label { text: parent.parent.value; font.pixelSize: Design.textStat; tabular: true
+            Label { text: tile.value; font.pixelSize: Design.textStat; tabular: true
                 font.weight: Design.weightStrong; color: root.ink
                 elide: Text.ElideRight; Layout.fillWidth: true }
             Item { Layout.fillHeight: true }
             Rectangle { Layout.fillWidth: true; height: 5; radius: 2.5
-                color: Design.surface3; visible: parent.parent.pct >= 0
+                color: Design.surface3; visible: tile.pct >= 0
                 Rectangle { height: parent.height; radius: 2.5; color: Theme.primary
                     width: parent.width; transformOrigin: Item.Left
                     // Coleta a 1 Hz, barra a 60 fps: interpolacao
                     // LINEAR entre amostras (980 ms, sem overshoot,
                     // nunca passa do valor medido) animando so o
                     // scale. Numero segue snap, amostra real.
-                    scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100))
+                    scale: Math.max(0, Math.min(1, tile.pct / 100))
                     Behavior on scale { NumberAnimation {
                         duration: Motion.style === "desligada" ? 0 : 980
                         easing.type: Easing.Linear } } } }
@@ -789,7 +801,7 @@ PanelWindow {
                                 Keys.onSpacePressed: { root.tab = modelData.id; navSearch.text = "" }
                                 MouseArea { id: navMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: { root.tab = modelData.id; navSearch.text = "" } } } }
-                        Repeater { model: root.searchQuery.trim() === "" ? settingsContent.categories : []
+                        Repeater { model: root.searchQuery.trim() === "" ? SettingsCatalog.categories : []
                             ColumnLayout { required property var modelData
                                 readonly property var catData: modelData
                                 Layout.fillWidth: true; spacing: Design.space2
@@ -800,7 +812,7 @@ PanelWindow {
                                     Layout.leftMargin: Design.space8
                                     Layout.topMargin: Design.space10
                                     Layout.bottomMargin: Design.space2 }
-        Repeater { model: settingsContent.sectionsIn(catData.id)
+        Repeater { model: SettingsCatalog.sectionsIn(catData.id)
                                     Rectangle { required property var modelData
                                         required property int index
                                         Layout.fillWidth: true; height: 36; radius: Design.radiusMd
@@ -885,7 +897,7 @@ PanelWindow {
                             NumberAnimation { target: contentShift; property: "y"
                                 from: Motion.tabShift * root.tabDir; to: 0
                                 duration: root.isCfg ? 0 : Motion.fast; easing.type: Motion.easeSettle }
-                            NumberAnimation { target: settingsContent; property: "opacity"
+                            NumberAnimation { target: settingsLoader; property: "opacity"
                                 from: Motion.tabFadeFrom; to: 1; duration: root.isCfg ? Motion.fast : 0; easing.type: Motion.easeOut }
                             NumberAnimation { target: settingsShift; property: "y"
                                 from: Motion.tabShift * root.tabDir; to: 0
@@ -1057,7 +1069,7 @@ PanelWindow {
                                     SiriusShortcutTile { glyph: "\uf001"; title: I18n.tr("Mídia")
                                         subtitle: root.player ? (root.player.trackTitle || I18n.tr("Pausado")) : I18n.tr("Nada tocando")
                                         onTapped: root.tab = "media" }
-                                    SiriusShortcutTile { glyph: "\uf21e"; title: I18n.tr("Sistema")
+                                    SiriusShortcutTile { glyph: "\uf21e"; title: I18n.tr("Telemetria")
                                         subtitle: I18n.tr("Uso de recursos")
                                         onTapped: root.tab = "system" }
                                 }
@@ -2137,16 +2149,24 @@ PanelWindow {
                             Item { height: 2 }
                         }
                     }
-                    SettingsContent {
-                        id: settingsContent
+                    Loader {
+                        id: settingsLoader
                         anchors.fill: parent
                         transform: Translate { id: settingsShift }
                         visible: root.isCfg
-                        open: root.open && root.isCfg
-                        section: root.isCfg ? root.tab.slice(4) : "tema"
-                        onWelcomeRequested: { root.open = false
-                            root.welcomeRequested() }
-                        onCloseRequested: root.open = false
+                        active: root.settingsLoaded
+                        sourceComponent: Component {
+                            SettingsContent {
+                                anchors.fill: parent
+                                open: root.open && root.isCfg
+                                section: root.isCfg ? root.tab.slice(4) : "tema"
+                                onWelcomeRequested: { root.open = false
+                                    root.welcomeRequested() }
+                                onCloseRequested: root.open = false
+                            }
+                        }
+                        onLoaded: if (root.open && root.isCfg)
+                            item.refreshInfo()
                     }
                     // indicador de rolagem discreto
                     SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top

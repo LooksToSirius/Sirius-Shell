@@ -98,10 +98,33 @@ PanelWindow {
         centerOpen: panel.open && panel.tab === "notifications"
         onRequestOpenHistory: openOnly("notifications") }
     PowerMenu { id: powerMenu; screenOverride: Screens.activeScreen }
-    Overview { id: overview }
-    TaskManager { id: taskManager }
+    // Superficies pesadas e raras nascem sob demanda e morrem
+    // segundos depois de fechar: overview (previews screencopy),
+    // tarefas (lista de processos), wallpaper (miniaturas) e
+    // boas-vindas nao moram na RAM com a shell em repouso.
+    property real overviewTriggerX: -1
+    function ensureSurface(loader) {
+        if (!loader.active) loader.active = true
+        return loader.item
+    }
+    Loader { id: overviewLoader; active: false
+        sourceComponent: Component { Overview {
+            triggerX: root.overviewTriggerX } } }
+    Loader { id: taskManagerLoader; active: false
+        sourceComponent: Component { TaskManager {} } }
     Capture { id: capture }
-    WallpaperPicker { id: wallpaperPicker }
+    Loader { id: wallpaperPickerLoader; active: false
+        sourceComponent: Component { WallpaperPicker {} } }
+    Timer { interval: 4000
+        running: overviewLoader.item && !overviewLoader.item.open
+        onTriggered: { overviewLoader.active = false; gc() } }
+    Timer { interval: 4000
+        running: taskManagerLoader.item && !taskManagerLoader.item.open
+        onTriggered: { taskManagerLoader.active = false; gc() } }
+    Timer { interval: 4000
+        running: wallpaperPickerLoader.item
+            && !wallpaperPickerLoader.item.open
+        onTriggered: { wallpaperPickerLoader.active = false; gc() } }
     Panel { id: panel; screenOverride: Screens.activeScreen; notifHistory: notifications.history
         // alias pro IPC: function panel() sombreia o id panel
         onClearNotifications: notifications.history = []
@@ -109,18 +132,30 @@ PanelWindow {
             notifications.history.filter(h => h.app !== app)
         onOpenPlayerRequested: openOnly("player")
         onWelcomeRequested: openOnly("welcome") }
-    Welcome { id: welcome
-        onOpenSettingsRequested: openOnly("settings") }
+    Loader { id: welcomeLoader
+        // Primeira execucao: nasce pra abrir sozinho; depois de
+        // concluir/pular/dispensar, descarrega e so volta sob
+        // demanda (Configuracoes ou IPC).
+        active: root.hostPanels && !Config.welcomeDone
+        sourceComponent: Component { Welcome {
+            onOpenSettingsRequested: openOnly("settings") } } }
+    Timer { interval: 4000
+        running: welcomeLoader.item && !welcomeLoader.item.open
+        onTriggered: { welcomeLoader.active = false; gc() } }
     // Um painel aberto por vez: abrir qualquer menu fecha os outros
     // (open=false dispara a animacao de saida de cada um).
     function closeOthers(except) {
         if (except !== "launcher") launcher.open = false
         if (except !== "powermenu") powerMenu.open = false
         if (except !== "panel") panel.open = false
-        if (except !== "overview") overview.open = false
-        if (except !== "welcome") welcome.open = false
-        if (except !== "tasks") taskManager.open = false
-        if (except !== "wallpaper") wallpaperPicker.open = false
+        if (except !== "overview" && overviewLoader.item)
+            overviewLoader.item.open = false
+        if (except !== "welcome" && welcomeLoader.item)
+            welcomeLoader.item.open = false
+        if (except !== "tasks" && taskManagerLoader.item)
+            taskManagerLoader.item.open = false
+        if (except !== "wallpaper" && wallpaperPickerLoader.item)
+            wallpaperPickerLoader.item.open = false
         if (except !== "player") PlayerState.close()
     }
     // Foco restaurado ao fechar a ultima superficie: janela que
@@ -129,8 +164,11 @@ PanelWindow {
     // nao tinha alvo; digitar tambem ia pro vazio). Se ja houver
     // janela focada, o hypr.py nao rouba o foco.
     readonly property bool anySurfaceOpen: panel.open || launcher.open
-        || powerMenu.open || overview.open
-        || welcome.open || taskManager.open || wallpaperPicker.open
+        || powerMenu.open
+        || (overviewLoader.item && overviewLoader.item.open)
+        || (welcomeLoader.item && welcomeLoader.item.open)
+        || (taskManagerLoader.item && taskManagerLoader.item.open)
+        || (wallpaperPickerLoader.item && wallpaperPickerLoader.item.open)
         || PlayerState.open
     onAnySurfaceOpenChanged: {
         if (anySurfaceOpen) { revealed = true; hideTimer.stop() }
@@ -198,7 +236,7 @@ PanelWindow {
         const tx = pendingTriggerX; pendingTriggerX = -1
         panel.triggerX = tx; launcher.triggerX = tx
 notifications.triggerX = tx
-        powerMenu.triggerX = tx; overview.triggerX = tx
+        powerMenu.triggerX = tx; root.overviewTriggerX = tx
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","paineis","perfil","desktop","fonte","analisador","sons","terminal","aplicativos","musica","jogos","perfis","otimizacoes","tela","captura","sistema","atalhos","teclado"]
         const dest = canonicalSurface(name, panelTabs)
         const from = currentSurface
@@ -228,13 +266,13 @@ notifications.triggerX = tx
         case "startmenu": panel.toggle("home"); break
         case "launcher": launcher.toggle(); break
         case "powermenu": powerMenu.toggle(); break
-        case "overview": overview.toggle(); break
+        case "overview": ensureSurface(overviewLoader).toggle(); break
         case "settings": panel.toggle("settings"); break
         case "atalhos": panel.toggle("atalhos"); break
         case "notifications": panel.toggle("notifications"); break
-        case "welcome": welcome.toggle(); break
-        case "tasks": taskManager.toggle(); break
-        case "wallpaper": wallpaperPicker.toggle(); break
+        case "welcome": ensureSurface(welcomeLoader).toggle(); break
+        case "tasks": ensureSurface(taskManagerLoader).toggle(); break
+        case "wallpaper": ensureSurface(wallpaperPickerLoader).toggle(); break
         case "binds": panel.toggle("atalhos"); break
         case "player": PlayerState.toggle(); break
         default: panel.toggle(name); break
@@ -242,7 +280,8 @@ notifications.triggerX = tx
         // Som espacial do modulo clicado (expressivo): abrir sobe,
         // fechar desce, panorama pela posicao na barra.
         Sounds.panelSound(currentSurface !== "" || panel.open
-            || launcher.open || overview.open, tx,
+            || launcher.open
+            || (overviewLoader.item && overviewLoader.item.open), tx,
             root.screen ? root.screen.width : 1920)
     }
     // GlobalShortcut/IpcHandler sem enabled nesta versao do Quickshell:
@@ -290,8 +329,8 @@ notifications.triggerX = tx
         function captureRecordRegion() { closeOthers(""); capture.recordRegion() }
         function settings() { openOnly("settings") }
         function welcome() { openOnly("welcome") }
-        function welcomeStep(n: int) { closeOthers("welcome"); welcome.show(n) }
-        function welcomeClose() { welcome.dismiss() }
+        function welcomeStep(n: int) { closeOthers("welcome"); ensureSurface(welcomeLoader).show(n) }
+        function welcomeClose() { if (welcomeLoader.item) welcomeLoader.item.dismiss() }
         function atalhos() { openOnly("atalhos") }
         function keybinds() { openOnly("atalhos") }
         function binds() { openOnly("binds") }
@@ -877,7 +916,7 @@ notifications.triggerX = tx
     Component { id: systemComp
         Capsule { id: sysCap; property var entry: ({})
             objectName: entry.id || "system"
-            tooltip: I18n.tr("Sistema")
+            tooltip: I18n.tr("Telemetria")
             readonly property string fmt: root.wOpt(entry, "sysFormat", "full")
             readonly property bool showCpu: root.wOpt(entry, "sysCpu", true)
             readonly property bool showRam: root.wOpt(entry, "sysRam", true)

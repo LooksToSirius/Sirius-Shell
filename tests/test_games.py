@@ -135,8 +135,9 @@ class TestGames(unittest.TestCase):
 
     def test_search_finds_jogos(self):
         s = (ROOT / "modules/settings/SettingsContent.qml").read_text(encoding="utf-8")
-        self.assertIn('{ id: "jogos"', s)
-        self.assertIn("gamemode gamescope mangohud", s)
+        catalog = (ROOT / "services/SettingsCatalog.qml").read_text(encoding="utf-8")
+        self.assertIn('{ id: "jogos"', catalog)
+        self.assertIn("gamemode gamescope mangohud", catalog)
         self.assertEqual(s.count('Section { sid: "jogos"'), 1)
         self.assertIn("GamesSection", s)
         self.assertIn('Section { sid: "jogos"', s)

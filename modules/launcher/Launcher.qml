@@ -92,8 +92,11 @@ PanelWindow {
         return true
     }
     // Lista completa (sem corte): quem limita a altura e a ListView rolavel.
+    // Grade so existe aberto (ou saindo): fechado, nenhum delegate
+    // de app nem icone decodificado mora na RAM em repouso.
+    readonly property bool contentAlive: open || panel.opacity > 0.01
     readonly property var results: {
-        if (q.startsWith(">") || isCalc) return []
+        if (!contentAlive || q.startsWith(">") || isCalc) return []
         const apps = DesktopEntries.applications.values.filter(a => root.isRealApp(a))
             .sort((a, b) => a.name.localeCompare(b.name))
         if (q === "") return apps

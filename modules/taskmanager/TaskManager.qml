@@ -35,12 +35,10 @@ PanelWindow {
             searchInput.forceActiveFocus() }
         else { streamProc.running = false; pendingKill = null }
     }
-    // Mapeada mesmo fechada, mascara vazia: reabrir congelava
-    // ~300ms remontando a cena (medido 2027-01-01).
-    property bool prewarmed: false
-    Timer { interval: 2600; running: true
-        onTriggered: root.prewarmed = true }
-    visible: root.prewarmed || open || bg.opacity > 0.01
+    // Sem prewarm mapeado: a barra instancia sob demanda (Loader)
+    // e descarrega ao fechar, pra nao morar na RAM em repouso.
+    // Reabrir paga a criacao uma vez, em troca da RAM livre.
+    visible: open || bg.opacity > 0.01
     mask: Region { item: root.open || bg.opacity > 0.01 ? bg : null }
     anchors.top: true; anchors.left: true
     anchors.right: true; anchors.bottom: true

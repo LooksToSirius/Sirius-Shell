@@ -127,6 +127,11 @@ Scope {
     // clique com outra superficie Background. Modelo puro em
     // desktopicons.js; camada visual em DesktopIconLayer.qml.
     property bool iconPickerOpen: false
+    property bool pickerLoaded: false
+    onIconPickerOpenChanged: if (iconPickerOpen) pickerLoaded = true
+    Timer { interval: 800
+        running: root.pickerLoaded && !root.iconPickerOpen
+        onTriggered: root.pickerLoaded = false }
     function iconByUid(uid) {
         return Config.desktopIcons.find(i => i.uid === uid) || null
     }
@@ -601,9 +606,13 @@ Scope {
                          && (root.editMode || root.dragUid !== ""
                              || Config.desktopGridShow) ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
+                onWidthChanged: if (opacity > 0.01) requestPaint()
+                onHeightChanged: if (opacity > 0.01) requestPaint()
+                onOpacityChanged: if (opacity > 0.01) requestPaint()
                 onPaint: {
+                    // Grade invisivel nao pinta canvas fullscreen:
+                    // o backing store so nasce editando/arrastando.
+                    if (opacity <= 0.01) return
                     const ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
                     ctx.fillStyle = Design.veil(0.22)
@@ -950,13 +959,19 @@ Scope {
                 }
             }
         }
-        DesktopIconPicker {
-            open: root.iconPickerOpen
-            onPicked: entry => {
-                root.iconPickerOpen = false
-                root.addAppIcon(entry)
+        Loader {
+            anchors.fill: parent
+            active: root.pickerLoaded
+            sourceComponent: Component {
+                DesktopIconPicker {
+                    open: root.iconPickerOpen
+                    onPicked: entry => {
+                        root.iconPickerOpen = false
+                        root.addAppIcon(entry)
+                    }
+                    onClosed: root.iconPickerOpen = false
+                }
             }
-            onClosed: root.iconPickerOpen = false
         }
     }
 }

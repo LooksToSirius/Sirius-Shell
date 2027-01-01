@@ -55,6 +55,8 @@ Rectangle {
         search.text = ""
         search.input.forceActiveFocus()
     }
+    // Nasce sob demanda ja aberto (Loader): foco sem esperar toggle.
+    Component.onCompleted: if (open) search.input.forceActiveFocus()
 
     ColumnLayout {
         anchors.fill: parent

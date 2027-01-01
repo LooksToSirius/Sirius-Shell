@@ -37,6 +37,10 @@ PanelWindow {
         snap(flip, 1)        // frente opaca (interrompe sem salto)
         snap(!flip, 0)       // fundo some escondido atras dela
         fading = false
+        // Wallpaper antigo nao fica decodificado atras do novo
+        // (textura fullscreen + mipmaps): libera a imagem de tras.
+        const back = flip ? imgA : imgB
+        if (back.source !== "") back.source = ""
     }
     function startFade() {
         if (!pending) return

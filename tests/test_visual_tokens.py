@@ -20,6 +20,7 @@ DESIGN = read("theme/Design.qml")
 MOTION = read("theme/Motion.qml")
 THEME = read("theme/Theme.qml")
 SETTINGS = read("modules/settings/SettingsContent.qml")
+CATALOG = read("services/SettingsCatalog.qml")
 PANEL = read("modules/panel/Panel.qml")
 SURFACE = read("components/SiriusSurface.qml")
 
@@ -108,7 +109,7 @@ class TokensLigadosNaShell(unittest.TestCase):
 
 class UiERestaurarPorGrupo(unittest.TestCase):
     def test_secao_e_grupos(self):
-        self.assertIn('{ id: "tokens", cat: "aparencia"', SETTINGS)
+        self.assertIn('{ id: "tokens", cat: "aparencia"', CATALOG)
         self.assertIn('Section { sid: "tokens"', SETTINGS)
         for group in ("density", "radius", "width", "animation",
                       "icon", "colors", "shadow"):

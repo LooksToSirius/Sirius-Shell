@@ -17,12 +17,18 @@ def read(*parts):
 
 class SuperficiesMapeadasTest(unittest.TestCase):
     def test_painel_e_tarefas_mapeados_com_mascara_vazia(self):
-        for path in (("modules", "panel", "Panel.qml"),
-                     ("modules", "taskmanager", "TaskManager.qml")):
-            src = read(*path)
-            self.assertIn("prewarmed", src, path)
-            self.assertIn("mask: Region", src, path)
-            self.assertNotIn("visible: open ||", src, path)
+        # Painel principal segue mapeado (abertura sem freeze);
+        # tarefas virou sob demanda pra nao morar na RAM fechado
+        # (memoria em repouso, 2027-01-01): nasce no clique via
+        # Loader da barra e descarrega ao fechar.
+        src = read("modules", "panel", "Panel.qml")
+        self.assertIn("prewarmed", src)
+        self.assertIn("mask: Region", src)
+        self.assertNotIn("visible: open ||", src)
+        tasks = read("modules", "taskmanager", "TaskManager.qml")
+        self.assertIn("mask: Region", tasks)
+        bar = read("modules", "bar", "Bar.qml")
+        self.assertIn("id: taskManagerLoader", bar)
 
     def test_superficies_leves_mapeadas(self):
         for path in (("modules", "launcher", "Launcher.qml"),
