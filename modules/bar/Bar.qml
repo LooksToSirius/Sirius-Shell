@@ -393,8 +393,9 @@ notifications.triggerX = tx
         Config.widgetVisible("clock")
         || Config.widgetVisible("caffeine") || Config.widgetVisible("session")
     function applyWidgetOrder() {
-        const order = Config.widgetOrder
-        for (const row of [mediaRow, statusRow, alertRow, clockRow]) {
+        const layout = Config.barLayout || {}
+        const order = (layout.left || []).concat(layout.right || [])
+        for (const row of [leftRow, mediaRow, statusRow, alertRow, clockRow]) {
             const kids = []
             for (let i = 0; i < row.children.length; i++) kids.push(row.children[i])
             kids.sort((a, b) => {
@@ -410,7 +411,9 @@ notifications.triggerX = tx
             if (!same) row.children = kids
         }
     }
-    Connections { target: Config; function onWidgetOrderChanged() { root.applyWidgetOrder() } }
+    Connections { target: Config
+        function onWidgetOrderChanged() { root.applyWidgetOrder() }
+        function onBarLayoutChanged() { root.applyWidgetOrder() } }
     // Workspaces: atual pelo focusedWorkspace, ocupados pelas janelas
     // do Hyprland (toplevel.workspace) e pelos toplevels de cada
     // workspace. Sem refresh* no boot os modelos do Quickshell 0.3.2

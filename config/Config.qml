@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "barlayout.js" as BarLayout
 
 // Configuracao central da Sirius. Tudo que a UI de Configuracoes expoe
 // vive aqui, aplica na hora (bindings) e persiste em settings.json
@@ -108,6 +109,10 @@ Singleton {
     property var widgetVisibility: ({})
     property var widgetOrder: ["media","recording","tray","privacy","network","bluetooth","audio",
         "clipboard","battery","notifications","clock","caffeine","session"]
+    // Layout rearranjavel da barra por zona. widgetOrder segue
+    // gravado como espelho da direita (compatibilidade e rollback);
+    // barLayout e a fonte. Analisador fica fora: centro fixo.
+    property var barLayout: BarLayout.defaults()
     property bool dockEnabled: false
     property var pinned: []
     // Dock unica: a Base, barra inferior fundida de largura total
@@ -915,7 +920,7 @@ Singleton {
                     "customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
-                    "widgetVisibility","widgetOrder","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
+                    "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
                     "panelBlur","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
@@ -970,24 +975,25 @@ clock: { left: "menu-clock" },
     // recording): o que falta entra na posicao padrao, sem mexer
     // na ordem que o usuario ja tinha.
     function normalizeWidgetOrder() {
-        const defaults = ["media","recording","tray","privacy","network",
-            "bluetooth","audio","clipboard","battery","notifications",
-            "clock","caffeine","session"]
-        const order = (widgetOrder || []).slice()
-        let changed = false
-        defaults.forEach((name, i) => {
-            if (order.indexOf(name) < 0) {
-                order.splice(Math.min(i, order.length), 0, name)
-                changed = true
-            }
-        })
-        if (changed) set("widgetOrder", order)
+        const next = BarLayout.normalize(barLayout, widgetOrder)
+        if (!BarLayout.same(next, barLayout)) set("barLayout", next)
+        else barLayout = next
+        if (JSON.stringify(widgetOrder) !== JSON.stringify(next.right))
+            set("widgetOrder", next.right)
+    }
+    function setBarLayout(layout) {
+        const next = BarLayout.normalize(layout, widgetOrder)
+        set("barLayout", next)
+        set("widgetOrder", next.right)
     }
     function moveWidget(name, dir) {
-        const order = widgetOrder.slice(); const i = order.indexOf(name); const j = i + dir
-        if (i < 0 || j < 0 || j >= order.length) return
-        const tmp = order[i]; order[i] = order[j]; order[j] = tmp
-        set("widgetOrder", order)
+        setBarLayout(BarLayout.moveBy(barLayout, name, dir))
+    }
+    function moveWidgetTo(name, index) {
+        setBarLayout(BarLayout.move(barLayout, name, index))
+    }
+    function resetBarLayout() {
+        setBarLayout(BarLayout.defaults())
     }
     function setCustomColor(key, value) {
         const next = {}; for (const k in customColors) next[k] = customColors[k]

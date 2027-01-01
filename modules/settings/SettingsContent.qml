@@ -765,27 +765,46 @@ clock: I18n.tr("Relógio"),
                     }
                     SiriusCard {
                         Label { text: I18n.tr("Widgets visíveis e ordem"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                        Label { text: I18n.tr("Setas reordenam os widgets da direita da barra.")
-                            font.pixelSize: Design.textCaption; color: Design.muted }
-                        Repeater { model: ["logo","workspaces","system","analyzer"]
-                            SiriusSwitchRow { required property string modelData
-                                title: root.widgetName(modelData); on: Config.widgetVisible(modelData)
-                                onTapped: Config.setWidgetVisible(modelData, !Config.widgetVisible(modelData)) } }
-                        Repeater { model: Config.widgetOrder
-                            RowLayout { required property string modelData; Layout.fillWidth: true; spacing: Design.space8
-                                SiriusSwitchRow { title: root.widgetName(modelData); Layout.fillWidth: true
-                                    on: Config.widgetVisible(modelData)
-                                    onTapped: Config.setWidgetVisible(modelData, !Config.widgetVisible(modelData)) }
-                                Rectangle { width: 30; height: 30; radius: Design.radiusPill
-                                    color: Design.veilFaint; Layout.alignment: Qt.AlignVCenter
-                                    Label { anchors.centerIn: parent; text: "↑"; font.pixelSize: Design.textTitle }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                                        onClicked: Config.moveWidget(modelData, -1) } }
-                                Rectangle { width: 30; height: 30; radius: Design.radiusPill
-                                    color: Design.veilFaint; Layout.alignment: Qt.AlignVCenter
-                                    Label { anchors.centerIn: parent; text: "↓"; font.pixelSize: Design.textTitle }
-                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                                        onClicked: Config.moveWidget(modelData, 1) } } } }
+                        Label { text: I18n.tr("Botão direito num app aberto fixa; num fixado, desafixa. Arrastar fixado reordena.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        Label { text: I18n.tr("Esquerda").toUpperCase()
+                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                            color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
+                        Repeater { model: Config.barLayout.left
+                            BarWidgetRow { required property string modelData
+                                required property int index
+                                widgetId: modelData; index: index
+                                count: Config.barLayout.left.length
+                                title: root.widgetName(modelData)
+                                on: Config.widgetVisible(modelData)
+                                onToggled: Config.setWidgetVisible(modelData,
+                                    !Config.widgetVisible(modelData))
+                                onMoveTo: i => Config.moveWidgetTo(modelData, i) } }
+                        Label { text: I18n.tr("Centro").toUpperCase()
+                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                            color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
+                        SiriusSwitchRow { title: root.widgetName("analyzer")
+                            sub: I18n.tr("Espectro e medidores do centro da barra.")
+                            on: Config.widgetVisible("analyzer")
+                            onTapped: Config.setWidgetVisible("analyzer",
+                                !Config.widgetVisible("analyzer")) }
+                        Label { text: I18n.tr("Barra").toUpperCase()
+                            font.pixelSize: Design.textMicro; font.weight: Design.weightStrong
+                            color: Design.faint; font.letterSpacing: Design.letterSpacingEyebrow }
+                        Repeater { model: Config.barLayout.right
+                            BarWidgetRow { required property string modelData
+                                required property int index
+                                widgetId: modelData; index: index
+                                count: Config.barLayout.right.length
+                                title: root.widgetName(modelData)
+                                on: Config.widgetVisible(modelData)
+                                onToggled: Config.setWidgetVisible(modelData,
+                                    !Config.widgetVisible(modelData))
+                                onMoveTo: i => Config.moveWidgetTo(modelData, i) } }
+                        SiriusSwitchRow { title: I18n.tr("Restaurar layout")
+                            on: false
+                            onTapped: Config.resetBarLayout() }
                     }
                     SiriusCard {
                         Label { text: I18n.tr("Relógio"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
@@ -2599,8 +2618,7 @@ clock: I18n.tr("Relógio"),
                                 Config.set("analyzerBgOpacity", 100); Config.set("analyzerLowFreq", 20)
                                 Config.set("analyzerHighFreq", 20000); Config.set("analyzerStyle", "espectro")
                                 Config.set("widgetVisibility", {})
-                                Config.set("widgetOrder", ["media","tray","privacy","network","audio",
-                                    "clipboard","battery","notifications","clock","caffeine","session"])
+                                Config.resetBarLayout()
                             } }
                     }
                 }
