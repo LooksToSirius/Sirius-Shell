@@ -438,6 +438,12 @@ Singleton {
     property string sysMonoFont: "JetBrainsMono Nerd Font"
     property bool sysNvimTransparent: false
     property string sysDaw: "waveform14.desktop"
+    // Secoes opcionais recolhidas atras de interruptor (auditoria
+    // de menus): desligadas mostram so o interruptor. Instalacao
+    // nova nasce desligada; quem ja tinha settings migra ligado
+    // (migrateOptionalSections), sem esconder o que ja usava.
+    property bool musicSectionEnabled: false
+    property bool gamesSectionEnabled: false
     property int sysSampleRate: 48000
     property int sysQuantum: 1024
     property bool sysHyprAnimations: true
@@ -593,12 +599,13 @@ Singleton {
         const analyzerH = Math.max(1, Math.min(2, rows - blockH * 3))
         const cmatrixH = Math.min(rows - blockH, blockH + 1)
         const analyzerW = leftW
-        const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
-            col: col, row: row, w: ww, h: hh, style: "padrao", text: "" })
+        const w = (uid, type, col, row, ww, hh, mode) => ({ uid: uid,
+            type: type, col: col, row: row, w: ww, h: hh,
+            style: "padrao", text: "", mode: mode || "" })
         return [
             w(uids[0], "clock", 0, 0, leftW, blockH),
             w(uids[1], "system", 0, blockH, leftW, blockH),
-            w(uids[2], "fetch", 0, blockH * 2, leftW, blockH),
+            w(uids[2], "system", 0, blockH * 2, leftW, blockH, "fetch"),
             w(uids[3], "cmatrix", rightCol, 0, rightW, cmatrixH),
             w(uids[4], "media", rightCol, cmatrixH, rightW, blockH),
             w(uids[5], "analyzer",
@@ -631,13 +638,14 @@ Singleton {
                                            Math.round(cols * 8 / 13)))
         const topH = Math.max(1, Math.min(rows - 1,
                                           Math.round(rows * 3 / 8)))
-        const w = (uid, type, col, row, ww, hh) => ({ uid: uid, type: type,
-            col: col, row: row, w: ww, h: hh, style: "solido", text: "" })
+        const w = (uid, type, col, row, ww, hh, mode) => ({ uid: uid,
+            type: type, col: col, row: row, w: ww, h: hh,
+            style: "solido", text: "", mode: mode || "" })
         return [
-            w("dash-terminal-fetch", "fetch", 0, 0, leftW, topH),
+            w("dash-terminal-fetch", "system", 0, 0, leftW, topH, "fetch"),
             w("dash-terminal-cmatrix", "cmatrix", leftW, 0,
               cols - leftW, topH),
-            w("dash-terminal-htop", "htop", 0, topH, htopW, rows - topH),
+            w("dash-terminal-htop", "system", 0, topH, htopW, rows - topH, "htop"),
             w("dash-terminal-pipes", "pipes", htopW, topH,
               cols - htopW, rows - topH)
         ]
@@ -968,7 +976,41 @@ Singleton {
     }
     property var data: ({})
     property bool loaded: false
-    onLoadedChanged: if (loaded) { migrateDockStyle(); migrateLegacyLogoAction() }
+    onLoadedChanged: if (loaded) { migrateDockStyle(); migrateLegacyLogoAction();
+        migrateOptionalSections(); migrateSystemWidgetModes() }
+    // Settings antigo (sem as chaves novas) ja usava as secoes
+    // abertas: migra ligado. Arquivo vazio/novo fica desligado.
+    function migrateOptionalSections() {
+        const hadSettings = data && Object.keys(data).length > 0
+        // Grava sempre na primeira vez: sem gravar, o proximo
+        // load ja teria settings e migraria ligado sozinho.
+        if (data.musicSectionEnabled === undefined)
+            set("musicSectionEnabled", hadSettings)
+        if (data.gamesSectionEnabled === undefined)
+            set("gamesSectionEnabled", hadSettings)
+    }
+    // Widgets fetch/htop antigos viram widget Sistema com modo
+    // (tiles|fetch|htop), mesmo visual e mesma geometria.
+    function migrateSystemWidgetModes() {
+        const fix = list => {
+            if (!Array.isArray(list)) return null
+            let changed = false
+            const next = list.map(w => {
+                if (w && (w.type === "fetch" || w.type === "htop")) {
+                    changed = true
+                    const copy = {}; for (const k in w) copy[k] = w[k]
+                    copy.mode = w.type; copy.type = "system"
+                    return copy
+                }
+                return w
+            })
+            return changed ? next : null
+        }
+        const a = fix(desktopWidgets); if (a) set("desktopWidgets", a)
+        const b = fix(dashboardLayout); if (b) set("dashboardLayout", b)
+        const c = fix(dashboardPreviousLayout)
+        if (c) set("dashboardPreviousLayout", c)
+    }
     property var lastSaved: null
     // Ultimo conteudo visto NO DISCO. E a base do merge de edicao
     // externa: comparar com lastSaved (ultima gravacao nossa) fazia
@@ -1021,7 +1063,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","batteryShowDevices","batteryShowPercent","batteryLowAlerts","batteryBarChoice","soundProfile","soundVolume","soundCatNotifications","soundCatAlerts","soundCatSystem","soundCatInterface","soundFullscreenMute","weatherCity","animationStyle","contextProfiles","contextActive","contextPrevious","keybinds","keybindOverrides","searchFilesEnabled","searchWebEnabled","widgets","startMenuLogoMigrated","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysFastfetchArt","sysFastfetchColor","sysFastfetchRandom","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","shelfEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","batteryShowDevices","batteryShowPercent","batteryLowAlerts","batteryBarChoice","soundProfile","soundVolume","soundCatNotifications","soundCatAlerts","soundCatSystem","soundCatInterface","soundFullscreenMute","weatherCity","animationStyle","contextProfiles","contextActive","contextPrevious","keybinds","keybindOverrides","searchFilesEnabled","searchWebEnabled","widgets","startMenuLogoMigrated","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysFastfetchArt","sysFastfetchColor","sysFastfetchRandom","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","musicSectionEnabled","gamesSectionEnabled","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","shelfEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {

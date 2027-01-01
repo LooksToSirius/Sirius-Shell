@@ -471,26 +471,22 @@ clock: I18n.tr("Relógio"),
         { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato" },
         { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
-        { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies" },
+        { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies animacao estilo movimento suave rapida elastica janela apps sombra" },
         { id: "perfil", cat: "aparencia", glyph: "\uf007", title: I18n.tr("Perfil"), keys: "perfil menu inicio foto avatar nome maquina hostname usuario" },
         { id: "fonte", cat: "aparencia", glyph: "\uf031", title: I18n.tr("Fonte"), keys: "fonte familia tamanho escala tipografia baixar catalogo google nerd instalar previa" },
-        { id: "animacoes", cat: "aparencia", glyph: "\uf021", title: I18n.tr("Animações"), keys: "animacao estilo movimento suave rapida elastica" },
-        { id: "transparencia", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Transparência"), keys: "transparencia blur opacidade apps janela sombra" },
         { id: "analisador", cat: "audio", glyph: "\uf012", title: I18n.tr("Analisador"), keys: "analisador espectro cores largura medidores lufs true peak fps bandas suavizacao ganho escala fundo modulos agc" },
         { id: "sons", cat: "audio", glyph: "\uf028", title: I18n.tr("Sons"), keys: "sons som audio notificacao login volume silencio essencial expressivo tema sonoro alerta clique painel workspace" },
         { id: "musica", cat: "audio", glyph: "\uf001", title: I18n.tr("Produção Musical"), keys: "musica daw waveform ardour pipewire sample rate buffer quantum plugin audio" },
-        { id: "aplicativos", cat: "apps", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem" },
-        { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions fastfetch ascii arte logo distro upload enviar sincronizar repositorio fetch" },
-        { id: "programacao", cat: "apps", glyph: "\uf121", title: I18n.tr("Programação"), keys: "programacao editor neovim nvim git fonte mono codigo" },
+        { id: "aplicativos", cat: "apps", glyph: "\uf009", title: I18n.tr("Aplicativos"), keys: "aplicativos temas gtk icones cursor baixar catalogo tela colloid fluent firefox spicetify spotify padrao navegador arquivos editor player imagem programacao" },
+        { id: "terminal", cat: "apps", glyph: "\uf120", title: I18n.tr("Terminal"), keys: "terminal kitty shell zsh bash fish nushell fonte nerd cursor padding plugins starship prompt tema catppuccin tokyo gruvbox nord dracula baixar ligaduras abas scrollback fzf autosuggestions fastfetch ascii arte logo distro upload enviar sincronizar repositorio fetch programacao editor neovim nvim git fonte mono codigo" },
         { id: "jogos", cat: "apps", glyph: "\uf11b", title: I18n.tr("Jogos"), keys: "jogos game gaming gamemode gamescope mangohud fps hud proton wine steam heroic lutris bottles goverlay gpu governor overlay baixar performance modo jogo" },
         { id: "perfis", cat: "sistema", glyph: "\uf0e8", title: I18n.tr("Perfis de contexto"), keys: "perfis contexto trabalho pessoal jogos dormir modo foco nao perturbe cafeina timer" },
         { id: "tela", cat: "sistema", glyph: "\uf108", title: I18n.tr("Tela"), keys: "tela monitor resolucao escala taxa hz rotacao luz noturna hyprsunset brilho modo noturno temperatura kelvin" },
         { id: "teclado", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Teclado"), keys: "teclado keyboard layout abnt2 qwerty azerty repeticao repeat delay numlock caps lock compose hyprland ime fcitx5 mozc rime japones chines kana hanzi metodo entrada" },
-        { id: "idioma", cat: "sistema", glyph: "\uf1ab", title: I18n.tr("Idioma"), keys: "idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
         { id: "captura", cat: "sistema", glyph: "\uf030", title: I18n.tr("Captura"), keys: "captura print screenshot tela cheia regiao janela anotar satty gravar gravacao wf-recorder grim pasta formato copiar flash som" },
         { id: "atalhos", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
         { id: "otimizacoes", cat: "sistema", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
-        { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Geral"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" },
+        { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Geral"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial idioma linguagem language portugues ingles espanhol frances alemao japones mandarim" },
     ]
     function sectionVisible(s) {
         if (query === "") return section === s.id
@@ -513,7 +509,7 @@ clock: I18n.tr("Relógio"),
         {id:"panel",title:I18n.tr("Menu central"),sub:I18n.tr("Painel único da Sirius")},
         {id:"notifications",title:I18n.tr("Notificações"),sub:I18n.tr("Central de notificações")},
         {id:"settings",title:I18n.tr("Configurações"),sub:I18n.tr("Configurações da Sirius")},
-        {id:"binds",title:I18n.tr("Painel de atalhos"),sub:I18n.tr("Lista os atalhos da Sirius e do Hyprland")},
+        {id:"binds",title:I18n.tr("Painel de atalhos"),sub:I18n.tr("Abre Configurações em Atalhos")},
         {id:"lock",title:I18n.tr("Bloquear"),sub:I18n.tr("Lockscreen da Sirius")},
         {id:"caffeine",title:I18n.tr("Cafeína"),sub:I18n.tr("Segura idle e suspensão")},
         {id:"dock",title:"Dock",sub:I18n.tr("Mostrar ou ocultar a dock")},
@@ -547,6 +543,31 @@ clock: I18n.tr("Relógio"),
         return list.filter(b => b.combo.toLowerCase().includes(q)
             || b.action.toLowerCase().includes(q))
     }
+    // Internos fixos (antes so no painel Super+H): teclas dentro
+    // dos paineis, espelho do codigo de cada modulo.
+    readonly property var internalBinds: [
+        { combo: "ESC", action: I18n.tr("Fecha o painel aberto") },
+        { combo: "SPACE", action: I18n.tr("Tocar/pausar (player aberto)") },
+        { combo: "↑ / ↓", action: I18n.tr("Navegar nos resultados (launcher)") },
+        { combo: "RETURN", action: I18n.tr("Abrir o item selecionado (launcher)") },
+        { combo: "← / → · RETURN", action: I18n.tr("Navegar e confirmar (menu de energia)") },
+        { combo: "← / → · H / L", action: I18n.tr("Trocar de wallpaper (seletor)") },
+        { combo: "HOME / END", action: I18n.tr("Primeiro/último wallpaper (seletor)") },
+        { combo: "RETURN", action: I18n.tr("Aplicar o wallpaper (seletor)") },
+        { combo: "RETURN", action: I18n.tr("Avançar o passo (boas-vindas)") },
+        { combo: "ESC", action: I18n.tr("Cancelar a captura de atalho (Configurações)") },
+        { combo: "BACKSPACE", action: I18n.tr("Limpar o atalho capturado (Configurações)") },
+        { combo: "ESC", action: I18n.tr("Cancelar a seleção de captura") } ]
+    function bindMatches(combo, text) {
+        if (keybindQuery === "") return true
+        const q = keybindQuery.toLowerCase()
+        return (combo || "").toLowerCase().includes(q)
+            || (text || "").toLowerCase().includes(q)
+    }
+    readonly property var filteredKeybindActions: keybindActions.filter(a =>
+        bindMatches((Config.keybinds || {})[a.id] || "", a.title + " " + a.sub))
+    readonly property var filteredInternalBinds: internalBinds.filter(b =>
+        bindMatches(b.combo, b.action))
     function comboFromEvent(event) {
         const mods = []
         if (event.modifiers & Qt.MetaModifier) mods.push("SUPER")
@@ -599,17 +620,13 @@ clock: I18n.tr("Relógio"),
             barra: I18n.tr("Cápsulas do topo: tamanho, logo da distro e widgets."),
             dock: I18n.tr("Estilo e comportamento da dock; cada estilo guarda as próprias opções."),
             desktop: I18n.tr("Widgets no desktop, em grade, estilo Pentad."),
-            paineis: I18n.tr("Superfícies translúcidas dos menus."),
+            paineis: I18n.tr("Menus, janelas e animações."),
             perfil: I18n.tr("Foto e nome do menu de início, lidos do seu sistema."),
             fonte: I18n.tr("Fontes instaladas e catálogo pra baixar, com prévia de verdade."),
-            idioma: I18n.tr("Idioma de toda a interface."),
             teclado: I18n.tr("Layout, repetição e teclas especiais do Hyprland."),
             analisador: I18n.tr("Espectro e medidores do centro da barra."),
-            animacoes: I18n.tr("Ritmo e física dos movimentos da shell."),
-            transparencia: I18n.tr("Opacidade e blur das janelas, no geral e por app."),
             terminal: I18n.tr("Kitty, shell, temas, fontes, prompt e plugins — com catálogo pra baixar."),
             aplicativos: I18n.tr("Temas GTK, ícones e cursor — instalados e catálogo pra baixar."),
-            programacao: I18n.tr("Editor, fonte mono e Neovim."),
             musica: I18n.tr("DAW, PipeWire e plugins."),
             otimizacoes: I18n.tr("Performance versus qualidade visual."),
             jogos: I18n.tr("GameMode, Gamescope, MangoHud, Proton e ferramentas pra baixar."),
@@ -617,7 +634,7 @@ clock: I18n.tr("Relógio"),
             captura: I18n.tr("Print, região, janela, anotação e gravação — sem slurp."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
             perfis: I18n.tr("Um toque aplica o conjunto. Sair restaura como estava."),
-            sistema: I18n.tr("Notificações, cafeína e restauração.")
+            sistema: I18n.tr("Idioma, notificações, cafeína e restauração.")
         })[sid] || ""
         ColumnLayout { spacing: Design.space2
             Label { text: parent.parent.desc; visible: text !== ""
@@ -1002,6 +1019,8 @@ clock: I18n.tr("Relógio"),
                         SiriusSwitchRow { title: "Dock"; sub: I18n.tr("Cada estilo guarda as próprias opções abaixo.")
                             on: Config.dockEnabled
                             onTapped: Config.set("dockEnabled", !Config.dockEnabled) }
+                        ColumnLayout { visible: Config.dockEnabled
+                            Layout.fillWidth: true; spacing: Design.space12
                         SiriusChoiceRow { title: I18n.tr("Estilo"); current: Config.dockStyle
                             model: Config.dockStyles
                             onSelected: id => Config.setDockStyle(id) }
@@ -1079,6 +1098,7 @@ clock: I18n.tr("Relógio"),
                             onTapped: Config.setDockOpt("vu", !Config.dockOpt("vu")) }
                         SiriusSwitchRow { title: I18n.tr("Restaurar padrão deste estilo"); on: false
                             onTapped: Config.resetDockStyle() }
+                        }
                     }
                 }
 
@@ -1118,6 +1138,7 @@ clock: I18n.tr("Relógio"),
                 }
                 Section { sid: "paineis"; title: I18n.tr("Painéis")
                     SiriusCard {
+                        Label { text: I18n.tr("Menus"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         Rectangle { Layout.fillWidth: true; height: 92
                             radius: Config.panelRadius; color: Theme.panelColor
                             border.width: 1; border.color: Design.hairline
@@ -1146,6 +1167,75 @@ clock: I18n.tr("Relógio"),
                             sub: I18n.tr(I18n.tr("Desligar troca o namespace das superfícies pra fora da regra de blur do Hyprland."))
                             on: Config.panelBlur
                             onTapped: Config.set("panelBlur", !Config.panelBlur) }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Janelas e apps"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusSliderRow { title: I18n.tr("Opacidade dos apps (ativo)"); min: 0.5; max: 1; step: 0.01; decimals: 2
+                            value: Config.sysAppsOpacity
+                            onChanged: v => Config.sysSet("sysAppsOpacity", v, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Opacidade dos apps (inativo)"); min: 0.5; max: 1; step: 0.01; decimals: 2
+                            value: Config.sysAppsOpacityInactive
+                            onChanged: v => Config.sysSet("sysAppsOpacityInactive", v, ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Blur do compositor"); sub: I18n.tr("Blur atrás de janelas e painéis translúcidos.")
+                            on: Config.sysBlurEnabled
+                            onTapped: Config.sysSet("sysBlurEnabled", !Config.sysBlurEnabled, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Tamanho do blur"); min: 1; max: 12; step: 1; unit: " px"
+                            value: Config.sysBlurSize
+                            onChanged: v => Config.sysSet("sysBlurSize", Math.round(v), ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Passes do blur"); min: 1; max: 5; step: 1
+                            value: Config.sysBlurPasses
+                            onChanged: v => Config.sysSet("sysBlurPasses", Math.round(v), ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Sombras das janelas"); on: Config.sysShadows
+                            onTapped: Config.sysSet("sysShadows", !Config.sysShadows, ["apply-hypr"]) }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Transparência por app (1.00 = sem regra)"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Repeater { model: root.knownApps
+                            SiriusSliderRow { required property var modelData
+                                title: modelData.name; min: 0.5; max: 1; step: 0.01; decimals: 2
+                                value: Config.sysAppOpacity[modelData.cls] ?? 1
+                                onChanged: v => { Config.setAppOpacity(modelData.cls, v); Config.sysRun(["apply-hypr"]) } } }
+                        Label { text: I18n.tr("Abertos agora: ") + (root.sysInfo.openApps || []).join(", ")
+                            font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Animações"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Rectangle { Layout.fillWidth: true; height: 84; radius: Design.radiusMd
+                            color: Design.inset
+                            Label { anchors.left: parent.left; anchors.leftMargin: Design.space16
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("Estilo"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                            Rectangle { id: previewDot; width: 20; height: 20; radius: Design.radiusPill; color: Theme.primary
+                                anchors.centerIn: parent
+                                transform: Translate { id: previewShift }
+                                ParallelAnimation { id: previewAnim
+                                    NumberAnimation { target: previewDot; property: "scale"
+                                        from: Motion.revealScale; to: 1; duration: Motion.enter
+                                        easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot }
+                                    NumberAnimation { target: previewDot; property: "opacity"
+                                        from: 0.25; to: 1; duration: Motion.enter; easing.type: Motion.easeOut }
+                                    NumberAnimation { target: previewShift; property: "y"
+                                        from: Motion.revealShift; to: 0; duration: Motion.enter
+                                        easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } } } }
+                        Flow { Layout.fillWidth: true; spacing: Design.space8
+                            Repeater { model: Motion.styles
+                                Rectangle { required property var modelData
+                                    width: animLabel.implicitWidth + 24; height: 34; radius: Design.radiusPill
+                                    color: Config.animationStyle === modelData.id
+                                        ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
+                                        : Design.veilFaint
+                                    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                    scale: animMa.pressed ? Motion.pressScale
+                                        : animMa.containsMouse ? Motion.hoverScale : 1
+                                    Behavior on scale { NumberAnimation { duration: animMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
+                                    Label { id: animLabel; anchors.centerIn: parent
+                                        text: modelData.name; font.pixelSize: Design.textSmall }
+                                    MouseArea { id: animMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true
+                                        onClicked: { Config.set("animationStyle", modelData.id); previewAnim.restart() } } } } }
+                        Repeater { model: Motion.styles
+                            Label { required property var modelData
+                                visible: Config.animationStyle === modelData.id
+                                text: modelData.desc; font.pixelSize: Design.textCaption; color: Design.muted } }
                     }
                 }
 
@@ -1339,24 +1429,6 @@ clock: I18n.tr("Relógio"),
                         Label { text: I18n.tr("Baixa pra ~/.local/share/fonts/Sirius, sem sudo. Baixar já aplica no alvo escolhido; o ✕ remove só o que a Sirius baixou.")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    }
-                }
-
-                Section { sid: "idioma"; title: I18n.tr("Idioma")
-                    SiriusCard {
-                        RowLayout { Layout.fillWidth: true; spacing: Design.space14
-                            Rectangle { width: 56; height: 56; radius: Design.radiusLg; color: Design.surface2
-                                Label { anchors.centerIn: parent; text: "\uf1ab"
-                                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.textHeading
-                                    color: Theme.primary } }
-                            ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
-                                Label { font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong
-                                    text: (I18n.languages.find(l => l.id === Config.language) || {}).name || Config.language }
-                                Label { text: I18n.tr("Idioma de toda a interface.")
-                                    font.pixelSize: Design.textSmall; color: Design.muted } } }
-                        SiriusChoiceRow { title: I18n.tr("Idioma da interface"); current: Config.language
-                            model: I18n.languages
-                            onSelected: id => Config.set("language", id) }
                     }
                 }
 
@@ -1655,79 +1727,6 @@ clock: I18n.tr("Relógio"),
                         SiriusActionRow { title: I18n.tr("Ouvir") + ": " + I18n.tr("Interface")
                             onTapped: Sounds.play("x-sirius-panel-open",
                                 { force: true, pan: 0 }) }
-                    }
-                }
-
-                Section { sid: "animacoes"; title: I18n.tr("Animações")
-                    SiriusCard {
-                        Rectangle { Layout.fillWidth: true; height: 84; radius: Design.radiusMd
-                            color: Design.inset
-                            Label { anchors.left: parent.left; anchors.leftMargin: Design.space16
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: I18n.tr("Estilo"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                            Rectangle { id: previewDot; width: 20; height: 20; radius: Design.radiusPill; color: Theme.primary
-                                anchors.centerIn: parent
-                                transform: Translate { id: previewShift }
-                                ParallelAnimation { id: previewAnim
-                                    NumberAnimation { target: previewDot; property: "scale"
-                                        from: Motion.revealScale; to: 1; duration: Motion.enter
-                                        easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot }
-                                    NumberAnimation { target: previewDot; property: "opacity"
-                                        from: 0.25; to: 1; duration: Motion.enter; easing.type: Motion.easeOut }
-                                    NumberAnimation { target: previewShift; property: "y"
-                                        from: Motion.revealShift; to: 0; duration: Motion.enter
-                                        easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } } } }
-                        Flow { Layout.fillWidth: true; spacing: Design.space8
-                            Repeater { model: Motion.styles
-                                Rectangle { required property var modelData
-                                    width: animLabel.implicitWidth + 24; height: 34; radius: Design.radiusPill
-                                    color: Config.animationStyle === modelData.id
-                                        ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
-                                        : Design.veilFaint
-                                    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                                    scale: animMa.pressed ? Motion.pressScale
-                                        : animMa.containsMouse ? Motion.hoverScale : 1
-                                    Behavior on scale { NumberAnimation { duration: animMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
-                                    Label { id: animLabel; anchors.centerIn: parent
-                                        text: modelData.name; font.pixelSize: Design.textSmall }
-                                    MouseArea { id: animMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                                        onClicked: { Config.set("animationStyle", modelData.id); previewAnim.restart() } } } } }
-                        Repeater { model: Motion.styles
-                            Label { required property var modelData
-                                visible: Config.animationStyle === modelData.id
-                                text: modelData.desc; font.pixelSize: Design.textCaption; color: Design.muted } }
-                    }
-                }
-
-                Section { sid: "transparencia"; title: I18n.tr("Transparência e Blur")
-                    SiriusCard {
-                        SiriusSliderRow { title: I18n.tr("Opacidade dos apps (ativo)"); min: 0.5; max: 1; step: 0.01; decimals: 2
-                            value: Config.sysAppsOpacity
-                            onChanged: v => Config.sysSet("sysAppsOpacity", v, ["apply-hypr"]) }
-                        SiriusSliderRow { title: I18n.tr("Opacidade dos apps (inativo)"); min: 0.5; max: 1; step: 0.01; decimals: 2
-                            value: Config.sysAppsOpacityInactive
-                            onChanged: v => Config.sysSet("sysAppsOpacityInactive", v, ["apply-hypr"]) }
-                        SiriusSwitchRow { title: I18n.tr("Blur do compositor"); sub: I18n.tr("Blur atrás de janelas e painéis translúcidos.")
-                            on: Config.sysBlurEnabled
-                            onTapped: Config.sysSet("sysBlurEnabled", !Config.sysBlurEnabled, ["apply-hypr"]) }
-                        SiriusSliderRow { title: I18n.tr("Tamanho do blur"); min: 1; max: 12; step: 1; unit: " px"
-                            value: Config.sysBlurSize
-                            onChanged: v => Config.sysSet("sysBlurSize", Math.round(v), ["apply-hypr"]) }
-                        SiriusSliderRow { title: I18n.tr("Passes do blur"); min: 1; max: 5; step: 1
-                            value: Config.sysBlurPasses
-                            onChanged: v => Config.sysSet("sysBlurPasses", Math.round(v), ["apply-hypr"]) }
-                        SiriusSwitchRow { title: I18n.tr("Sombras das janelas"); on: Config.sysShadows
-                            onTapped: Config.sysSet("sysShadows", !Config.sysShadows, ["apply-hypr"]) }
-                    }
-                    SiriusCard {
-                        Label { text: I18n.tr("Transparência por app (1.00 = sem regra)"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                        Repeater { model: root.knownApps
-                            SiriusSliderRow { required property var modelData
-                                title: modelData.name; min: 0.5; max: 1; step: 0.01; decimals: 2
-                                value: Config.sysAppOpacity[modelData.cls] ?? 1
-                                onChanged: v => { Config.setAppOpacity(modelData.cls, v); Config.sysRun(["apply-hypr"]) } } }
-                        Label { text: I18n.tr("Abertos agora: ") + (root.sysInfo.openApps || []).join(", ")
-                            font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
                 }
 
@@ -2450,8 +2449,25 @@ clock: I18n.tr("Relógio"),
                             color: Design.muted; wrapMode: Text.WordWrap
                             Layout.fillWidth: true }
                     }
+                    SiriusCard {
+                        Label { text: I18n.tr("Programação"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        SiriusChoiceRow { title: I18n.tr("Fonte mono do sistema"); current: Config.sysMonoFont
+                            model: root.fontData.installed.filter(f => f.mono)
+                                .map(f => ({ id: f.family, name: f.family }))
+                            onSelected: id => Config.sysSet("sysMonoFont", id, ["gtk","mono",id + " 11"]) }
+                    }
+                    SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Neovim transparente")
+                            sub: I18n.tr(I18n.tr("Fundo none via lua/sirius-managed.lua, sem mexer no tema."))
+                            on: Config.sysNvimTransparent
+                            onTapped: { const v = !Config.sysNvimTransparent
+                                Config.sysSet("sysNvimTransparent", v, ["nvim-transparent", (v ? "on" : "off")]) } }
+                        Label { text: I18n.tr("Git: ") + ((root.sysInfo.gitName || I18n.tr("sem nome")) + " <" + (root.sysInfo.gitEmail || I18n.tr("sem email")) + ">")
+                            font.pixelSize: Design.textSmall; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Label { text: I18n.tr("Nome/email do git são só leitura aqui, pra não trocar identidade sem querer.")
+                            font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
                 }
-
                 Section { sid: "aplicativos"; title: I18n.tr("Aplicativos e Temas")
                     SiriusCard {
                         Label { text: I18n.tr("Busca federada"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
@@ -2624,31 +2640,14 @@ clock: I18n.tr("Relógio"),
                     }
                 }
 
-                Section { sid: "programacao"; title: I18n.tr("Programação")
-                    SiriusCard {
-                        SiriusChoiceRow { title: I18n.tr("Editor padrão"); current: Config.sysDefaultEditor
-                            model: [{id:"micro.desktop",name:"micro"},{id:"org.neovim.nvim.desktop",name:I18n.tr("Neovim")}]
-                            onSelected: id => Config.sysSet("sysDefaultEditor", id, ["default-app","editor",id]) }
-                        SiriusChoiceRow { title: I18n.tr("Fonte mono do sistema"); current: Config.sysMonoFont
-                            model: root.fontData.installed.filter(f => f.mono)
-                                .map(f => ({ id: f.family, name: f.family }))
-                            onSelected: id => Config.sysSet("sysMonoFont", id, ["gtk","mono",id + " 11"]) }
-                    }
-                    SiriusCard {
-                        SiriusSwitchRow { title: I18n.tr("Neovim transparente")
-                            sub: I18n.tr(I18n.tr("Fundo none via lua/sirius-managed.lua, sem mexer no tema."))
-                            on: Config.sysNvimTransparent
-                            onTapped: { const v = !Config.sysNvimTransparent
-                                Config.sysSet("sysNvimTransparent", v, ["nvim-transparent", (v ? "on" : "off")]) } }
-                        Label { text: I18n.tr("Git: ") + ((root.sysInfo.gitName || I18n.tr("sem nome")) + " <" + (root.sysInfo.gitEmail || I18n.tr("sem email")) + ">")
-                            font.pixelSize: Design.textSmall; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Label { text: I18n.tr("Nome/email do git são só leitura aqui, pra não trocar identidade sem querer.")
-                            font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    }
-                }
-
                 Section { sid: "musica"; title: I18n.tr("Produção Musical")
                     SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Mostrar produção musical")
+                            sub: I18n.tr("DAW, PipeWire e plugins. Desligado, a seção fica só neste interruptor.")
+                            on: Config.musicSectionEnabled
+                            onTapped: Config.set("musicSectionEnabled", !Config.musicSectionEnabled) }
+                        ColumnLayout { visible: Config.musicSectionEnabled
+                            Layout.fillWidth: true; spacing: Design.space12
                         SiriusChoiceRow { title: I18n.tr("DAW padrão"); current: Config.sysDaw
                             model: [{id:"waveform14.desktop",name:I18n.tr("Waveform 14")},{id:"ardour9.desktop",name:I18n.tr("Ardour 9")}]
                             onSelected: id => Config.set("sysDaw", id) }
@@ -2673,6 +2672,7 @@ clock: I18n.tr("Relógio"),
                             font.pixelSize: Design.textSmall; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: I18n.tr("Plugins: ") + (root.sysInfo.pluginPaths || []).join("  ·  ")
                             font.pixelSize: Design.textSmall; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
                     }
                 }
 
@@ -2712,8 +2712,15 @@ clock: I18n.tr("Relógio"),
                 }
 
                 Section { sid: "jogos"; title: I18n.tr("Jogos")
-                    Binding { target: Games; property: "tabOpen"; value: parent.visible }
+                    Binding { target: Games; property: "tabOpen"
+                        value: parent.visible && Config.gamesSectionEnabled }
                     SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Mostrar jogos")
+                            sub: I18n.tr("GameMode, Gamescope, MangoHud e Proton. Desligado, a seção fica só neste interruptor.")
+                            on: Config.gamesSectionEnabled
+                            onTapped: Config.set("gamesSectionEnabled", !Config.gamesSectionEnabled) }
+                        ColumnLayout { visible: Config.gamesSectionEnabled
+                            Layout.fillWidth: true; spacing: Design.space12
                         SiriusSwitchRow { title: I18n.tr("Modo jogo"); on: Config.gameModeEnabled
                             onTapped: Games.toggle() }
                         SiriusSwitchRow { title: I18n.tr("Não perturbe enquanto joga"); on: Config.gameDnd
@@ -2724,8 +2731,9 @@ clock: I18n.tr("Relógio"),
                             onTapped: Config.set("gameReduceAnimations", !Config.gameReduceAnimations) }
                         SiriusSwitchRow { title: I18n.tr("Desligar analisador"); on: Config.gameAnalyzerOff
                             onTapped: Config.set("gameAnalyzerOff", !Config.gameAnalyzerOff) }
+                        }
                     }
-                    GamesSection { id: gamesSection }
+                    GamesSection { id: gamesSection; visible: Config.gamesSectionEnabled }
                 }
 
                 Section { sid: "perfis"; title: I18n.tr("Perfis de contexto")
@@ -2929,11 +2937,14 @@ clock: I18n.tr("Relógio"),
                 }
 
                 Section { sid: "atalhos"; title: I18n.tr("Atalhos")
+                    SiriusSearchField { placeholder: I18n.tr("Buscar atalho ou ação…")
+                        onEdited: t => root.keybindQuery = t.trim() }
                     SiriusCard {
+                        Label { text: I18n.tr("SIRIUS — EDITÁVEIS"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         Label { text: I18n.tr("Clique num atalho e pressione a combinação. Esc cancela, Backspace limpa. Combo em conflito não é aplicado — ou usa Substituir pra desativar a antiga (restaurável) e ficar com a da Sirius.")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Repeater { model: root.keybindActions
+                        Repeater { model: root.filteredKeybindActions
                             ShortcutRow { required property var modelData
                                 actionId: modelData.id; title: modelData.title; sub: modelData.sub
                                 combo: (Config.keybinds || {})[modelData.id] || ""
@@ -2974,20 +2985,10 @@ clock: I18n.tr("Relógio"),
                                 keybindRefresh.restart() } }
                     }
                     SiriusCard {
-                        Label { text: I18n.tr("Atalhos do Hyprland"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                        Label { text: I18n.tr("Lidos de ~/.dotfiles/hypr/keybinds.lua — somente leitura, igual ao menu Super+H.")
+                        Label { text: I18n.tr("HYPRLAND — FIXOS"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: I18n.tr("Lidos de ~/.dotfiles/hypr/keybinds.lua — somente leitura.")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Rectangle { Layout.fillWidth: true; height: 38; radius: Design.radiusMd; color: Design.inset
-                            TextInput { id: hyprSearch; anchors.fill: parent
-                                anchors.leftMargin: Design.space12; anchors.rightMargin: Design.space12
-                                verticalAlignment: TextInput.AlignVCenter
-                                color: Theme.textColor; font.family: Config.fontFamily
-                    font.pixelSize: Design.textBody
-                                onTextChanged: root.keybindQuery = text.trim()
-                                Label { anchors.verticalCenter: parent.verticalCenter
-                                    visible: hyprSearch.text === ""
-                                    text: I18n.tr("Buscar atalho ou ação…"); color: Design.muted } } }
                         Repeater { model: root.filteredHyprBinds
                             RowLayout { required property var modelData
                                 Layout.fillWidth: true; spacing: Design.space12
@@ -3001,6 +3002,21 @@ clock: I18n.tr("Relógio"),
                             text: I18n.tr("Nenhum atalho encontrado.")
                             font.pixelSize: Design.textCaption; color: Design.muted }
                     }
+                    SiriusCard {
+                        Label { text: I18n.tr("INTERNOS DA SIRIUS — FIXOS"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Repeater { model: root.filteredInternalBinds
+                            RowLayout { required property var modelData
+                                Layout.fillWidth: true; spacing: Design.space12
+                                Label { text: modelData.combo; font.pixelSize: Design.textSmall
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    Layout.preferredWidth: 210 }
+                                Label { text: modelData.action; font.pixelSize: Design.textSmall
+                                    color: Design.muted; elide: Text.ElideRight
+                                    Layout.fillWidth: true } } }
+                        Label { visible: root.filteredInternalBinds.length === 0
+                            text: I18n.tr("Nenhum atalho encontrado.")
+                            font.pixelSize: Design.textCaption; color: Design.muted }
+                    }
                 }
 
 
@@ -3011,6 +3027,21 @@ clock: I18n.tr("Relógio"),
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: I18n.tr("Autor: LooksToSirius · Licença GPL-3.0")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    SiriusCard {
+                        RowLayout { Layout.fillWidth: true; spacing: Design.space14
+                            Rectangle { width: 56; height: 56; radius: Design.radiusLg; color: Design.surface2
+                                Label { anchors.centerIn: parent; text: "\uf1ab"
+                                    font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.textHeading
+                                    color: Theme.primary } }
+                            ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
+                                Label { font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong
+                                    text: (I18n.languages.find(l => l.id === Config.language) || {}).name || Config.language }
+                                Label { text: I18n.tr("Idioma de toda a interface.")
+                                    font.pixelSize: Design.textSmall; color: Design.muted } } }
+                        SiriusChoiceRow { title: I18n.tr("Idioma da interface"); current: Config.language
+                            model: I18n.languages
+                            onSelected: id => Config.set("language", id) }
                     }
                     SiriusCard {
                         SiriusSwitchRow { title: I18n.tr("Não perturbe"); on: Config.dnd
@@ -3030,7 +3061,7 @@ clock: I18n.tr("Relógio"),
                         SiriusSliderRow { title: I18n.tr("Tempo na tela"); min: 0; max: 15; step: 1; unit: " s"
                             value: Config.notifTimeout
                             onChanged: v => Config.set("notifTimeout", Math.round(v)) }
-                        Label { text: I18n.tr("0 = fica até clicar. Vale pros toasts; a central continua no topo.")
+                        Label { text: I18n.tr("0 = fica até clicar. Vale pros toasts; o histórico fica na aba Notificações.")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     }
                     SiriusCard {

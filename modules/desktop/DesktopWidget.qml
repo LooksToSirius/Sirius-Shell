@@ -16,6 +16,9 @@ Item {
     id: root
     property string uid: ""
     property string type: "clock"
+    // Modo do widget Sistema: ""/tiles | fetch | htop (mesmos
+    // visuais dos antigos tipos fetch/htop).
+    property string mode: ""
     property string styleId: "vidro"
     property bool editMode: false
     property string noteText: ""
@@ -110,7 +113,8 @@ Item {
             switch (root.type) {
             case "weather": return weatherComp
             case "media": return mediaComp
-            case "system": return systemComp
+            case "system": return root.mode === "fetch" ? fetchComp
+                : root.mode === "htop" ? htopComp : systemComp
             case "calendar": return calendarComp
             case "notes": return notesComp
             case "analyzer": return analyzerComp

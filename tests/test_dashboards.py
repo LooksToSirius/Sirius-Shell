@@ -300,7 +300,9 @@ if (!homeEnabled || !dashClassicoEnabled) throw new Error("alias home")
 // troca em cadeia: guardado intacto, exclusao total
 setDashboardPreset("terminal", 13, 8)
 eq(desktopWidgets.map(w => w.type),
-   ["fetch", "cmatrix", "htop", "pipes"], "terminal")
+   ["system", "cmatrix", "system", "pipes"], "terminal")
+eq(desktopWidgets.map(w => w.mode || ""),
+   ["fetch", "", "htop", ""], "modos terminal")
 eq(dashboardPreviousLayout, user, "guardado na troca")
 if (dashClassicoEnabled || !dashTerminalEnabled)
     throw new Error("exclusao terminal")
@@ -464,13 +466,13 @@ const user = cloneValue(desktopWidgets)
 const expected = {
   classico: [["dash-classico-clock","clock",0,0,5,2,"padrao"],
              ["dash-classico-system","system",0,2,5,2,"padrao"],
-             ["dash-classico-fetch","fetch",0,4,5,2,"padrao"],
+             ["dash-classico-fetch","system",0,4,5,2,"padrao"],
              ["dash-classico-cmatrix","cmatrix",9,0,4,3,"padrao"],
              ["dash-classico-media","media",9,3,4,2,"padrao"],
              ["dash-classico-analyzer","analyzer",4,6,5,2,"padrao"]],
-  terminal: [["dash-terminal-fetch","fetch",0,0,5,3,"solido"],
+  terminal: [["dash-terminal-fetch","system",0,0,5,3,"solido"],
              ["dash-terminal-cmatrix","cmatrix",5,0,8,3,"solido"],
-             ["dash-terminal-htop","htop",0,3,8,5,"solido"],
+             ["dash-terminal-htop","system",0,3,8,5,"solido"],
              ["dash-terminal-pipes","pipes",8,3,5,5,"solido"]],
   musica: [["dash-musica-media","media",0,0,8,5,"padrao"],
            ["dash-musica-clock","clock",8,0,5,2,"padrao"],

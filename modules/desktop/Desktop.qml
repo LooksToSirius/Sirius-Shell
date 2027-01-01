@@ -43,10 +43,11 @@ Scope {
         { type: "calendar", glyph: "\uf073", name: I18n.tr("Calendário"), w: 2, h: 2 },
         { type: "notes",    glyph: "\uf249", name: I18n.tr("Notas"),      w: 2, h: 2 },
         { type: "analyzer", glyph: "\uf080", name: I18n.tr("Analisador"), w: 2, h: 1 },
-        { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2 },
-        { type: "pipes",    glyph: "\uf0e8", name: I18n.tr("Canos"),        w: 2, h: 2 },
-        { type: "fetch",    glyph: "\uf05a", name: I18n.tr("Fetch do sistema"), w: 3, h: 2 },
-        { type: "htop",     glyph: "\uf0c9", name: "htop",                 w: 4, h: 3 }
+        // Enfeite: fora da lista principal de adicionar, na
+        // categoria propria. Fetch/htop nao sao tipos: sao modos
+        // do widget Sistema (tiles|fetch|htop).
+        { type: "cmatrix",  glyph: "\uf120", name: I18n.tr("Chuva Matrix"), w: 2, h: 2, cat: "enfeite" },
+        { type: "pipes",    glyph: "\uf0e8", name: I18n.tr("Canos"),        w: 2, h: 2, cat: "enfeite" }
     ]
     readonly property var styles: [
         { id: "vidro",       name: I18n.tr("Vidro") },
@@ -73,14 +74,19 @@ Scope {
         return null
     }
     function addWidget(type, screenW, screenH) {
+        // fetch/htop antigos (IPC/scripts) viram Sistema no modo.
+        let mode = ""
+        if (type === "fetch" || type === "htop") { mode = type; type = "system" }
         const cat = catalog.find(c => c.type === type)
         if (!cat) return
+        const w = mode === "htop" ? 4 : mode === "fetch" ? 3 : cat.w
+        const h = mode === "htop" ? 3 : cat.h
         const list = clone(Config.desktopWidgets)
-        const spot = findSpot(list, cat.w, cat.h, screenW, screenH)
+        const spot = findSpot(list, w, h, screenW, screenH)
         if (!spot) return
         list.push({ uid: type + "-" + Date.now(), type: type,
-                    col: spot.col, row: spot.row, w: cat.w, h: cat.h,
-                    style: "padrao", text: "" })
+                    col: spot.col, row: spot.row, w: w, h: h,
+                    style: "padrao", text: "", mode: mode })
         save(list)
     }
     function removeWidget(uid) {
@@ -211,7 +217,14 @@ Scope {
         } else if (menuSection === "add") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
             for (const c of catalog)
-                items.push({ label: c.name, glyph: c.glyph, action: "add:" + c.type })
+                if (c.cat !== "enfeite")
+                    items.push({ label: c.name, glyph: c.glyph, action: "add:" + c.type })
+            items.push({ label: I18n.tr("Enfeite"), glyph: "\uf005", action: "go-add-enfeite" })
+        } else if (menuSection === "add-enfeite") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-add" })
+            for (const c of catalog)
+                if (c.cat === "enfeite")
+                    items.push({ label: c.name, glyph: c.glyph, action: "add:" + c.type })
         } else if (menuSection === "style") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
             for (const s of styles)
@@ -222,10 +235,22 @@ Scope {
             // toda (Terminal) nao deixa vazio pra clicar com o
             // botao direito, e o seletor nao pode ficar preso.
             items.push({ label: I18n.tr("Dashboards"), glyph: "\uf009", action: "go-dashboards" })
+            const menuWidget = Config.desktopWidgets.find(w => w.uid === menuUid)
+            if (menuWidget && menuWidget.type === "system")
+                items.push({ label: I18n.tr("Modo do Sistema"), glyph: "\uf0e4", action: "go-widget-mode" })
             items.push({ label: I18n.tr("Estilo deste widget"), glyph: "\uf042", action: "go-widget-style" })
             items.push({ label: I18n.tr("Tamanho"), glyph: "\uf065", action: "go-widget-size" })
             items.push({ label: I18n.tr("Duplicar"), glyph: "\uf0c5", action: "duplicate" })
             items.push({ label: I18n.tr("Remover widget"), glyph: "\uf1f8", action: "remove" })
+        } else if (menuSection === "widget-mode") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-widget" })
+            const curMode = (Config.desktopWidgets.find(w => w.uid === menuUid) || {}).mode || "tiles"
+            items.push({ label: I18n.tr("Tiles"), glyph: "\uf0e4",
+                         action: "wmode:tiles", check: curMode === "tiles" || curMode === "" })
+            items.push({ label: I18n.tr("Fetch do sistema"), glyph: "\uf05a",
+                         action: "wmode:fetch", check: curMode === "fetch" })
+            items.push({ label: "htop", glyph: "\uf0c9",
+                         action: "wmode:htop", check: curMode === "htop" })
         } else if (menuSection === "widget-style") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-widget" })
             const cur = (Config.desktopWidgets.find(w => w.uid === menuUid) || {}).style
@@ -247,11 +272,13 @@ Scope {
     }
     function menuAction(action, screenW, screenH) {
         if (action === "go-add") { menuSection = "add"; return }
+        if (action === "go-add-enfeite") { menuSection = "add-enfeite"; return }
         if (action === "go-style") { menuSection = "style"; return }
         if (action === "go-dashboards") { menuSection = "dashboards"; return }
         if (action === "go-root") { menuSection = "root"; return }
         if (action === "go-widget") { menuSection = "widget"; return }
         if (action === "go-widget-style") { menuSection = "widget-style"; return }
+        if (action === "go-widget-mode") { menuSection = "widget-mode"; return }
         if (action === "go-widget-size") { menuSection = "widget-size"; return }
         menuOpen = false
         if (action.startsWith("dashboard:")) {
@@ -262,6 +289,8 @@ Scope {
         }
         else if (action.startsWith("add:")) addWidget(action.slice(4), screenW, screenH)
         else if (action.startsWith("style:")) Config.set("desktopStyle", action.slice(6))
+        else if (action.startsWith("wmode:"))
+            updateWidget(menuUid, { mode: action.slice(6) === "tiles" ? "" : action.slice(6) })
         else if (action.startsWith("wstyle:"))
             updateWidget(menuUid, { style: action.slice(7) })
         else if (action.startsWith("wsize:")) {
@@ -456,6 +485,7 @@ Scope {
                         anchors.fill: parent
                         uid: holder.modelData.uid
                         type: holder.modelData.type
+                        mode: holder.modelData.mode || ""
                         editMode: root.editMode
                         noteText: holder.modelData.text || ""
                         styleId: holder.modelData.style

@@ -20,7 +20,6 @@ import "../welcome"
 import "../taskmanager"
 import "../capture"
 import "../wallpaper"
-import "../binds"
 // Barra NO TOPO em capsulas individuais (componente Capsule unico,
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
@@ -88,16 +87,22 @@ PanelWindow {
     Launcher { id: launcher; screenOverride: Screens.activeScreen
         onOpenSection: section => openOnly(section)
         onOpenBinds: openOnly("binds") }
-    Notifications { id: notifications; serviceHost: root.hostPanels }
+    Notifications { id: notifications; serviceHost: root.hostPanels
+        // Central unica: a aba do menu. centerOpen segue a aba
+        // pra toast nao aparecer por cima do historico.
+        centerOpen: panel.open && panel.tab === "notifications"
+        onRequestOpenHistory: openOnly("notifications") }
     PowerMenu { id: powerMenu; screenOverride: Screens.activeScreen }
     Overview { id: overview }
     TaskManager { id: taskManager }
     Capture { id: capture }
     WallpaperPicker { id: wallpaperPicker }
-    BindsPanel { id: bindsPanel }
     Panel { id: panel; screenOverride: Screens.activeScreen; notifHistory: notifications.history
         // alias pro IPC: function panel() sombreia o id panel
         onClearNotifications: notifications.history = []
+        onClearNotificationGroup: app => notifications.history =
+            notifications.history.filter(h => h.app !== app)
+        onOpenPlayerRequested: openOnly("player")
         onWelcomeRequested: openOnly("welcome") }
     Welcome { id: welcome
         onOpenSettingsRequested: openOnly("settings") }
@@ -105,14 +110,12 @@ PanelWindow {
     // (open=false dispara a animacao de saida de cada um).
     function closeOthers(except) {
         if (except !== "launcher") launcher.open = false
-        if (except !== "notifications") notifications.centerOpen = false
         if (except !== "powermenu") powerMenu.open = false
         if (except !== "panel") panel.open = false
         if (except !== "overview") overview.open = false
         if (except !== "welcome") welcome.open = false
         if (except !== "tasks") taskManager.open = false
         if (except !== "wallpaper") wallpaperPicker.open = false
-        if (except !== "binds") bindsPanel.open = false
         if (except !== "player") PlayerState.close()
     }
     // Foco restaurado ao fechar a ultima superficie: janela que
@@ -121,9 +124,9 @@ PanelWindow {
     // nao tinha alvo; digitar tambem ia pro vazio). Se ja houver
     // janela focada, o hypr.py nao rouba o foco.
     readonly property bool anySurfaceOpen: panel.open || launcher.open
-        || notifications.centerOpen || powerMenu.open || overview.open
+        || powerMenu.open || overview.open
         || welcome.open || taskManager.open || wallpaperPicker.open
-        || bindsPanel.open || PlayerState.open
+        || PlayerState.open
     onAnySurfaceOpenChanged: if (!anySurfaceOpen && hostPanels)
         focusRestoreTimer.restart()
     Timer { id: focusRestoreTimer; interval: 120
@@ -139,8 +142,7 @@ PanelWindow {
     // a morfose propria a partir do analisador e nao entra aqui.
     readonly property string currentSurface:
         panel.open ? "panel" : launcher.open ? "launcher"
-        : powerMenu.open ? "powermenu"
-        : notifications.centerOpen ? "notifications" : ""
+        : powerMenu.open ? "powermenu" : ""
     function surfaceRect(name) {
         const sw = root.screen ? root.screen.width : 1920
         const sh = root.screen ? root.screen.height : 1080
@@ -163,14 +165,6 @@ PanelWindow {
             return { x: Math.max(Design.surfaceSide, (sw - w) / 2), y: top,
                 width: w, height: 196, radius: r }
         }
-        if (name === "notifications") {
-            return { x: sw - Design.surfaceSide - Design.widthHistory,
-                y: top, width: Design.widthHistory,
-                height: notifications.history.length === 0 ? 360
-                    : Math.max(320, Math.min(640,
-                        148 + notifications.history.length * 92)),
-                radius: r }
-        }
         return null
     }
     function canonicalSurface(name, panelTabs) {
@@ -184,14 +178,18 @@ PanelWindow {
             "menu-battery": "battery", "menu-system": "system",
             "menu-clipboard": "clipboard", "menu-privacy": "privacy",
             "menu-clock": "calendar", "overview": "overview",
-            "workspace": "overview" }
+            "workspace": "overview",
+            // Secoes fundidas (auditoria de menus): nome antigo
+            // continua abrindo a casa nova, sem quebrar atalho/IPC.
+            "transparencia": "paineis", "animacoes": "paineis",
+            "idioma": "sistema", "programacao": "terminal",
+            "binds": "atalhos" }
         if (actionMap[name]) name = actionMap[name]
         const tx = pendingTriggerX; pendingTriggerX = -1
         panel.triggerX = tx; launcher.triggerX = tx
 notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
-        bindsPanel.triggerX = tx
-        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","sons","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado"]
+        const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","notifications","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","perfil","desktop","fonte","analisador","sons","terminal","aplicativos","musica","jogos","perfis","otimizacoes","tela","captura","sistema","atalhos","teclado"]
         const dest = canonicalSurface(name, panelTabs)
         const from = currentSurface
         // So morfoseia quando o destino vai ABRIR vindo de outra
@@ -208,8 +206,8 @@ notifications.triggerX = tx
         // compacta ancorada na capsula; teclado/IPC (sem
         // gatilho) e logo/settings abrem o menu completo.
         const moduleTabs = ["media","audio","system","network",
-            "bluetooth","weather","calendar","clipboard",
-            "battery","privacy"]
+            "bluetooth","weather","calendar","notifications",
+            "clipboard","battery","privacy"]
         if (tx >= 0 && moduleTabs.includes(name)) {
             panel.toggleModule(name)
             Sounds.panelSound(panel.open, tx,
@@ -223,11 +221,11 @@ notifications.triggerX = tx
         case "overview": overview.toggle(); break
         case "settings": panel.toggle("settings"); break
         case "atalhos": panel.toggle("atalhos"); break
-        case "notifications": notifications.toggleCenter(); break
+        case "notifications": panel.toggle("notifications"); break
         case "welcome": welcome.toggle(); break
         case "tasks": taskManager.toggle(); break
         case "wallpaper": wallpaperPicker.toggle(); break
-        case "binds": bindsPanel.toggle(); break
+        case "binds": panel.toggle("atalhos"); break
         case "player": PlayerState.toggle(); break
         default: panel.toggle(name); break
         }
@@ -297,12 +295,12 @@ notifications.triggerX = tx
         function panel(name: string) { closeOthers("panel"); root.openOnly(name) }
         function section(name: string) { closeOthers("panel"); root.openOnly(name) }
         function barStyle(id: string) { Config.setBarStyle(id) } }
-    // Painel de atalhos (Super+H): open fecha os outros paineis,
-    // igual ao openOnly; close so fecha ele.
+    // Atalhos (Super+H): lista unica em Configuracoes > Atalhos.
+    // IPC antigo continua valendo, abrindo a secao com busca.
     IpcHandler { target: "sirius-binds"
         function toggle() { openOnly("binds") }
-        function open() { closeOthers("binds"); bindsPanel.open = true }
-        function close() { bindsPanel.open = false } }
+        function open() { closeOthers("panel"); panel.show("atalhos") }
+        function close() { if (panel.tab === "cfg:atalhos") panel.open = false } }
         } } }
     function runAction(action) {
         switch (action) {

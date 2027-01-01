@@ -26,8 +26,7 @@ class SuperficiesMapeadasTest(unittest.TestCase):
 
     def test_superficies_leves_mapeadas(self):
         for path in (("modules", "launcher", "Launcher.qml"),
-                     ("modules", "powermenu", "PowerMenu.qml"),
-                     ("modules", "notifications", "Notifications.qml")):
+                     ("modules", "powermenu", "PowerMenu.qml")):
             src = read(*path)
             self.assertIn("visible: true", src, path)
             self.assertIn("mask: Region", src, path)

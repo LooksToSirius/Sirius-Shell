@@ -35,7 +35,8 @@ values, and every control in the interface does what it says.
   theme follow the same palette.
 - **Desktop**: optional widgets on a grid and ready made dashboards.
   New users start with a clean desktop, no widgets.
-- **Notifications**: toasts plus a notification center, with
+- **Notifications**: toasts plus one history center (the menu
+  Notifications tab, with search and grouping), with
   resident notification handling so a repeating alert does not spam
   the screen.
 - **Lock screen**: WlSessionLock with PAM authentication.
@@ -50,8 +51,8 @@ values, and every control in the interface does what it says.
   to keep them for later, send them to your phone through KDE
   Connect, copy their path, or drag them back out into another
   app. Keeping is by reference, nothing is copied.
-- **Caffeine mode**, editable keybinds with a searchable panel
-  (Super+H), Caps and Num Lock on screen display, and a task
+- **Caffeine mode**, editable keybinds with one searchable list
+  in Settings (Super+H), Caps and Num Lock on screen display, and a task
   manager with grouped processes.
 - **Terminal and fastfetch**: Kitty themes, prompts, shells and
   plugins from settings, plus a fastfetch art gallery with 537
@@ -168,13 +169,15 @@ modules/analyzer/         spectrum and side modules. cava and
                           meter.py run only while the analyzer is on.
 modules/desktop/          grid widgets and dashboards.
 modules/launcher/         real apps, calculator and `>` commands.
-modules/notifications/    toasts and notification center.
+modules/notifications/    toasts and history; the one center
+                          is the menu Notifications tab.
 modules/lock/             WlSessionLock and PAM.
 modules/welcome/          first run setup in eight steps, skippable
                           and reopenable from settings.
-modules/binds/            keybind panel (Super+H by default):
-                          editable Sirius binds, fixed Hyprland binds
-                          and fixed internal binds, with search.
+                          Shortcuts (Super+H by default) live in
+                          Settings > Shortcuts: editable Sirius
+                          binds, fixed Hyprland and internal binds,
+                          one searchable list.
 modules/overview/         workspace overview.
 modules/osd/              volume, brightness, track, Caps and Num
                           Lock indicators.

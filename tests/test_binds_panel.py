@@ -1,9 +1,9 @@
-"""Painel de atalhos (Super+H): a acao `binds` precisa existir em
-todos os lugares ao mesmo tempo — Config.keybinds (editavel),
-scripts/keybinds.py ACTIONS (gera o bind do Hyprland), Settings
-Atalhos (captura/substituir), GlobalShortcut + openOnly/closeOthers
-na Bar, IPC sirius-binds e o modulo modules/binds. Faltar um deles
-e o Super+H morto ou o painel fora do um-painel-por-vez.
+"""Atalhos (Super+H): lista unica em Configuracoes > Atalhos.
+
+A acao `binds` continua existindo em todos os lugares (Config,
+keybinds.py, Settings, GlobalShortcut, IPC sirius-binds), mas nao
+ha mais painel separado: Super+H abre a secao Atalhos com busca
+unica filtrando Sirius editaveis, Hyprland fixos e internos fixos.
 """
 import importlib.util
 import json
@@ -31,7 +31,6 @@ class BindsAction(unittest.TestCase):
     def test_config_default_e_merge_de_settings_antigo(self):
         config = read("config/Config.qml")
         self.assertIn('binds: "SUPER+H"', config)
-        # settings.json sem a chave nova nasce com o padrao
         self.assertIn("withKeybindDefaults(c.keybinds)", config)
 
     def test_settings_atalhos_editavel(self):
@@ -39,31 +38,27 @@ class BindsAction(unittest.TestCase):
         self.assertIn('{id:"binds",title:I18n.tr("Painel de atalhos")', settings)
         self.assertIn('binds:"SUPER+H"', settings)  # restaurar padrao
 
-    def test_bar_shortcut_openonly_ipc(self):
+    def test_bar_shortcut_openonly_ipc_sem_painel_separado(self):
         bar = read("modules/bar/Bar.qml")
-        self.assertIn('import "../binds"', bar)
-        self.assertIn("BindsPanel { id: bindsPanel }", bar)
+        self.assertNotIn('import "../binds"', bar)
+        self.assertNotIn("BindsPanel", bar)
+        self.assertFalse((ROOT / "modules" / "binds").exists())
         self.assertIn('name: "binds"', bar)  # GlobalShortcut sirius:binds
-        self.assertIn('case "binds": bindsPanel.toggle(); break', bar)
-        self.assertIn('if (except !== "binds") bindsPanel.open = false', bar)
+        self.assertIn('case "binds": panel.toggle("atalhos"); break', bar)
         self.assertIn('target: "sirius-binds"', bar)
         for fn in ("toggle", "open", "close"):
             self.assertIn("function %s()" % fn, bar)
 
-    def test_painel_tres_secoes_busca_e_fechamento(self):
-        panel = read("modules/binds/BindsPanel.qml")
-        self.assertIn('"sirius:binds"', panel)
-        self.assertIn('"siriusnoblur:binds"', panel)
-        self.assertIn('sequence: "Escape"', panel)
-        self.assertIn("SiriusSearchField", panel)
-        self.assertIn("scripts/keybinds.py", panel)  # status shell+hypr
-        self.assertIn("Config.keybinds", panel)
+    def test_lista_unica_tres_grupos_busca(self):
+        settings = read("modules/settings/SettingsContent.qml")
         for section in ("SIRIUS — EDITÁVEIS", "HYPRLAND — FIXOS",
                         "INTERNOS DA SIRIUS — FIXOS"):
-            self.assertIn(section, panel)
-        self.assertIn('combo: "SPACE"', panel)  # player
-        qmldir = read("modules/binds/qmldir")
-        self.assertIn("BindsPanel 1.0 BindsPanel.qml", qmldir)
+            self.assertIn(section, settings)
+        self.assertIn("filteredKeybindActions", settings)
+        self.assertIn("filteredHyprBinds", settings)
+        self.assertIn("filteredInternalBinds", settings)
+        self.assertIn('combo: "SPACE"', settings)  # player
+        self.assertIn("SiriusSearchField", settings)
 
     def test_strings_novas_nos_7_dicionarios(self):
         text = read("config/I18n.qml")
@@ -74,7 +69,7 @@ class BindsAction(unittest.TestCase):
             obj, _ = decoder.raw_decode(text[i:])
             for key in ("Painel de atalhos", "SIRIUS — EDITÁVEIS",
                         "HYPRLAND — FIXOS", "INTERNOS DA SIRIUS — FIXOS",
-                        "Conflito — não aplicado", "Esc fecha"):
+                        "Abre Configurações em Atalhos"):
                 self.assertIn(key, obj, "%s sem %r" % (lang, key))
 
 

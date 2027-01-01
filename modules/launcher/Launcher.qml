@@ -113,11 +113,11 @@ PanelWindow {
     readonly property var settingSections: [
         ["tema","Tema","wallpaper cores tema"],["barra","Barra","barra relogio"],["dock","Dock","dock estilo"],
         ["desktop","Desktop","widgets dashboard"],["paineis","Painéis","painel blur"],["fonte","Fonte","fonte tipografia"],
-        ["animacoes","Animações","animacao movimento"],["transparencia","Transparência","blur opacidade"],
+        ["paineis","Animações","animacao movimento"],["paineis","Transparência","blur opacidade"],
         ["analisador","Analisador","espectro lufs"],["musica","Produção Musical","daw audio"],
         ["aplicativos","Aplicativos","gtk icones navegador"],["terminal","Terminal","kitty shell"],
-        ["programacao","Programação","editor git"],["jogos","Jogos","steam mangohud fps"],
-        ["tela","Tela","monitor resolucao"],["teclado","Teclado","layout ime"],["idioma","Idioma","linguagem language"],
+        ["terminal","Programação","editor git neovim"],["jogos","Jogos","steam mangohud fps"],
+        ["tela","Tela","monitor resolucao"],["teclado","Teclado","layout ime"],["sistema","Idioma","linguagem language"],
         ["captura","Captura","screenshot print gravar"],["atalhos","Atalhos","keybinds binds"],
         ["otimizacoes","Otimizações","performance energia"],["sistema","Sistema","notificacoes backup"]]
     readonly property var fedResults: {

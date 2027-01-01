@@ -42,7 +42,7 @@ PanelWindow {
     // Altura por aba (L1): painel do tamanho do conteudo, nao bloco
     // fixo com metade vazia. cfg:* e a mais alta (listas longas).
     readonly property int tabHeight: tab.startsWith("cfg:") ? 820
-        : ({ home: 780, media: 620, audio: 700, system: 760,
+        : ({ home: 780, media: 520, audio: 700, system: 760,
              network: 700, bluetooth: 700, weather: 640, calendar: 640,
              notifications: 700, clipboard: 700, battery: 620,
              privacy: 620 })[tab] || 700
@@ -54,6 +54,8 @@ PanelWindow {
     property string prevTab: "home"
     property var notifHistory: []
     signal clearNotifications()
+    signal clearNotificationGroup(string app)
+    signal openPlayerRequested()
     signal welcomeRequested()
     // Janela mapeada mesmo fechada (mascara vazia, sem teclado,
     // opacidade 0 e blur ignorado pelo ignore_alpha): desmapear
@@ -198,7 +200,13 @@ PanelWindow {
                       "clima": "weather", "calendario": "calendar",
                       "notificacoes": "notifications", "notifications-tab": "notifications",
                       "bateria": "battery",
-                      "privacidade": "privacy" }
+                      "privacidade": "privacy",
+                      // Secoes fundidas: nome antigo abre a casa nova.
+                      "transparencia": "cfg:paineis",
+                      "animacoes": "cfg:paineis",
+                      "idioma": "cfg:sistema",
+                      "programacao": "cfg:terminal",
+                      "binds": "cfg:atalhos" }
         if (map[name]) return map[name]
         if (tabs.some(t => t.id === name)) return name
         for (const sec of settingsContent.sections)
@@ -332,6 +340,15 @@ PanelWindow {
         const counts = {}
         for (const n of notifHistory) counts[n.app || I18n.tr("App")] = (counts[n.app || I18n.tr("App")] || 0) + 1
         return Object.keys(counts).sort().map(k => k + " (" + counts[k] + ")").join(" · ")
+    }
+    function notifGroupList() {
+        const counts = {}
+        for (const n of notifHistory) {
+            const app = n.app || I18n.tr("App")
+            counts[app] = (counts[app] || 0) + 1
+        }
+        return Object.keys(counts).sort()
+            .map(k => ({ app: k, count: counts[k] }))
     }
     function calSelectedDate() {
         if (calSelected !== "") return calSelected
@@ -1074,32 +1091,17 @@ PanelWindow {
                                                 text: root.player && root.player.isPlaying ? I18n.tr("Tocando agora") : I18n.tr("Pausado") }
                                         }
                                     }
+                                    // Resumo: progresso sem seek e so
+                                    // tocar/pausar. Transporte completo,
+                                    // letra, fila e volumes vivem no
+                                    // Sirius Player e na aba Audio.
                                     ColumnLayout { spacing: Design.space4; Layout.fillWidth: true
-                                        Rectangle { Layout.fillWidth: true; height: 22; color: "transparent"
-                                            Rectangle { anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width; height: 7; radius: 3.5
-                                                color: Design.surface3
-                                                Rectangle { height: parent.height; radius: 3.5; color: Theme.primary
-                                                    width: parent.width; transformOrigin: Item.Left
-                                                    // Sem Behavior: position atualiza a
-                                                    // 1 Hz e o thumb (x) e snap; animar so
-                                                    // o fill dessincronizava os dois.
-                                                    scale: root.player && root.player.length > 0
-                                                        ? Math.min(1, root.player.position / root.player.length) : 0 } }
-                                            Rectangle { width: 14; height: 14; radius: Design.radiusPill; color: root.ink
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                visible: !!(root.player && root.player.length > 0)
-                                                x: Math.max(0, Math.min(parent.width - 14,
-                                                    parent.width * (root.player && root.player.length > 0
-                                                        ? root.player.position / root.player.length : 0) - 7))
-                                                scale: seekArea.pressed ? 1 + (1 - Motion.pressScale) * 3 : seekArea.containsMouse ? Motion.hoverScale : 1
-                                                Behavior on scale { NumberAnimation { duration: seekArea.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } } }
-                                            MouseArea { id: seekArea; anchors.fill: parent; hoverEnabled: true; preventStealing: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                function seek(x) { if (root.player && root.player.canSeek)
-                                                    root.player.position = Math.max(0, Math.min(1, x / width)) * root.player.length }
-                                                onPressed: mouse => seek(mouse.x)
-                                                onPositionChanged: mouse => { if (pressed) seek(mouse.x) } } }
+                                        Rectangle { Layout.fillWidth: true; height: 7; radius: 3.5
+                                            color: Design.surface3
+                                            Rectangle { height: parent.height; radius: 3.5; color: Theme.primary
+                                                width: parent.width; transformOrigin: Item.Left
+                                                scale: root.player && root.player.length > 0
+                                                    ? Math.min(1, root.player.position / root.player.length) : 0 } }
                                         RowLayout { Layout.fillWidth: true
                                             Label { text: root.fmtTime(root.player ? root.player.position : 0)
                                                 font.pixelSize: Design.textCaption; color: root.muted }
@@ -1108,32 +1110,15 @@ PanelWindow {
                                                 font.pixelSize: Design.textCaption; color: root.muted } }
                                     }
                                     RowLayout { Layout.alignment: Qt.AlignHCenter; spacing: Design.space10
-                                        TransportBtn { glyph: "\uf074"
-                                            active: !!(root.player && root.player.shuffle)
-                                            onTapped: if (root.player && root.player.shuffleSupported)
-                                                root.player.shuffle = !root.player.shuffle }
-                                        TransportBtn { glyph: "\uf048"
-                                            onTapped: if (root.player) root.player.previous() }
                                         TransportBtn { primary: true
                                             glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
                                             onTapped: if (root.player) root.player.togglePlaying() }
-                                        TransportBtn { glyph: "\uf051"
-                                            onTapped: if (root.player) root.player.next() }
-                                        TransportBtn { glyph: "\uf01e"
-                                            active: !!(root.player && root.player.loopState !== 0)
-                                            onTapped: if (root.player && root.player.loopSupported)
-                                                root.player.loopState = root.player.loopState === 0 ? 2 : 0 }
                                     }
                                 }
                                 SiriusCard {
-                                    SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume"); Layout.fillWidth: true
-                                        value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
-                                        onMoved: v => { if (root.sink && root.sink.audio) root.sink.audio.volume = v } }
-                                }
-                                SiriusCard { visible: !!(root.player && root.player.volume !== undefined)
-                                    SiriusSliderRow { glyph: "\uf028"; name: I18n.tr("Volume do player"); Layout.fillWidth: true
-                                        value: root.player && root.player.volume !== undefined ? root.player.volume : 0
-                                        onMoved: v => { if (root.player) root.player.volume = v } }
+                                    SiriusActionRow { title: I18n.tr("Abrir player")
+                                        sub: I18n.tr("Transporte completo, letra e fila no Sirius Player.")
+                                        onTapped: root.openPlayerRequested() }
                                 }
                             }
                             // AUDIO
@@ -1810,10 +1795,22 @@ PanelWindow {
                                 }
                                 SiriusSearchField { placeholder: I18n.tr("Buscar no histórico…")
                                     onEdited: t => root.notifQuery = t }
-                                Label { visible: root.notifHistory.length > 0
-                                    text: root.notifGroups()
-                                    font.pixelSize: Design.textCaption; color: root.muted
-                                    wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Flow { visible: root.notifHistory.length > 0
+                                    Layout.fillWidth: true; spacing: Design.space8
+                                    Repeater { model: root.notifGroupList()
+                                        Rectangle { required property var modelData
+                                            width: groupRow.implicitWidth + 24; height: 30
+                                            radius: Design.radiusPill; color: Design.surface2
+                                            Row { id: groupRow; anchors.centerIn: parent; spacing: Design.space6
+                                                Label { text: modelData.app + " (" + modelData.count + ")"
+                                                    font.pixelSize: Design.textCaption; color: root.muted
+                                                    anchors.verticalCenter: parent.verticalCenter }
+                                                Label { text: I18n.tr("limpar")
+                                                    font.pixelSize: Design.textCaption; color: Theme.primary
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    MouseArea { anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: root.clearNotificationGroup(modelData.app) } } } } } }
                                 SiriusSectionLabel { text: I18n.tr("HISTÓRICO") }
                                 ColumnLayout { spacing: Design.space8; Layout.fillWidth: true
                                     Repeater { model: root.notifItems()
@@ -1833,7 +1830,23 @@ PanelWindow {
                                                         wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                                     Label { text: modelData.body || ""; visible: text !== ""
                                                         font.pixelSize: Design.textSmall; color: root.muted
-                                                        wrapMode: Text.WordWrap; Layout.fillWidth: true } } } } }
+                                                        wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                                    Label { text: modelData.time || ""; visible: text !== ""
+                                                        font.pixelSize: Design.textCaption; color: root.faint }
+                                                    Flow { spacing: Design.space8
+                                                        visible: modelData.actions && modelData.actions.length > 0
+                                                        Repeater { model: modelData.actions
+                                                            Rectangle { required property var modelData
+                                                                width: actLabel.implicitWidth + 24; height: 28
+                                                                radius: Design.radiusPill; color: Design.surface2
+                                                                Label { id: actLabel; anchors.centerIn: parent
+                                                                    text: modelData.text || modelData.identifier || I18n.tr("ação")
+                                                                    font.pixelSize: Design.textSmall
+                                                                    font.weight: Design.weightLabel }
+                                                                MouseArea { anchors.fill: parent
+                                                                    cursorShape: Qt.PointingHandCursor
+                                                                    onClicked: modelData.invoke() } } } }
+                                                } } } }
                                     SiriusCard { visible: root.notifItems().length === 0
                                         SiriusEmptyState { glyph: "\uf0f3"; text: I18n.tr("Nenhuma notificação")
                                             subtitle: Config.notificationsEnabled ? I18n.tr("Tudo limpo por aqui")

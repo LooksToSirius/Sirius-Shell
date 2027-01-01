@@ -125,8 +125,9 @@ class DashTerminalWiring(unittest.TestCase):
         self.assertIn("Config.setDashTerminalEnabled(", DESKTOP)
 
     def test_htop_catalog_and_gated_widget(self):
-        self.assertIn('type: "htop"', DESKTOP)
-        self.assertIn('case "htop": return htopComp', WIDGET)
+        # htop e modo do widget Sistema, nao tipo do catalogo
+        self.assertNotIn('type: "htop"', DESKTOP)
+        self.assertIn('root.mode === "htop" ? htopComp', WIDGET)
         self.assertIn("/scripts/htop.py", HTOP_QML)
         self.assertIn("running: root.visible && Config.desktopEnabled",
                       HTOP_QML)

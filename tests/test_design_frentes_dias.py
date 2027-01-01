@@ -114,9 +114,7 @@ class TestContracts(unittest.TestCase):
         for rel, name in [
                 ("modules/panel/Panel.qml", "panel"),
                 ("modules/launcher/Launcher.qml", "launcher"),
-                ("modules/powermenu/PowerMenu.qml", "powermenu"),
-                ("modules/notifications/Notifications.qml",
-                 "notifications")]:
+                ("modules/powermenu/PowerMenu.qml", "powermenu")]:
             self.assertIn('surfaceName: "%s"' % name, self.read(rel))
 
     def test_focus_components(self):

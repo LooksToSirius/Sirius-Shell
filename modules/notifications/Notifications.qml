@@ -8,7 +8,8 @@ import "../../theme"
 import "../../config"
 import "../../components"
 import "../../services"
-// Passo 5: toasts topo-direito + central agrupada por app com acoes.
+// Toasts + historico. A central unica e a aba Notificacoes do
+// menu (busca/agrupamento/DND); aqui nao ha segunda central.
 // O NotificationServer so registra com as notificacoes da Sirius
 // ligadas (Configuracoes -> Sistema); padrao desligado.
 Item {
@@ -16,12 +17,12 @@ Item {
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     // Multi-monitor: servidor de notificacoes so na barra host.
     property bool serviceHost: true
+    // true enquanto a aba Notificacoes do menu esta aberta
+    // (a barra liga): toast nao aparece por cima do historico
+    // e abrir a aba dispensa os toasts vivos.
     property bool centerOpen: false
-    property bool centerEnteredOnce: false
+    signal requestOpenHistory()
     onCenterOpenChanged: if (centerOpen) {
-        centerEnteredOnce = true
-        // Toast e central ocupam o mesmo canto: abrir a central
-        // dispensa os toasts (continuam no historico dela).
         toasts = []; leavingToasts = []; deferredDismiss = []
     }
     property var history: []   // {app, summary, body, actions, notif, time}
@@ -84,7 +85,7 @@ Item {
         toasts = toasts.filter(t => t.uid !== item.uid)
         leavingToasts = leavingToasts.filter(uid => uid !== item.uid)
     }
-    function toggleCenter() { centerOpen = !centerOpen }
+    function toggleCenter() { requestOpenHistory() }
     // Historico agrupado por app: [{app, items:[...]}] na ordem do mais recente
     readonly property var grouped: {
         const groups = []; const byApp = {}
@@ -115,7 +116,7 @@ Item {
     function push(n) {
         // Teto de exibicao do toast: residente/timeout 0 (ex.:
         // bateria baixa do KDE Connect) nao fica preso na tela;
-        // some do toast e continua no centro/historico.
+        // some do toast e continua no historico.
         const expire = (n.expireTimeout !== undefined) ? n.expireTimeout : -1
         const cap = expire === 0 ? 30 : (expire > 0 ? Math.min(expire, 30) : 0)
         const now = Date.now()
@@ -179,7 +180,7 @@ Item {
         if (keys.length > 100) for (const k of keys)
             if (now - toastSilence[k].at >= silenceMs)
                 delete toastSilence[k]
-        // Central aberta ja mostra a notificacao: sem toast por cima.
+        // Aba do menu aberta ja mostra a notificacao: sem toast por cima.
         if (!Config.dnd && !centerOpen) {
             // Urgencia critica soa erro; comum, as duas notas do
             // motivo. Rajada agrupa dentro do servico de sons.
@@ -378,194 +379,10 @@ Item {
                         MouseArea { id: toastMa; anchors.fill: parent; hoverEnabled: true; z: -1
                             cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: mouse => { if (mouse.button === Qt.RightButton) root.centerOpen = true
+                            onClicked: mouse => { if (mouse.button === Qt.RightButton) root.requestOpenHistory()
                                 root.dismissToast(modelData, true) } }
                     }
                 }
-            }
-        }
-    }
-    // Central
-    PanelWindow {
-        id: centerWin
-        property var screenOverride: null
-        screen: screenOverride
-        anchors.top: true; anchors.right: true
-        margins.top: Design.surfaceTop; margins.right: Design.surfaceSide
-        implicitWidth: Design.widthHistory
-        implicitHeight: root.history.length === 0 ? 360
-            : Math.max(320, Math.min(640, 148 + historyList.contentHeight))
-        Behavior on implicitHeight { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-        // Mapeada mesmo fechada, mascara vazia (ver Panel.qml).
-        visible: true
-        mask: Region { item: root.centerOpen || panel.opacity > 0.01 ? panel : null }
-        color: "transparent"; exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: Config.panelBlurActive ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.centerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-        Shortcut { sequence: "Escape"; enabled: root.centerOpen; onActivated: root.centerOpen = false }
-        OutsideCatcher { active: root.centerOpen; onClicked: root.centerOpen = false }
-        MorphSurface {
-            id: panel
-            surfaceName: "notifications"
-            open: root.centerOpen; enteredOnce: root.centerEnteredOnce
-            triggerX: root.triggerX
-            originX: (centerWin.screen ? centerWin.screen.width : 1920)
-                - Design.surfaceSide - centerWin.implicitWidth
-            originY: centerWin.margins.top
-            targetWidth: centerWin.implicitWidth
-            targetHeight: centerWin.implicitHeight
-            transformOriginX: Item.TopRight
-            CloseButton { onTapped: root.centerOpen = false }
-            ColumnLayout {
-                anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space12
-                opacity: panel.reveal
-                transform: Translate { y: (1 - panel.reveal) * Motion.itemShift }
-                RowLayout { Layout.rightMargin: 42; spacing: Design.space8
-                    Label { text: I18n.tr("Notificações"); font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong; color: Design.ink }
-                    Rectangle { visible: root.history.length > 0
-                        width: countLabel.implicitWidth + 16; height: 22; radius: Design.radiusPill
-                        color: Design.activeBg
-                        Label { id: countLabel; anchors.centerIn: parent
-                            text: root.history.length; font.pixelSize: Design.textCaption; font.bold: true
-                            color: Theme.primary } }
-                    Item { Layout.fillWidth: true }
-                    Rectangle { width: dndRow.implicitWidth + 24; height: 30; radius: Design.radiusPill
-                        color: Config.dnd ? Design.activeBgStrong : Design.surface2
-                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                        scale: dndMa.pressed ? Motion.pressScale : dndMa.containsMouse ? Motion.hoverScale : 1
-                        Behavior on scale { NumberAnimation { duration: dndMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
-                        Row { id: dndRow; anchors.centerIn: parent; spacing: Design.space6
-                            Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"; font.pixelSize: Design.textCaption
-                                color: Config.dnd ? Theme.primary : Design.muted
-                                anchors.verticalCenter: parent.verticalCenter }
-                            Label { text: I18n.tr("Não perturbe"); font.pixelSize: Design.textSmall
-                                color: Config.dnd ? Theme.primary : Design.muted
-                                font.weight: Config.dnd ? Design.weightLabel : Design.weightBody
-                                anchors.verticalCenter: parent.verticalCenter } }
-                        MouseArea { id: dndMa; anchors.fill: parent; hoverEnabled: true; enabled: root.centerOpen
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Config.set("dnd", !Config.dnd) } }
-                }
-                Label {
-                    visible: !Config.notificationsEnabled
-                    text: I18n.tr("As notificações da Sirius estão desligadas. Ligue em Configurações → Sistema para receber avisos aqui.")
-                    color: Design.muted; font.pixelSize: Design.textSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true
-                }
-                SiriusEmptyState {
-                    visible: root.history.length === 0 && Config.notificationsEnabled
-                    Layout.fillHeight: true
-                    glyph: "\uf0f3"
-                    text: I18n.tr("Tudo limpo por aqui")
-                    subtitle: I18n.tr("Novas notificações aparecem aqui.")
-                }
-                ListView {
-                    id: historyList
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    clip: true; spacing: Design.space8; model: root.flatHistory
-                    // Cabecalho de grupo sticky (L7): app + contagem +
-                    // limpar grudam no topo ao rolar o grupo.
-                    section.property: "app"
-                    section.criteria: ViewSection.FullString
-                    section.labelPositioning: ViewSection.CurrentLabelAtStart
-                        | ViewSection.InlineLabels
-                    section.delegate: Rectangle {
-                        required property string section
-                        width: historyList.width; height: 30
-                        color: Theme.panelColor
-                        Row { anchors.verticalCenter: parent.verticalCenter
-                            spacing: Design.space8
-                            Label { text: parent.parent.section; color: Theme.primary
-                                font.pixelSize: Design.textSmall; font.weight: Design.weightStrong }
-                            Label { text: root.groupCount(parent.parent.section) + ""
-                                color: Design.faint; font.pixelSize: Design.textCaption; tabular: true }
-                            Label { text: I18n.tr("limpar"); color: Design.muted
-                                font.pixelSize: Design.textCaption
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.history = root.history.filter(
-                                        h => h.app !== parent.parent.parent.section) } }
-                        }
-                    }
-                    add: Transition { ParallelAnimation {
-                        NumberAnimation { property: "opacity"; from: 0; to: 1
-                            duration: Motion.content; easing.type: Motion.easeOut }
-                        NumberAnimation { property: "scale"; from: Motion.exitScale; to: 1
-                            duration: Motion.content; easing.type: Motion.easeSettle } } }
-                    remove: Transition { ParallelAnimation {
-                        NumberAnimation { property: "opacity"; to: 0
-                            duration: Motion.exit; easing.type: Motion.easeExit }
-                        NumberAnimation { property: "scale"; to: Motion.exitScale
-                            duration: Motion.exit; easing.type: Motion.easeExit } } }
-                    displaced: Transition { NumberAnimation { property: "y"
-                        duration: Motion.content; easing.type: Motion.easeSettle } }
-                    delegate: Rectangle {
-                        required property var modelData
-                        required property int index
-                        width: historyList.width
-                        height: notifCol.implicitHeight + 32
-                        radius: Design.radiusLg; color: Design.surface1
-                        opacity: root.centerOpen ? 1 : 0
-                        transform: Translate { x: root.centerOpen ? 0 : Motion.itemShift
-                            Behavior on x { SequentialAnimation {
-                                PauseAnimation { duration: root.centerOpen
-                                    ? Math.min(index, 7) * Motion.stagger : 0 }
-                                NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
-                                    easing.type: Motion.easeSettle } } } }
-                        Behavior on opacity { SequentialAnimation {
-                            PauseAnimation { duration: root.centerOpen
-                                ? Math.min(index, 7) * Motion.stagger : 0 }
-                            NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
-                                easing.type: Motion.easeOut } } }
-                        Column {
-                            id: notifCol
-                            anchors.left: parent.left; anchors.right: parent.right
-                            anchors.top: parent.top; anchors.margins: Design.space16
-                            spacing: Design.space4
-                            Row { spacing: Design.space8; width: parent.width
-                                Label { text: modelData.summary; font.pixelSize: Design.textBodyLg
-                                    font.weight: Design.weightLabel; elide: Text.ElideRight
-                                    width: parent.width - 52 }
-                                Label { text: modelData.time; color: Design.faint
-                                    font.pixelSize: Design.textCaption; tabular: true } }
-                            Label { text: modelData.body; color: Design.muted
-                                font.pixelSize: Design.textSmall; lineHeight: 1.3
-                                wrapMode: Text.WordWrap; maximumLineCount: 3
-                                elide: Text.ElideRight; width: parent.width
-                                visible: text !== "" }
-                            Row { spacing: Design.space8
-                                visible: modelData.actions && modelData.actions.length > 0
-                                Repeater { model: modelData.actions
-                                    Rectangle { required property var modelData
-                                        width: actLabel.implicitWidth + 24; height: 28
-                                        radius: Design.radiusPill
-                                        color: actMa.containsMouse ? Design.surface3 : Design.surface2
-                                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                                        scale: actMa.pressed ? Motion.pressScale
-                                            : actMa.containsMouse ? Motion.hoverScale : 1
-                                        Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-                                        Label { id: actLabel; anchors.centerIn: parent
-                                            text: modelData.text || modelData.identifier || I18n.tr("ação")
-                                            font.pixelSize: Design.textSmall
-                                            font.weight: Design.weightLabel }
-                                        MouseArea { id: actMa; anchors.fill: parent
-                                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                            onClicked: modelData.invoke() } } } }
-                        }
-                    }
-                }
-                RowLayout { visible: root.history.length > 0; Layout.fillWidth: true
-                    Item { Layout.fillWidth: true }
-                    Rectangle { width: clearLabel.implicitWidth + 28; height: 34; radius: Design.radiusPill
-                        color: clearMa.containsMouse ? Design.activeBgStrong : Design.activeBg
-                        Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                        scale: clearMa.pressed ? Motion.pressScale : clearMa.containsMouse ? Motion.hoverScale : 1
-                        Behavior on scale { NumberAnimation { duration: clearMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
-                        Label { id: clearLabel; anchors.centerIn: parent
-                            text: I18n.tr("Limpar tudo"); color: Theme.primary
-                            font.pixelSize: Design.textSmall; font.weight: Design.weightLabel }
-                        MouseArea { id: clearMa; anchors.fill: parent; hoverEnabled: true; enabled: root.centerOpen
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.history = [] } } }
             }
         }
     }

@@ -111,8 +111,9 @@ class HomeWiring(unittest.TestCase):
         self.assertIn("root.cols(deskWin.width > 640", DESKTOP)
 
     def test_fetch_catalog_and_gated_widget(self):
-        self.assertIn('type: "fetch"', DESKTOP)
-        self.assertIn('case "fetch": return fetchComp', WIDGET)
+        # fetch e modo do widget Sistema, nao tipo do catalogo
+        self.assertNotIn('type: "fetch"', DESKTOP)
+        self.assertIn('root.mode === "fetch" ? fetchComp', WIDGET)
         self.assertIn("/scripts/fetch.py", WIDGET)
         self.assertIn("running: root.visible && Config.desktopEnabled",
                       WIDGET)

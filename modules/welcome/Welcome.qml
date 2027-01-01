@@ -489,7 +489,7 @@ PanelWindow {
                     // ===== 2 barra =====
                     ColumnLayout { visible: root.step === 2
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A barra fica no topo: logo da distro abre o launcher, workspaces à esquerda, analisador no centro e bandeja e relógio à direita. Cada cápsula abre a aba certa do menu central. Os estilos abaixo são fiéis às referências — cada um guarda as próprias opções em Configurações → Barra.") }
+                        Explain { text: I18n.tr("A barra fica no topo: logo da distro abre o menu de início, workspaces à esquerda, analisador no centro e bandeja e relógio à direita. Cada cápsula abre a aba certa do menu central. Os estilos abaixo são fiéis às referências — cada um guarda as próprias opções em Configurações → Barra.") }
                         SiriusCard {
                             BarPreview {}
                             SiriusChoiceRow { title: I18n.tr("Estilo da barra")
@@ -508,7 +508,7 @@ PanelWindow {
                     // ===== 3 dock =====
                     ColumnLayout { visible: root.step === 3
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A dock guarda apps fixados e abertos. Botão direito abre o menu do app, arrastar reordena. Cada estilo se comporta de um jeito: Base funde a barra na dock, Píer é baixa e eleva o ícone, Prisma é vidro com luz de borda, Véu quase some no wallpaper e Sintonia mostra o nível do áudio.") }
+                        Explain { text: I18n.tr("A dock é a Base: barra inferior de largura total que funde a barra de cima nela, com apps fixados e abertos, workspaces, status e relógio. Botão direito abre o menu do app, arrastar reordena. Desligada, a barra de cima volta como estava.") }
                         SiriusCard {
                             DockPreview {}
                             SiriusSwitchRow { title: I18n.tr("Mostrar a dock")
