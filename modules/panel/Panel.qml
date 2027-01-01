@@ -209,7 +209,8 @@ PanelWindow {
     property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
     onBtListChanged: if (open && tab === "bluetooth" && btList !== "") btInfoProc.running = true
-    property string batData: ""; property string clipData: ""
+    property string batData: ""
+    property var clipItemsData: []   // scripts/clipboard.py list (JSON)
     // Funcoes dos menus (scripts/menus.py): estado real, sem polling
     // pesado -- cada coletor nasce ao abrir a aba e morre ao sair.
     property var audioDevs: null; property var netDetails: null
@@ -217,7 +218,7 @@ PanelWindow {
     property string btSelected: ""; property string confirmAction: ""
     property var weatherFc: null; property var batDetails: null
     property var privacyData: null; property var reminders: []
-    property var clipPins: []; property string clipQuery: ""
+    property string clipQuery: ""
     property string notifQuery: ""; property string calSelected: ""
     property int nightTemp: 3500; property string menusError: ""
     function menusDone(kind, text) {
@@ -231,18 +232,48 @@ PanelWindow {
         else if (kind === "battery") batDetails = d
         else if (kind === "privacy") privacyData = d
         else if (kind === "reminders") reminders = d.reminders || []
-        else if (kind === "pins") clipPins = d.pins || []
+        else if (kind === "clipboard") clipItemsData = d.items || []
         else if (kind === "action") {
             menusError = d.ok ? "" : (d.error || I18n.tr("Não consegui concluir a ação."))
             refreshTimer.restart()
         }
     }
     function btInfoFor(mac) { return btInfo[mac] || null }
-    function clipItems() {
-        if (clipData === "") return []
+    function clipFiltered() {
         const q = normSearch(clipQuery)
-        return clipData.split("\n").filter(l => l !== "")
-            .filter(l => q === "" || normSearch(l).includes(q))
+        return clipItemsData.filter(i => q === ""
+            || normSearch(i.preview + " " + i.kind).includes(q))
+    }
+    function clipPinsList() { return clipFiltered().filter(i => i.pinned) }
+    function clipHistoryList() { return clipFiltered().filter(i => !i.pinned) }
+    function clipGlyph(kind) {
+        return ({ link: "\uf0c1", email: "\uf0e0", path: "\uf07b",
+                  code: "\uf121" })[kind] || "\uf0ea"
+    }
+    function clipKindLabel(kind) {
+        return ({ link: "Link", email: I18n.tr("E-mail"),
+                  path: I18n.tr("Caminho"), code: I18n.tr("Código") })[kind]
+            || I18n.tr("Texto")
+    }
+    function clipWhen(ts) {
+        const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts)
+        if (diff < 60) return I18n.tr("agora")
+        if (diff < 3600) return I18n.tr("há %1 min").replace("%1", Math.floor(diff / 60))
+        if (diff < 86400) return I18n.tr("há %1 h").replace("%1", Math.floor(diff / 3600))
+        if (diff < 172800) return I18n.tr("ontem")
+        return I18n.tr("há %1 d").replace("%1", Math.floor(diff / 86400))
+    }
+    function clipMeta(i) {
+        let meta = clipWhen(i.ts) + " · " + clipKindLabel(i.kind)
+        if (i.lines > 1) meta += " · " + i.lines + " " + I18n.tr("linhas")
+        else if (i.bytes >= 1024) meta += " · " + Math.round(i.bytes / 102.4) / 10 + " KiB"
+        if (i.masked) meta += " · " + I18n.tr("Oculto por privacidade")
+        return meta
+    }
+    function clipAct(args) {
+        clipActionProc.command = ["python3",
+            Quickshell.shellDir + "/scripts/clipboard.py"].concat(args)
+        clipActionProc.running = true
     }
     function notifItems() {
         const q = normSearch(notifQuery)
@@ -299,7 +330,12 @@ PanelWindow {
         if (tab === "battery") { batProc.running = true; batDetailsProc.running = true }
         if (tab === "privacy") privacyProc.running = true
         if (tab === "calendar") remindersProc.running = true
-        if (tab === "clipboard") { clipProc.running = true; pinsProc.running = true }
+        if (tab === "clipboard") {
+            // Watcher com filtro de segredo; ensure e idempotente.
+            Quickshell.execDetached(["python3",
+                Quickshell.shellDir + "/scripts/clipboard.py", "ensure-watcher"])
+            clipProc.running = true
+        }
         // Clima: aba Clima e card "Agora" da home reusam a MESMA
         // busca, uma vez, e so com cidade definida (sem cidade,
         // sem linha de clima e sem requisicao). A previsao
@@ -365,9 +401,10 @@ PanelWindow {
     Process { id: batProc
         command: ["sh", "-c", "upower -d 2>/dev/null | awk '/^Device:/{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state; dev=$2;model=\"\";pct=\"\";state=\"\"} /model:/{sub(/.*model:[ ]*/,\"\");model=$0} /percentage:/{pct=$2} /state:/{state=$2} END{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state}'"]
         stdout: StdioCollector { onStreamFinished: root.batData = text.trim() } }
-    Process { id: clipProc
-        command: ["sh", "-c", "pgrep -f 'wl-paste.*cliphist' >/dev/null || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &); cliphist list 2>/dev/null | head -16"]
-        stdout: StdioCollector { onStreamFinished: root.clipData = text.trim() } }
+    MenusProc { id: clipProc; kind: "clipboard"; onDone: (k, t) => root.menusDone(k, t)
+        command: ["python3", Quickshell.shellDir + "/scripts/clipboard.py", "list"] }
+    MenusProc { id: clipActionProc; kind: "action"; onDone: (k, t) => root.menusDone(k, t)
+        command: ["true"] }
     // -c backlight: sem isso o brightnessctl le/mexe nos LEDs do PS4 (TV sem DDC)
     Process { id: briProc; command: ["sh", "-c", "brightnessctl -c backlight -m 2>/dev/null | cut -d, -f4 | tr -d %"]
         stdout: StdioCollector { onStreamFinished: { const v = parseInt(text.trim())
@@ -461,8 +498,6 @@ PanelWindow {
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "privacy"] }
     MenusProc { id: remindersProc; kind: "reminders"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "reminders", "list"] }
-    MenusProc { id: pinsProc; kind: "pins"; onDone: (k, t) => root.menusDone(k, t)
-        command: ["python3", Quickshell.shellDir + "/scripts/menus.py", "clipboard-pins", "list"] }
     MenusProc { id: menusActionProc; kind: "action"; onDone: (k, t) => root.menusDone(k, t); command: ["true"]
         function act(args) {
             command = ["python3", Quickshell.shellDir + "/scripts/menus.py"].concat(args)
@@ -1579,47 +1614,97 @@ PanelWindow {
                                 }
                             }
                             // CALENDARIO
+                            // Abre do relogio da barra (menu-clock). Mes
+                            // navegavel, hoje marcado, ponto so onde ha
+                            // lembrete real; nenhum evento inventado.
                             ColumnLayout { visible: root.tab === "calendar"; spacing: Design.space14; Layout.fillWidth: true
                                 SiriusCard { pad: 18
                                     RowLayout { Layout.fillWidth: true; spacing: Design.space10
-                                        IconBtn { glyph: "\uf053"; onTapped: root.calOffset-- }
+                                        IconBtn { glyph: "\uf053"; onTapped: root.calShiftMonth(-1) }
                                         Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                                             font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong; color: root.ink
                                             text: root.calTitle() }
-                                        IconBtn { glyph: "\uf054"; onTapped: root.calOffset++ }
+                                        SiriusChip { text: I18n.tr("Hoje")
+                                            selected: root.calOffset === 0 && root.calSelected === ""
+                                            onTapped: root.calGoToday() }
+                                        IconBtn { glyph: "\uf054"; onTapped: root.calShiftMonth(1) }
                                     }
-                                    GridLayout { columns: 7; columnSpacing: 4; rowSpacing: 4; Layout.fillWidth: true
-                                        Repeater { model: ["D","S","T","Q","Q","S","S"]
-                                            Label { required property string modelData; required property int index
-                                                text: modelData; font.pixelSize: Design.textCaption
-                                                font.weight: Design.weightStrong; font.letterSpacing: Design.letterSpacingEyebrow
-                                                color: index === 0 || index === 6 ? root.faint : root.muted
-                                                Layout.alignment: Qt.AlignHCenter } }
-                                        Repeater { model: root.calendarCells()
-                                            Rectangle { required property var modelData; required property int index
-                                                Layout.fillWidth: true; height: 44; radius: Design.radiusMd
-                                                color: modelData.date !== undefined && modelData.date === root.calSelectedDate() && !modelData.today
-                                                     ? root.activeBgStrong
-                                                     : modelData.today ? Theme.primary
-                                                     : dayHover.hovered && modelData.day !== "" ? root.cardHover : "transparent"
-                                                Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
-                                                scale: dayMa.pressed && modelData.day !== "" ? Motion.pressScale : 1
-                                                Behavior on scale { NumberAnimation { duration: dayMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
-                                                HoverHandler { id: dayHover }
-                                                Label { anchors.centerIn: parent; text: modelData.day || ""
-                                                    font.pixelSize: Design.textBody
-                                                    font.weight: modelData.today ? Design.weightStrong : Design.weightBody
-                                                    color: modelData.today ? Theme.onPrimaryColor
-                                                         : index % 7 === 0 || index % 7 === 6 ? root.muted : root.ink }
-                                                MouseArea { id: dayMa; anchors.fill: parent
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: if (modelData.day !== "") root.calSelected = modelData.date } } } }
+                                    Item { id: calGridWrap; Layout.fillWidth: true
+                                        implicitHeight: calGrid.implicitHeight
+                                        activeFocusOnTab: true
+                                        Accessible.role: Accessible.List
+                                        Accessible.name: root.calTitle()
+                                        Keys.onLeftPressed: root.calMoveSelection(-1)
+                                        Keys.onRightPressed: root.calMoveSelection(1)
+                                        Keys.onUpPressed: root.calMoveSelection(-7)
+                                        Keys.onDownPressed: root.calMoveSelection(7)
+                                        Keys.onPressed: e => {
+                                            if (e.key === Qt.Key_PageUp) root.calShiftMonth(-1)
+                                            else if (e.key === Qt.Key_PageDown) root.calShiftMonth(1)
+                                            else if (e.key === Qt.Key_Home) root.calGoToday()
+                                            else return
+                                            e.accepted = true
+                                        }
+                                        GridLayout { id: calGrid; columns: 7
+                                            columnSpacing: 4; rowSpacing: 4
+                                            anchors.left: parent.left; anchors.right: parent.right
+                                            // Troca de mes desliza na direcao da
+                                            // navegacao, tokens de conteudo.
+                                            x: 0; opacity: 1
+                                            Connections { target: root
+                                                function onCalOffsetChanged() {
+                                                    calGrid.x = root.calDir * Motion.tabShift
+                                                    calGrid.opacity = Motion.tabFadeFrom
+                                                    calSettle.restart()
+                                                } }
+                                            ParallelAnimation { id: calSettle
+                                                NumberAnimation { target: calGrid; property: "x"
+                                                    to: 0; duration: Motion.content
+                                                    easing.type: Motion.easeSettle }
+                                                NumberAnimation { target: calGrid; property: "opacity"
+                                                    to: 1; duration: Motion.content
+                                                    easing.type: Motion.easeOut } }
+                                            Repeater { model: root.calWeekdays()
+                                                Label { required property string modelData; required property int index
+                                                    text: modelData; font.pixelSize: Design.textCaption
+                                                    font.weight: Design.weightStrong
+                                                    color: index === 0 || index === 6 ? root.faint : root.muted
+                                                    Layout.alignment: Qt.AlignHCenter } }
+                                            Repeater { model: root.calendarCells()
+                                                Rectangle { required property var modelData; required property int index
+                                                    Layout.fillWidth: true; height: 44; radius: Design.radiusMd
+                                                    opacity: modelData.inMonth ? 1 : 0.38
+                                                    color: modelData.today ? Theme.primary
+                                                         : modelData.date === root.calSelectedDate() ? root.activeBgStrong
+                                                         : dayHover.hovered ? root.cardHover : "transparent"
+                                                    Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
+                                                    scale: dayMa.pressed ? Motion.pressScale : 1
+                                                    Behavior on scale { NumberAnimation { duration: dayMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
+                                                    HoverHandler { id: dayHover }
+                                                    Label { anchors.centerIn: parent
+                                                        anchors.verticalCenterOffset: modelData.hasReminder ? -3 : 0
+                                                        text: modelData.day
+                                                        font.pixelSize: Design.textBody
+                                                        font.weight: modelData.today ? Design.weightStrong : Design.weightBody
+                                                        color: modelData.today ? Theme.onPrimaryColor
+                                                             : index % 7 === 0 || index % 7 === 6 ? root.muted : root.ink }
+                                                    Rectangle { visible: modelData.hasReminder
+                                                        width: 5; height: 5; radius: 2.5
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        anchors.bottom: parent.bottom; anchors.bottomMargin: 6
+                                                        color: modelData.today ? Theme.onPrimaryColor : Theme.primary }
+                                                    MouseArea { id: dayMa; anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            root.calSelected = modelData.date
+                                                            if (!modelData.inMonth)
+                                                                root.calShiftMonth(modelData.date < root.calDate().toISOString().slice(0, 7) ? -1 : 1)
+                                                            calGridWrap.forceActiveFocus()
+                                                        } } } }
+                                        }
+                                    }
                                 }
-                                SiriusListCard { visible: root.calOffset !== 0
-                                    SiriusRow { glyph: "\uf073"
-                                        text: I18n.tr("Voltar pra hoje"); onTapped: { root.calOffset = 0; root.calSelected = "" } }
-                                }
-                                SiriusSectionLabel { text: I18n.tr("LEMBRETES") + " · " + root.calSelectedDate() }
+                                SiriusSectionLabel { text: I18n.tr("LEMBRETES") + " · " + root.calSelectedLabel() }
                                 SiriusListCard {
                                     Repeater { model: root.dayReminders()
                                         SiriusRow { required property var modelData
@@ -1703,43 +1788,77 @@ PanelWindow {
                                 }
                             }
                             // CLIPBOARD
+                            // Backend proprio (scripts/clipboard.py):
+                            // segredo nao entra, limite de itens e
+                            // tamanho, fixado mascarado se parecer
+                            // segredo. Toque copia e fecha.
                             ColumnLayout { visible: root.tab === "clipboard"; spacing: Design.space14; Layout.fillWidth: true
-                                RowLayout { Layout.fillWidth: true
-                                    SiriusSectionLabel { text: I18n.tr("HISTÓRICO DE CÓPIAS") }
+                                RowLayout { Layout.fillWidth: true; spacing: Design.space10
+                                    SiriusSectionLabel { text: I18n.tr("HISTÓRICO DE CÓPIAS")
+                                        Layout.fillWidth: true }
+                                    Label { text: root.clipItemsData.length + " / 70"
+                                        font.pixelSize: Design.textCaption; color: root.faint }
                                     IconBtn { glyph: "\uf021"; onTapped: clipProc.running = true } }
                                 SiriusSearchField { placeholder: I18n.tr("Buscar nas cópias…")
                                     onEdited: t => root.clipQuery = t }
-                                SiriusSectionLabel { text: I18n.tr("FIXADOS"); visible: root.clipPins.length > 0 }
-                                SiriusListCard { visible: root.clipPins.length > 0
-                                    Repeater { model: root.clipPins
-                                        RowLayout { required property string modelData; Layout.fillWidth: true; spacing: Design.space6
-                                            SiriusRow { glyph: "\uf08d"; text: modelData
-                                                subtitle: I18n.tr("Toque pra copiar")
-                                                onTapped: { Quickshell.execDetached(["sh", "-c",
-                                                    "printf %s \"$1\" | wl-copy", "sh", modelData]); root.close() } }
-                                            IconBtn { glyph: "\uf1f8"
-                                                onTapped: menusActionProc.act(["clipboard-pins", "toggle", modelData]) } } }
+                                SiriusCard { pad: 14
+                                    RowLayout { spacing: Design.space12; Layout.fillWidth: true
+                                        SiriusIconBadge { glyph: "\uf023" }
+                                        ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
+                                            Label { text: I18n.tr("Senhas e tokens ficam fora do histórico")
+                                                font.pixelSize: Design.textBody; font.weight: Design.weightLabel
+                                                color: root.ink; Layout.fillWidth: true; elide: Text.ElideRight }
+                                            Label { text: I18n.tr("Até 50 cópias de 64 KiB. Fixados ficam ao limpar.")
+                                                font.pixelSize: Design.textCaption; color: root.muted
+                                                Layout.fillWidth: true; elide: Text.ElideRight } } }
                                 }
+                                SiriusSectionLabel { text: I18n.tr("FIXADOS")
+                                    visible: root.clipPinsList().length > 0 }
+                                SiriusListCard { visible: root.clipPinsList().length > 0
+                                    Repeater { model: root.clipPinsList()
+                                        RowLayout { required property var modelData
+                                            Layout.fillWidth: true; spacing: Design.space6
+                                            SiriusRow { glyph: "\uf08d"; badgeActive: true
+                                                text: modelData.preview
+                                                subtitle: root.clipMeta(modelData)
+                                                onTapped: { root.clipAct(["copy", modelData.id]); root.close() } }
+                                            IconBtn { glyph: "\uf1f8"
+                                                onTapped: root.clipAct(["delete", modelData.id]) } } }
+                                }
+                                SiriusSectionLabel { text: I18n.tr("RECENTES")
+                                    visible: root.clipHistoryList().length > 0 }
                                 SiriusListCard {
-                                    Repeater { model: root.clipItems()
-                                        RowLayout { required property string modelData; Layout.fillWidth: true; spacing: Design.space6
-                                            SiriusRow { glyph: "\uf0ea"
-                                                text: modelData.replace(/^\d+\t/, "")
+                                    Repeater { model: root.clipHistoryList()
+                                        RowLayout { id: clipRow
+                                            required property var modelData; required property int index
+                                            Layout.fillWidth: true; spacing: Design.space6
+                                            // Stagger so nos primeiros 8: lista
+                                            // longa nao espera o item 30.
+                                            opacity: 0
+                                            Component.onCompleted: clipIn.start()
+                                            SequentialAnimation { id: clipIn
+                                                PauseAnimation { duration: index < 8 ? index * Motion.stagger : 0 }
+                                                NumberAnimation { target: clipRow; property: "opacity"
+                                                    to: 1; duration: Motion.content
+                                                    easing.type: Motion.easeOut } }
+                                            SiriusRow { glyph: root.clipGlyph(modelData.kind)
+                                                text: modelData.preview
+                                                subtitle: root.clipMeta(modelData)
                                                 trailingGlyph: "\uf0c5"
-                                                onTapped: { Quickshell.execDetached(["sh", "-c",
-                                                    "printf %s \"$1\" | cliphist decode | wl-copy", "sh", modelData]); root.close() } }
+                                                onTapped: { root.clipAct(["copy", modelData.id]); root.close() } }
                                             IconBtn { glyph: "\uf08d"
-                                                onTapped: menusActionProc.act(["clipboard-pins", "toggle",
-                                                    modelData.replace(/^\d+\t/, "")]) }
+                                                onTapped: root.clipAct(["pin", modelData.id]) }
                                             IconBtn { glyph: "\uf1f8"
-                                                onTapped: { Quickshell.execDetached(["sh", "-c",
-                                                    "printf %s \"$1\" | cliphist delete", "sh", modelData])
-                                                    refreshTimer.restart() } } } }
-                                    SiriusEmptyState { glyph: "\uf0ea"; minH: 300; text: I18n.tr("Histórico vazio")
-                                        subtitle: I18n.tr("Copie algo e ele aparece aqui")
-                                        visible: root.clipItems().length === 0 }
+                                                onTapped: root.clipAct(["delete", modelData.id]) } } }
+                                    SiriusEmptyState { glyph: "\uf0ea"; minH: 220
+                                        text: root.clipQuery !== "" ? I18n.tr("Nada encontrado")
+                                            : I18n.tr("Histórico vazio")
+                                        subtitle: root.clipQuery !== ""
+                                            ? I18n.tr("Tente outro termo de busca")
+                                            : I18n.tr("Copie algo e ele aparece aqui")
+                                        visible: root.clipFiltered().length === 0 }
                                 }
-                                SiriusListCard { visible: root.clipData !== ""
+                                SiriusListCard { visible: root.clipHistoryList().length > 0
                                     SiriusRow { glyph: "\uf1f8"
                                         text: root.confirmAction === "clipwipe"
                                             ? I18n.tr("Toque de novo pra apagar tudo") : I18n.tr("Apagar histórico")
@@ -1747,8 +1866,7 @@ PanelWindow {
                                         onTapped: {
                                             if (root.confirmAction === "clipwipe") {
                                                 root.confirmAction = ""
-                                                Quickshell.execDetached(["cliphist", "wipe"])
-                                                refreshTimer.restart()
+                                                root.clipAct(["clear"])
                                             } else root.confirmAction = "clipwipe"
                                         } }
                                 }
@@ -2012,20 +2130,56 @@ PanelWindow {
             value: d.pct + "%" + (d.state !== "" ? " · " + d.state : "") }))
     }
     function calDate() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + calOffset, 1) }
+    property int calDir: 1
+    function calShiftMonth(n) { calDir = n > 0 ? 1 : -1; calOffset += n }
+    function calGoToday() { calDir = calOffset > 0 ? -1 : 1; calOffset = 0; calSelected = "" }
     function calTitle() {
-        const d = calDate()
-        return [I18n.tr("janeiro"),I18n.tr("fevereiro"),I18n.tr("março"),I18n.tr("abril"),I18n.tr("maio"),I18n.tr("junho"),I18n.tr("julho"),I18n.tr("agosto"),I18n.tr("setembro"),I18n.tr("outubro"),I18n.tr("novembro"),I18n.tr("dezembro")][d.getMonth()]
-            + " de " + d.getFullYear()
+        const t = I18n.dateString(calDate(), "MMMM yyyy")
+        return t.charAt(0).toUpperCase() + t.slice(1)
+    }
+    function calWeekdays() {
+        // 2023-01-01 foi domingo; nomes saem do locale, nao de lista fixa.
+        const out = []
+        for (let i = 0; i < 7; i++)
+            out.push(I18n.dateString(new Date(2023, 0, 1 + i), "ddd"))
+        return out
+    }
+    function calSelectedLabel() {
+        const parts = calSelectedDate().split("-").map(Number)
+        return I18n.dateString(new Date(parts[0], parts[1] - 1, parts[2]),
+                               "dddd, d MMMM")
+    }
+    function calMoveSelection(days) {
+        const parts = calSelectedDate().split("-").map(Number)
+        const d = new Date(parts[0], parts[1] - 1, parts[2] + days)
+        calSelected = d.getFullYear() + "-"
+            + String(d.getMonth() + 1).padStart(2, "0") + "-"
+            + String(d.getDate()).padStart(2, "0")
+        const now = new Date()
+        calOffset = (d.getFullYear() - now.getFullYear()) * 12
+            + d.getMonth() - now.getMonth()
     }
     function calendarCells() {
+        // Grade fixa de 42 celulas (6 semanas): altura nao pula entre
+        // meses e os dias do mes vizinho aparecem esmaecidos, clicaveis.
         const base = calDate(); const y = base.getFullYear(), m = base.getMonth()
-        const first = new Date(y, m, 1).getDay(); const days = new Date(y, m + 1, 0).getDate()
+        const first = new Date(y, m, 1).getDay()
         const now = new Date()
+        const reminderDates = {}
+        for (const r of reminders) reminderDates[r.date] = true
         let cells = []
-        for (let i = 0; i < first; i++) cells.push({ day: "", today: false })
-        for (let d = 1; d <= days; d++)
-            cells.push({ day: d, today: calOffset === 0 && d === now.getDate(),
-                         date: y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0") })
+        for (let i = 0; i < 42; i++) {
+            const d = new Date(y, m, 1 - first + i)
+            const iso = d.getFullYear() + "-"
+                + String(d.getMonth() + 1).padStart(2, "0") + "-"
+                + String(d.getDate()).padStart(2, "0")
+            cells.push({ day: d.getDate(), date: iso,
+                         inMonth: d.getMonth() === m,
+                         today: d.getFullYear() === now.getFullYear()
+                             && d.getMonth() === now.getMonth()
+                             && d.getDate() === now.getDate(),
+                         hasReminder: reminderDates[iso] === true })
+        }
         return cells
     }
 }

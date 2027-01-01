@@ -282,7 +282,8 @@ def privacy():
                 "error": "pw-dump"}
 
 
-# ---------- lembretes e pins (estado local da Sirius) ----------
+# ---------- lembretes (estado local da Sirius) ----------
+# Clipboard mora em scripts/clipboard.py (filtro de segredo e limites).
 def reminders(cmd, args):
     items = load_json_file("reminders.json", [])
     if cmd == "add" and len(args) >= 2:
@@ -294,15 +295,6 @@ def reminders(cmd, args):
         save_json_file("reminders.json", items)
     return {"reminders": sorted(items, key=lambda i: i.get("date", ""))}
 
-
-def clipboard_pins(cmd, args):
-    pins = load_json_file("clipboard-pins.json", [])
-    if cmd == "toggle" and args:
-        text = " ".join(args)
-        pins = [p for p in pins if p != text] if text in pins \
-            else [text] + pins
-        save_json_file("clipboard-pins.json", pins[:20])
-    return {"pins": pins}
 
 
 def simple_action(args):
@@ -344,8 +336,6 @@ def main(argv):
         emit(privacy())
     elif cmd == "reminders":
         emit(reminders(args[0] if args else "list", args[1:]))
-    elif cmd == "clipboard-pins":
-        emit(clipboard_pins(args[0] if args else "list", args[1:]))
     else:
         emit({"error": "unknown"})
         return 2

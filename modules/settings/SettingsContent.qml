@@ -390,6 +390,7 @@ clock: I18n.tr("Relógio"),
         {id:"captureRecord",title:I18n.tr("Gravação de tela"),sub:I18n.tr("Inicia ou para a gravação")},
         {id:"wallpaper",title:I18n.tr("Seletor de wallpaper"),sub:I18n.tr("Abre o seletor de wallpaper")},
         {id:"player",title:"Sirius Player",sub:I18n.tr("Abre o player expandido")},
+        {id:"clipboard",title:"Clipboard",sub:I18n.tr("Histórico de cópias")},
         {id:"playPause",title:I18n.tr("Tocar/pausar"),sub:I18n.tr("Toca ou pausa a faixa atual")},
         {id:"nextTrack",title:I18n.tr("Próxima faixa"),sub:I18n.tr("Avança para a próxima faixa")},
         {id:"prevTrack",title:I18n.tr("Faixa anterior"),sub:I18n.tr("Volta para a faixa anterior")}]
@@ -2467,7 +2468,7 @@ clock: I18n.tr("Relógio"),
                                     captureWindow:"SUPER+SHIFT+PRINT",
                                     captureAnnotate:"SUPER+SHIFT+P",
                                     captureRecord:"SUPER+SHIFT+R", wallpaper:"SUPER+W",
-                                    player:"SUPER+SHIFT+M", playPause:"XF86AUDIOPLAY",
+                                    player:"SUPER+SHIFT+M", clipboard:"", playPause:"XF86AUDIOPLAY",
                                     nextTrack:"XF86AUDIONEXT", prevTrack:"XF86AUDIOPREV" }
                                 for (const k in defaults) Config.setKeybind(k, defaults[k])
                                 keybindRefresh.restart() } }

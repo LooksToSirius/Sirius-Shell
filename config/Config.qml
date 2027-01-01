@@ -828,7 +828,8 @@ Singleton {
         captureFull: "PRINT", captureRegion: "SUPER+CTRL+P",
         captureWindow: "SUPER+SHIFT+PRINT", captureAnnotate: "SUPER+SHIFT+P",
         captureRecord: "SUPER+SHIFT+R", wallpaper: "SUPER+W",
-        player: "SUPER+SHIFT+M", playPause: "XF86AUDIOPLAY",
+        player: "SUPER+SHIFT+M", clipboard: "",
+        playPause: "XF86AUDIOPLAY",
         nextTrack: "XF86AUDIONEXT", prevTrack: "XF86AUDIOPREV" })
     property var keybinds: defaultKeybinds
     // settings.json antigo nao tem acao nova (ex.: binds/Super+H):

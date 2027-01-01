@@ -38,7 +38,7 @@ class PanelCollectors(unittest.TestCase):
                 ("audio", "audioDevProc"), ("network", "netDetailsProc"),
                 ("network", "netSavedProc"), ("weather", "weatherFcProc"),
                 ("battery", "batDetailsProc"), ("privacy", "privacyProc"),
-                ("calendar", "remindersProc"), ("clipboard", "pinsProc")]:
+                ("calendar", "remindersProc"), ("clipboard", "clipProc")]:
             self.assertRegex(
                 body,
                 r'tab === "%s"[^}]*%s\.running = true' % (tab, proc),
@@ -94,7 +94,7 @@ class KeybindsFreshInstall(unittest.TestCase):
 
 
 class SettingsPlayerBinds(unittest.TestCase):
-    def test_settings_tem_as_21_binds_do_keybinds_py(self):
+    def test_settings_tem_as_22_binds_do_keybinds_py(self):
         mod = load_keybinds()
         settings = read("modules/settings/SettingsContent.qml")
         m = re.search(r"readonly property var keybindActions: \[(.*?)\]\n",

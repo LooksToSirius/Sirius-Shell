@@ -60,7 +60,8 @@ PanelWindow {
         captureAnnotate: I18n.tr("Captura: anotar"),
         captureRecord: I18n.tr("Gravação de tela"),
         wallpaper: I18n.tr("Seletor de wallpaper"),
-        player: "Sirius Player", playPause: I18n.tr("Tocar/pausar"),
+        player: "Sirius Player", clipboard: "Clipboard",
+        playPause: I18n.tr("Tocar/pausar"),
         nextTrack: I18n.tr("Próxima faixa"),
         prevTrack: I18n.tr("Faixa anterior") })
     // Editaveis: combo do Config.keybinds (fonte da UI); conflito,

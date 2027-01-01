@@ -75,7 +75,7 @@ class Menus(unittest.TestCase):
         self.assertEqual(out["camera_apps"], ["Firefox"])
         self.assertEqual(out["screen_apps"], [])
 
-    def test_reminders_and_pins_roundtrip(self):
+    def test_reminders_roundtrip(self):
         with tempfile.TemporaryDirectory() as d:
             os.environ["SIRIUS_STATE_DIR"] = d
             try:
@@ -84,10 +84,6 @@ class Menus(unittest.TestCase):
                 self.assertEqual(out["reminders"][0]["text"], "pagar luz")
                 out = menus.reminders("delete", [rid])
                 self.assertEqual(out["reminders"], [])
-                out = menus.clipboard_pins("toggle", ["texto fixo"])
-                self.assertEqual(out["pins"], ["texto fixo"])
-                out = menus.clipboard_pins("toggle", ["texto fixo"])
-                self.assertEqual(out["pins"], [])
             finally:
                 del os.environ["SIRIUS_STATE_DIR"]
 

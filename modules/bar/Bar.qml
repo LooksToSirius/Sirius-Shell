@@ -151,6 +151,10 @@ notifications.triggerX = tx
     GlobalShortcut { appid: "sirius"; name: "nextTrack"; description: "Sirius: próxima faixa"; onPressed: runAction("next") }
     GlobalShortcut { appid: "sirius"; name: "prevTrack"; description: "Sirius: faixa anterior"; onPressed: runAction("previous") }
     GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
+    // Sem combo padrao: Super+B e Super+V sao do Rafael no Hyprland.
+    // Proposta registrada no README da frente: SUPER+SHIFT+V, ele decide
+    // em Configuracoes > Atalhos (conflito nunca e aplicado sozinho).
+    GlobalShortcut { appid: "sirius"; name: "clipboard"; description: "Sirius: clipboard"; onPressed: openOnly("clipboard") }
     IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
         function controlcenter() { openOnly("home") }
@@ -227,7 +231,8 @@ notifications.triggerX = tx
         case "play-pause": if (player) player.togglePlaying(); break
         case "next": if (player) player.next(); break
         case "previous": if (player) player.previous(); break
-        case "clipboard": Quickshell.execDetached(["sh", "-c", "cliphist list | head -1 | cliphist decode | wl-copy"]); break
+        case "clipboard": Quickshell.execDetached(["python3",
+            Quickshell.shellDir + "/scripts/clipboard.py", "copy-latest"]); break
         }
     }
     property var lastCapsule: null
