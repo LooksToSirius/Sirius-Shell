@@ -64,5 +64,33 @@ class TestHypr(unittest.TestCase):
         self.assertEqual(seen["env"]["HYPRLAND_INSTANCE_SIGNATURE"], "sig-a")
 
 
+class TestFocusTop(unittest.TestCase):
+    CLIENTS = [
+        {"address": "0xaaa", "mapped": True, "hidden": False,
+         "focusHistoryID": 2, "workspace": {"id": 1, "name": "1"}},
+        {"address": "0xbbb", "mapped": True, "hidden": False,
+         "focusHistoryID": 0, "workspace": {"id": 1, "name": "1"}},
+        {"address": "0xccc", "mapped": True, "hidden": False,
+         "focusHistoryID": 0,
+         "workspace": {"id": -99, "name": "special:magic"}},
+        {"address": "0xddd", "mapped": False, "hidden": False,
+         "focusHistoryID": 0, "workspace": {"id": 1, "name": "1"}},
+    ]
+
+    def test_picks_last_used_on_active_workspace(self):
+        self.assertEqual(
+            hypr.pick_focus_target(self.CLIENTS, 1), "0xbbb")
+
+    def test_special_only_when_open(self):
+        only_special = [self.CLIENTS[2]]
+        self.assertIsNone(hypr.pick_focus_target(only_special, 1))
+        self.assertEqual(
+            hypr.pick_focus_target(only_special, 1, "special:magic"),
+            "0xccc")
+
+    def test_no_candidates(self):
+        self.assertIsNone(hypr.pick_focus_target([], 1))
+
+
 if __name__ == "__main__":
     unittest.main()

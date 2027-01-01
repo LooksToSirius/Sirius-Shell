@@ -19,6 +19,10 @@ Uso:
   hypr.py move-window <n> <address|titulo>
                             move a janela pro workspace n sem seguir
   hypr.py dispatch <expr>   hyprctl dispatch <expr>
+  hypr.py focus-top         se nenhuma janela estiver focada, foca a
+                            janela do workspace ativo (restaura o foco
+                            ao fechar painel; sem isso Super+C, que
+                            fecha a janela ativa, nao tem alvo)
 """
 import json, os, re, subprocess, sys
 
@@ -113,6 +117,71 @@ def clients(env=None, base=None, runner=None):
     return data if isinstance(data, list) else []
 
 
+def hypr_json(args, env=None, base=None, runner=None):
+    runner = subprocess.run if runner is None else runner
+    result = runner(["hyprctl"] + args + ["-j"],
+                    env=hypr_env(env, base),
+                    capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        return None
+
+
+def pick_focus_target(clients_list, active_ws_id, special_name=""):
+    """Janela que deve receber o foco quando nenhuma esta focada:
+    mapeada, visivel, no workspace ativo (ou no especial aberto),
+    menor focusHistoryID (a ultima usada). None se nao houver."""
+    candidates = []
+    for c in clients_list:
+        if not c.get("mapped") or c.get("hidden"):
+            continue
+        ws = c.get("workspace") or {}
+        if ws.get("id") == active_ws_id:
+            pass
+        elif special_name and ws.get("name") == special_name:
+            pass
+        else:
+            continue
+        if not ADDRESS_RE.match(c.get("address") or ""):
+            continue
+        candidates.append(c)
+    if not candidates:
+        return None
+    candidates.sort(key=lambda c: c.get("focusHistoryID", 1 << 30))
+    return candidates[0].get("address")
+
+
+def focus_top(env=None, base=None, runner=None):
+    """Restaura o foco se ele se perdeu (ex.: janela nasceu com um
+    painel aberto e, ao fechar o painel, nenhuma janela ficou
+    ativa; Super+C fecha a ativa e nao tinha alvo). Se ja houver
+    janela focada, nao rouba o foco de ninguem."""
+    active = hypr_json(["activewindow"], env, base, runner)
+    if isinstance(active, dict) and active.get("address"):
+        return 0
+    ws = hypr_json(["activeworkspace"], env, base, runner)
+    if not isinstance(ws, dict) or ws.get("id") is None:
+        return 3
+    special = ""
+    monitors = hypr_json(["monitors"], env, base, runner)
+    if isinstance(monitors, list):
+        for m in monitors:
+            if m.get("focused"):
+                special = (m.get("specialWorkspace") or {}).get("name") or ""
+                break
+    address = pick_focus_target(clients(env, base, runner),
+                                ws.get("id"), special)
+    if not address:
+        return 0
+    result = dispatch(
+        'hl.dsp.focus({ window = "address:%s" })' % address,
+        env=env, base=base, runner=runner)
+    return result.returncode
+
+
 def move_window(workspace, needle, env=None, base=None, runner=None):
     """Move e VERIFICA em clients: dispatch Lua responde ok mesmo
     quando a janela nao existe, entao ok nao prova nada."""
@@ -145,6 +214,8 @@ def main(argv):
         except ValueError:
             return 2
         return move_window(ws, " ".join(argv[3:]))
+    elif len(argv) >= 2 and argv[1] == "focus-top":
+        return focus_top()
     elif len(argv) >= 3 and argv[1] == "dispatch":
         result = dispatch(" ".join(argv[2:]))
     else:

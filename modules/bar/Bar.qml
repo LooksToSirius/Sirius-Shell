@@ -116,6 +116,20 @@ PanelWindow {
         if (except !== "binds") bindsPanel.open = false
         if (except !== "player") PlayerState.close()
     }
+    // Foco restaurado ao fechar a ultima superficie: janela que
+    // nasce com painel aberto nao recebe foco, e ao fechar o
+    // painel nenhuma janela fica ativa (Super+C fecha a ativa e
+    // nao tinha alvo; digitar tambem ia pro vazio). Se ja houver
+    // janela focada, o hypr.py nao rouba o foco.
+    readonly property bool anySurfaceOpen: panel.open || launcher.open
+        || notifications.centerOpen || powerMenu.open || overview.open
+        || welcome.open || taskManager.open || wallpaperPicker.open
+        || bindsPanel.open || PlayerState.open
+    onAnySurfaceOpenChanged: if (!anySurfaceOpen && hostPanels)
+        focusRestoreTimer.restart()
+    Timer { id: focusRestoreTimer; interval: 120
+        onTriggered: Quickshell.execDetached(["python3",
+            Quickshell.shellDir + "/scripts/hypr.py", "focus-top"]) }
     // Origem espacial (D7): centro da capsula clicada, consumido
     // uma vez; teclado/IPC abrem sem gatilho (centro-topo).
     property real pendingTriggerX: -1
