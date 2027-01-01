@@ -440,12 +440,12 @@ Item {
                         transform: Translate { x: root.centerOpen ? 0 : Motion.itemShift
                             Behavior on x { SequentialAnimation {
                                 PauseAnimation { duration: root.centerOpen
-                                    ? Math.min(index, 8) * Motion.stagger : 0 }
+                                    ? Math.min(index, 7) * Motion.stagger : 0 }
                                 NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
                                     easing.type: Motion.easeSettle } } } }
                         Behavior on opacity { SequentialAnimation {
                             PauseAnimation { duration: root.centerOpen
-                                ? Math.min(index, 8) * Motion.stagger : 0 }
+                                ? Math.min(index, 7) * Motion.stagger : 0 }
                             NumberAnimation { duration: root.centerOpen ? Motion.content : Motion.exit
                                 easing.type: Motion.easeOut } } }
                         Column {

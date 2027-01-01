@@ -44,7 +44,23 @@ Scope {
     component LockContent: Item {
         id: content
         property bool entered: false
-        Component.onCompleted: entered = true
+        // Entrada coreografada: relogio, data e cartao em sequencia
+        // com os tokens de entrada; seguranca e PAM intocados.
+        property real enterProgress: 0
+        Component.onCompleted: { entered = true; enterAnim.start() }
+        NumberAnimation {
+            id: enterAnim
+            target: content; property: "enterProgress"
+            from: 0; to: 1
+            duration: Motion.slow + Motion.stagger * 4
+            easing.type: Motion.easeOut
+        }
+        function blockOpacity(step) {
+            const span = Motion.slow / Math.max(1, Motion.slow + Motion.stagger * 4)
+            const start = step * Motion.stagger * 2
+                / Math.max(1, Motion.slow + Motion.stagger * 4)
+            return Math.max(0, Math.min(1, (enterProgress - start) / span))
+        }
         Image {
             anchors.fill: parent
             source: Wallpaper.current ? "file://" + Wallpaper.current : ""
@@ -65,17 +81,7 @@ Scope {
         SystemClock { id: clock; precision: SystemClock.Minutes }
         Column {
             anchors.centerIn: parent; width: 420; spacing: Design.space16
-            opacity: content.entered ? 1 : 0
-            scale: content.entered ? 1 : Motion.revealScale
-            transform: [
-                Translate { id: entranceShift; y: content.entered ? 0 : Motion.revealShift
-                    Behavior on y { NumberAnimation { duration: Motion.slow
-                        easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } } },
-                Translate { id: shakeShift }
-            ]
-            Behavior on opacity { NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } }
-            Behavior on scale { NumberAnimation { duration: Motion.slow
-                easing.type: Motion.easeReveal; easing.overshoot: Motion.overshoot } }
+            transform: Translate { id: shakeShift }
             Connections {
                 target: root
                 function onFailedAttemptsChanged() {
@@ -96,18 +102,26 @@ Scope {
             }
             Label {
                 width: 420; height: 110; horizontalAlignment: Text.AlignHCenter
+                opacity: content.blockOpacity(0)
+                scale: Motion.revealScale + (1 - Motion.revealScale) * content.blockOpacity(0)
+                transform: Translate { y: Motion.revealShift * (1 - content.blockOpacity(0)) }
                 text: Qt.formatTime(clock.date, "HH:mm")
                 font.pixelSize: Design.textLockClock; font.weight: Font.Light; color: Design.ink
                 tabular: true
             }
             Label {
                 width: 420; height: 24; horizontalAlignment: Text.AlignHCenter
+                opacity: content.blockOpacity(1)
+                transform: Translate { y: Motion.revealShift * (1 - content.blockOpacity(1)) }
                 text: I18n.dateString(clock.date)
                 font.pixelSize: Design.textSmall; color: Design.muted
             }
             Item { width: 1; height: 18 }
             Rectangle {
                 x: 40; width: 340; height: 300; radius: Design.radiusXl; color: Theme.panelColor
+                opacity: content.blockOpacity(2)
+                scale: Motion.revealScale + (1 - Motion.revealScale) * content.blockOpacity(2)
+                transform: Translate { y: -Motion.revealShift * (1 - content.blockOpacity(2)) }
                 border.width: 1; border.color: Design.hairline
                 ColumnLayout {
                     anchors.centerIn: parent; width: 260; spacing: Design.space12

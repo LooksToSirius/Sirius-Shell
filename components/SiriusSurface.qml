@@ -1,16 +1,29 @@
 import QtQuick
+import QtQuick.Effects
 import "../theme"
 import "../config"
 // Superficie grande unica (Panel, Launcher, historico, power,
-// Welcome, gerenciador): panelColor translucido do usuario + blur do
-// compositor, hairline neutro interno de 1px pra borda nao sumir no
-// fundo escuro. NAO opacifica: transparencia alta e gosto do Rafael,
-// legibilidade vem de hierarquia. Sombra neutra fica pra depois da
-// medicao de fps na maquina dele (tokens em Design.shadow*); sem
-// glow, sem borda colorida.
+// Welcome, gerenciador): panelColor do usuario + blur do compositor,
+// hairline neutro interno de 1px pra borda nao sumir no fundo escuro.
+// Menu mais opaco e o gosto atual do Rafael (panelOpacity 1 nao e
+// defeito); com superficie opaca quem descola o painel do fundo e a
+// sombra neutra dos tokens Design.shadow*, estatica, sem glow e sem
+// borda colorida. Layer cacheado: o blur da sombra nao redesenha por
+// frame, so quando a superficie muda de tamanho ou conteudo.
 Rectangle {
+    id: root
+    property bool shadow: true
     radius: Config.panelRadius
     color: Theme.panelColor
     border.width: 1
     border.color: Design.hairline
+    layer.enabled: shadow
+    layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: Design.shadowColor
+        shadowBlur: 1.0
+        blurMax: Design.shadowBlur
+        shadowVerticalOffset: Design.shadowOffsetY
+        shadowHorizontalOffset: 0
+    }
 }

@@ -62,7 +62,11 @@ PanelWindow {
     }
     Timer { id: collapseTimer; interval: Math.max(1, Motion.exit)
         onTriggered: if (root.barHidden) root.barCollapsed = true }
-    implicitHeight: barCollapsed ? 1 : Config.barOpt("thickness")
+    // Janela mais alta que a barra pro tooltip caber abaixo da
+    // capsula; mascara limita o clique ao conteudo, o resto atravessa.
+    implicitHeight: barCollapsed ? 1
+        : Config.barOpt("thickness") + Design.space48
+    mask: Region { item: barContent }
     // Espaco exclusivo: janelas nao ficam embaixo da barra, em
     // qualquer estilo. O compositor soma a margem ao exclusiveZone,
     // entao aqui vai so a espessura. Com a dock Base a barra sai e
@@ -441,7 +445,10 @@ notifications.triggerX = tx
         } }
     Item {
         id: barContent
-        anchors.fill: parent
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.top: Config.barPosition !== "bottom" ? parent.top : undefined
+        anchors.bottom: Config.barPosition === "bottom" ? parent.bottom : undefined
+        height: Config.barOpt("thickness")
         visible: !root.barHidden || opacity > 0.01
         opacity: root.barHidden ? 0 : 1
         // Slide pra fora da tela: embaixo o sinal inverte (exitShift
@@ -488,7 +495,7 @@ notifications.triggerX = tx
         Row {
             id: leftRow
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: Config.barOpt("spacing")
-            Capsule { objectName: "logo"; visible: Config.widgetVisible("logo")
+            Capsule { objectName: "logo"; tooltip: I18n.tr("Menu"); visible: Config.widgetVisible("logo")
                 onClicked: mouse => root.act("logo", mouse, this)
                 Item {
                     width: 18; height: 18
@@ -575,7 +582,7 @@ notifications.triggerX = tx
                     text: { const tops = ToplevelManager.toplevels.values || []
                         for (const t of tops) if (t.activated) return t.title || ""
                         return "Sirius" } } }
-            Capsule { objectName: "system"; visible: Config.widgetVisible("system")
+            Capsule { objectName: "system"; tooltip: I18n.tr("Sistema"); visible: Config.widgetVisible("system")
                 onClicked: mouse => root.act("system", mouse, this)
                 Icon { glyph: "\uf2db"; font.pixelSize: Design.textSmall }
                 Label { text: root.cpuInfo; font.pixelSize: Design.textCaption; tabular: true }
@@ -589,7 +596,7 @@ notifications.triggerX = tx
                 Label { text: root.gpuInfo; font.pixelSize: Design.textCaption; tabular: true; visible: root.gpuInfo !== "" } }
         }
         Capsule {
-            objectName: "analyzer"; island: Config.barStyle === "ilhas"
+            objectName: "analyzer"; tooltip: I18n.tr("Analisador"); island: Config.barStyle === "ilhas"
             visible: Config.widgetVisible("analyzer") && Config.analyzerEnabled
                 && opacity > 0.01
             opacity: { const t = Math.max(0, Math.min(1,
@@ -620,7 +627,7 @@ notifications.triggerX = tx
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Row { id: mediaRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; visible: Config.widgetVisible("media") && root.player !== null
+                    Capsule { id: mediaCap; grouped: true; hPad: 10; objectName: "media"; tooltip: I18n.tr("Mídia"); visible: Config.widgetVisible("media") && root.player !== null
                         onClicked: mouse => root.act("media", mouse, this)
                         // Capa MPRIS 20x20 (L3); sem arte, badge com glifo.
                         Rectangle { width: 20; height: 20; radius: 6; clip: true
@@ -705,22 +712,22 @@ notifications.triggerX = tx
                             && (Config.widgetVisible("privacy") || Config.widgetVisible("network")
                             || Config.widgetVisible("bluetooth") || Config.widgetVisible("audio")
                             || Config.widgetVisible("clipboard")) }
-                    Capsule { id: privacyCap; grouped: true; hPad: 10; objectName: "privacy"; visible: Config.widgetVisible("privacy")
+                    Capsule { id: privacyCap; grouped: true; hPad: 10; objectName: "privacy"; tooltip: I18n.tr("Privacidade"); visible: Config.widgetVisible("privacy")
                         onClicked: mouse => root.act("privacy", mouse, this)
                         Icon { glyph: "\uf06e"; color: Design.muted } }
-                    Capsule { id: networkCap; grouped: true; hPad: 10; objectName: "network"; visible: Config.widgetVisible("network")
+                    Capsule { id: networkCap; grouped: true; hPad: 10; objectName: "network"; tooltip: I18n.tr("Rede"); visible: Config.widgetVisible("network")
                         onClicked: mouse => root.act("network", mouse, this)
                         Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } }
-                    Capsule { id: btCap; grouped: true; hPad: 10; objectName: "bluetooth"; visible: Config.widgetVisible("bluetooth")
+                    Capsule { id: btCap; grouped: true; hPad: 10; objectName: "bluetooth"; tooltip: I18n.tr("Bluetooth"); visible: Config.widgetVisible("bluetooth")
                         onClicked: mouse => root.act("bluetooth", mouse, this)
                         Icon { glyph: "\uf294" } }
-                    Capsule { id: audioCap; grouped: true; hPad: 10; objectName: "audio"; visible: Config.widgetVisible("audio")
+                    Capsule { id: audioCap; grouped: true; hPad: 10; objectName: "audio"; tooltip: I18n.tr("Áudio"); visible: Config.widgetVisible("audio")
                         onClicked: mouse => root.act("audio", mouse, this)
                         onWheel: wheel => { if (root.sink && root.sink.audio)
                             root.sink.audio.volume = Math.max(0, Math.min(1,
                                 root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
                         Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } }
-                    Capsule { id: clipboardCap; grouped: true; hPad: 10; objectName: "clipboard"; visible: Config.widgetVisible("clipboard")
+                    Capsule { id: clipboardCap; grouped: true; hPad: 10; objectName: "clipboard"; tooltip: I18n.tr("Área de transferência"); visible: Config.widgetVisible("clipboard")
                         onClicked: mouse => root.act("clipboard", mouse, this)
                         Icon { glyph: "\uf0ea" } }
                 }
@@ -735,7 +742,7 @@ notifications.triggerX = tx
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Row { id: alertRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"; visible: Config.widgetVisible("battery")
+                    Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"; tooltip: I18n.tr("Bateria"); visible: Config.widgetVisible("battery")
                         onClicked: mouse => root.act("battery", mouse, this)
                         Icon { glyph: "\uf11b"; font.pixelSize: Design.textSmall }
                         Label { font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
@@ -743,7 +750,7 @@ notifications.triggerX = tx
                             text: root.batteryDevice
                                 ? Math.round(root.batteryDevice.percentage * 100) + "%"
                                 : root.batteryInfo } }
-                    Capsule { id: notifCap; grouped: true; hPad: 10; objectName: "notifications"; visible: Config.widgetVisible("notifications")
+                    Capsule { id: notifCap; grouped: true; hPad: 10; objectName: "notifications"; tooltip: I18n.tr("Notificações"); visible: Config.widgetVisible("notifications")
                         onClicked: mouse => root.act("notifications", mouse, this)
                         Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
                             color: notifications.history.length > 0 ? Theme.primary : Design.ink } }
@@ -759,7 +766,7 @@ notifications.triggerX = tx
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Row { id: clockRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
+                    Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; tooltip: I18n.tr("Relógio"); visible: Config.widgetVisible("clock")
                         onClicked: mouse => root.act("clock", mouse, this)
                         Label { visible: Config.barStyle === "macos" || Config.clockShowDate
                             text: I18n.dateString(clock.date, "ddd d MMM")
@@ -773,11 +780,11 @@ notifications.triggerX = tx
                             SystemClock { id: clock
                                 precision: Config.clockShowSeconds
                                     ? SystemClock.Seconds : SystemClock.Minutes } } }
-                    Capsule { id: caffeineCap; grouped: true; hPad: 10; objectName: "caffeine"; visible: Config.widgetVisible("caffeine")
+                    Capsule { id: caffeineCap; grouped: true; hPad: 10; objectName: "caffeine"; tooltip: I18n.tr("Cafeína"); visible: Config.widgetVisible("caffeine")
                         onClicked: mouse => root.act("caffeine", mouse, this)
                         Icon { glyph: "\uf0f4"
                             color: Caffeine.active ? Theme.primary : Design.faint } }
-                    Capsule { id: sessionCap; grouped: true; hPad: 10; objectName: "session"; visible: Config.widgetVisible("session")
+                    Capsule { id: sessionCap; grouped: true; hPad: 10; objectName: "session"; tooltip: I18n.tr("Sessão"); visible: Config.widgetVisible("session")
                         onClicked: mouse => root.act("session", mouse, this)
                         Icon { glyph: "\uf011" } }
                 }

@@ -223,10 +223,10 @@ PanelWindow {
                                                 : cardMa.containsMouse ? Motion.cardHoverScale : 1
                                             transform: Translate { y: root.open ? 0 : Motion.itemShift
                                                 Behavior on y { SequentialAnimation {
-                                                    PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
+                                                    PauseAnimation { duration: root.open ? Math.min(index, 7) * Motion.stagger : 0 }
                                                     NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
                                             Behavior on opacity { SequentialAnimation {
-                                                PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
+                                                PauseAnimation { duration: root.open ? Math.min(index, 7) * Motion.stagger : 0 }
                                                 NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
                                             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                                             Loader {

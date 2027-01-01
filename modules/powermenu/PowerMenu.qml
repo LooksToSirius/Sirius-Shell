@@ -75,10 +75,10 @@ PanelWindow {
         scale: hover.pressed ? Motion.cardPressScale : 1
         transform: Translate { y: root.open ? 0 : Motion.itemShift
             Behavior on y { SequentialAnimation {
-                PauseAnimation { duration: root.open ? entryIndex * Motion.stagger : 0 }
+                PauseAnimation { duration: root.open ? Math.min(entryIndex, 7) * Motion.stagger : 0 }
                 NumberAnimation { duration: root.open ? Motion.content : Motion.exit; easing.type: Motion.easeSettle } } } }
         Behavior on opacity { SequentialAnimation {
-            PauseAnimation { duration: root.open ? entryIndex * Motion.stagger : 0 }
+            PauseAnimation { duration: root.open ? Math.min(entryIndex, 7) * Motion.stagger : 0 }
             NumberAnimation { duration: root.open ? Motion.content : Motion.exit; easing.type: Motion.easeOut } } }
         Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
         ColumnLayout {

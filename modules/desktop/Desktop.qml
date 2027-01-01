@@ -387,7 +387,7 @@ Scope {
                     property bool dragging: false
                     property bool entered: root.seenWidgetUids[modelData.uid] === true
                     property int entranceDelay: entered ? 0
-                        : Math.min(index, 8) * Motion.stagger
+                        : Math.min(index, 7) * Motion.stagger
                     Timer { interval: holder.entranceDelay + Motion.content + 50
                         running: holder.entranceDelay > 0
                         onTriggered: holder.entranceDelay = 0 }
@@ -642,12 +642,12 @@ Scope {
                         transform: Translate { x: entered && root.menuOpen ? 0 : -Motion.itemShift
                             Behavior on x { SequentialAnimation {
                                 PauseAnimation { duration: entered && root.menuOpen
-                                    ? Math.min(index, 10) * Motion.stagger : 0 }
+                                    ? Math.min(index, 7) * Motion.stagger : 0 }
                                 NumberAnimation { duration: root.menuOpen ? Motion.content : Motion.exit
                                     easing.type: Motion.easeSettle } } } }
                         Behavior on opacity { SequentialAnimation {
                             PauseAnimation { duration: entered && root.menuOpen
-                                ? Math.min(index, 10) * Motion.stagger : 0 }
+                                ? Math.min(index, 7) * Motion.stagger : 0 }
                             NumberAnimation { duration: root.menuOpen ? Motion.content : Motion.exit
                                 easing.type: Motion.easeOut } } }
                         Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }

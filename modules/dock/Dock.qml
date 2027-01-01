@@ -911,32 +911,16 @@ PanelWindow {
                 font.family: Config.fontFamily; font.pixelSize: 10
                 font.weight: Font.Bold }
         }
-        // Tooltip no hover (a previa ao vivo substitui em app aberto)
-        Rectangle { id: itemTip
-            readonly property bool shown: item.itemHovered && root.revealed
-                && !(item.running && Config.dockOpt("preview"))
-            visible: opacity > 0.01
+        // Tooltip unico da shell (a previa ao vivo substitui em app aberto)
+        SiriusTooltip { id: itemTip
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.top
-            width: tipText.implicitWidth + (root.veuMode ? 22 : 16)
-            height: root.veuMode ? 26 : 24
-            radius: root.veuMode && Config.dockOpt("pill") ? 13 : 12
-            color: root.veuMode
-                ? Qt.rgba(0.15, 0.15, 0.17, 0.88) : Theme.panelColor
-            border.width: 0
-            opacity: shown ? 1 : 0
-            scale: shown ? 1 : Motion.exitScale
             anchors.bottomMargin: root.veuMode
-                ? 12 + (item.mag - 1) * root.iconSize : 4
-            transform: Translate { y: itemTip.shown ? 0 : Motion.itemShift
-                Behavior on y { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } } }
-            Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeOut } }
-            Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-            Text { id: tipText; anchors.centerIn: parent
-                text: root.prettyName(item.appId)
-                color: Theme.textColor
-                font.family: Config.fontFamily
-                font.pixelSize: 11 }
+                ? 12 + (item.mag - 1) * root.iconSize : Design.space8
+            text: root.prettyName(item.appId)
+            active: item.itemHovered && root.revealed
+                && !(item.running && Config.dockOpt("preview"))
+            below: false
         }
         MouseArea {
             id: itemMa

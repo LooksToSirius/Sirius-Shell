@@ -218,11 +218,14 @@ Item {
             radius: Design.radiusLg
             border.width: 0
             color: root.dragOver ? Design.activeBgStrong : Theme.panelColor
+            readonly property bool expanded: root.open || root.dragOver
             Behavior on width { NumberAnimation {
-                duration: Motion.enter; easing.type: Motion.easeSettle
+                duration: surface.expanded ? Motion.enter : Motion.exit
+                easing.type: surface.expanded ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: Motion.overshoot } }
             Behavior on height { NumberAnimation {
-                duration: Motion.enter; easing.type: Motion.easeSettle
+                duration: surface.expanded ? Motion.enter : Motion.exit
+                easing.type: surface.expanded ? Motion.easeReveal : Motion.easeExit
                 easing.overshoot: Motion.overshoot } }
             Behavior on color { ColorAnimation {
                 duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -293,8 +296,21 @@ Item {
                 spacing: Design.space10
                 visible: opacity > 0.01
                 opacity: root.open || root.dragOver ? 1 : 0
-                Behavior on opacity { NumberAnimation {
-                    duration: Motion.content; easing.type: Motion.easeOut } }
+                scale: root.open || root.dragOver ? 1 : Motion.exitScale
+                transform: Translate {
+                    x: root.open || root.dragOver ? 0 : Motion.itemShift
+                    Behavior on x { SequentialAnimation {
+                        PauseAnimation { duration: root.open || root.dragOver
+                            ? Motion.stagger * 2 : 0 }
+                        NumberAnimation { duration: Motion.content
+                            easing.type: Motion.easeSettle } } } }
+                Behavior on opacity { SequentialAnimation {
+                    PauseAnimation { duration: root.open || root.dragOver
+                        ? Motion.stagger * 2 : 0 }
+                    NumberAnimation { duration: Motion.content
+                        easing.type: Motion.easeOut } } }
+                Behavior on scale { NumberAnimation {
+                    duration: Motion.content; easing.type: Motion.easeSettle } }
 
                 RowLayout {
                     Layout.fillWidth: true

@@ -8,6 +8,7 @@ Rectangle {
     default property alias content: inner.data
     property int thickness: Config.barThickness
     property int hPad: Design.space12
+    property string tooltip: ""
     signal clicked(var mouse)
     signal wheel(var wheel)
     // Estilo da barra: capsulas tem fundo proprio; nos outros estilos o
@@ -35,6 +36,16 @@ Rectangle {
     Row { id: inner; spacing: Design.space8
         x: (parent.width - width) / 2; y: (parent.height - height) / 2 }
     HoverHandler { id: hover }
+    SiriusTooltip {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: Config.barPosition !== "bottom" ? parent.bottom : undefined
+        anchors.bottom: Config.barPosition === "bottom" ? parent.top : undefined
+        anchors.topMargin: Design.space8
+        anchors.bottomMargin: Design.space8
+        text: root.tooltip
+        active: hover.hovered && !ma.pressed
+        below: Config.barPosition !== "bottom"
+    }
     MouseArea {
         id: ma; z: -1 // abaixo do conteudo: pills/tray recebem o clique
         anchors.fill: parent; hoverEnabled: true
