@@ -58,6 +58,13 @@ ShellRoot {
     // Sons da shell: singleton criado aqui pro login soar uma
     // vez por sessao; perfil silencioso nao carrega o motor.
     QtObject { Component.onCompleted: Sounds.profile }
+    // Aviso de versao nova: verifica uma vez ao abrir (throttle de
+    // 24h no script), notifica uma vez por versao. Atualizar e so
+    // pelo botao em Configuracoes > Geral, nunca sozinho.
+    Timer { interval: 30000; running: true; repeat: false
+        onTriggered: Quickshell.execDetached(["python3",
+            Quickshell.shellDir + "/scripts/update.py",
+            "check", "--notify"]) }
     // Notifications ja instanciado em modules/bar/Bar.qml (toggle/historico na barra)
     Osd {}
     Lock {}

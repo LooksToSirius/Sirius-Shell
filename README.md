@@ -151,8 +151,10 @@ consent: user-space tools install into your home directory with no
 password, system packages go through your package manager with the
 password typed by you in your own terminal. Existing installs and
 your own Spicetify theme are never touched. Use `--with-optional`
-to accept without being asked, or `--no-optional` to skip. To
-uninstall and restore the backup:
+to accept without being asked, or `--no-optional` to skip.
+Sirius checks for a new version once a day and notifies you;
+updating happens only from the button in Settings, General, and
+preserves your settings. To uninstall and restore the backup:
 
 ```sh
 ./install.sh --uninstall

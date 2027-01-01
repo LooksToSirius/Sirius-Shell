@@ -243,6 +243,31 @@ clock: I18n.tr("Relógio"),
         command: ["python3", Quickshell.shellDir + "/scripts/spicetify.py", "status"]
         stdout: StdioCollector { onStreamFinished: {
             try { root.spiceData = JSON.parse(text) } catch(e) {} } } }
+    // ---- Atualizacoes (scripts/update.py): aviso + botao, nunca sozinho ----
+    property var updateData: ({ current: "", latest: "", available: false })
+    property bool updateBusy: false
+    property string updateMsg: ""
+    Process { id: updateCheckProc
+        command: ["python3", Quickshell.shellDir + "/scripts/update.py", "check", "--force"]
+        stdout: StdioCollector { onStreamFinished: {
+            root.updateBusy = false
+            try { root.updateData = JSON.parse(text) } catch(e) {}
+            root.updateMsg = root.updateData.error
+                ? I18n.tr("Não consegui verificar agora.")
+                : root.updateData.available
+                    ? I18n.tr("Versão nova disponível: ") + root.updateData.latest
+                    : I18n.tr("Você está na versão mais recente.") } } }
+    Process { id: updateApplyProc
+        command: ["python3", Quickshell.shellDir + "/scripts/update.py", "apply"]
+        stdout: StdioCollector { onStreamFinished: {
+            root.updateBusy = false
+            let r = {}
+            try { r = JSON.parse(text) } catch(e) {}
+            root.updateMsg = r.ok
+                ? I18n.tr("Atualizado. Reinicie a Sirius para terminar.")
+                : I18n.tr("Falhou: ") + (r.error || "?")
+            if (r.ok) root.updateData = ({ current: r.current,
+                latest: r.latest, available: false }) } } }
     Process { id: iconProc
         command: ["python3", Quickshell.shellDir + "/scripts/catalog.py", "icons"]
         stdout: StdioCollector { onStreamFinished: {
@@ -3494,6 +3519,26 @@ clock: I18n.tr("Relógio"),
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Label { text: I18n.tr("Autor: LooksToSirius · Licença GPL-3.0")
                             font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    }
+                    SiriusCard {
+                        Label { text: I18n.tr("Atualizações"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: I18n.tr("A Sirius nunca atualiza sozinha. Suas configurações são preservadas.")
+                            font.pixelSize: Design.textCaption; color: Design.muted; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Label { text: root.updateMsg; visible: text !== ""
+                            font.pixelSize: Design.textSmall; color: Theme.primary
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusSwitchRow { title: I18n.tr("Verificar atualizações")
+                            on: false
+                            onTapped: { if (!root.updateBusy) {
+                                root.updateBusy = true; updateCheckProc.running = true } } }
+                        SiriusSwitchRow { title: root.updateBusy
+                                ? I18n.tr("Atualizando…") : I18n.tr("Atualizar agora")
+                            sub: root.updateData.available
+                                ? I18n.tr("Versão nova disponível: ") + root.updateData.latest : ""
+                            visible: root.updateData.available === true
+                            on: false
+                            onTapped: { if (!root.updateBusy) {
+                                root.updateBusy = true; updateApplyProc.running = true } } }
                     }
                     SiriusCard {
                         RowLayout { Layout.fillWidth: true; spacing: Design.space14
