@@ -354,6 +354,31 @@ def clamp(v, lo, hi):
     except (TypeError, ValueError):
         return lo
 
+
+def daw_plugin_lines():
+    """Janela de plugin da DAW nasce floating, nao tiling.
+
+    O Waveform (JUCE/XWayland) abre o editor de cada plugin numa
+    janela propria com a mesma class da janela principal
+    ("Waveform"); o que muda e o titulo inicial: o da principal e
+    "Waveform PRO" (antes, "Start-up Screen"), o do plugin e o
+    nome do plugin. Regra estatica nao tem "exceto", entao a
+    ordem resolve: float pra toda janela Waveform primeiro, tile
+    depois so pra principal pelo titulo inicial. Dialogos da DAW
+    (configuracoes, exportar) flutuam junto, que e o esperado.
+    persistent_size lembra o tamanho de cada plugin pelo titulo.
+    """
+    return [
+        "-- Sirius: plugin da DAW floating, janela principal tiling",
+        'hl.window_rule({ name = "sirius-daw-plugin-float",',
+        '  match = { class = "^Waveform$" },',
+        "  float = true, persistent_size = true })",
+        'hl.window_rule({ name = "sirius-daw-main-tile",',
+        '  match = { class = "^Waveform$",',
+        '            initial_title = "^(Waveform PRO|Start-up Screen)$" },',
+        "  tile = true })",
+    ]
+
 def apply_hypr():
     c = cfg()
     managed = os.path.join(HYPR_DIR, "sirius-managed.lua")
@@ -393,7 +418,7 @@ def apply_hypr():
              '  match = { namespace = "^sirius:.*$" },',
              f"  ignore_alpha = {clamp(c.get('sysBlurIgnoreAlpha', 0.3), 0, 1)},",
              "  blur = true,",
-             "})"]
+             "})"] + daw_plugin_lines()
     for cls, val in (c.get("sysAppOpacity") or {}).items():
         if float(val) < 0.999:
             lines.append('hl.window_rule({ name = "sirius-opacity-%s", '
