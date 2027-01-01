@@ -19,6 +19,10 @@ PanelWindow {
     property bool sortDesc: true
     property var snap: null
     property var rows: []
+    // Linhas reusadas entre snapshots: mutar cpu/rss no objeto e
+    // bumpar o tick reavalia so os rotulos, sem recriar delegate.
+    property int rowsTick: 0
+    property var entryCache: ({})
     property var selected: null
     property var pendingKill: null      // {proc, force, restart}
     property var expanded: ({})         // chave do grupo -> aberto
@@ -31,7 +35,13 @@ PanelWindow {
             searchInput.forceActiveFocus() }
         else { streamProc.running = false; pendingKill = null }
     }
-    visible: open || bg.opacity > 0.01
+    // Mapeada mesmo fechada, mascara vazia: reabrir congelava
+    // ~300ms remontando a cena (medido 2027-01-01).
+    property bool prewarmed: false
+    Timer { interval: 2600; running: true
+        onTriggered: root.prewarmed = true }
+    visible: root.prewarmed || open || bg.opacity > 0.01
+    mask: Region { item: root.open || bg.opacity > 0.01 ? bg : null }
     anchors.top: true; anchors.left: true
     anchors.right: true; anchors.bottom: true
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
@@ -77,15 +87,23 @@ PanelWindow {
                     || (p.cmd || "").toLowerCase().includes(id))) {
                 app = true; title = t.title || ""; appId = id; break }
         }
-        let entry = null
-        const apps = DesktopEntries.applications.values || []
-        for (const a of apps) {
-            const id = (a.id || "").replace(/\.desktop$/, "").toLowerCase()
-            if (id === exeBase || id.endsWith("." + exeBase)
-                    || (appId !== "" && (id === appId
-                        || id.endsWith("." + appId)
-                        || appId.endsWith("." + id)))) {
-                entry = a; break }
+        // Entrada .desktop e estatica: cache por exe+appId evita
+        // varrer ~150 entradas pra cada um dos ~260 processos a
+        // cada segundo (congelava ~270ms, medido 2027-01-01).
+        const cacheKey = exeBase + "|" + appId
+        let entry = root.entryCache[cacheKey]
+        if (entry === undefined) {
+            entry = null
+            const apps = DesktopEntries.applications.values || []
+            for (const a of apps) {
+                const id = (a.id || "").replace(/\.desktop$/, "").toLowerCase()
+                if (id === exeBase || id.endsWith("." + exeBase)
+                        || (appId !== "" && (id === appId
+                            || id.endsWith("." + appId)
+                            || appId.endsWith("." + id)))) {
+                    entry = a; break }
+            }
+            root.entryCache[cacheKey] = entry
         }
         return { pid: p.pid, ppid: p.ppid, name: p.name, exe: p.exe,
             cmd: p.cmd, rss: p.rss, cpu: p.cpu, starttime: p.starttime,
@@ -172,7 +190,23 @@ PanelWindow {
             p.count = 1; p.expanded = false
             grouped.push(p)
         }
-        rows = grouped
+        const rowId = r => r.group ? "g:" + r.key
+            : "p:" + r.pid + ":" + r.starttime + (r.child ? ":c" : "")
+        const oldById = {}
+        for (const r of rows) oldById[rowId(r)] = r
+        let sameSeq = rows.length === grouped.length
+        const next = grouped.map((r, i) => {
+            const old = oldById[rowId(r)]
+            if (!old) { sameSeq = false; return r }
+            if (rowId(rows[i]) !== rowId(r)) sameSeq = false
+            old.cpu = r.cpu; old.rss = r.rss; old.count = r.count
+            old.title = r.title; old.protected = r.protected
+            old.expanded = r.expanded; old.label = r.label
+            old.icon = r.icon; old.cmd = r.cmd
+            return old
+        })
+        if (sameSeq) root.rowsTick++
+        else rows = next
         if (selected) {
             const still = grouped.find(r => selected.group
                 ? (r.group && r.key === selected.key)
@@ -362,6 +396,7 @@ PanelWindow {
                     id: list
                     Layout.fillWidth: true; Layout.fillHeight: true
                     clip: true; model: root.rows; spacing: Design.space2
+                    reuseItems: true
                     section.property: "app"
                     section.delegate: Label {
                         required property bool section
@@ -442,11 +477,11 @@ PanelWindow {
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true } }
                             Label { Layout.preferredWidth: 90
-                                text: modelData.cpu.toFixed(1)
-                                    .replace(".", ",") + "%"
+                                text: (root.rowsTick, modelData.cpu.toFixed(1)
+                                    .replace(".", ",") + "%")
                                 font.pixelSize: Design.textBody }
                             Label { Layout.preferredWidth: 110
-                                text: root.fmtMem(modelData.rss); tabular: true
+                                text: (root.rowsTick, root.fmtMem(modelData.rss)); tabular: true
                                 font.pixelSize: Design.textBody }
                             Label { Layout.preferredWidth: 70
                                 text: modelData.pid; tabular: true

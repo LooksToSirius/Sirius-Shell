@@ -320,7 +320,9 @@ Item {
         implicitHeight: root.history.length === 0 ? 360
             : Math.max(320, Math.min(640, 148 + historyList.contentHeight))
         Behavior on implicitHeight { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
-        visible: root.centerOpen || panel.opacity > 0.01
+        // Mapeada mesmo fechada, mascara vazia (ver Panel.qml).
+        visible: true
+        mask: Region { item: root.centerOpen || panel.opacity > 0.01 ? panel : null }
         color: "transparent"; exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlur ? "sirius:notifications" : "siriusnoblur:" + "sirius:notifications".slice(7)
         WlrLayershell.layer: WlrLayer.Overlay

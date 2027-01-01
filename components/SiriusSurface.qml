@@ -13,13 +13,17 @@ import "../config"
 Rectangle {
     id: root
     property bool shadow: true
+    property real shadowFade: shadow ? 1 : 0
+    Behavior on shadowFade { NumberAnimation {
+        duration: Motion.fast; easing.type: Motion.easeOut } }
     radius: Config.panelRadius
     color: Theme.panelColor
     border.width: 1
     border.color: Design.hairline
-    layer.enabled: shadow
+    layer.enabled: shadow || shadowFade > 0.01
     layer.effect: MultiEffect {
         shadowEnabled: true
+        shadowOpacity: root.shadowFade
         shadowColor: Design.shadowColor
         shadowBlur: 1.0
         blurMax: Design.shadowBlur

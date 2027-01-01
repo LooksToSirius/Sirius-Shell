@@ -48,7 +48,16 @@ PanelWindow {
     property var notifHistory: []
     signal clearNotifications()
     signal welcomeRequested()
-    visible: open || panel.opacity > 0.01
+    // Janela mapeada mesmo fechada (mascara vazia, sem teclado,
+    // opacidade 0 e blur ignorado pelo ignore_alpha): desmapear
+    // jogava fora a cena e reabrir congelava ~450ms remontando
+    // texto/layout na Liverpool (medido 2027-01-01, todos os
+    // estilos). Prewarm atrasado pra nao atrasar a barra no boot.
+    property bool prewarmed: false
+    Timer { interval: 2000; running: true
+        onTriggered: root.prewarmed = true }
+    visible: root.prewarmed || open || panel.opacity > 0.01
+    mask: Region { item: root.open || panel.opacity > 0.01 ? panel : null }
     anchors.top: true; anchors.left: true
     // Geometria derivada da tela: 1060 de largura e altura por aba
     // (L1), sempre clampada a tela; trocar de aba anima a altura.

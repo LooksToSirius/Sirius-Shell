@@ -38,6 +38,11 @@ SiriusSurface {
         ? Services.SurfaceMorph.reveal(0.38, 0.34) : 1
 
     clip: true
+    // Sombra fora durante a morfose: redimensionar com blur de
+    // sombra recalculava a camada a cada frame e a morfose caia
+    // pra ~30fps no estilo elastica (medido 2027-01-01). Ela
+    // volta com fade ao assentar (SiriusSurface.shadowFade).
+    shadow: !morphing
     x: morphing ? morphRect.x - originX : 0
     y: morphing ? morphRect.y - originY : 0
     width: morphing ? morphRect.width : targetWidth

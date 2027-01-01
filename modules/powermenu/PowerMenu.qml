@@ -20,7 +20,9 @@ PanelWindow {
     property bool enteredOnce: false
     property int selected: 0
     onOpenChanged: if (open) { enteredOnce = true; selected = 0 }
-    visible: open || panel.opacity > 0.01
+    // Mapeada mesmo fechada, mascara vazia (ver Panel.qml).
+    visible: true
+    mask: Region { item: root.open || panel.opacity > 0.01 ? panel : null }
     anchors.top: true; anchors.left: true
     margins.top: Design.surfaceTop
     margins.left: Math.max(Design.surfaceSide,
