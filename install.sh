@@ -29,7 +29,7 @@ run() {
 stamp() { date +%Y%m%d-%H%M%S; }
 
 check_deps() {
-    PATH="/usr/local/sbin:/usr/local/bin:/usr/bin:/home/arch/.local/bin"
+    PATH="$PATH:$HOME/.local/bin"
     missing=""
     for cmd in Hyprland qs matugen cava ffmpeg pw-record python3; do
         command -v "$cmd" >/dev/null 2>&1 || missing="$missing $cmd"
