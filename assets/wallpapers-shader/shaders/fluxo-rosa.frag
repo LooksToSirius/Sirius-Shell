@@ -34,12 +34,10 @@ vec3 finish(vec3 col, vec2 uv){
     if(all(greaterThanEqual(lp, vec2(0.0))) && all(lessThanEqual(lp, vec2(1.0)))){
       float m = texture(u_logo, vec2(lp.x, 1.0-lp.y)).r;
       float glow = texture(u_logo, vec2(lp.x, 1.0-lp.y)).g;
-      // Glow com queda ate zero nas bordas da mascara: sem isto
-      // o canal G desenha o quadrado da caixa sobre o fundo.
-      vec2 edge = smoothstep(vec2(0.0), vec2(0.08), lp)
-          * smoothstep(vec2(1.0), vec2(0.92), lp);
-      col += u_logo_color * glow * edge.x * edge.y
-          * 0.35 * u_logo_amount;
+      // A mascara tem respiro: o canal G morre sozinho muito
+      // antes da borda da caixa, sem janela retangular (a
+      // janela desenhava a faixa do quadrado no fluxo-rosa).
+      col += u_logo_color * glow * 0.35 * u_logo_amount;
       col = mix(col, u_logo_color, m * u_logo_amount);
     }
   }

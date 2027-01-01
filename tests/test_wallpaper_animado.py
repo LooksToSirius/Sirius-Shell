@@ -30,7 +30,7 @@ class CatalogoTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(qsb), sid)
             self.assertGreater(os.path.getsize(qsb), 1000, sid)
         self.assertTrue(os.path.isfile(
-            os.path.join(base, "logo-mask.png")))
+            os.path.join(base, "logo-mask-padded.png")))
 
     def test_shader_declara_uniformes_de_audio(self):
         for sid in SHADERS:
@@ -42,17 +42,26 @@ class CatalogoTest(unittest.TestCase):
             # Reacao de verdade: audio entra na conta, nao so declara.
             self.assertRegex(src, r"u_audio[12]?\.[xyzw]\s*\*\s*u_intensity")
 
-    def test_glow_da_logo_some_na_borda_da_mascara(self):
-        # O canal G da mascara nao chega a zero na borda da caixa;
-        # sem a queda, o glow desenha o quadrado do PNG no fundo.
+    def test_mascara_da_logo_tem_respiro_sem_janela_retangular(self):
+        # A mascara e 1536 com a logo de 1024 centrada: o canal G
+        # (glow) morre sozinho muito antes da borda da caixa. A
+        # janela retangular de fade desenhava a faixa do quadrado
+        # no fluxo-rosa, entao ela nao pode voltar.
+        import struct
+        with open(os.path.join(ROOT, "assets", "wallpapers-shader",
+                               "logo-mask-padded.png"), "rb") as f:
+            cab = f.read(24)
+        largura, altura = struct.unpack(">II", cab[16:24])
+        self.assertEqual((largura, altura), (1536, 1536))
+        qml = read("modules", "background", "AnimatedWallpaper.qml")
+        # Logo do mesmo tamanho em todos os wallpapers: os seis
+        # shaders usam o mesmo size (0.63 com a mascara com respiro).
+        self.assertEqual(qml.count("size: 0.63"), 6)
         for sid in SHADERS:
             src = read("assets", "wallpapers-shader", "shaders",
                        sid + ".frag")
-            self.assertIn("vec2 edge = smoothstep(vec2(0.0), vec2(0.08), lp)",
-                          src, sid)
-            self.assertIn("smoothstep(vec2(1.0), vec2(0.92), lp)",
-                          src, sid)
-            self.assertIn("glow * edge.x * edge.y", src, sid)
+            self.assertNotIn("edge.x * edge.y", src, sid)
+            self.assertIn("glow * 0.35 * u_logo_amount", src, sid)
 
     def test_seletor_lista_animados_com_id(self):
         items, error = wallpapers.list_items("/pasta-que-nao-existe")

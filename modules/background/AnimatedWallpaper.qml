@@ -23,12 +23,12 @@ Item {
     property var screen: null
     readonly property string shaderId: Config.wallpaperShader
     readonly property var catalog: ({
-        "nebulosa-violeta": { color: Qt.vector3d(0.86, 0.80, 1.00), amount: 0.96, size: 0.44, t0: 12.0 },
-        "aurora-verde":     { color: Qt.vector3d(0.85, 1.00, 0.92), amount: 0.92, size: 0.38, t0: 8.0 },
-        "curvas-ambar":     { color: Qt.vector3d(1.00, 0.90, 0.72), amount: 0.95, size: 0.42, t0: 6.0 },
-        "cristal-azul":     { color: Qt.vector3d(0.85, 0.94, 1.00), amount: 0.95, size: 0.42, t0: 4.0 },
-        "fluxo-rosa":       { color: Qt.vector3d(1.00, 0.86, 0.92), amount: 0.94, size: 0.42, t0: 10.0 },
-        "malha-turquesa":   { color: Qt.vector3d(0.82, 1.00, 0.97), amount: 0.95, size: 0.42, t0: 9.0 }
+        "nebulosa-violeta": { color: Qt.vector3d(0.86, 0.80, 1.00), amount: 0.96, size: 0.63, t0: 12.0 },
+        "aurora-verde":     { color: Qt.vector3d(0.85, 1.00, 0.92), amount: 0.92, size: 0.63, t0: 8.0 },
+        "curvas-ambar":     { color: Qt.vector3d(1.00, 0.90, 0.72), amount: 0.95, size: 0.63, t0: 6.0 },
+        "cristal-azul":     { color: Qt.vector3d(0.85, 0.94, 1.00), amount: 0.95, size: 0.63, t0: 4.0 },
+        "fluxo-rosa":       { color: Qt.vector3d(1.00, 0.86, 0.92), amount: 0.94, size: 0.63, t0: 10.0 },
+        "malha-turquesa":   { color: Qt.vector3d(0.82, 1.00, 0.97), amount: 0.95, size: 0.63, t0: 9.0 }
     })
     readonly property var entry: catalog[shaderId] || null
     readonly property bool fullscreenActive: {
@@ -175,7 +175,7 @@ Item {
         id: logoTex
         visible: false
         source: "file://" + Quickshell.shellDir
-            + "/assets/wallpapers-shader/logo-mask.png"
+            + "/assets/wallpapers-shader/logo-mask-padded.png"
         asynchronous: true
     }
     ShaderEffect {
@@ -193,7 +193,7 @@ Item {
         property vector3d u_logo_color: root.entry
             ? root.entry.color : Qt.vector3d(1, 1, 1)
         property real u_logo_amount: root.entry ? root.entry.amount : 0
-        property real u_logo_size: root.entry ? root.entry.size : 0.42
+        property real u_logo_size: root.entry ? root.entry.size : 0.63
         property vector4d u_audio: Qt.vector4d(
             root.band1, root.band3, root.band5, root.band6)
         property vector4d u_audio2: Qt.vector4d(
