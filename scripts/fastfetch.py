@@ -260,7 +260,7 @@ def read_config():
         return None, str(e)[:160]
 
 
-def palette_colors(c, mode):
+def palette_colors(c, mode, pal=None):
     """Mapa $1..$9 do logo: paleta da Sirius, mono, ou None
     (cores originais da distro/arte)."""
     if mode == "distro":
@@ -270,8 +270,8 @@ def palette_colors(c, mode):
             "sirius_system", os.path.join(SHELL_DIR, "scripts/system.py"))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        pal = mod._palette(c)
-        kitty = mod.kitty_colors(c)
+        pal = pal or mod._palette(c)
+        kitty = mod.kitty_colors(c, pal)
         seq = [pal["primary"], pal["secondary"], pal["tertiary"],
                kitty["color5"], kitty["color6"], kitty["color2"],
                kitty["color3"], kitty["color4"], kitty["color1"]]
@@ -319,18 +319,24 @@ def write_config(logo, keys_color):
                            "uptime", "packages", "shell", "wm",
                            "terminal", "cpu", "gpu", "memory", "disk",
                            "break", "colors"]
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    try:
+        with open(CONFIG, encoding="utf-8") as fh:
+            if fh.read() == text:
+                return {"ok": True, "config": CONFIG, "skipped": True}
+    except Exception:
+        pass
     tmp = CONFIG + ".sirius-tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
+        fh.write(text)
     os.replace(tmp, CONFIG)
     return {"ok": True, "config": CONFIG}
 
 
-def apply_art(art_id, mode):
+def apply_art(art_id, mode, c=None, pal=None):
     if mode not in ("paleta", "distro", "mono"):
         mode = "paleta"
-    colors = palette_colors(cfg(), mode)
+    colors = palette_colors(c if c is not None else cfg(), mode, pal)
     color_map, keys = colors if colors else (None, "")
     if art_id == "builtin:auto":
         logo = {"type": "builtin"}
@@ -385,11 +391,11 @@ def refresh_random_dir():
     return len(wanted)
 
 
-def apply_random(mode):
+def apply_random(mode, c=None, pal=None):
     if mode not in ("paleta", "distro", "mono"):
         mode = "paleta"
     count = refresh_random_dir()
-    colors = palette_colors(cfg(), mode)
+    colors = palette_colors(c if c is not None else cfg(), mode, pal)
     color_map, keys = colors if colors else (None, "")
     logo = {"type": "file",
             "source": os.path.join(RANDOM_DIR, "*.txt")}
@@ -398,7 +404,7 @@ def apply_random(mode):
     return {**write_config(logo, keys), "id": "random", "count": count}
 
 
-def apply_current(c=None):
+def apply_current(c=None, pal=None):
     """Reaplica as cores da paleta no estado atual.
 
     Quem escolheu arte na galeria reaplica a arte; quem nunca
@@ -413,9 +419,9 @@ def apply_current(c=None):
     c = cfg() if c is None else c
     mode = c.get("sysFastfetchColor", "paleta")
     if c.get("sysFastfetchRandom"):
-        return apply_random(mode)
+        return apply_random(mode, c, pal)
     if c.get("sysFastfetchArt"):
-        return apply_art(c["sysFastfetchArt"], mode)
+        return apply_art(c["sysFastfetchArt"], mode, c, pal)
     if c.get("sysTermTheme") != "sirius" or mode == "distro" \
             or not os.path.exists(CONFIG):
         return {"ok": True, "id": "", "skipped": True}
@@ -424,7 +430,7 @@ def apply_current(c=None):
         return {"ok": False,
                 "error": "config.jsonc ilegivel, nao mexi: " + err}
     logo = data.get("logo") if isinstance(data.get("logo"), dict) else {}
-    colors = palette_colors(c, mode)
+    colors = palette_colors(c, mode, pal)
     color_map, keys = colors if colors else (None, "")
     merged = {k: v for k, v in logo.items() if k != "color"}
     if not merged:

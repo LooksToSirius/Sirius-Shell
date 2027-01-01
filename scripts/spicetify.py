@@ -116,8 +116,10 @@ def preset_palette(pid, mode):
     return None
 
 # ---------- geração ----------
-def generate(c):
-    p = palette(c) if c.get("sysSpicetifyFollow", True) else palette(
+def generate(c, pal=None):
+    # pal: paleta efetiva vinda da shell (theme-sync), sem reler
+    # settings/colors.json/Theme.qml a cada troca.
+    p = (pal or palette(c)) if c.get("sysSpicetifyFollow", True) else palette(
         {**c, "themeSource": "preset", "themePreset": "sirius-noite"})
     bg, surf, text = p["background"], p["surface"], p["text"]
     # Ajustes de cor do tema (Configurações): acento e tom de superfície.
@@ -272,12 +274,12 @@ def apply(no_restart=True):
     print("spicetify:", choice, current())
     return r.returncode
 
-def sync():
-    c = cfg()
+def sync(c=None, pal=None):
+    c = cfg() if c is None else c
     if c.get("sysSpicetifyTheme") != "sirius" or \
             not c.get("sysSpicetifyFollow", True):
         print("spicetify sync: inativo"); return 0
-    generate(c)
+    generate(c, pal)
     if current()[0] == "Sirius":
         # refresh sem restart + live-reload: paleta nova na hora,
         # sem interromper a música na troca de wallpaper.

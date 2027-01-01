@@ -18,11 +18,13 @@ chrome://extensions (modo desenvolvedor); a paleta nova vale ao reabrir.
 A paleta é a mesma do Spicetify (scripts/spicetify.py: wallpaper via
 matugen, preset ou custom, claro ou escuro) — tema da shell.
 """
-import configparser, importlib.util, json, os, shutil, subprocess, sys
+import importlib.util, json, os, shutil, socket, subprocess, sys
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from sirius_i18n import tr
-import shlex, tarfile, urllib.request
+import shlex
+# tarfile/urllib so no install(): importar na sincronizacao
+# de tema custava dezenas de ms a toa a cada troca.
 
 HOME = os.path.expanduser("~")
 SHELL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,8 +82,8 @@ def enabled(c, bid):
     return c.get(BROWSERS[bid]["config_key"], True) is not False
 
 # ---------- cores (pywal) ----------
-def generate(c):
-    p = palette(c)
+def generate(c, pal=None):
+    p = pal or palette(c)
     bg, text = p["background"], p["text"]
     light = lum(bg) > 0.55
     away = "#ffffff" if light else "#000000"
@@ -178,6 +180,7 @@ def _manifests(bid):
             for d in BROWSERS[bid]["host_dirs"]]
 
 def _default_profile(bid):
+    import configparser
     for root in BROWSERS[bid]["profile_roots"]:
         ini = os.path.join(root, "profiles.ini")
         if not os.path.exists(ini):
@@ -252,16 +255,64 @@ def _host_off(bid):
             os.replace(host, host + ".sirius-off")
 
 # ---------- comandos ----------
-def sync(force=False):
-    c = cfg()
-    p, light = generate(c)
+def _save_theme_mode(light):
+    """theme_mode persistido, igual ao save_settings do daemon.
+
+    O CLI `pywalfox dark|light` so faz isso e avisa o daemon pelo
+    socket; subir o CLI (Python) duas vezes por troca de tema com
+    o navegador fechado custava ~1s na Liverpool.
+    """
+    cfg_dir = os.path.join(os.environ.get("XDG_CONFIG_HOME")
+                           or os.path.join(HOME, ".config"), "pywalfox")
+    path = os.path.join(cfg_dir, "config.json")
+    data = {}
+    try:
+        data = json.load(open(path))
+    except Exception:
+        data = {}
+    data["theme_mode"] = "light" if light else "dark"
+    os.makedirs(cfg_dir, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, path)
+
+def _notify_daemon(light):
+    """Avisa o daemon vivo pelo mesmo socket datagrama do CLI.
+
+    Sem navegador aberto nao ha daemon: o modo e as cores ficam
+    gravados e valem na proxima abertura. Socket velho no /tmp
+    falha no envio e e ignorado.
+    """
+    # Mesmo caminho do daemon (tempfile.gettempdir), sem importar
+    # tempfile so pra isso na sincronizacao de tema.
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"),
+                        "pywalfox_socket_%d" % os.getuid())
+    if not os.path.exists(path):
+        return False
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        sock.settimeout(0.2)
+        sock.connect(path)
+        sock.send(("theme:mode:" + ("light" if light else "dark"))
+                  .encode("utf-8"))
+        sock.send(b"action:update")
+        sock.close()
+        return True
+    except Exception:
+        return False
+
+def sync(force=False, c=None, pal=None):
+    c = cfg() if c is None else c
+    p, light = generate(c, pal)
     done = []
-    if (force or enabled(c, "firefox") or enabled(c, "zen")) \
-            and os.path.exists(BIN):
-        _run(BIN, "light" if light else "dark")
-        _run(BIN, "update")
+    if force or enabled(c, "firefox") or enabled(c, "zen"):
+        _save_theme_mode(light)
+        _notify_daemon(light)
         done.append("pywalfox")
-    if force or enabled(c, "chromium"):
+    # Chromium nao instalado nao ganha tema gerado a cada troca;
+    # instalar depois sincroniza na proxima troca ou no ligar.
+    if force or (enabled(c, "chromium") and installed("chromium")):
         chromium_theme(p, light)
         done.append("chromium")
     print("browser-theme sync", "claro" if light else "escuro", "+".join(done))
@@ -302,6 +353,7 @@ def _session_env():
     return env
 
 def install(bid):
+    import tarfile
     b = BROWSERS[bid]
     if installed(bid):
         print(json.dumps({"ok": True, "id": bid, "already": True}))

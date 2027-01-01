@@ -168,79 +168,70 @@ Singleton {
     Behavior on tertiary { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
     Behavior on textColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } }
 
-    // Firefox dinâmico: qualquer troca da paleta efetiva (wallpaper,
-    // preset, modo claro/escuro, custom) sincroniza o pywalfox.
-    onPaletteChanged: {
-        if (Config.sysTermTheme === "sirius") kittySync.restart()
-        // Arte do fastfetch nas cores da paleta acompanha junto,
-        // inclusive quem nunca escolheu arte na galeria mas usa o
-        // tema Sirius no terminal: o logo existente e recolorido,
-        // senao ele fica na cor nativa da distro pra sempre.
-        if ((Config.sysFastfetchArt !== "" || Config.sysFastfetchRandom
-                || Config.sysTermTheme === "sirius")
-                && Config.sysFastfetchColor !== "distro")
-            fastfetchSync.restart()
-        if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
-        // Borda das janelas segue a mesma paleta: wallpaper, preset,
-        // custom e claro/escuro passam todos por aqui.
-        if (Config.sysBorderMode !== "sistema") borderSync.restart()
+    // Sincronizacao fora da shell (borda, Kitty, fastfetch,
+    // navegador, Spotify): um processo so, sequencial e com
+    // prioridade baixa (scripts/theme-sync.py). Antes eram
+    // quatro processos Python no mesmo instante, um deles com
+    // hyprctl reload inteiro, competindo com a animacao de cor:
+    // a troca de tema travava no menu. A paleta vai pelo stdin,
+    // entao nada reler disco nem corre atras da gravacao.
+    property string lastSyncSignature: ""
+    function scheduleThemeSync() {
+        const signature = JSON.stringify(palette)
+            + "|" + Config.surfaceTone
+        if (signature === lastSyncSignature) return
+        lastSyncSignature = signature
+        themeSync.restart()
     }
-    Timer {
-        id: borderSync
-        interval: 900
-        onTriggered: { if (borderProc.running) borderProc.again = true; else borderProc.running = true }
-    }
-    Process {
-        id: borderProc
-        // Troca de paleta com a sincronizacao ainda rodando nao se
-        // perde: marca pra rodar de novo ao sair (a ultima vence).
-        property bool again: false
-        command: ["python3", Quickshell.shellDir + "/scripts/system.py",
-                  "apply-hypr"]
-        onExited: if (again) { again = false; running = true }
-    }
-    // Terminal no tema Sirius: paleta nova ou tom de superficie
-    // novo regenera as cores do Kitty e recarrega a instancia viva.
+    onPaletteChanged: scheduleThemeSync()
+    // Terminal no tema Sirius: tom de superficie novo tambem
+    // regenera as cores do Kitty (a assinatura inclui o tom).
     Connections {
         target: Config
-        function onSurfaceToneChanged() {
-            if (Config.sysTermTheme === "sirius") kittySync.restart()
+        function onSurfaceToneChanged() { root.scheduleThemeSync() }
+    }
+    Timer {
+        id: themeSync
+        // Curto o bastante pra parecer junto, longo o bastante
+        // pra coalescer cliques seguidos e deixar a animacao de
+        // cor respirar antes do trabalho externo comecar.
+        interval: 450
+        onTriggered: {
+            if (themeSyncProc.running) themeSyncProc.again = true
+            else themeSyncProc.running = true
         }
     }
-    Timer {
-        id: kittySync
-        interval: 900
-        onTriggered: { if (kittyProc.running) kittyProc.again = true; else kittyProc.running = true }
-    }
     Process {
-        id: kittyProc
+        id: themeSyncProc
+        // Troca durante a sincronizacao nao se perde: roda de
+        // novo ao sair, com a paleta mais nova (a ultima vence).
         property bool again: false
-        command: ["python3", Quickshell.shellDir + "/scripts/system.py",
-                  "apply-kitty"]
-        onExited: if (again) { again = false; running = true }
-    }
-    Timer {
-        id: fastfetchSync
-        interval: 900
-        onTriggered: { if (fastfetchProc.running) fastfetchProc.again = true; else fastfetchProc.running = true }
-    }
-    Process {
-        id: fastfetchProc
-        property bool again: false
-        command: ["python3", Quickshell.shellDir + "/scripts/fastfetch.py",
-                  "apply-current"]
-        onExited: if (again) { again = false; running = true }
-    }
-    Timer {
-        id: pywalfoxSync
-        interval: 900
-        onTriggered: { if (pywalfoxProc.running) pywalfoxProc.again = true; else pywalfoxProc.running = true }
-    }
-    Process {
-        id: pywalfoxProc
-        property bool again: false
-        command: ["python3", Quickshell.shellDir + "/scripts/pywalfox.py", "sync"]
-        onExited: if (again) { again = false; running = true }
+        command: ["nice", "-n", "10", "python3", "-S",
+                  Quickshell.shellDir + "/scripts/theme-sync.py"]
+        stdinEnabled: true
+        onStarted: {
+            write(JSON.stringify({
+                palette: root.palette,
+                config: { surfaceTone: Config.surfaceTone,
+                          themeSource: Config.themeSource,
+                          themePreset: Config.themePreset,
+                          mode: Config.mode,
+                          sysBorderMode: Config.sysBorderMode,
+                          sysTermTheme: Config.sysTermTheme,
+                          sysFastfetchArt: Config.sysFastfetchArt,
+                          sysFastfetchRandom: Config.sysFastfetchRandom,
+                          sysFastfetchColor: Config.sysFastfetchColor,
+                          sysFirefoxDynamic: Config.sysFirefoxDynamic,
+                          sysZenDynamic: Config.sysZenDynamic,
+                          sysChromiumDynamic: Config.sysChromiumDynamic,
+                          sysSpicetifyTheme: Config.sysSpicetifyTheme,
+                          sysSpicetifyFollow: Config.sysSpicetifyFollow } }))
+            stdinEnabled = false
+        }
+        onExited: {
+            stdinEnabled = true
+            if (again) { again = false; running = true }
+        }
     }
 
     FileView {

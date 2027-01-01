@@ -170,7 +170,7 @@ def _hex(v):
 def _rgba(hexs, alpha):
     return "rgba(%s%s)" % (hexs.lstrip("#").lower(), alpha)
 
-def border_values(c):
+def border_values(c, pal=None):
     """(size, active_lua, inactive_lua) ou None se nao gerenciar.
 
     Modos: tema (gradiente primary->tertiary 45deg, o angulo que o
@@ -188,7 +188,7 @@ def border_values(c):
         size = 1
     if mode == "sem" or size == 0:
         return (0, None, None)
-    pal = _palette(c)
+    pal = pal or _palette(c)
     inactive = '"%s"' % _rgba(pal["outline"] if _hex(pal.get("outline"))
                               else "#938f99", "66")
     if mode == "fixa":
@@ -204,9 +204,9 @@ def border_values(c):
               % (_rgba(primary, "ee"), _rgba(tertiary, "ee")))
     return (size, active, inactive)
 
-def border_lines(c):
+def border_lines(c, pal=None):
     """Linhas general/group dentro do hl.config gerenciado."""
-    values = border_values(c)
+    values = border_values(c, pal)
     tearing = str(bool(c.get("sysTearing", False))).lower()
     if values is None:
         return ["  general = { allow_tearing = %s }," % tearing]
@@ -223,7 +223,7 @@ def border_lines(c):
         "                      border_inactive = %s } }," % inactive,
     ]
 
-def border_eval(c):
+def border_eval(c, pal=None):
     """Snippet hl.config pra aplicar ao vivo via hyprctl eval.
 
     Garante a borda na sessao atual independente da ordem dos
@@ -231,7 +231,7 @@ def border_eval(c):
     o eval roda depois do reload e o ultimo hl.config vence.
     No modo sistema devolve None: o reload sozinho restaura.
     """
-    values = border_values(c)
+    values = border_values(c, pal)
     if values is None:
         return None
     size, active, inactive = values
@@ -271,13 +271,13 @@ def _harmonize(hexs, primary):
     r, g, b = colorsys.hls_to_rgb(h, l, s)
     return "#" + "".join("%02x" % round(v * 255) for v in (r, g, b))
 
-def kitty_colors(c):
+def kitty_colors(c, pal=None):
     """Cores do Kitty geradas da paleta efetiva (wallpaper, preset ou
     custom), no mesmo degrau de superficie dos paineis: cinza tingido
     por padrao, preto profundo quando o tom pede, claro no modo claro.
     Sem isso o terminal ficava com o tema manual antigo pra sempre,
     porque nada regenerava as cores na troca de wallpaper."""
-    pal = _palette(c)
+    pal = pal or _palette(c)
     bg0, text = pal["background"], pal["text"]
     primary, secondary = pal["primary"], pal["secondary"]
     light = _lum(bg0) > 0.55
@@ -325,8 +325,8 @@ def kitty_colors(c):
         colors["color%d" % i] = col
     return {k: v.lower() for k, v in colors.items()}
 
-def kitty_color_lines(c):
-    colors = kitty_colors(c)
+def kitty_color_lines(c, pal=None):
+    colors = kitty_colors(c, pal)
     order = (["foreground", "background", "cursor", "cursor_text_color",
               "selection_foreground", "selection_background", "url_color",
               "active_border_color", "inactive_border_color",
@@ -440,8 +440,45 @@ def apply_hypr():
     except Exception:
         print("hyprctl indisponivel; gerenciado so persistido")
 
-def apply_kitty():
-    c = cfg()
+def _signal_kitty():
+    """SIGUSR1 so se houver Kitty vivo, lendo /proc (sem pkill)."""
+    import signal
+    sent = False
+    try:
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open("/proc/%s/comm" % pid) as fh:
+                    if fh.read().strip() != "kitty":
+                        continue
+                os.kill(int(pid), signal.SIGUSR1)
+                sent = True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return sent
+
+def apply_border_live(c=None, pal=None):
+    """Borda nova na sessao via hyprctl eval, sem hyprctl reload.
+
+    Troca de tema so muda cor de borda: reload inteiro do Hyprland
+    (blur, regras, binds) a cada troca era o travamento percebido
+    no menu. O arquivo gerenciado continua sendo atualizado pelo
+    apply_hypr (blur/teclado/etc. regeneram a borda da paleta
+    atual) e a sincronizacao de tema roda na subida da shell, entao
+    login/reload manual tambem terminam com a borda certa.
+    """
+    c = cfg() if c is None else c
+    snippet = border_eval(c, pal)
+    if not snippet:
+        return False
+    run("hyprctl", "eval", snippet)
+    return True
+
+def apply_kitty(c=None, pal=None):
+    c = cfg() if c is None else c
     managed = os.path.join(KITTY_DIR, "sirius-managed.conf")
     conf = os.path.join(KITTY_DIR, "kitty.conf")
     backup(conf); backup(managed)
@@ -455,7 +492,7 @@ def apply_kitty():
     if theme == "sirius":
         # Cores geradas da paleta, depois de qualquer include manual
         # do kitty.conf: o gerenciado e a ultima palavra.
-        color_lines = kitty_color_lines(c)
+        color_lines = kitty_color_lines(c, pal)
     elif theme and theme != "atual" and "/" not in theme and \
             os.path.exists(os.path.join(KITTY_DIR, "themes/sirius", theme)):
         theme_line = f"include themes/sirius/{theme}\n"
@@ -501,12 +538,22 @@ def apply_kitty():
         "map ctrl+shift+enter new_window_with_cwd\n")
     if int(c.get("sysTermLineHeight", 100)) != 100:
         lines += "modify_font cell_height %d%%\n" % int(c["sysTermLineHeight"])
-    open(managed, "w").write(lines)
-    txt = open(conf).read()
+    # Sem mudanca de conteudo nao escreve nem sinaliza: troca de
+    # tema com a mesma paleta nao acorda o terminal a toa.
+    try:
+        changed = open(managed).read() != lines
+    except Exception:
+        changed = True
+    if changed:
+        open(managed, "w").write(lines)
+    txt = open(conf).read() if os.path.exists(conf) else ""
     if "sirius-managed" not in txt:
         open(conf, "a").write("\n# Sirius Shell: configuracoes de terminal\ninclude sirius-managed.conf\n")
-    run("pkill", "-USR1", "kitty")
+        changed = True
+    if changed:
+        _signal_kitty()
     print("kitty ok")
+    return changed
 
 PLUGINS = {
     "autosuggestions": "zinit light zsh-users/zsh-autosuggestions",

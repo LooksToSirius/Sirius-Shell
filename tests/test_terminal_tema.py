@@ -64,16 +64,21 @@ class KittyPaletteTest(unittest.TestCase):
     def test_managed_tem_cores_e_splits(self):
         src = (ROOT / "scripts" / "system.py").read_text(encoding="utf-8")
         self.assertIn('theme == "sirius"', src)
-        self.assertIn("kitty_color_lines(c)", src)
+        self.assertIn("kitty_color_lines(c, pal)", src)
         self.assertIn("launch --location=vsplit", src)
         self.assertIn("launch --location=hsplit", src)
         self.assertIn("tab_bar_min_tabs 2", src)
 
     def test_paleta_trocou_terminal_sincroniza(self):
+        # Paleta/tom novos sincronizam pelo processo unico
+        # theme-sync, que regenera o Kitty no tema Sirius.
         src = (ROOT / "theme" / "Theme.qml").read_text(encoding="utf-8")
-        self.assertIn('Config.sysTermTheme === "sirius"', src)
-        self.assertIn('"apply-kitty"', src)
+        self.assertIn("scripts/theme-sync.py", src)
         self.assertIn("onSurfaceToneChanged", src)
+        sync = (ROOT / "scripts" / "theme-sync.py").read_text(
+            encoding="utf-8")
+        self.assertIn('c.get("sysTermTheme") == "sirius"', sync)
+        self.assertIn("apply_kitty", sync)
 
     def test_preset_sem_nome_de_obra_de_terceiro(self):
         # Ordem do autor: nada de nome de jogo ou obra de terceiro
@@ -93,8 +98,9 @@ class KittyPaletteTest(unittest.TestCase):
         # Troca de paleta com a sincronizacao anterior ainda rodando
         # marca again e roda de novo ao sair: a ultima vence.
         src = (ROOT / "theme" / "Theme.qml").read_text(encoding="utf-8")
-        self.assertEqual(src.count("property bool again"), 4)
-        self.assertEqual(src.count("again = false; running = true"), 4)
+        # Um processo so: um again basta pra ultima troca vencer.
+        self.assertEqual(src.count("property bool again"), 1)
+        self.assertEqual(src.count("again = false; running = true"), 1)
 
     def test_catalogo_tem_sirius_primeiro(self):
         src = (ROOT / "scripts" / "terminal.py").read_text(encoding="utf-8")

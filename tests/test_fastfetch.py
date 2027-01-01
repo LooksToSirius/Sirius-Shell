@@ -215,12 +215,15 @@ class UiWiringTest(unittest.TestCase):
             self.assertGreaterEqual(config.count(key), 2, key)
 
     def test_paleta_nova_reaplica(self):
+        # Paleta nova sincroniza pelo processo unico theme-sync,
+        # que reaplica o fastfetch inclusive sem arte escolhida
+        # quando o terminal usa o tema Sirius.
         theme = (ROOT / "theme/Theme.qml").read_text(encoding="utf-8")
-        self.assertIn("fastfetchSync", theme)
-        self.assertIn('"apply-current"', theme)
-        # sem arte escolhida, o tema Sirius no terminal tambem
-        # dispara a sincronizacao do fastfetch
-        self.assertIn('Config.sysTermTheme === "sirius"', theme)
+        self.assertIn("scripts/theme-sync.py", theme)
+        sync = (ROOT / "scripts/theme-sync.py").read_text(
+            encoding="utf-8")
+        self.assertIn("apply_current", sync)
+        self.assertIn('c.get("sysTermTheme") == "sirius"', sync)
 
 
 if __name__ == "__main__":
