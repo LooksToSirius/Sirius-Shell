@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,12 @@ class ShelfTest(unittest.TestCase):
         self.env["SIRIUS_SHELF_FILE"] = str(base / "shelf.json")
         self.bin = base / "bin"
         self.bin.mkdir()
-        self.env["PATH"] = str(self.bin) + os.pathsep + "/usr/bin:/bin"
+        # PATH so com os fakes: com /usr/bin, wl-copy/kdeconnect reais
+        # instalados quebravam os testes de ausencia honesta.
+        self.env["PATH"] = str(self.bin)
+        cat = shutil.which("cat")
+        if cat:
+            (self.bin / "cat").symlink_to(cat)
         self.file = base / "foto teste (1).png"
         self.file.write_bytes(b"png")
         self.file2 = base / "nota.txt"

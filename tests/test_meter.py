@@ -101,6 +101,11 @@ class Pipeline(unittest.TestCase):
         m.stop = False
         m.reset_requested = False
         m.emit = lambda line: None
+        m.ff_buf = bytearray()
+        m.last_lufs = None
+        m.silent_samples = 0
+        m.ff_gated = False
+        m.gated_emits = 0
         self.spawned = []
         self.real_popen = meter.subprocess.Popen
 
@@ -147,6 +152,29 @@ class Pipeline(unittest.TestCase):
         self.assertIs(self.m.pw, pw_before)
         self.assertEqual(len(self.spawned), 1)
         self.assertEqual(self.spawned[0][0][0], "ffmpeg")
+
+    def test_silencio_longo_para_de_alimentar_ffmpeg(self):
+        # Auditoria P1 (CPU): depois de 3,5 s de silencio digital
+        # o ebur128 nao recebe mais silencio, o piso e emitido com
+        # Integrated/LRA preservados e som retoma na hora.
+        out = []
+        self.m.emit = out.append
+        self.m.last_lufs = (-20.0, -1.0, -18.0, -14.5, 6.0)
+        silence = b"\0" * (800 * 4)
+        for _ in range(300):
+            self.assertTrue(self.m.feed_ffmpeg(silence))
+        self.assertTrue(self.m.ff_gated)
+        self.assertTrue(out)
+        self.assertIn("-14.5 6.0", out[0])
+        written = len(self.m.ff.stdin.getvalue())
+        for _ in range(120):
+            self.m.feed_ffmpeg(silence)
+        self.assertEqual(len(self.m.ff.stdin.getvalue()), written)
+        sound = b"\x01\0\x01\0" * 800
+        for _ in range(6):
+            self.m.feed_ffmpeg(sound)
+        self.assertFalse(self.m.ff_gated)
+        self.assertGreater(len(self.m.ff.stdin.getvalue()), written)
 
 
 if __name__ == "__main__":

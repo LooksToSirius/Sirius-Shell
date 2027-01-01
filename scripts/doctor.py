@@ -53,9 +53,13 @@ def version_of(cmd):
 def check_commands(names, required):
     missing = []
     for name in names:
-        path = shutil.which(name)
+        # ~/.local/bin entra na busca: matugen user-local mora la e
+        # o PATH nao interativo nao o inclui (doctor acusava falta
+        # com a ferramenta instalada e em uso).
+        search = os.environ.get("PATH", "") + os.pathsep + os.path.expanduser("~/.local/bin")
+        path = shutil.which(name, path=search)
         if path:
-            ver = version_of(name)
+            ver = version_of(path)
             print(f"  ok      {name}" + (f" — {ver}" if ver else ""))
         else:
             print(f"  FALTA   {name}")

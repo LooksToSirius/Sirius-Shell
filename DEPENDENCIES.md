@@ -13,7 +13,7 @@ guaranteed minimum". Do not assume compatibility nobody has tested.
 | Quickshell (`qs`) | 0.3.2 | 0.3.2 | QML runtime for the whole shell |
 | Qt | 6.12.x | the same version Quickshell was built against | see the warning below |
 | matugen | 4.2.0 | no guaranteed minimum | dynamic palette from the wallpaper |
-| python3 | current Arch 3.x | 3.10+ | scripts in `scripts/` (system, terminal, assistant, doctor) |
+| python3 | current Arch 3.x | 3.10+ | scripts in `scripts/` (system, terminal, doctor) |
 | PipeWire + `pw-record` | current Arch | no guaranteed minimum | audio capture for the analyzer and LUFS |
 | cava | current Arch | no guaranteed minimum | analyzer spectrum |
 | ffmpeg | current Arch | with the `ebur128` filter | real LUFS and true peak |

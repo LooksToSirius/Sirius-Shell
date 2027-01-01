@@ -62,7 +62,11 @@ Rectangle {
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: capsule.kind === "track" ? 300 : (capsule.kind === "caps" || capsule.kind === "num") ? implicitWidth : 58
+            // Largura fixa por tipo: implicitWidth aqui era referencia
+            // circular (width dependia do implicitWidth do proprio
+            // Label) e gerava binding loop no log.
+            width: capsule.kind === "track" ? 300
+                : (capsule.kind === "caps" || capsule.kind === "num") ? 260 : 58
             elide: Text.ElideRight
             text: capsule.kind === "track" ? capsule.trackText
                 : capsule.kind === "caps"

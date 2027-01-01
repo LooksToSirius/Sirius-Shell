@@ -42,3 +42,8 @@ while [ "$fails" -lt 5 ]; do
     [ "$ran" -gt 60 ] && fails=0 || fails=$((fails + 1))
     sleep 2
 done
+# Desistiu: avisar em vez de sumir em silencio (auditoria P2).
+echo "[sirius:watchdog] shell falhou 5 vezes seguidas, watchdog parando. Log: /tmp/sirius-shell.log" >>/tmp/sirius-shell.log
+command -v notify-send >/dev/null 2>&1 && notify-send -u critical \
+    "Sirius Shell stopped" \
+    "The shell crashed 5 times in a row and the watchdog gave up. See /tmp/sirius-shell.log" || true

@@ -95,6 +95,15 @@ class Meter:
         self.need_wave = True
         self.need_corr = True
         self.silent_frames = 0
+        # CPU (auditoria P1): escrita no ffmpeg em lotes de ~100 ms
+        # (o ebur128 emite a cada 100 ms; flush a cada chunk de
+        # 16 ms so acordava o ffmpeg a toa) e gate de silencio
+        # digital longo, ver feed_ffmpeg.
+        self.ff_buf = bytearray()
+        self.last_lufs = None
+        self.silent_samples = 0
+        self.ff_gated = False
+        self.gated_emits = 0
 
     def emit(self, line):
         try:
@@ -152,12 +161,16 @@ class Meter:
     def _spawn_ff(self):
         fmt = "s16le" if self.raw else "s16be"
         ff = subprocess.Popen(
-            ["ffmpeg", "-hide_banner", "-f", fmt, "-ar", "48000",
+            ["ffmpeg", "-hide_banner", "-threads", "1",
+             "-f", fmt, "-ar", "48000",
              "-ac", "2", "-i", "-", "-af", "ebur128=peak=true",
              "-f", "null", "-"],
             stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         with self.lock:
             self.ff = ff
+            self.ff_buf = bytearray()
+            self.silent_samples = 0
+            self.ff_gated = False
             self.generation += 1
             gen = self.generation
         threading.Thread(target=self.read_ffmpeg, args=(ff, gen),
@@ -225,6 +238,7 @@ class Meter:
                     return
                 parsed = parse_ebur128(line)
                 if parsed:
+                    self.last_lufs = parsed
                     short, tp, mom, integ, lra = parsed
                     self.emit("LUFS %.1f %.1f %.1f %.1f %.1f"
                               % (short, tp, mom, integ, lra))
@@ -350,6 +364,48 @@ class Meter:
         if need_wave:
             self.emit("WAVE " + " ".join(buckets))
 
+    def feed_ffmpeg(self, data):
+        """Entrega PCM ao ebur128 com custo minimo, sem mudar a
+        medicao. Lotes de ~100 ms. Silencio digital: os primeiros
+        3,5 s sao alimentados (short-term decai ate o piso de
+        verdade); depois disso o ffmpeg para de receber silencio,
+        que o gate absoluto do R128 excluiria do Integrated de
+        qualquer forma, e o piso e emitido a ~4 Hz com Integrated
+        e LRA preservados da ultima leitura real. Primeiro chunk
+        com som retoma a alimentacao na hora."""
+        if not any(data):
+            self.silent_samples += len(data) // 4
+            if self.silent_samples > 48000 * 3.5:
+                if not self.ff_gated:
+                    self.ff_gated = True
+                    self.ff_buf = bytearray()
+                    self.gated_emits = 0
+                self.gated_emits += 1
+                step = max(1, self.fps // 4)
+                if self.gated_emits % step == 1:
+                    integ = self.last_lufs[3] if self.last_lufs else FLOOR
+                    lra = self.last_lufs[4] if self.last_lufs else 0.0
+                    self.emit("LUFS %.1f %.1f %.1f %.1f %.1f"
+                              % (FLOOR, FLOOR, FLOOR, integ, lra))
+                return True
+        else:
+            self.silent_samples = 0
+            self.ff_gated = False
+        self.ff_buf += data
+        if len(self.ff_buf) < 48000 * 4 // 10:
+            return True
+        ff = self.ff
+        if ff is None or ff.poll() is not None:
+            return False
+        try:
+            ff.stdin.write(bytes(self.ff_buf))
+            ff.stdin.flush()
+        except (BrokenPipeError, OSError):
+            self.ff_buf = bytearray()
+            return False
+        self.ff_buf = bytearray()
+        return True
+
     def run(self):
         threading.Thread(target=self.watch_sink, daemon=True).start()
         threading.Thread(target=self.watch_stdin, daemon=True).start()
@@ -388,12 +444,9 @@ class Meter:
                         ff = self.ff
                         if ff is None:
                             continue
-                    try:
-                        ff.stdin.write(data)
-                        ff.stdin.flush()
-                    except (BrokenPipeError, OSError):
-                        # Reset/troca no meio da escrita: chunk de
-                        # ~16ms perdido, proxima volta resolve.
+                    if not self.feed_ffmpeg(data):
+                        # Reset/troca no meio da escrita: lote
+                        # perdido, proxima volta resolve.
                         continue
                     self.emit_frame(data)
             except Exception as exc:

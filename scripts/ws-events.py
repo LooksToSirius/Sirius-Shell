@@ -40,11 +40,22 @@ def query(cmd):
         return None
 
 
-def emit():
-    act = query("j/activeworkspace") or {}
-    wss = query("j/workspaces") or []
-    occ = [w["id"] for w in wss if w.get("id", 0) > 0 and w.get("windows", 0) > 0]
-    print(json.dumps({"active": act.get("id", -1), "occupied": occ}), flush=True)
+_last = {"active": -1, "occupied": []}
+
+
+def emit(refresh=True):
+    # Heartbeat emite o estado em cache, sem consultar o
+    # compositor: duas consultas com timeout de 2s cada podiam
+    # atrasar o heartbeat alem do limite da barra (12s) e ela
+    # religava o processo achando que tinha travado.
+    if refresh:
+        act = query("j/activeworkspace") or {}
+        wss = query("j/workspaces") or []
+        occ = [w["id"] for w in wss
+               if w.get("id", 0) > 0 and w.get("windows", 0) > 0]
+        _last["active"] = act.get("id", -1)
+        _last["occupied"] = occ
+    print(json.dumps(_last), flush=True)
 
 
 def listen_once():
@@ -59,10 +70,12 @@ def listen_once():
         while True:
             ready, _, _ = select.select([s], [], [], HEARTBEAT_S)
             if not ready:
-                emit()  # heartbeat: barra detecta processo morto
+                emit(refresh=False)  # heartbeat do cache
                 continue
             chunk = s.recv(4096)
             if not chunk:
+                print("[sirius:ws-events] socket2 fechou, reconectando",
+                      file=sys.stderr, flush=True)
                 return True
             buf += chunk
             while b"\n" in buf:
@@ -75,8 +88,11 @@ def main():
     while True:
         try:
             listen_once()
-        except Exception:
-            pass
+        except Exception as exc:
+            # Motivo no log antes de religar (auditoria P2): o
+            # religamento silencioso escondia a causa.
+            print(f"[sirius:ws-events] caiu: {exc!r}, reconectando",
+                  file=sys.stderr, flush=True)
         time.sleep(1)  # redescobre assinatura e reconecta sozinho
 
 

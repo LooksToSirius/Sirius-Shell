@@ -4,7 +4,7 @@ By LooksToSirius.
 
 A desktop shell for Hyprland, built with Quickshell and QML. Capsule
 bar at the top, one central menu, launcher, dock, a real audio
-analyzer, notifications, lock screen and an assistant panel.
+analyzer, notifications and a lock screen.
 
 Measured, not decorated: the analyzer shows real LUFS and true peak
 values, and every control in the interface does what it says.
@@ -53,12 +53,6 @@ values, and every control in the interface does what it says.
 - **Caffeine mode**, editable keybinds with a searchable panel
   (Super+H), Caps and Num Lock on screen display, and a task
   manager with grouped processes.
-- **Assistant panel**: a chat panel with copy, paste and markdown
-  rendering. Replies come from a backend you configure yourself:
-  an asynchronous local bridge, an OpenAI compatible service with
-  your own key, or a local command such as Ollama. Keys are stored
-  outside the repository in a protected file (mode 0600), never in
-  settings. Nothing is sent anywhere until you configure a backend.
 - **Languages**: eight interface languages. English is the default
   for new installs. Also available: Portuguese (Brazil), Spanish,
   French, German, Italian, Japanese and Chinese. Switching is
@@ -82,10 +76,11 @@ Expected to work, not yet tested: EndeavourOS, Manjaro, openSUSE
 Tumbleweed and Void Linux. These are rolling releases with current
 Hyprland, Quickshell and matugen packages.
 
-Does not run today: Debian, Ubuntu and Zorin OS. Their repositories
-do not ship Hyprland, Quickshell or matugen, and their Qt versions
-are far behind the tested one. The installer still runs there and
-reports honestly what is missing.
+No ready packages today: Debian, Ubuntu and Zorin OS. Their
+repositories do not ship Hyprland, Quickshell or matugen, and
+their Qt versions are far behind the tested one. Compiling those
+pieces yourself is the way to run Sirius there. The installer
+still runs and reports honestly what is missing.
 
 One rule matters everywhere: Quickshell must have been built
 against the Qt version installed on your system. If the log warns
@@ -151,7 +146,7 @@ services/                 Wallpaper, Caffeine, Games, Locks,
 components/               shared pieces: Capsule, Icon, Label,
                           AnalyzerCanvas, SiriusLogo, sliders.
 modules/bar/              orchestrates the surfaces: Launcher,
-                          assistant panel, Notifications, PowerMenu,
+                          Notifications, PowerMenu,
                           Overview and Panel. openOnly() keeps one
                           panel open at a time. Global shortcuts and
                           the `sirius` IPC target live here.
@@ -160,7 +155,7 @@ modules/panel/            the single central menu: quick tabs plus
                           There is no second settings menu.
 modules/settings/         settings content, organized in categories:
                           Appearance, Audio and media, Apps and
-                          development, System, Assistant.
+                          development, System.
 modules/dock/             six dock styles. The Base style is a fused
                           bottom bar and hides the top bar.
 modules/analyzer/         spectrum and side modules. cava and
@@ -177,7 +172,6 @@ modules/binds/            keybind panel (Super+H by default):
 modules/overview/         workspace overview.
 modules/osd/              volume, brightness, track, Caps and Num
                           Lock indicators.
-modules/moon/             assistant panel and markdown rendering.
 modules/background/       wallpaper rendering with crossfade.
 scripts/system.py         applies system settings (Hyprland, Kitty,
                           GTK, default apps, PipeWire, monitor) from
@@ -202,7 +196,7 @@ assets/spicetify/         Sirius Editorial theme for Spotify.
 
 Call with `qs -c sirius-shell ipc call <target> <function>`.
 
-- `sirius`: launcher, moon, notifications, powermenu, overview,
+- `sirius`: launcher, notifications, powermenu, overview,
   settings, binds, panel, section, menu, caffeine, dock, analyzer,
   lock, keybind, barStyle
 - `sirius-binds`: toggle, open, close

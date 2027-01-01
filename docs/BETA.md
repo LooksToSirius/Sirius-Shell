@@ -10,17 +10,17 @@ presents itself by name. The launcher button is your distro logo.
 A shell for Hyprland built with Quickshell and QML: a bar in
 capsules, one central menu with complete settings, dock styles, a
 launcher, notifications, a lock screen, desktop widgets, an audio
-analyzer with real LUFS and true peak, and an assistant panel in
-the bar. Eight interface languages. A new install starts in
-English.
+analyzer with real LUFS and true peak. Eight interface languages.
+A new install starts in English.
 
 ## Before installing
 
 - Arch Linux and CachyOS with a working Hyprland are the main
   target of this beta. Fedora also runs, through the COPRs named
-  in the README. Debian, Ubuntu and Zorin OS do not run Sirius
-  today, because Hyprland, Quickshell and matugen are not in their
-  repositories.
+  in the README. Debian, Ubuntu and Zorin OS have no ready
+  packages for Hyprland, Quickshell and matugen in their
+  repositories, so Sirius only runs there if you compile those
+  pieces yourself.
 - Check the dependencies in [`DEPENDENCIES.md`](../DEPENDENCIES.md),
   especially the Qt and Quickshell warning: Quickshell must have
   been built against the same Qt version that is installed, or the
@@ -55,19 +55,12 @@ qs -n -c sirius-shell
 ## First use
 
 On first run the welcome flow opens: language, appearance, bar,
-dock, terminal and browsers, keyboard and shortcuts, the assistant
-panel, and a summary. Every choice applies immediately and can be
+dock, terminal and browsers, keyboard and shortcuts, and a
+summary. Every choice applies immediately and can be
 changed later in Settings. You can skip everything and run it
 again from Settings, System. Without a `settings.json`, the
 interface starts in English and the keyboard layout is the one
 from your Hyprland. Sirius does not touch it unless you choose.
-
-About the assistant panel: by default it answers through an
-asynchronous bridge, which can take a few seconds, and the
-interface says so. If you configure your own endpoint, model and
-key, or a local command, that configured backend is what answers,
-and the panel makes that explicit. Keys stay outside the
-repository and outside `settings.json`.
 
 ## Known limits (honest ones)
 
