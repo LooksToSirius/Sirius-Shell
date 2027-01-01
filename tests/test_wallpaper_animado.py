@@ -42,6 +42,13 @@ class CatalogoTest(unittest.TestCase):
             # Reacao de verdade: audio entra na conta, nao so declara.
             self.assertRegex(src, r"u_audio[12]?\.[xyzw]\s*\*\s*u_intensity")
 
+    def test_bandas_normalizadas_para_reacao_visivel(self):
+        # A media crua do cava vive em 0.01..0.03 em volume normal;
+        # sem normalizacao a reacao modulava menos de 1%.
+        qml = read("modules", "background", "AnimatedWallpaper.qml")
+        self.assertIn("Math.sqrt(v) * 2.2", qml)
+        self.assertIn("norm(rangeAvg(parts, 8, 24))", qml)
+
     def test_mascara_da_logo_tem_respiro_sem_janela_retangular(self):
         # A mascara e 1536 com a logo de 1024 centrada: o canal G
         # (glow) morre sozinho muito antes da borda da caixa. A

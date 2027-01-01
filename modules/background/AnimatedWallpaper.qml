@@ -139,12 +139,19 @@ Item {
         const parts = _pendingParts
         if (parts) {
             _pendingParts = null
-            _raw[0] = rangeAvg(parts, 0, 8)    // subgrave
-            _raw[1] = rangeAvg(parts, 8, 24)   // grave
-            _raw[2] = rangeAvg(parts, 24, 44)  // medio-grave
-            _raw[3] = rangeAvg(parts, 44, 64)  // medio
-            _raw[4] = rangeAvg(parts, 64, 80)  // presenca
-            _raw[5] = rangeAvg(parts, 80, 96)  // agudo
+            // Normalizacao: a media crua das bandas do cava vive em
+            // 0.01..0.03 em volume normal (medido com Spotify a 50%),
+            // e os coeficientes dos shaders esperam 0..1 de verdade.
+            // Sem isto a reacao modulava menos de 1% e nao se sentia.
+            // Raiz com ganho levanta o sinal sem tirar o silencio do
+            // zero e satura em 1 na musica alta.
+            const norm = v => Math.min(1, Math.sqrt(v) * 2.2)
+            _raw[0] = norm(rangeAvg(parts, 0, 8))    // subgrave
+            _raw[1] = norm(rangeAvg(parts, 8, 24))   // grave
+            _raw[2] = norm(rangeAvg(parts, 24, 44))  // medio-grave
+            _raw[3] = norm(rangeAvg(parts, 44, 64))  // medio
+            _raw[4] = norm(rangeAvg(parts, 64, 80))  // presenca
+            _raw[5] = norm(rangeAvg(parts, 80, 96))  // agudo
             _raw[6] = Math.max(_raw[1], _raw[3] * 0.9, _raw[5] * 0.8)
             // Batida: grave acima da media lenta dele.
             bassAvg += (_raw[1] - bassAvg) * (1 - Math.pow(0.96, steps))
