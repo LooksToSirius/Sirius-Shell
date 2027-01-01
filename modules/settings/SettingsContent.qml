@@ -1795,11 +1795,13 @@ clock: I18n.tr("Relógio"),
                                             font.weight: Design.weightLabel }
                                         Label { font.pixelSize: Design.textCaption
                                             color: Design.muted
-                                            text: modelData.id === "atual"
-                                                ? I18n.tr("As cores que o Kitty já usa hoje")
-                                                : modelData.installed
-                                                    ? I18n.tr("baixado")
-                                                    : I18n.tr("pra baixar") } }
+                                            text: modelData.id === "sirius"
+                                                ? I18n.tr("Seguir paleta da Sirius")
+                                                : modelData.id === "atual"
+                                                    ? I18n.tr("As cores que o Kitty já usa hoje")
+                                                    : modelData.installed
+                                                        ? I18n.tr("baixado")
+                                                        : I18n.tr("pra baixar") } }
                                     SiriusButton {
                                         text: themeCard.active
                                             ? I18n.tr("Em uso")
@@ -1821,6 +1823,7 @@ clock: I18n.tr("Relógio"),
                                                 "theme:" + modelData.file) }
                                     SiriusButton { visible: modelData.installed
                                             && modelData.id !== "atual"
+                                            && modelData.id !== "sirius"
                                             && !themeCard.active
                                         text: "✕"
                                         enabledBtn: root.termBusy === ""

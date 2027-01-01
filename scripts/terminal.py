@@ -21,6 +21,7 @@ Tudo reversivel e sem sudo. Quem escreve o sirius-managed.conf do Kitty
 continua sendo system.py apply-kitty (tema entra como include la).
 """
 import concurrent.futures
+import importlib.util
 import io
 import json
 import os
@@ -285,10 +286,28 @@ def fish_state(pid):
     return False, False
 
 
+def _sirius_preview(c):
+    """Preview do tema Sirius no catalogo: fundo + ANSI da paleta
+    efetiva, da mesma fonte que o apply-kitty escreve."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "sirius_system", os.path.join(SHELL_DIR, "scripts/system.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        colors = mod.kitty_colors(c)
+        return [colors["background"]] + \
+            [colors["color%d" % i] for i in range(1, 7)] + \
+            [colors["foreground"]]
+    except Exception:
+        return []
+
 def cmd_catalog():
     c = cfg()
     pals = palettes()
     themes = [{
+        "id": "sirius", "name": "Sirius (segue a paleta)", "file": "sirius",
+        "desc": "Cores geradas da paleta da shell, acompanham o wallpaper",
+        "installed": True, "colors": _sirius_preview(c)}, {
         "id": "atual", "name": "Atual (sem tema da Sirius)", "file": "",
         "desc": "As cores que o Kitty já usa hoje",
         "installed": True, "colors": []}]

@@ -3,7 +3,7 @@
 # de primeira vez em ~/rice-backup/sirius-settings-20261229/.
 # Le as chaves sys* de config/settings.json e regenera arquivos
 # "managed" proprios, sem reescrever as configs do Rafael.
-import importlib.util, json, os, re, shutil, subprocess, sys
+import colorsys, importlib.util, json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
 SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -245,6 +245,101 @@ def border_eval(c):
             % (size, active, inactive, active, inactive, active, inactive))
 
 
+# ---------- terminal seguindo a paleta ----------
+def _rgb(hexs):
+    h = hexs.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+def _mix(a, b, t):
+    A, B = _rgb(a), _rgb(b)
+    return "#" + "".join("%02x" % round((A[i] + (B[i] - A[i]) * t) * 255)
+                         for i in range(3))
+
+def _lum(hexs):
+    r, g, b = _rgb(hexs)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+def _harmonize(hexs, primary):
+    """Gira o matiz da cor ANSI em direcao ao primary da paleta, com
+    teto: verde continua verde e vermelho continua vermelho (diff e
+    erro legiveis), mas a familia inteira conversa com o wallpaper."""
+    h, l, s = colorsys.rgb_to_hls(*_rgb(hexs))
+    ph = colorsys.rgb_to_hls(*_rgb(primary))[0]
+    diff = (ph - h + 0.5) % 1.0 - 0.5
+    cap = 18 / 360
+    h = (h + max(-cap, min(cap, diff * 0.22))) % 1.0
+    r, g, b = colorsys.hls_to_rgb(h, l, s)
+    return "#" + "".join("%02x" % round(v * 255) for v in (r, g, b))
+
+def kitty_colors(c):
+    """Cores do Kitty geradas da paleta efetiva (wallpaper, preset ou
+    custom), no mesmo degrau de superficie dos paineis: cinza tingido
+    por padrao, preto profundo quando o tom pede, claro no modo claro.
+    Sem isso o terminal ficava com o tema manual antigo pra sempre,
+    porque nada regenerava as cores na troca de wallpaper."""
+    pal = _palette(c)
+    bg0, text = pal["background"], pal["text"]
+    primary, secondary = pal["primary"], pal["secondary"]
+    light = _lum(bg0) > 0.55
+    if light:
+        bg = bg0
+    elif c.get("surfaceTone") == "preto-profundo":
+        bg = "#030308"
+    else:
+        bg = _mix(bg0, "#ffffff", 0.045)
+    if light:
+        base = ["#d20f39", "#40a02b", "#df8e1d",
+                "#1e66f5", "#8839ef", "#179299"]
+    else:
+        base = ["#f38ba8", "#a6da95", "#f0d48a",
+                "#8aadf4", "#c6a0f6", "#8bd5ca"]
+    ansi = [_harmonize(x, primary) for x in base]
+    ansi[0] = pal["error"] if _hex(pal.get("error")) else ansi[0]
+    bright = [_mix(x, text, 0.28 if not light else 0.12) for x in ansi]
+    on_primary = bg if _lum(primary) > 0.45 else text
+    colors = {
+        "foreground": text, "background": bg,
+        "cursor": primary, "cursor_text_color": bg,
+        "selection_foreground": text,
+        "selection_background": pal["surfaceVariant"],
+        "url_color": primary,
+        "active_border_color": primary,
+        "inactive_border_color": pal["surfaceVariant"],
+        "active_tab_foreground": on_primary,
+        "active_tab_background": primary,
+        "inactive_tab_foreground": pal["textVariant"],
+        "inactive_tab_background": _mix(bg, text, 0.10),
+        "tab_bar_background": bg,
+        "mark1_foreground": on_primary, "mark1_background": primary,
+        "mark2_foreground": bg, "mark2_background": secondary,
+        "mark3_foreground": bg, "mark3_background": pal["tertiary"],
+        "scrollbar_handle_color": pal["outline"],
+        "scrollbar_track_color": pal["surfaceVariant"],
+        "color0": _mix(bg, text, 0.20 if not light else 0.75),
+        "color7": pal["textVariant"], "color8": pal["outline"],
+        "color15": text,
+    }
+    for i, col in enumerate(ansi, 1):
+        colors["color%d" % i] = col
+    for i, col in enumerate(bright, 9):
+        colors["color%d" % i] = col
+    return {k: v.lower() for k, v in colors.items()}
+
+def kitty_color_lines(c):
+    colors = kitty_colors(c)
+    order = (["foreground", "background", "cursor", "cursor_text_color",
+              "selection_foreground", "selection_background", "url_color",
+              "active_border_color", "inactive_border_color",
+              "active_tab_foreground", "active_tab_background",
+              "inactive_tab_foreground", "inactive_tab_background",
+              "tab_bar_background", "mark1_foreground", "mark1_background",
+              "mark2_foreground", "mark2_background", "mark3_foreground",
+              "mark3_background", "scrollbar_handle_color",
+              "scrollbar_track_color"]
+             + ["color%d" % i for i in range(16)])
+    return "".join("%s %s\n" % (k, colors[k]) for k in order)
+
+
 def apply_hypr():
     c = cfg()
     managed = os.path.join(HYPR_DIR, "sirius-managed.lua")
@@ -295,14 +390,19 @@ def apply_kitty():
     # antes das opcoes: cor do tema, comportamento daqui.
     theme = c.get("sysTermTheme", "atual")
     theme_line = ""
-    if theme and theme != "atual" and "/" not in theme and \
+    color_lines = ""
+    if theme == "sirius":
+        # Cores geradas da paleta, depois de qualquer include manual
+        # do kitty.conf: o gerenciado e a ultima palavra.
+        color_lines = kitty_color_lines(c)
+    elif theme and theme != "atual" and "/" not in theme and \
             os.path.exists(os.path.join(KITTY_DIR, "themes/sirius", theme)):
         theme_line = f"include themes/sirius/{theme}\n"
     tab = c.get("sysTermTabBar", "hidden")
     if tab not in ("hidden", "powerline", "slant", "fade", "separator"):
         tab = "hidden"
     lines = ("# Gerado pela Sirius Shell. Nao editar a mao.\n"
-        + theme_line
+        + theme_line + color_lines
         + f"shell {shell}\n"
         f"font_family {c.get('sysTermFont', 'JetBrainsMono Nerd Font Mono')}\n"
         f"font_size {float(c.get('sysTermFontSize', 12))}\n"
@@ -317,7 +417,27 @@ def apply_kitty():
         "hide_window_decorations %s\n" % ("yes" if c.get("sysTermDecorations", False) else "no")
         + f"scrollback_lines {int(c.get('sysTermScrollback', 2000))}\n"
         "enable_audio_bell %s\n" % ("yes" if c.get("sysTermBell", False) else "no")
-        + "copy_on_select %s\n" % ("yes" if c.get("sysTermCopySelect", False) else "no"))
+        + "copy_on_select %s\n" % ("yes" if c.get("sysTermCopySelect", False) else "no")
+        # Splits, abas e miudezas que fazem o terminal parecer pronto:
+        # barra de abas so aparece da segunda aba em diante, split com
+        # borda fina, URL sublinhada ondulada, mouse some ao digitar.
+        + "tab_bar_min_tabs 2\n"
+        "tab_powerline_style slanted\n"
+        "tab_title_template \"{bell_symbol}{activity_symbol}{index}: {title}\"\n"
+        "draw_minimal_borders yes\n"
+        "window_border_width 1\n"
+        "mouse_hide_wait 2.0\n"
+        "url_style curly\n"
+        "strip_trailing_spaces smart\n"
+        "map ctrl+shift+backslash launch --location=vsplit --cwd=current\n"
+        "map ctrl+shift+minus launch --location=hsplit --cwd=current\n"
+        "map ctrl+shift+z toggle_layout stack\n"
+        "map alt+left neighboring_window left\n"
+        "map alt+right neighboring_window right\n"
+        "map alt+up neighboring_window up\n"
+        "map alt+down neighboring_window down\n"
+        "map ctrl+shift+t new_tab_with_cwd\n"
+        "map ctrl+shift+enter new_window_with_cwd\n")
     if int(c.get("sysTermLineHeight", 100)) != 100:
         lines += "modify_font cell_height %d%%\n" % int(c["sysTermLineHeight"])
     open(managed, "w").write(lines)

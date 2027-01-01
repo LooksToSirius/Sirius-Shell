@@ -152,6 +152,7 @@ Singleton {
     // Firefox dinâmico: qualquer troca da paleta efetiva (wallpaper,
     // preset, modo claro/escuro, custom) sincroniza o pywalfox.
     onPaletteChanged: {
+        if (Config.sysTermTheme === "sirius") kittySync.restart()
         if (Config.sysFirefoxDynamic) pywalfoxSync.restart()
         // Borda das janelas segue a mesma paleta: wallpaper, preset,
         // custom e claro/escuro passam todos por aqui.
@@ -166,6 +167,24 @@ Singleton {
         id: borderProc
         command: ["python3", Quickshell.shellDir + "/scripts/system.py",
                   "apply-hypr"]
+    }
+    // Terminal no tema Sirius: paleta nova ou tom de superficie
+    // novo regenera as cores do Kitty e recarrega a instancia viva.
+    Connections {
+        target: Config
+        function onSurfaceToneChanged() {
+            if (Config.sysTermTheme === "sirius") kittySync.restart()
+        }
+    }
+    Timer {
+        id: kittySync
+        interval: 900
+        onTriggered: kittyProc.running = true
+    }
+    Process {
+        id: kittyProc
+        command: ["python3", Quickshell.shellDir + "/scripts/system.py",
+                  "apply-kitty"]
     }
     Timer {
         id: pywalfoxSync
