@@ -12,6 +12,7 @@ import "../../config"
 import "../../components"
 import "../../services"
 import "../../config/barlayout.js" as BarLayout
+import "../../config/widgetopts.js" as WidgetOpts
 import "../launcher"
 import "../notifications"
 import "../powermenu"
@@ -316,7 +317,7 @@ notifications.triggerX = tx
         function open() { closeOthers("panel"); panel.show("atalhos") }
         function close() { if (panel.tab === "cfg:atalhos") panel.open = false } }
         } } }
-    function runAction(action) {
+    function runAction(action, widget) {
         switch (action) {
         case "launcher": openOnly("launcher"); break
         case "startmenu": openOnly("startmenu"); break
@@ -358,22 +359,83 @@ notifications.triggerX = tx
         case "previous": if (player) player.previous(); break
         case "clipboard": Quickshell.execDetached(["python3",
             Quickshell.shellDir + "/scripts/clipboard.py", "copy-latest"]); break
+        case "none": case "": break
+        case "volume-up": case "volume-down":
+            if (sink && sink.audio)
+                sink.audio.volume = Math.max(0, Math.min(1,
+                    sink.audio.volume
+                    + (action === "volume-up" ? 0.05 : -0.05)))
+            break
+        case "workspace-next": case "workspace-prev": {
+            const cur = root.focusedWsId > 0 ? root.focusedWsId : 1
+            const target = Math.max(1, Math.min(10,
+                cur + (action === "workspace-next" ? 1 : -1)))
+            Quickshell.execDetached(["python3",
+                Quickshell.shellDir + "/scripts/hypr.py",
+                "workspace", String(target)])
+            break }
+        case "toggle-bluetooth": Quickshell.execDetached(["sh", "-c",
+            "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off || bluetoothctl power on"]); break
+        case "run-command": {
+            // Comando proprio do widget (pagina de ajustes):
+            // roda solto, como o clique de qualquer widget
+            // declarativo. Sem comando gravado, nao faz nada.
+            const cmd = widget
+                ? String(Config.widgetOpt(widget, "clickCommand", ""))
+                : ""
+            if (cmd.trim() !== "")
+                Quickshell.execDetached(["sh", "-c", cmd])
+            break }
         }
     }
     property var lastCapsule: null
-    function act(widget, mouse, item) {
-        const g = mouse.button === Qt.RightButton ? "right"
-            : mouse.button === Qt.MiddleButton ? "middle" : "left"
+    // Ajustes por instancia (pagina de ajustes do widget):
+    // cor e escala valem pra todos; o resto e por tipo.
+    function wOpt(entry, key, fallback) {
+        return Config.widgetOpt(entry.id || "", key, fallback)
+    }
+    function wScale(entry) {
+        return WidgetOpts.widgetScale(root.wOpt(entry, "scale", 100))
+    }
+    function wFont(entry, base) {
+        return Math.max(8, Math.round(base * root.wScale(entry)))
+    }
+    function wColor(entry, fallback) {
+        const c = WidgetOpts.cleanColor(root.wOpt(entry, "color", ""))
+        return c !== "" ? c : fallback
+    }
+    function dispatch(widget, gesture, item) {
         lastCapsule = item || null
         pendingTriggerX = item
             ? item.mapToItem(null, item.width / 2, 0).x
                 + Config.barOpt("sideMargin")
             : -1
         Screens.noteActivity(root.screen ? root.screen.name : "")
-        const action = Config.actionFor(widget, g)
-        if (root.hostPanels) runAction(action)
+        const action = Config.actionFor(widget, gesture)
+        // Acao que abre superficie roteia pro monitor anfitriao;
+        // acao local (volume, comando, workspace) roda aqui
+        // mesmo, em qualquer monitor.
+        const opens = ["launcher", "startmenu", "controlcenter",
+            "controlcenter-media", "notifications", "powermenu",
+            "settings", "atalhos", "keybinds", "binds",
+            "menu-network", "menu-bluetooth", "menu-audio",
+            "menu-battery", "menu-system", "menu-clipboard",
+            "menu-privacy", "menu-clock", "overview", "workspace",
+            "tasks", "wallpaper", "player"]
+        if (root.hostPanels || opens.indexOf(action) < 0)
+            runAction(action, widget)
         else Screens.requestOpen(action,
             root.screen ? root.screen.name : "")
+    }
+    function act(widget, mouse, item) {
+        const g = mouse.button === Qt.RightButton ? "right"
+            : mouse.button === Qt.MiddleButton ? "middle" : "left"
+        dispatch(widget, g, item)
+    }
+    function wheelAct(widget, wheel, item) {
+        if (!wheel.angleDelta || wheel.angleDelta.y === 0) return
+        dispatch(widget,
+            wheel.angleDelta.y > 0 ? "scrollUp" : "scrollDown", item)
     }
     // Coleta unica em services/BarStats: barra secundaria le os
     // mesmos numeros sem spawnar processo proprio.
@@ -420,7 +482,11 @@ notifications.triggerX = tx
         if (!Config.widgetVisible(entry.id)) return false
         switch (entry.type) {
         case "media": return root.player !== null
-        case "tray": return root.trayHasVisible
+        case "tray": {
+            const hidden = Config.widgetOpt(entry.id,
+                "trayHidden", [])
+            return SystemTray.items.values.some(it =>
+                hidden.indexOf(String(it.id || it.title || "")) < 0) }
         case "battery": return BarStats.batteryHasAny
         case "recording": return capture.recording
         default: return true
@@ -636,6 +702,7 @@ notifications.triggerX = tx
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             onClicked: mouse => root.act("analyzer", mouse, this)
+            onWheel: wheel => root.wheelAct("analyzer", wheel, this)
             Text { visible: opacity > 0.01
                 opacity: Config.analyzerEnabled ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
@@ -668,7 +735,7 @@ notifications.triggerX = tx
             notifications: notificationsComp, clock: clockComp,
             caffeine: caffeineComp, session: sessionComp,
             spacer: spacerComp, separator: separatorComp,
-            text: textComp, _appname: appnameComp,
+            text: textComp, command: commandComp, _appname: appnameComp,
             _filete: fileteComp }
         return map[type] || null
     }
@@ -678,10 +745,15 @@ notifications.triggerX = tx
             objectName: entry.id || "logo"
             tooltip: I18n.tr("Menu de início"); hoverScaleEnabled: false
             onClicked: mouse => root.act(entry.id || "logo", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "logo", wheel, this)
             Item {
-                width: 18; height: 18
+                width: Math.round(18 * root.wScale(entry))
+                height: width
                 readonly property bool tinted: Config.logoColorMode !== "original"
-                readonly property color tint: Config.logoColorMode === "tema" ? Theme.primary
+                    || root.wColor(entry, "") !== ""
+                readonly property color tint: root.wColor(entry, "") !== ""
+                    ? root.wColor(entry, "")
+                    : Config.logoColorMode === "tema" ? Theme.primary
                     : Config.logoColorMode === "aleatoria" ? Config.logoRandomColor
                     : Config.logoColor
                 Image { id: logoImg; anchors.fill: parent
@@ -698,52 +770,94 @@ notifications.triggerX = tx
                     Behavior on colorizationColor { ColorAnimation { duration: Motion.theme; easing.type: Motion.easeOut } } } } } }
     // Workspaces: clique esquerdo num numero VAI pra ele,
     // nunca abre overview (overview e so o atalho Super+Tab).
-    // A acao configuravel da capsula vale pros outros botoes;
-    // o esquerdo no fundo da capsula nao faz nada, pra nao
-    // competir com o MouseArea de cada numero.
+    // A acao configuravel da capsula vale pros outros botoes e,
+    // se a pessoa gravar uma acao de clique esquerdo, pro fundo
+    // da capsula; o esquerdo no fundo sem acao gravada nao faz
+    // nada, pra nao competir com o MouseArea de cada numero.
+    // Estilo por instancia: pilula (padrao), numero ou ponto.
     Component { id: workspacesComp
-        Capsule { property var entry: ({})
+        Capsule { id: wsCap; property var entry: ({})
             objectName: entry.id || "workspaces"
+            readonly property string wsStyle: root.wOpt(entry, "wsStyle", "pill")
+            readonly property int wsCount: Math.max(1, Math.min(10,
+                Math.round(root.wOpt(entry, "wsCount", 10))))
+            readonly property bool wsOnlyOccupied:
+                root.wOpt(entry, "wsOnlyOccupied", false)
             onClicked: mouse => {
-                if (mouse.button !== Qt.LeftButton)
+                if (mouse.button !== Qt.LeftButton
+                        || Config.storedAction(entry.id || "workspaces",
+                            "left") !== "")
                     root.act(entry.id || "workspaces", mouse, this)
             }
+            onWheel: wheel => root.wheelAct(
+                entry.id || "workspaces", wheel, this)
             Row { spacing: Design.space4
-            Repeater { model: 10
+            Repeater { model: wsCap.wsCount
                 Item { required property int index
                     readonly property int wsId: index + 1
                     readonly property bool active: root.focusedWsId === wsId
                     readonly property bool occupied: root.occupiedWs[wsId] === true
                     readonly property bool urgent: root.urgentWs[wsId] === true
+                    readonly property string style:
+                        wsCap.wsStyle
+                    visible: !wsCap.wsOnlyOccupied
+                        || active || occupied || urgent
                     // Largura por estado, animada (L3): ativo
                     // 46 pill primary, ocupado 30, vazio 22 faint.
                     // A pill ativa "viaja" ao trocar de workspace.
-                    width: active ? 46 : (occupied || urgent) ? 30 : 22
-                    height: 22
+                    // Numero e ponto sao compactos e fixos.
+                    width: Math.round((style === "dot"
+                        ? (active ? 22 : 14)
+                        : style === "number" ? 20
+                        : active ? 46 : (occupied || urgent) ? 30 : 22)
+                        * root.wScale(entry))
+                    height: Math.round(22
+                        * root.wScale(entry))
                     Behavior on width { NumberAnimation { duration: Motion.content
                         easing.type: Motion.easeSettle } }
                     Rectangle { anchors.fill: parent; radius: height / 2
-                        color: parent.active ? Theme.primary
+                        visible: parent.style === "pill"
+                            || (parent.style === "dot" && parent.active)
+                        color: parent.active
+                            ? root.wColor(
+                                entry,
+                                Theme.primary)
                             : (parent.occupied || parent.urgent)
                               ? Design.activeBgStrong : Design.surface2
                         opacity: parent.active || parent.occupied
                             || parent.urgent ? 1 : 0.55
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
+                    Rectangle { anchors.centerIn: parent
+                        visible: parent.style === "dot" && !parent.active
+                        width: parent.occupied || parent.urgent ? 8 : 6
+                        height: width; radius: width / 2
+                        color: parent.urgent ? Theme.error
+                            : parent.occupied ? Design.ink : Design.faint
+                        opacity: parent.occupied || parent.urgent ? 1 : 0.6 }
                     Text { anchors.centerIn: parent; text: parent.wsId
-                        color: parent.active ? Theme.onPrimaryColor
+                        visible: parent.style !== "dot"
+                        color: parent.active && parent.style === "pill"
+                            ? Theme.onPrimaryColor
+                            : parent.active
+                              ? root.wColor(
+                                    entry,
+                                    Theme.primary)
                             : parent.occupied || parent.urgent
                               ? Design.ink : Design.faint
                         opacity: parent.active || parent.occupied
                             || parent.urgent ? 1 : 0.75
                         Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }
                         font.family: Config.fontFamily
-                font.pixelSize: Design.textCaption
+                        font.pixelSize: root.wFont(
+                            entry,
+                            Design.textCaption)
                         font.weight: parent.active || parent.occupied ? Design.weightStrong : Design.weightBody }
                     Rectangle { width: 4; height: 4; radius: 2
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom; anchors.bottomMargin: 1
-                        visible: (parent.occupied || parent.urgent)
+                        visible: parent.style === "pill"
+                            && (parent.occupied || parent.urgent)
                             && !parent.active
                         color: parent.urgent ? Theme.error : Theme.primary }
                     MouseArea { anchors.fill: parent
@@ -766,28 +880,66 @@ notifications.triggerX = tx
                 text: { const tops = ToplevelManager.toplevels.values || []
                     for (const t of tops) if (t.activated) return t.title || ""
                     return "Sirius" } } } }
+    // Sistema: metricas e formato por instancia. Formato
+    // completo e o de sempre (icone, percentual e medidor).
     Component { id: systemComp
-        Capsule { property var entry: ({})
+        Capsule { id: sysCap; property var entry: ({})
             objectName: entry.id || "system"
             tooltip: I18n.tr("Sistema")
+            readonly property string fmt: root.wOpt(entry, "sysFormat", "full")
+            readonly property bool showCpu: root.wOpt(entry, "sysCpu", true)
+            readonly property bool showRam: root.wOpt(entry, "sysRam", true)
+            readonly property bool showGpu: root.wOpt(entry, "sysGpu", true)
             onClicked: mouse => root.act(entry.id || "system", mouse, this)
-            Icon { glyph: "\uf2db"; font.pixelSize: Design.textSmall }
-            Label { text: root.cpuInfo; font.pixelSize: Design.textCaption; tabular: true }
+            onWheel: wheel => root.wheelAct(entry.id || "system", wheel, this)
+            Icon { glyph: "\uf2db"; visible: sysCap.showCpu
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textSmall) }
+            Label { text: root.cpuInfo; tabular: true
+                visible: sysCap.showCpu && sysCap.fmt !== "meter"
+                    && sysCap.fmt !== "icon"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textCaption) }
             SiriusMiniMeter { pct: root.cpuPct
+                visible: sysCap.showCpu && sysCap.fmt !== "text"
+                    && sysCap.fmt !== "icon"
                 anchors.verticalCenter: parent.verticalCenter }
-            Icon { glyph: "\uf1c0"; font.pixelSize: Design.iconSm }
-            Label { text: root.ramInfo; font.pixelSize: Design.textCaption; tabular: true }
+            Icon { glyph: "\uf1c0"; visible: sysCap.showRam
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSm) }
+            Label { text: root.ramInfo; tabular: true
+                visible: sysCap.showRam && sysCap.fmt !== "meter"
+                    && sysCap.fmt !== "icon"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textCaption) }
             SiriusMiniMeter { pct: root.ramPct
+                visible: sysCap.showRam && sysCap.fmt !== "text"
+                    && sysCap.fmt !== "icon"
                 anchors.verticalCenter: parent.verticalCenter }
-            Icon { glyph: "\uf26c"; font.pixelSize: Design.iconSm; visible: root.gpuInfo !== "" }
-            Label { text: root.gpuInfo; font.pixelSize: Design.textCaption; tabular: true; visible: root.gpuInfo !== "" } } }
+            Icon { glyph: "\uf26c"
+                visible: sysCap.showGpu && root.gpuInfo !== ""
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSm) }
+            Label { text: root.gpuInfo; tabular: true
+                visible: sysCap.showGpu && root.gpuInfo !== ""
+                    && sysCap.fmt !== "icon"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textCaption) } } }
     Component { id: mediaComp
-        Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "media"
+        Capsule { id: mediaCap; property var entry: ({})
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "media"
             tooltip: I18n.tr("Mídia")
+            readonly property bool showCover: root.wOpt(entry, "mediaCover", true)
+            readonly property int maxWidth: Math.max(40, Math.min(360,
+                Math.round(root.wOpt(entry, "mediaWidth", 140))))
+            readonly property string fmt: root.wOpt(entry, "mediaFormat", "title")
             onClicked: mouse => root.act(entry.id || "media", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "media", wheel, this)
             // Capa MPRIS 20x20 (L3); sem arte, badge com glifo.
-            Rectangle { width: 20; height: 20; radius: 6; clip: true
+            Rectangle { width: Math.round(20 * root.wScale(entry))
+                height: width; radius: 6; clip: true
+                visible: mediaCap.showCover
                 color: Design.surface2
                 anchors.verticalCenter: parent.verticalCenter
                 Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop
@@ -797,12 +949,33 @@ notifications.triggerX = tx
                     font.pixelSize: Design.iconSm; color: Design.muted
                     visible: !root.player || !root.player.trackArtUrl } }
             Icon { glyph: root.player && root.player.isPlaying ? "\uf04c" : "\uf04b"
-                color: Theme.primary; font.pixelSize: Design.textSmall }
-            Label { text: root.player ? (root.player.trackTitle || "") : ""; font.pixelSize: Design.textSmall
-                width: Math.min(implicitWidth, 140); elide: Text.ElideRight } } }
+                color: root.wColor(entry, Theme.primary)
+                font.pixelSize: root.wFont(entry, Design.textSmall) }
+            Label { font.pixelSize: root.wFont(entry, Design.textSmall)
+                color: root.wColor(entry, Design.ink)
+                width: Math.min(implicitWidth, mediaCap.maxWidth)
+                elide: Text.ElideRight
+                text: {
+                    if (!root.player) return ""
+                    const title = root.player.trackTitle || ""
+                    const artist = root.player.trackArtist || ""
+                    if (mediaCap.fmt === "artist") return artist || title
+                    if (mediaCap.fmt === "both")
+                        return artist && title
+                            ? artist + " · " + title : title || artist
+                    return title
+                } } } }
     Component { id: trayComp
-        Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "tray"
+        Capsule { id: trayCap; property var entry: ({})
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "tray"
+            readonly property int iconSize: Math.max(10, Math.min(32,
+                Math.round(root.wOpt(entry, "trayIconSize", 16)
+                    * root.wScale(entry))))
+            readonly property var hiddenIds:
+                root.wOpt(entry, "trayHidden", [])
+            onClicked: mouse => root.act(entry.id || "tray", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "tray", wheel, this)
             Row { spacing: Design.space6
                 Repeater { model: SystemTray.items
                     // cache/asynchronous/sourceSize nao sao
@@ -812,25 +985,32 @@ notifications.triggerX = tx
                     // nesta maquina (item registrado no
                     // watcher, imagem Ready, opacidade 1,
                     // slot vazio; retangulo no lugar
-                    // pintava). Icone de 16px decodifica
+                    // pintava). Icone pequeno decodifica
                     // na hora, sem custo perceptivel.
                     // Sem fade a partir de opacidade 0:
                     // reload nao pode deixar icone preso
                     // invisivel.
                     Image { required property var modelData
-                        width: 16; height: 16
+                        readonly property string trayKey:
+                            String(modelData.id || modelData.title || "")
+                        visible: trayCap.hiddenIds
+                            .indexOf(trayKey) < 0
+                        width: visible ? trayCap.iconSize : 0
+                        height: trayCap.iconSize
                         source: modelData.icon; fillMode: Image.PreserveAspectFit
-                        cache: false; asynchronous: false; sourceSize.width: 32; sourceSize.height: 32
+                        cache: false; asynchronous: false; sourceSize.width: 48; sourceSize.height: 48
                         MouseArea { anchors.fill: parent
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => mouse.button === Qt.RightButton
                                 ? modelData.secondaryActivate() : modelData.activate() } } } } } }
     Component { id: recordingComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "recording"
-            onClicked: capture.recordToggle()
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "recording"
+            onClicked: mouse => root.act(entry.id || "recording", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "recording", wheel, this)
             Rectangle { width: 9; height: 9; radius: 5
-                color: Theme.error
+                color: root.wColor(entry, Theme.error)
                 // Indicador funcional: o ponto + o cronometro
                 // ja dizem "gravando", entao em
                 // minimalista/desligada o pulso para (ponto
@@ -853,7 +1033,9 @@ notifications.triggerX = tx
                     NumberAnimation { to: 1
                         duration: Motion.pulse
                         easing.type: Motion.easeInOut } } }
-            Label { font.pixelSize: Design.textCaption; font.bold: true
+            Label { font.pixelSize: root.wFont(entry, Design.textCaption)
+                font.bold: true
+                color: root.wColor(entry, Design.ink)
                 tabular: true
                 text: Math.floor(capture.recordSeconds / 60) + ":"
                     + String(capture.recordSeconds % 60).padStart(2, "0") } } }
@@ -866,96 +1048,163 @@ notifications.triggerX = tx
             color: Design.hairline } }
     Component { id: privacyComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "privacy"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "privacy"
             tooltip: I18n.tr("Privacidade")
             onClicked: mouse => root.act(entry.id || "privacy", mouse, this)
-            Icon { glyph: "\uf06e"; color: Design.muted } } }
+            onWheel: wheel => root.wheelAct(entry.id || "privacy", wheel, this)
+            Icon { glyph: "\uf06e"
+                color: root.wColor(entry, Design.muted)
+                font.pixelSize: root.wFont(entry, Design.iconSize) } } }
     Component { id: networkComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "network"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "network"
             tooltip: I18n.tr("Rede")
+                + (root.networkName !== "" ? " · " + root.networkName : "")
             onClicked: mouse => root.act(entry.id || "network", mouse, this)
-            Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d" } } }
+            onWheel: wheel => root.wheelAct(entry.id || "network", wheel, this)
+            Icon { glyph: root.networkName !== "" ? "\uf1eb" : "\uf00d"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSize) }
+            Label { visible: root.wOpt(entry, "showName", false)
+                    && root.networkName !== ""
+                text: root.networkName
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textSmall)
+                width: Math.min(implicitWidth, 140); elide: Text.ElideRight } } }
     Component { id: bluetoothComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "bluetooth"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "bluetooth"
             tooltip: I18n.tr("Bluetooth")
+                + (BarStats.bluetoothName !== ""
+                    ? " · " + BarStats.bluetoothName : "")
             onClicked: mouse => root.act(entry.id || "bluetooth", mouse, this)
-            Icon { glyph: "\uf294" } } }
+            onWheel: wheel => root.wheelAct(entry.id || "bluetooth", wheel, this)
+            Icon { glyph: "\uf294"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSize) }
+            Label { visible: root.wOpt(entry, "showName", false)
+                    && BarStats.bluetoothName !== ""
+                text: BarStats.bluetoothName
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textSmall)
+                width: Math.min(implicitWidth, 140); elide: Text.ElideRight } } }
     Component { id: audioComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "audio"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "audio"
             tooltip: I18n.tr("Áudio")
             onClicked: mouse => root.act(entry.id || "audio", mouse, this)
-            onWheel: wheel => { if (root.sink && root.sink.audio)
-                root.sink.audio.volume = Math.max(0, Math.min(1,
-                    root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))) }
-            Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028" } } }
+            onWheel: wheel => root.wheelAct(entry.id || "audio", wheel, this)
+            Icon { glyph: root.sink && root.sink.audio && root.sink.audio.muted ? "\uf026" : "\uf028"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSize) }
+            Label { visible: root.wOpt(entry, "showPercent", false)
+                tabular: true
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textCaption)
+                text: root.sink && root.sink.audio
+                    ? Math.round(root.sink.audio.volume * 100) + "%" : "" } } }
     Component { id: clipboardComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "clipboard"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "clipboard"
             tooltip: I18n.tr("Área de transferência")
             onClicked: mouse => root.act(entry.id || "clipboard", mouse, this)
-            Icon { glyph: "\uf0ea" } } }
+            onWheel: wheel => root.wheelAct(entry.id || "clipboard", wheel, this)
+            Icon { glyph: "\uf0ea"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSize) } } }
     Component { id: batteryComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "battery"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "battery"
             tooltip: I18n.tr("Bateria") + (root.batteryDevice
                 ? " · " + (root.batteryDevice.main
                     ? I18n.tr("Bateria do notebook")
                     : root.batteryDevice.name)
                   + " · " + root.batteryInfo : "")
             onClicked: mouse => root.act(entry.id || "battery", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "battery", wheel, this)
             Icon { glyph: root.batteryDevice
                     ? BarStats.batteryGlyph(root.batteryDevice.kind)
                     : "\uf240"
-                font.pixelSize: Design.textSmall }
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textSmall) }
             Icon { glyph: "\uf0e7"; visible: !!(root.batteryDevice
                     && root.batteryDevice.charging)
-                font.pixelSize: Design.textCaption
+                font.pixelSize: root.wFont(entry, Design.textCaption)
                 color: Theme.primary }
-            Label { font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
-                tabular: true; visible: Config.batteryShowPercent
+            Label { font.pixelSize: root.wFont(entry, Design.textCaption)
+                font.weight: Design.weightStrong
+                color: root.wColor(entry, Design.ink)
+                tabular: true
+                visible: root.wOpt(entry, "showPercent",
+                    Config.batteryShowPercent)
                 text: root.batteryInfo } } }
     Component { id: notificationsComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
             objectName: entry.id || "notifications"
             tooltip: I18n.tr("Notificações")
             onClicked: mouse => root.act(
                 entry.id || "notifications", mouse, this)
+            onWheel: wheel => root.wheelAct(
+                entry.id || "notifications", wheel, this)
             Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
-                color: notifications.history.length > 0 ? Theme.primary : Design.ink } } }
+                font.pixelSize: root.wFont(entry, Design.iconSize)
+                color: root.wColor(entry,
+                    notifications.history.length > 0
+                        ? Theme.primary : Design.ink) } } }
+    // Relogio por instancia: formato livre Qt, 12/24h, data e
+    // segundos proprios; sem ajuste, segue o global de sempre.
     Component { id: clockComp
-        Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "clock"
+        Capsule { id: clockCap; property var entry: ({})
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "clock"
             tooltip: I18n.tr("Relógio")
+            readonly property var spec: WidgetOpts.clockSpec(
+                Config.widgetOpts(entry.id || "clock"),
+                { format: Config.clockFormat,
+                  showDate: Config.clockShowDate,
+                  seconds: Config.clockShowSeconds })
             onClicked: mouse => root.act(entry.id || "clock", mouse, this)
-            Label { visible: Config.barStyle === "macos" || Config.clockShowDate
+            onWheel: wheel => root.wheelAct(entry.id || "clock", wheel, this)
+            Label { visible: Config.barStyle === "macos"
+                    || clockCap.spec.showDate
                 text: I18n.dateString(clock.date, "ddd d MMM")
-                font.pixelSize: Design.textBodyLg; color: Design.muted }
-            Label { font.pixelSize: Design.textBodyLg
+                font.pixelSize: root.wFont(entry, Design.textBodyLg)
+                color: root.wColor(entry, Design.muted) }
+            Label { font.pixelSize: root.wFont(entry, Design.textBodyLg)
                 font.weight: Design.weightStrong; tabular: true
-                text: Qt.formatTime(clock.date,
-                    Config.clockFormat === "12"
-                        ? (Config.clockShowSeconds ? "h:mm:ss AP" : "h:mm AP")
-                        : (Config.clockShowSeconds ? "HH:mm:ss" : "HH:mm"))
+                color: root.wColor(entry, Design.ink)
+                text: Qt.formatDateTime(clock.date, clockCap.spec.format)
                 SystemClock { id: clock
-                    precision: Config.clockShowSeconds
+                    precision: clockCap.spec.seconds
                         ? SystemClock.Seconds : SystemClock.Minutes } } } }
     Component { id: caffeineComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "caffeine"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "caffeine"
             tooltip: I18n.tr("Cafeína")
             onClicked: mouse => root.act(entry.id || "caffeine", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "caffeine", wheel, this)
             Icon { glyph: "\uf0f4"
-                color: Caffeine.active ? Theme.primary : Design.faint } } }
+                font.pixelSize: root.wFont(entry, Design.iconSize)
+                color: root.wColor(entry,
+                    Caffeine.active ? Theme.primary : Design.faint) } } }
     Component { id: sessionComp
         Capsule { property var entry: ({})
-            grouped: true; hPad: 10; objectName: entry.id || "session"
+            grouped: true; hPad: Math.round(10 * root.wScale(entry))
+            objectName: entry.id || "session"
             tooltip: I18n.tr("Sessão")
             onClicked: mouse => root.act(entry.id || "session", mouse, this)
-            Icon { glyph: "\uf011" } } }
+            onWheel: wheel => root.wheelAct(entry.id || "session", wheel, this)
+            Icon { glyph: "\uf011"
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.iconSize) } } }
     // Lego livre: espacador (largura ajustavel), separador e
     // texto da pessoa. Sem capsula de fundo pro espacador e o
     // separador; o texto ganha capsula como qualquer widget.
@@ -963,19 +1212,77 @@ notifications.triggerX = tx
         Item { property var entry: ({})
             objectName: entry.id || "spacer"
             width: entry.size || 16
-            height: Config.barCapsuleHeight() } }
+            height: Config.barCapsuleHeight()
+            MouseArea { anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    | Qt.MiddleButton
+                onClicked: mouse => root.act(
+                    entry.id || "spacer", mouse, parent)
+                onWheel: wheel => root.wheelAct(
+                    entry.id || "spacer", wheel, parent) } } }
     Component { id: separatorComp
         Item { property var entry: ({})
             objectName: entry.id || "separator"
             width: 9; height: Config.barCapsuleHeight()
-            Rectangle { width: 1; height: 18
-                anchors.centerIn: parent; color: Design.hairline } } }
+            Rectangle { width: 1
+                height: Math.round(18 * root.wScale(entry))
+                anchors.centerIn: parent
+                color: root.wColor(entry, Design.hairline) }
+            MouseArea { anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    | Qt.MiddleButton
+                onClicked: mouse => root.act(
+                    entry.id || "separator", mouse, parent)
+                onWheel: wheel => root.wheelAct(
+                    entry.id || "separator", wheel, parent) } } }
     Component { id: textComp
         Capsule { property var entry: ({})
             objectName: entry.id || "text"
             onClicked: mouse => root.act(entry.id || "text", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "text", wheel, this)
             Label { text: entry.text || ""
-                font.pixelSize: Design.textSmall
-                width: Math.min(implicitWidth, 220)
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textSmall)
+                width: Math.min(implicitWidth,
+                    Math.max(40, Math.min(480, Math.round(
+                        root.wOpt(entry, "maxWidth", 220)))))
+                elide: Text.ElideRight } } }
+    // Widget declarativo de texto/comando, sem plugin: texto
+    // fixo ou a primeira linha da saida de um comando da
+    // pessoa, coletada uma vez em services/CommandWidgets
+    // (intervalo minimo, timeout, nada roda se ausente).
+    // Rotulo opcional antes do valor; clique roda o comando
+    // proprio gravado na pagina de ajustes, se houver.
+    Component { id: commandComp
+        Capsule { id: cmdCap; property var entry: ({})
+            objectName: entry.id || "command"
+            readonly property var opts: Config.widgetOpts(
+                entry.id || "command")
+            readonly property string mode: opts.mode || "command"
+            readonly property var result: mode === "command"
+                ? CommandWidgets.outputFor(entry.id || "command")
+                : null
+            readonly property string value: mode === "text"
+                ? String(opts.text || "")
+                : result ? result.text
+                : String(opts.command || "").trim() === ""
+                    ? I18n.tr("Texto/comando") : "…"
+            tooltip: String(opts.label || "")
+                + (result && !result.ok
+                    ? (opts.label ? " · " : "")
+                        + I18n.tr("O comando falhou ou estourou o tempo limite.")
+                    : "")
+            onClicked: mouse => root.act(entry.id || "command", mouse, this)
+            onWheel: wheel => root.wheelAct(entry.id || "command", wheel, this)
+            Label { visible: String(cmdCap.opts.label || "") !== ""
+                text: String(cmdCap.opts.label || "")
+                color: Design.muted
+                font.pixelSize: root.wFont(entry, Design.textCaption) }
+            Label { text: cmdCap.value
+                color: root.wColor(entry, Design.ink)
+                font.pixelSize: root.wFont(entry, Design.textSmall)
+                width: Math.min(implicitWidth,
+                    Math.max(40, Math.min(480, Math.round(
+                        root.wOpt(entry, "maxWidth", 220)))))
                 elide: Text.ElideRight } } }
 }

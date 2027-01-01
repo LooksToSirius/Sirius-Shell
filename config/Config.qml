@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "barlayout.js" as BarLayout
+import "widgetopts.js" as WidgetOpts
 
 // Configuracao central da Sirius. Tudo que a UI de Configuracoes expoe
 // vive aqui, aplica na hora (bindings) e persiste em settings.json
@@ -1163,31 +1164,115 @@ Singleton {
     onLogoDistroChanged: persistDirect("logoDistro", logoDistro)
     onLogoPathChanged: persistDirect("logoPath", logoPath)
 
+    // Ajustes por instancia de widget da barra (pagina de
+    // ajustes na lista de widgets): widgets[id] = { actions,
+    // opts }. Sem ajuste gravado vale o padrao de sempre;
+    // duplicada herda do tipo ate ganhar ajuste proprio.
+    // Modelo puro em widgetopts.js.
     function actionFor(widget, gesture) {
-        // Instancia duplicada (clock#2) herda a acao do tipo, salvo
-        // acao propria gravada pelo id da instancia.
-        const type = String(widget).split("#")[0]
-        const w = widgets[widget] || widgets[type]
-        const a = (w && w.actions && w.actions[gesture]) || ""
-        if (a !== "") return a
-        // Padroes: gesto ausente/vazio no settings.json nao e clique morto
-        const d = {
-            logo: { left: "startmenu", right: "settings" },
-            workspaces: { left: "overview" },
-            system: { left: "menu-system" },
-            analyzer: { left: "controlcenter-media" },
-            media: { left: "controlcenter-media", middle: "play-pause", right: "next" },
-            privacy: { left: "menu-privacy" },
-            network: { left: "menu-network", right: "toggle-wifi" },
-            bluetooth: { left: "menu-bluetooth" },
-            audio: { left: "menu-audio", right: "mute", middle: "mute" },
-            clipboard: { left: "menu-clipboard", right: "clipboard" },
-            battery: { left: "menu-battery" },
-            notifications: { left: "notifications", right: "dnd" },
-clock: { left: "menu-clock" },
-            caffeine: { left: "caffeine" }, session: { left: "powermenu" } }
-        return (d[type] && d[type][gesture]) || ""
+        return WidgetOpts.resolveAction(widgets, widget, gesture)
     }
+    function storedAction(widget, gesture) {
+        return WidgetOpts.storedAction(widgets, widget, gesture)
+    }
+    function defaultAction(widget, gesture) {
+        return WidgetOpts.defaultAction(widget, gesture)
+    }
+    function widgetOpts(widget) {
+        return WidgetOpts.optsOf(widgets, widget)
+    }
+    function widgetOpt(widget, key, fallback) {
+        return WidgetOpts.opt(widgets, widget, key, fallback)
+    }
+    function setWidgetOpt(widget, key, value) {
+        const next = cloneValue(widgets || {})
+        next[widget] = next[widget] || {}
+        next[widget].opts = next[widget].opts || {}
+        if (value === undefined) delete next[widget].opts[key]
+        else next[widget].opts[key] = value
+        set("widgets", next)
+    }
+    function setWidgetAction(widget, gesture, action) {
+        const next = cloneValue(widgets || {})
+        next[widget] = next[widget] || {}
+        next[widget].actions = next[widget].actions || {}
+        if (!action) delete next[widget].actions[gesture]
+        else next[widget].actions[gesture] = action
+        set("widgets", next)
+    }
+    function resetWidgetSettings(widget) {
+        if (!(widgets || {})[widget]) return
+        const next = cloneValue(widgets || {})
+        delete next[widget]
+        set("widgets", next)
+    }
+    // Alguma instancia visivel deste tipo em algum layout?
+    // Coletores (rede, bluetooth) so rodam com widget na barra.
+    function barTypeVisible(type) {
+        const layouts = [layoutFor("")]
+        for (const name in barLayoutsByScreen)
+            layouts.push(layoutFor(name))
+        for (const layout of layouts)
+            for (const zone of ["left", "center", "right"])
+                for (const e of layout[zone])
+                    if (e.type === type && widgetVisible(e.id))
+                        return true
+        return false
+    }
+    function anyWidgetOpt(type, key) {
+        const layouts = [layoutFor("")]
+        for (const name in barLayoutsByScreen)
+            layouts.push(layoutFor(name))
+        for (const layout of layouts)
+            for (const zone of ["left", "center", "right"])
+                for (const e of layout[zone])
+                    if (e.type === type && widgetVisible(e.id)
+                            && widgetOpt(e.id, key, false))
+                        return true
+        return false
+    }
+    function actionName(id) {
+        const names = { "": I18n.tr("Padrão"),
+            none: I18n.tr("Nada"),
+            startmenu: I18n.tr("Menu de início"),
+            launcher: I18n.tr("Launcher"),
+            overview: I18n.tr("Visão geral"),
+            settings: I18n.tr("Configurações"),
+            notifications: I18n.tr("Notificações"),
+            powermenu: I18n.tr("Energia"),
+            player: I18n.tr("Player"),
+            "play-pause": I18n.tr("Tocar/pausar"),
+            next: I18n.tr("Próxima faixa"),
+            previous: I18n.tr("Faixa anterior"),
+            mute: I18n.tr("Silenciar"),
+            "volume-up": I18n.tr("Volume +"),
+            "volume-down": I18n.tr("Volume −"),
+            "workspace-next": I18n.tr("Próximo workspace"),
+            "workspace-prev": I18n.tr("Workspace anterior"),
+            caffeine: I18n.tr("Cafeína"),
+            dnd: I18n.tr("Não perturbe"),
+            "toggle-wifi": I18n.tr("Ligar/desligar Wi-Fi"),
+            "toggle-bluetooth": I18n.tr("Ligar/desligar Bluetooth"),
+            "menu-system": I18n.tr("Menu de sistema"),
+            "menu-network": I18n.tr("Menu de rede"),
+            "menu-bluetooth": I18n.tr("Menu de Bluetooth"),
+            "menu-audio": I18n.tr("Menu de áudio"),
+            "menu-battery": I18n.tr("Menu de bateria"),
+            "menu-clipboard": I18n.tr("Menu de clipboard"),
+            "menu-privacy": I18n.tr("Menu de privacidade"),
+            "menu-clock": I18n.tr("Calendário"),
+            "controlcenter-media": I18n.tr("Menu de mídia"),
+            tasks: I18n.tr("Gerenciador de tarefas"),
+            wallpaper: I18n.tr("Wallpaper"),
+            "capture-region": I18n.tr("Capturar região"),
+            "capture-record": I18n.tr("Gravação de tela"),
+            clipboard: I18n.tr("Copiar último item"),
+            lock: I18n.tr("Bloquear"),
+            "run-command": I18n.tr("Comando próprio") }
+        return names[id] || id }
+    function actionIdsFor(gesture) {
+        return [""].concat(gesture.indexOf("scroll") === 0
+            ? WidgetOpts.SCROLL_ACTIONS : WidgetOpts.ACTIONS) }
     function widgetVisible(name) { return widgetVisibility[name] !== false }
     function setWidgetVisible(name, on) {
         const next = {}; for (const k in widgetVisibility) next[k] = widgetVisibility[k]
@@ -1268,8 +1353,21 @@ clock: { left: "menu-clock" },
             name, zone), screenName)
     }
     function duplicateWidget(name, screenName) {
-        setBarLayout(BarLayout.duplicate(layoutFor(screenName), name),
-            screenName)
+        const before = {}
+        const layout = layoutFor(screenName)
+        for (const zone of ["left", "center", "right"])
+            for (const e of layout[zone]) before[e.id] = true
+        const next = BarLayout.duplicate(layout, name)
+        setBarLayout(next, screenName)
+        // A copia nasce com os ajustes e acoes da original,
+        // gravados no id dela: mexer numa nao mexe na outra.
+        for (const zone of ["left", "center", "right"])
+            for (const e of next[zone])
+                if (!before[e.id] && (widgets || {})[name]) {
+                    const all = cloneValue(widgets || {})
+                    all[e.id] = cloneValue(widgets[name])
+                    set("widgets", all)
+                }
     }
     function addWidget(type, zone, screenName) {
         setBarLayout(BarLayout.add(layoutFor(screenName), type, zone),

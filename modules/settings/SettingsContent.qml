@@ -1,12 +1,14 @@
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Layouts
 import "../../theme"
 import "../../config"
 import "../../components"
 import "../../services"
+import "../../config/widgetopts.js" as WidgetOpts
 
 // Configuracoes trabalhadas estilo Noctalia: secoes com busca, tudo
 // persistido em settings.json via Config.set e aplicado na hora.
@@ -21,6 +23,9 @@ Item {
     // e zona onde o "adicionar widget" coloca a instancia nova.
     property string barEditScreen: ""
     property string barAddZone: "right"
+    // Widget com a pagina de ajustes aberta (engrenagem na
+    // lista); "" = nenhuma. So um editor instancia por vez.
+    property string barWidgetEditId: ""
     readonly property var barEditLayout: Config.layoutFor(barEditScreen)
     function barZoneTitle(zone) {
         return zone === "left" ? I18n.tr("Esquerda")
@@ -61,7 +66,7 @@ Item {
             "audio","clipboard","battery","notifications","clock",
             "caffeine","session"]
         return builtin.filter(t => !present[t])
-            .concat(["spacer", "separator", "text"])
+            .concat(["spacer", "separator", "text", "command"])
     }
     property string captureResolvedDir: ""
     Process { id: captureStatusProc
@@ -169,10 +174,13 @@ Item {
 clock: I18n.tr("Relógio"),
             caffeine: I18n.tr("Cafeína"), bluetooth: "Bluetooth", recording: I18n.tr("Gravação de tela"), session: I18n.tr("Sessão"),
             spacer: I18n.tr("Espaçador"), separator: I18n.tr("Separador"),
-            text: I18n.tr("Texto livre") }
+            text: I18n.tr("Texto livre"),
+            command: I18n.tr("Texto/comando") }
         const parts = String(id).split("#")
         const base = names[parts[0]] || parts[0]
         return parts.length > 1 ? base + " " + parts[1] : base }
+    function wOpt(id, key, fallback) {
+        return Config.widgetOpt(id, key, fallback) }
     readonly property var keyboardLayouts: [
         {id:"sistema",name:I18n.tr("Sistema (Hyprland)")},
         {id:"br:abnt2",name:I18n.tr("Português (Brasil) ABNT2")},
@@ -518,7 +526,7 @@ clock: I18n.tr("Relógio"),
         return cat ? cat.title : I18n.tr("Configurações") }
     readonly property var sections: [
         { id: "tema", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
-        { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato autohide ocultar intellihide largura alinhamento monitor duplicar espacador separador texto zona lego" },
+        { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato autohide ocultar intellihide largura alinhamento monitor duplicar espacador separador texto comando zona lego acoes clique scroll formato cor escala" },
         { id: "dock", cat: "aparencia", glyph: "\uf2d0", title: I18n.tr("Dock"), keys: "dock base pier prisma veu sintonia vidro transparente vu agulha nivel audio fundida inferior barra estilo tamanho magnificacao espacamento opacidade blur raio posicao autohide intellihide indicadores labels fixados icones lixeira previa" },
         { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies animacao estilo movimento suave rapida elastica janela apps sombra" },
@@ -691,40 +699,8 @@ clock: I18n.tr("Relógio"),
                 font.pixelSize: Design.textSmall; color: Design.muted
                 wrapMode: Text.WordWrap; Layout.fillWidth: true } }
     }
-    component ColorRow: RowLayout {
-        id: crow
-        property string title: ""; property string value: "#ffffff"
-        property bool ready: false
-        signal changed(string v)
-        Layout.fillWidth: true; spacing: Design.space10
-        Component.onCompleted: { hexInput.text = value; ready = true }
-        // Hex acompanha swatch/valor externo (digitar quebrava o binding)
-        onValueChanged: if (ready && !hexInput.activeFocus) hexInput.text = value
-        Rectangle { width: 34; height: 34; radius: Design.radiusSm; color: crow.value
-            Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } } }
-        Label { text: crow.title; font.pixelSize: Design.textBody; Layout.fillWidth: true }
-        Row { spacing: Design.space5
-            Repeater { model: ["#ffb4a3","#7ee7e0","#fabd2f","#cba6f7","#7aa2f7","#88c0d0","#ebbcba","#a3be8c","#f7768e","#e6e0e9","#211a1e","#100d10"]
-                Rectangle { required property string modelData
-                    width: 18; height: 18; radius: Design.radiusPill; color: modelData
-                    scale: swatchMa.pressed ? Motion.pressScale
-                        : swatchMa.containsMouse ? Motion.hoverScale : 1
-                    Behavior on scale { NumberAnimation { duration: swatchMa.pressed ? Motion.press : Motion.hover; easing.type: Motion.easeSettle } }
-                    MouseArea { id: swatchMa; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
-                        preventStealing: true
-                        onClicked: crow.changed(modelData) } } } }
-        Rectangle { width: 92; height: 32; radius: Design.radiusSm; color: Design.inset
-            TextInput { id: hexInput; anchors.fill: parent; anchors.leftMargin: Design.space10
-                verticalAlignment: TextInput.AlignVCenter
-                color: Theme.textColor
-                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Design.textSmall
-                onActiveFocusChanged: if (activeFocus) selectAll()
-                onEditingFinished: {
-                    if (/^#[0-9a-fA-F]{6}$/.test(text)) crow.changed(text.toLowerCase())
-                    else text = crow.value }
-                onAccepted: focus = false } }
-    }
-
+    Component { id: widgetEditorComp
+        WidgetEditor {} }
 
     component SiriusButton: Rectangle {
         property string text: ""; property bool primary: false
@@ -1021,6 +997,9 @@ clock: I18n.tr("Relógio"),
                         Label { text: I18n.tr("Monte a barra como quiser: arraste entre as zonas, duplique, remova e adicione. O analisador fica travado no centro.")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        Label { text: I18n.tr("A engrenagem abre os ajustes de cada widget: formato, cor, tamanho e ações de clique e scroll.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap }
                         SiriusChoiceRow { title: I18n.tr("Monitor"); current: root.barEditScreen
                             visible: Screens.multi
                             model: [{id:"",name:I18n.tr("Todos (layout geral)")}]
@@ -1073,7 +1052,23 @@ clock: I18n.tr("Relógio"),
                                             onDuplicate: Config.duplicateWidget(
                                                 modelData.id, root.barEditScreen)
                                             onRemove: Config.removeWidget(
-                                                modelData.id, root.barEditScreen) }
+                                                modelData.id, root.barEditScreen)
+                                            onSettings:
+                                                root.barWidgetEditId =
+                                                    root.barWidgetEditId
+                                                        === modelData.id
+                                                    ? "" : modelData.id }
+                                        Loader { Layout.fillWidth: true
+                                            property string wid: modelData.id
+                                            property string wtype: modelData.type
+                                            active: root.barWidgetEditId
+                                                === modelData.id
+                                            sourceComponent: widgetEditorComp
+                                            onLoaded: {
+                                                item.widgetId = wid
+                                                item.widgetType = wtype
+                                                item.widgetTitle =
+                                                    root.widgetName(wid) } }
                                         RowLayout { Layout.fillWidth: true; spacing: Design.space8
                                             visible: modelData.type === "text"
                                             Label { text: I18n.tr("Texto do widget")

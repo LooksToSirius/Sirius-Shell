@@ -12,11 +12,12 @@ class TrayIcons(unittest.TestCase):
         # Lego: a capsula do tray e um componente por tipo, com
         # objectName da instancia (tray, tray#2, ...).
         i = bar.index('objectName: entry.id || "tray"')
-        seg = bar[i:i+1600]
+        seg = bar[i:i+2600]
         self.assertIn("source: modelData.icon", seg)
         self.assertIn("cache: false", seg)
         self.assertIn("asynchronous: false", seg)
-        self.assertIn("sourceSize.width: 32", seg)
+        # 48 cobre o tamanho maximo configuravel do icone.
+        self.assertIn("sourceSize.width: 48", seg)
     def test_registered_item_never_hidden(self):
         # Esconder o Spotify com a capsula de midia visivel fazia
         # o icone desaparecer com a musica tocando.

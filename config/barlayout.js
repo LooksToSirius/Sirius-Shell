@@ -1,7 +1,8 @@
 .pragma library
 // Modelo puro do layout da barra (Lego): tres zonas (left, center,
 // right), instancias com id proprio (clock, clock#2), duplicar,
-// remover, espaçador, separador e texto livre. O analisador NAO
+// remover, espaçador, separador, texto livre e widget
+// declarativo de texto/comando (sem plugin). O analisador NAO
 // entra: ele e a identidade central da Sirius, travado no centro
 // por decisao do autor; widgets da zona central flanqueiam ele.
 //
@@ -15,7 +16,7 @@ var RIGHT_DEFAULT = ["media", "recording", "tray", "privacy",
     "network", "bluetooth", "audio", "clipboard", "battery",
     "notifications", "clock", "caffeine", "session"]
 var TYPES = LEFT_DEFAULT.concat(RIGHT_DEFAULT)
-    .concat(["spacer", "separator", "text"])
+    .concat(["spacer", "separator", "text", "command"])
 var LOCKED = ["analyzer"]
 var ZONES = ["left", "center", "right"]
 // Teto de instancias: maquina fraca nao vira arvore de natal por

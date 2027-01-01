@@ -18,6 +18,9 @@ import "../config"
 Singleton {
     id: root
     property string networkName: ""
+    // Nome do dispositivo bluetooth conectado, so coletado se
+    // algum widget bluetooth visivel pedir o nome (opt-in).
+    property string bluetoothName: ""
     property string cpuInfo: "--%"
     property string ramInfo: "--%"
     property real cpuPct: -1
@@ -107,8 +110,16 @@ Singleton {
     Timer { id: sysRestart; interval: 2000
         onTriggered: sysProc.running = true }
     Timer { interval: 15000; repeat: true; triggeredOnStart: true
-        running: Config.widgetVisible("network")
+        running: Config.barTypeVisible("network")
         onTriggered: netProc.running = true }
+    Process { id: btNameProc
+        command: ["sh", "-c",
+            "bluetoothctl devices Connected | head -n 1 | cut -d' ' -f3-"]
+        stdout: StdioCollector {
+            onStreamFinished: root.bluetoothName = text.trim() } }
+    Timer { interval: 15000; repeat: true; triggeredOnStart: true
+        running: Config.anyWidgetOpt("bluetooth", "showName")
+        onTriggered: btNameProc.running = true }
     Process {
         id: wsProc
         running: true

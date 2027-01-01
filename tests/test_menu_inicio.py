@@ -45,7 +45,9 @@ class WiringTest(unittest.TestCase):
 
     def test_logo_opens_start_menu_not_launcher(self):
         config = self.read("config/Config.qml")
-        self.assertIn('logo: { left: "startmenu"', config)
+        # Padroes de acao moram no modelo puro widgetopts.js.
+        opts = self.read("config/widgetopts.js")
+        self.assertIn('logo: { left: "startmenu"', opts)
         bar = self.read("modules/bar/Bar.qml")
         self.assertIn('case "startmenu": panel.toggle("home")', bar)
         # O clique da capsula passa por runAction, nao so openOnly:

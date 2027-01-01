@@ -23,6 +23,7 @@ RowLayout {
     signal cycleZone()
     signal duplicate()
     signal remove()
+    signal settings()
     Layout.fillWidth: true
     spacing: Design.space8
     height: 52
@@ -78,6 +79,8 @@ RowLayout {
         on: root.on
         onTapped: root.toggled()
     }
+    BarRowBtn { glyph: "\uf013"; label: I18n.tr("Ajustes do widget")
+        onTapped: root.settings() }
     BarRowBtn { glyph: "\uf0ec"; label: I18n.tr("Mover de zona")
         onTapped: root.cycleZone() }
     BarRowBtn { glyph: "\uf0c5"; label: I18n.tr("Duplicar widget")
