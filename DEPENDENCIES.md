@@ -76,6 +76,15 @@ Symbols modification notice: `assets/fonts/README.md`.
 
 ## Optional (each feature degrades on its own without its dependency)
 
+The installer offers the missing ones once, with consent
+(`--with-optional` accepts, `--no-optional` skips). User-space
+tools (spicetify, pywalfox) install into your home directory from
+their official release, no password, and an existing install or
+your own theme is never touched. System packages go through your
+package manager (pacman, dnf or apt) with the password typed by
+you in your own terminal; Sirius never sees it. The catalog lives
+in `scripts/optional-deps.py`.
+
 | Dependency | Feature |
 |---|---|
 | NetworkManager (`nmcli`) | network and Wi-Fi tab; without it, a repeated warning in the log |
@@ -94,6 +103,10 @@ Symbols modification notice: `assets/fonts/README.md`.
 | `pactl` | audio sink information |
 | kitty | default terminal and installs that ask for a password (Sirius never sees the password) |
 | `fcitx5` + `fcitx5-mozc`, `fcitx5-rime`, `fcitx5-configtool` | input method (IME) for Japanese and Chinese in Settings, Keyboard; without them, jp and cn do not compose kana or hanzi and are not offered as layouts |
+| `fastfetch`, `starship`, `fzf` | terminal summary, prompt and fuzzy finder from Settings, Terminal |
+| `kdeconnect-cli` | phone battery in the bar and sending shelf files to the phone |
+| `upower` | battery information |
+| `notify-send` | desktop notifications from scripts |
 
 ## Installing on Arch (reference, check current package names)
 
@@ -107,7 +120,8 @@ The interface and icon fonts already ship embedded (see the Fonts
 section above). `ttf-jetbrains-mono-nerd` in the command is only
 for the terminal and other apps. Geist, Inter and Space Grotesk
 are optional alternatives in the catalog under Settings, Font.
-The Sirius `install.sh` does **not** install system packages and
-does not ask for a password. It only checks and lists what is
-missing. Run `python3 scripts/doctor.py` after installing to check
-versions, fonts and services.
+The Sirius `install.sh` installs nothing without consent. With
+consent it adds missing user-space tools password-free and runs
+your package manager for missing system packages, with the
+password typed by you. Run `python3 scripts/doctor.py` after
+installing to check versions, fonts and services.

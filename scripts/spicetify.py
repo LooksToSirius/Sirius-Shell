@@ -249,6 +249,11 @@ def installed_themes():
     return out
 
 def apply(no_restart=True):
+    if not shutil.which("spicetify") and not os.path.exists(
+            os.path.join(HOME, ".local/bin/spicetify")):
+        print("spicetify: not installed; the installer offers it "
+              "(./install.sh --with-optional), theme stays off")
+        return 1
     """Aplica sem reiniciar o Spotify (tempo real via refresh + live-reload).
 
     A primeira instalação do theme.js só entra no próximo reload/abertura

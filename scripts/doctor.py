@@ -31,7 +31,8 @@ REQUIRED = ["Hyprland", "qs", "matugen", "cava", "ffmpeg", "pw-record",
             "python3", "grim"]
 OPTIONAL = ["nmcli", "brightnessctl", "hyprsunset", "zenity", "curl",
             "pywalfox", "spicetify", "bluetoothctl", "wl-copy", "kitty",
-            "satty", "wf-recorder"]
+            "satty", "wf-recorder", "fastfetch", "starship", "fzf",
+            "kdeconnect-cli", "upower", "notify-send", "fcitx5"]
 # Embutidas em assets/fonts (FontLoader no shell.qml): nao dependem
 # de pacote da distro. So o CJK segue sendo fonte do sistema.
 EMBEDDED_FONTS = {

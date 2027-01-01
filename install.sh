@@ -1,9 +1,14 @@
 #!/bin/sh
 # Sirius Shell installer.
-# Idempotent and reversible: backs up whatever exists, preserves
-# an existing settings.json, installs no system packages and asks
-# for no password. It only checks dependencies and lists missing ones.
-# Usage: ./install.sh [--dry-run] | ./install.sh --uninstall [--dry-run]
+# Idempotent and reversible: backs up whatever exists and preserves
+# an existing settings.json. Optional tools that are missing are
+# offered once, with consent: user-space ones (spicetify, pywalfox)
+# install into your home with no password, system packages go
+# through your package manager with the password typed by you in
+# this terminal. Sirius never sees it. Existing installs and your
+# own themes are never touched.
+# Usage: ./install.sh [--dry-run] [--with-optional|--no-optional]
+#        ./install.sh --uninstall [--dry-run]
 set -eu
 
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -11,12 +16,16 @@ CONFIG_HOME=${XDG_CONFIG_HOME:-"$HOME/.config"}
 DEST="$CONFIG_HOME/quickshell/sirius-shell"
 DRY=0
 UNINSTALL=0
+OPTIONAL=ask
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY=1 ;;
         --uninstall) UNINSTALL=1 ;;
+        --with-optional) OPTIONAL=yes ;;
+        --no-optional) OPTIONAL=no ;;
         -h|--help)
-            echo "Usage: $0 [--dry-run] | $0 --uninstall [--dry-run]"
+            echo "Usage: $0 [--dry-run] [--with-optional|--no-optional]"
+            echo "       $0 --uninstall [--dry-run]"
             exit 0 ;;
         *) echo "unknown argument: $arg" >&2; exit 2 ;;
     esac
@@ -37,15 +46,15 @@ check_deps() {
     if [ -n "$missing" ]; then
         say "WARNING: required dependencies missing:$missing"
         say "Installation continues, but the shell may not start fully without them."
-        say "See DEPENDENCIES.md; this installer does not install system packages."
+        say "See DEPENDENCIES.md for the install command for your distro."
     else
         say "Required dependencies present."
     fi
-    optional=""
-    for cmd in nmcli brightnessctl hyprsunset zenity curl pywalfox spicetify; do
-        command -v "$cmd" >/dev/null 2>&1 || optional="$optional $cmd"
-    done
-    [ -z "$optional" ] || say "Optional tools missing (features degrade on their own):$optional"
+    optional=$(python3 "$SRC/scripts/optional-deps.py" plan 2>/dev/null || true)
+    if [ -n "$optional" ]; then
+        say "Optional tools missing (each feature degrades on its own):"
+        say "$optional"
+    fi
     # Interface and icon fonts ship embedded (assets/fonts);
     # without them icons turn into boxes on distros lacking the packages.
     fonts_missing=""
@@ -138,6 +147,43 @@ fi
 if [ "$DRY" = 0 ] && [ -n "$backup" ]; then
     printf '%s\n' "$backup" > "$DEST/.sirius-install-backup"
 fi
+
+offer_optional() {
+    deps_src=$DEST
+    [ "$DRY" = 1 ] && deps_src=$SRC
+    plan=$(python3 "$deps_src/scripts/optional-deps.py" plan 2>/dev/null || true)
+    [ -n "$plan" ] || return 0
+    sys_cmd=$(python3 "$deps_src/scripts/optional-deps.py" system-command 2>/dev/null || true)
+    if [ "$DRY" = 1 ]; then
+        say "[dry-run] would offer to install the optional tools above"
+        say "[dry-run] user-space, no password: spicetify, pywalfox (if missing)"
+        [ -z "$sys_cmd" ] || say "[dry-run] system packages, your password in this terminal: $sys_cmd"
+        return 0
+    fi
+    consent=$OPTIONAL
+    if [ "$consent" = ask ]; then
+        if [ -t 0 ]; then
+            printf 'Install the missing optional tools now? [y/N] '
+            read -r answer || answer=""
+            case "$answer" in y|Y|yes|YES|s|S|sim) consent=yes ;; *) consent=no ;; esac
+        else
+            consent=no
+            say "Optional tools not installed (no terminal to ask)."
+            say "Re-run with --with-optional to install them."
+        fi
+    fi
+    [ "$consent" = yes ] || { say "Optional tools skipped; features degrade on their own."; return 0; }
+    python3 "$DEST/scripts/optional-deps.py" install-user || true
+    if [ -n "$sys_cmd" ]; then
+        say "System packages (type your password here; Sirius never sees it):"
+        say "  $sys_cmd"
+        # Intentional word splitting: command built from fixed catalog.
+        # shellcheck disable=SC2086
+        $sys_cmd || say "Package install did not finish; optional features stay off."
+    fi
+}
+
+offer_optional
 
 if [ "$DRY" = 1 ]; then
     say "[dry-run] nothing was installed."

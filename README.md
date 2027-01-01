@@ -115,7 +115,8 @@ defaults that run well on modest hardware.
   colors that follow the shell palette.
 - **Spotify**: the Sirius Editorial theme, following your palette in
   real time, or keep your own Spicetify theme and Sirius stays out
-  of the way.
+  of the way. No Spicetify yet? The installer offers to add it,
+  user-space and password-free, only with your consent.
 - **Caffeine mode**, editable keybinds with one searchable list
   (Super+H), Caps and Num Lock on-screen display, and a task
   manager grouped by app.
@@ -129,36 +130,6 @@ Symbols Outlined, with their licenses in `assets/fonts/`), so icons
 render correctly even on distros without those packages. Noto Sans
 CJK is expected from the system for Japanese and Chinese text.
 
-## Compatibility
-
-Tested and working:
-
-- Arch Linux
-- CachyOS
-- Fedora, through the `nett00n/hyprland` and
-  `errornointernet/quickshell` COPRs
-
-Expected to work, not yet tested: EndeavourOS, Manjaro, openSUSE
-Tumbleweed and Void Linux. These are rolling releases with current
-Hyprland, Quickshell and matugen packages.
-
-No ready packages today: Debian, Ubuntu and Zorin OS. Their
-repositories do not ship Hyprland, Quickshell or matugen, and their
-Qt versions are far behind the tested one. That does not mean
-Sirius cannot run there; compiling those pieces yourself is the way
-to run it. The installer still runs and reports honestly what is
-missing.
-
-One rule matters everywhere: Quickshell must have been built
-against the Qt version installed on your system. If the log warns
-about a Qt version mismatch, rebuild or reinstall Quickshell before
-blaming the shell. `scripts/qt_guard.py check` detects the mismatch
-and prints the right command for your package manager, and
-`scripts/doctor.py` reports it as an error while it lasts.
-
-Full dependency list and tested versions:
-[`DEPENDENCIES.md`](DEPENDENCIES.md).
-
 ## Install
 
 ```sh
@@ -171,9 +142,17 @@ qs -n -c sirius-shell
 ```
 
 The installer is idempotent and reversible. It backs up any
-previous install, preserves your existing `config/settings.json`,
-never asks for a password and never installs system packages. It
-only reports what is missing. To uninstall and restore the backup:
+previous install and preserves your existing `config/settings.json`.
+Optional tools that are missing (Spicetify for the Spotify theme,
+pywalfox for the browser theme, brightness, night mode, recording
+and the rest of the optional list in
+[`DEPENDENCIES.md`](DEPENDENCIES.md)) are offered once, with your
+consent: user-space tools install into your home directory with no
+password, system packages go through your package manager with the
+password typed by you in your own terminal. Existing installs and
+your own Spicetify theme are never touched. Use `--with-optional`
+to accept without being asked, or `--no-optional` to skip. To
+uninstall and restore the backup:
 
 ```sh
 ./install.sh --uninstall
