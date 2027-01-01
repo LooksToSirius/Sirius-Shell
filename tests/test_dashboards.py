@@ -568,6 +568,7 @@ const root = { cols: cols, rows: rows }
 const Config = {
     get dashboardPreset() { return dashboardPreset },
     get desktopWidgets() { return desktopWidgets },
+    desktopEnabled: true, desktopIconsEnabled: false,
     desktopGridShow: false, desktopStyle: "vidro",
     sysDefaultTerminal: "kitty",
     setDashboardPreset: setDashboardPreset, set: set

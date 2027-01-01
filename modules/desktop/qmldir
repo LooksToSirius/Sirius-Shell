@@ -4,3 +4,5 @@ DesktopWidget 1.0 DesktopWidget.qml
 CmatrixWidget 1.0 CmatrixWidget.qml
 PipesWidget 1.0 PipesWidget.qml
 HtopWidget 1.0 HtopWidget.qml
+DesktopIconLayer 1.0 DesktopIconLayer.qml
+DesktopIconPicker 1.0 DesktopIconPicker.qml

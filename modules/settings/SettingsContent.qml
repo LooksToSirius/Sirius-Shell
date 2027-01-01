@@ -574,7 +574,7 @@ clock: I18n.tr("Relógio"),
     readonly property var sections: [
         { id: "tema", cat: "aparencia", glyph: "\uf042", title: I18n.tr("Tema"), keys: "tema wallpaper matugen cores preset cor primaria fundo superficie texto acento claro escuro esquema borda janela border gradiente" },
         { id: "barra", cat: "aparencia", glyph: "\uf0c9", title: I18n.tr("Barra"), keys: "barra posicao espessura margem espacamento capsula raio opacidade logo distro cor tema aleatoria widgets ordem visivel relogio clock hora data segundos formato autohide ocultar intellihide largura alinhamento monitor duplicar espacador separador texto comando zona lego acoes clique scroll formato cor escala" },
-        { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
+        { id: "desktop", cat: "aparencia", glyph: "\uf00a", title: I18n.tr("Desktop"), keys: "desktop icones area de trabalho atalhos aplicativos pastas arquivos prateleira arquivos kde connect celular widgets grade encaixe estilo vidro solido minimalista contorno colorido organizar pentad cmatrix matrix chuva pipes canos labirinto tela inicial home fetch relogio gigante player espectro sistema dashboard classico terminal htop tmux musica minimalista clima print respiro" },
         { id: "paineis", cat: "aparencia", glyph: "\uf24d", title: I18n.tr("Painéis"), keys: "painel menu opacidade blur raio transparencia cinza preto profundo vidro glass tom superficies animacao estilo movimento suave rapida elastica janela apps sombra" },
         { id: "tokens", cat: "aparencia", glyph: "\uf1de", title: I18n.tr("Tokens visuais"), keys: "tokens visuais densidade compacta normal confortavel espacamento raio painel card capsula largura menu principal compacto animacao velocidade abrir fechar icone tamanho cores papel erro sucesso aviso borda hover selecao texto secundario fundo card paleta sombra deslocamento espessura restaurar padrao" },
         { id: "perfil", cat: "aparencia", glyph: "\uf007", title: I18n.tr("Perfil"), keys: "perfil menu inicio foto avatar nome maquina hostname usuario" },
@@ -1640,6 +1640,32 @@ clock: I18n.tr("Relógio"),
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","organize"]) }
                         SiriusActionRow { title: I18n.tr("Restaurar layout")
                             onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","reset"]) }
+                    }
+                    SiriusCard {
+                        SiriusSwitchRow { title: I18n.tr("Ícones da área de trabalho")
+                            sub: I18n.tr("Apps fixados, pastas e arquivos sobre o wallpaper, como no Windows. Desligado por padrão; botão direito no desktop adiciona e organiza.")
+                            on: Config.desktopIconsEnabled
+                            onTapped: Config.set("desktopIconsEnabled", !Config.desktopIconsEnabled) }
+                        SiriusSwitchRow { title: I18n.tr("Alinhar ícones à grade")
+                            sub: I18n.tr("Ícones encaixam na grade ao arrastar. Desligado, ficam onde você soltar.")
+                            on: Config.desktopIconsSnap
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","iconsSnap"]) }
+                        SiriusSliderRow { title: I18n.tr("Tamanho dos ícones")
+                            min: 32; max: 96; step: 4; unit: " px"
+                            value: Config.desktopIconSize
+                            onChanged: v => Config.set("desktopIconSize", Math.round(v)) }
+                        SiriusSliderRow { title: I18n.tr("Espaçamento dos ícones")
+                            min: 8; max: 40; step: 2; unit: " px"
+                            value: Config.desktopIconSpacing
+                            onChanged: v => Config.set("desktopIconSpacing", Math.round(v)) }
+                        SiriusActionRow { title: I18n.tr("Adicionar aplicativo…")
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","iconsAddApp"]) }
+                        SiriusActionRow { title: I18n.tr("Adicionar pasta…")
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","iconsAddFolder"]) }
+                        SiriusActionRow { title: I18n.tr("Adicionar arquivo…")
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","iconsAddFile"]) }
+                        SiriusActionRow { title: I18n.tr("Organizar ícones")
+                            onTapped: Quickshell.execDetached(["qs","-c","sirius-shell","ipc","call","sirius-desktop","iconsOrganize"]) }
                     }
                     SiriusCard {
                         SiriusChoiceRow { title: I18n.tr("Chuva Matrix"); current: Config.cmatrixColor

@@ -6,6 +6,7 @@ import "../../theme"
 import "../../config"
 import "../../components"
 import "../../services"
+import "desktopicons.js" as Icons
 
 // Desktop estilo Pentad: widgets sobre o wallpaper em grade com encaixe,
 // arrastar/redimensionar, menu de botao direito e estilos por widget.
@@ -119,6 +120,119 @@ Scope {
     }
     function resetLayout() { save(clone(Config.desktopDefaultWidgets)) }
 
+    // ---- icones da area de trabalho ----
+    // Opt-in (Config.desktopIconsEnabled, padrao desligado): apps
+    // fixados, pastas e arquivos em grade propria sobre o
+    // wallpaper, na mesma janela dos widgets pra nao brigar por
+    // clique com outra superficie Background. Modelo puro em
+    // desktopicons.js; camada visual em DesktopIconLayer.qml.
+    property bool iconPickerOpen: false
+    function iconByUid(uid) {
+        return Config.desktopIcons.find(i => i.uid === uid) || null
+    }
+    function saveIcons(list) { Config.set("desktopIcons", list) }
+    function iconScreenW() { return deskWin.width > 640 ? deskWin.width : 1920 }
+    function iconScreenH() { return deskWin.height > 480 ? deskWin.height : 1080 }
+    function addIcon(kind, ref, name, icon) {
+        const existing = Config.desktopIcons.find(
+            i => i.kind === kind && i.ref === ref)
+        if (existing) {
+            if (!Config.desktopIconsEnabled)
+                Config.set("desktopIconsEnabled", true)
+            if (iconLoader.item)
+                iconLoader.item.selectedUid = existing.uid
+            return true
+        }
+        const item = Icons.makeItem(Config.desktopIcons, kind, ref, name,
+                                    icon, Date.now(), iconScreenW(),
+                                    iconScreenH(), Config.desktopIconSize,
+                                    Config.desktopIconSpacing)
+        if (!item) return false
+        if (!Config.desktopIconsEnabled)
+            Config.set("desktopIconsEnabled", true)
+        saveIcons(clone(Config.desktopIcons).concat([item]))
+        return true
+    }
+    function addAppIcon(entry) {
+        if (entry) addIcon("app", entry.id, entry.name, entry.icon)
+    }
+    function addPathIcon(kind, path) {
+        if (path) addIcon(kind, path, Icons.basename(path),
+                          Icons.iconForPath(path, kind === "folder"))
+    }
+    function removeIcon(uid) {
+        saveIcons(clone(Config.desktopIcons).filter(i => i.uid !== uid))
+        if (iconLoader.item && iconLoader.item.selectedUid === uid)
+            iconLoader.item.selectedUid = ""
+    }
+    function renameIcon(uid, name) {
+        const clean = (name || "").trim()
+        if (iconLoader.item) iconLoader.item.renamingUid = ""
+        if (!clean) return
+        const list = clone(Config.desktopIcons)
+        const it = list.find(i => i.uid === uid)
+        if (!it || it.name === clean) return
+        it.name = clean
+        saveIcons(list)
+    }
+    function openIcon(uid) {
+        const it = iconByUid(uid)
+        if (!it) return
+        if (it.kind === "app") Config.launchApp(DesktopEntries.byId(it.ref))
+        else Quickshell.execDetached(["xdg-open", it.ref])
+    }
+    function openIconLocation(uid) {
+        const it = iconByUid(uid)
+        if (it && it.kind !== "app")
+            Quickshell.execDetached(["xdg-open", Icons.parentDir(it.ref)])
+    }
+    function dropIcon(uid, x, y) {
+        const list = Config.desktopIconsSnap
+            ? (() => { const c = Icons.nearestCell(x, y, iconScreenW(),
+                        iconScreenH(), Config.desktopIconSize,
+                        Config.desktopIconSpacing)
+                       return Icons.placeAt(Config.desktopIcons, uid,
+                        c.col, c.row, iconScreenW(), iconScreenH(),
+                        Config.desktopIconSize,
+                        Config.desktopIconSpacing) })()
+            : Icons.placeFree(Config.desktopIcons, uid, x, y,
+                              iconScreenW(), iconScreenH(),
+                              Config.desktopIconSize,
+                              Config.desktopIconSpacing)
+        if (list) saveIcons(list)
+    }
+    function organizeIcons() {
+        saveIcons(Icons.organize(Config.desktopIcons, iconScreenW(),
+                                 iconScreenH(), Config.desktopIconSize,
+                                 Config.desktopIconSpacing))
+    }
+    function setIconsSnap(on) {
+        Config.set("desktopIconsSnap", on)
+        if (on) saveIcons(Icons.snapAll(Config.desktopIcons,
+                                        iconScreenW(), iconScreenH(),
+                                        Config.desktopIconSize,
+                                        Config.desktopIconSpacing))
+    }
+    Process {
+        id: iconFolderPicker
+        command: ["zenity", "--file-selection", "--directory",
+                  "--title=" + I18n.tr("Escolher pasta"),
+                  "--filename=" + Quickshell.env("HOME") + "/"]
+        stdout: StdioCollector { onStreamFinished: {
+            const d = text.trim()
+            if (d) root.addPathIcon("folder", d) } }
+    }
+    Process {
+        id: iconFilePicker
+        command: ["zenity", "--file-selection", "--multiple",
+                  "--separator=\n",
+                  "--title=" + I18n.tr("Escolher arquivo"),
+                  "--filename=" + Quickshell.env("HOME") + "/"]
+        stdout: StdioCollector { onStreamFinished: {
+            for (const f of text.split("\n"))
+                if (f.trim()) root.addPathIcon("file", f.trim()) } }
+    }
+
     // Persiste o layout padrao na primeira vez
     Connections {
         target: Config
@@ -166,6 +280,15 @@ Scope {
         function reset() { root.resetLayout() }
         function remove(uid: string) { root.removeWidget(uid) }
         function closemenu() { root.menuOpen = false }
+        function icons() {
+            Config.set("desktopIconsEnabled", !Config.desktopIconsEnabled)
+        }
+        function iconsAddApp() { root.iconPickerOpen = true }
+        function iconsAddFolder() { iconFolderPicker.running = true }
+        function iconsAddFile() { iconFilePicker.running = true }
+        function iconsOrganize() { root.organizeIcons() }
+        function iconsSnap() {
+            root.setIconsSnap(!Config.desktopIconsSnap) }
     }
 
     // ---- menu de contexto ----
@@ -180,23 +303,32 @@ Scope {
         menuSection = uid ? "widget" : "root"
         menuOpen = true; menuEnteredOnce = true
     }
+    function openIconMenu(x, y, uid) {
+        menuX = x; menuY = y; menuUid = uid || ""
+        menuSection = "icon"
+        menuOpen = true; menuEnteredOnce = true
+    }
     function menuItems() {
         const items = []
         if (menuSection === "root") {
-            items.push({ label: I18n.tr("Adicionar widget"), glyph: "\uf067", action: "go-add" })
-            items.push({ label: I18n.tr("Estilo dos widgets"), glyph: "\uf042", action: "go-style" })
-            items.push({ label: I18n.tr("Dashboards"), glyph: "\uf009", action: "go-dashboards" })
-            items.push({ label: editMode ? I18n.tr("Concluir edição")
-                                         : I18n.tr("Editar widgets"),
-                         glyph: "\uf044", action: "edit" })
-            items.push({ label: I18n.tr("Organizar widgets"), glyph: "\uf00a", action: "organize" })
-            items.push({ label: I18n.tr("Mostrar grade"), glyph: "\uf00a",
-                         action: "grid", check: Config.desktopGridShow })
+            if (Config.desktopEnabled) {
+                items.push({ label: I18n.tr("Adicionar widget"), glyph: "\uf067", action: "go-add" })
+                items.push({ label: I18n.tr("Estilo dos widgets"), glyph: "\uf042", action: "go-style" })
+                items.push({ label: I18n.tr("Dashboards"), glyph: "\uf009", action: "go-dashboards" })
+                items.push({ label: editMode ? I18n.tr("Concluir edição")
+                                             : I18n.tr("Editar widgets"),
+                             glyph: "\uf044", action: "edit" })
+                items.push({ label: I18n.tr("Organizar widgets"), glyph: "\uf00a", action: "organize" })
+                items.push({ label: I18n.tr("Mostrar grade"), glyph: "\uf00a",
+                             action: "grid", check: Config.desktopGridShow })
+            }
+            items.push({ label: I18n.tr("Ícones da área de trabalho"), glyph: "\uf009", action: "go-icons" })
             items.push({ label: I18n.tr("Wallpaper aleatório"), glyph: "\uf074", action: "wallpaper-random" })
             items.push({ label: I18n.tr("Trocar wallpaper…"), glyph: "\uf03e", action: "wallpaper-settings" })
             items.push({ label: I18n.tr("Abrir terminal"), glyph: "\uf120", action: "terminal" })
             items.push({ label: I18n.tr("Configurações"), glyph: "\uf013", action: "settings" })
-            items.push({ label: I18n.tr("Ocultar widgets"), glyph: "\uf070", action: "hide" })
+            if (Config.desktopEnabled)
+                items.push({ label: I18n.tr("Ocultar widgets"), glyph: "\uf070", action: "hide" })
         } else if (menuSection === "dashboards") {
             items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
             items.push({ label: I18n.tr("Clássico"), glyph: "\uf015",
@@ -267,6 +399,38 @@ Scope {
                 items.push({ label: sz[0] + " × " + sz[1], glyph: "\uf065",
                              action: "wsize:" + sz[0] + "x" + sz[1],
                              check: cur && cur.w === sz[0] && cur.h === sz[1] })
+        } else if (menuSection === "icons") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-root" })
+            items.push({ label: I18n.tr("Adicionar aplicativo…"), glyph: "\uf067", action: "icons-add-app" })
+            items.push({ label: I18n.tr("Adicionar pasta…"), glyph: "\uf07b", action: "icons-add-folder" })
+            items.push({ label: I18n.tr("Adicionar arquivo…"), glyph: "\uf15b", action: "icons-add-file" })
+            items.push({ label: I18n.tr("Mostrar ícones"), glyph: "\uf06e",
+                         action: "icons-toggle",
+                         check: Config.desktopIconsEnabled })
+            items.push({ label: I18n.tr("Alinhar ícones à grade"), glyph: "\uf00a",
+                         action: "icons-snap",
+                         check: Config.desktopIconsSnap })
+            items.push({ label: I18n.tr("Tamanho dos ícones"), glyph: "\uf065", action: "go-icon-size" })
+            items.push({ label: I18n.tr("Organizar ícones"), glyph: "\uf0dc", action: "icons-organize" })
+            if (Config.desktopIconsEnabled)
+                items.push({ label: I18n.tr("Ocultar ícones"), glyph: "\uf070", action: "icons-toggle" })
+        } else if (menuSection === "icon-size") {
+            items.push({ label: I18n.tr("Voltar"), glyph: "\uf053", action: "go-icons" })
+            const sizes = [[32, I18n.tr("Pequeno")], [48, I18n.tr("Médio")],
+                           [64, I18n.tr("Grande")], [96, I18n.tr("Enorme")]]
+            for (const sz of sizes)
+                items.push({ label: sz[1], glyph: "\uf065",
+                             action: "iconsize:" + sz[0],
+                             check: Config.desktopIconSize === sz[0] })
+        } else if (menuSection === "icon") {
+            const it = iconByUid(menuUid)
+            items.push({ label: I18n.tr("Abrir"), glyph: "\uf04b", action: "icon-open" })
+            if (it && it.kind !== "app")
+                items.push({ label: I18n.tr("Abrir local do arquivo"), glyph: "\uf07b", action: "icon-location" })
+            items.push({ label: I18n.tr("Renomear"), glyph: "\uf044", action: "icon-rename" })
+            items.push({ label: I18n.tr("Organizar ícones"), glyph: "\uf0dc", action: "icons-organize" })
+            items.push({ label: I18n.tr("Ocultar ícones"), glyph: "\uf070", action: "icons-toggle" })
+            items.push({ label: I18n.tr("Remover da área de trabalho"), glyph: "\uf1f8", action: "icon-remove" })
         }
         return items
     }
@@ -280,6 +444,8 @@ Scope {
         if (action === "go-widget-style") { menuSection = "widget-style"; return }
         if (action === "go-widget-mode") { menuSection = "widget-mode"; return }
         if (action === "go-widget-size") { menuSection = "widget-size"; return }
+        if (action === "go-icons") { menuSection = "icons"; return }
+        if (action === "go-icon-size") { menuSection = "icon-size"; return }
         menuOpen = false
         if (action.startsWith("dashboard:")) {
             const id = action.slice(10)
@@ -312,6 +478,21 @@ Scope {
             Quickshell.execDetached(["qs", "-c", "sirius-shell", "ipc",
                                      "call", "sirius", "settings"])
         else if (action === "hide") Config.set("desktopEnabled", false)
+        else if (action === "icons-add-app") iconPickerOpen = true
+        else if (action === "icons-add-folder") iconFolderPicker.running = true
+        else if (action === "icons-add-file") iconFilePicker.running = true
+        else if (action === "icons-toggle")
+            Config.set("desktopIconsEnabled", !Config.desktopIconsEnabled)
+        else if (action === "icons-snap") setIconsSnap(!Config.desktopIconsSnap)
+        else if (action === "icons-organize") organizeIcons()
+        else if (action.startsWith("iconsize:"))
+            Config.set("desktopIconSize", Number(action.slice(9)))
+        else if (action === "icon-open") openIcon(menuUid)
+        else if (action === "icon-location") openIconLocation(menuUid)
+        else if (action === "icon-rename") {
+            if (iconLoader.item) iconLoader.item.renamingUid = menuUid
+        }
+        else if (action === "icon-remove") removeIcon(menuUid)
         else if (action === "remove") {
             removingUid = menuUid; removeMenuTimer.start()
         }
@@ -348,7 +529,8 @@ Scope {
     // ================= camada dos widgets =================
     PanelWindow {
         id: deskWin
-        visible: Config.desktopEnabled || desk.opacity > 0.01
+        visible: Config.desktopEnabled || Config.desktopIconsEnabled
+                 || desk.opacity > 0.01
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
@@ -360,15 +542,39 @@ Scope {
         Item {
             id: desk
             anchors.fill: parent
-            enabled: Config.desktopEnabled
-            opacity: Config.desktopEnabled ? 1 : 0
-            transform: Translate { y: Config.desktopEnabled ? 0 : Motion.itemShift
+            enabled: Config.desktopEnabled || Config.desktopIconsEnabled
+            opacity: Config.desktopEnabled || Config.desktopIconsEnabled
+                     ? 1 : 0
+            transform: Translate { y: Config.desktopEnabled
+                                       || Config.desktopIconsEnabled
+                                       ? 0 : Motion.itemShift
                 Behavior on y { NumberAnimation {
-                    duration: Config.desktopEnabled ? Motion.enter : Motion.exit
-                    easing.type: Config.desktopEnabled ? Motion.easeSettle : Motion.easeExit } } }
+                    duration: Config.desktopEnabled
+                              || Config.desktopIconsEnabled
+                              ? Motion.enter : Motion.exit
+                    easing.type: Config.desktopEnabled
+                                 || Config.desktopIconsEnabled
+                                 ? Motion.easeSettle : Motion.easeExit } } }
             Behavior on opacity { NumberAnimation {
-                duration: Config.desktopEnabled ? Motion.enter : Motion.exit
-                easing.type: Config.desktopEnabled ? Motion.easeOut : Motion.easeExit } }
+                duration: Config.desktopEnabled
+                          || Config.desktopIconsEnabled
+                          ? Motion.enter : Motion.exit
+                easing.type: Config.desktopEnabled
+                             || Config.desktopIconsEnabled
+                             ? Motion.easeOut : Motion.easeExit } }
+            // Icone selecionado: Enter abre, Delete tira da area de
+            // trabalho (nunca apaga arquivo). So com a janela do
+            // desktop focada (clique no vazio/icone) e fora do rename.
+            Shortcut { sequence: "Return"
+                enabled: Config.desktopIconsEnabled && iconLoader.item
+                         && iconLoader.item.selectedUid !== ""
+                         && iconLoader.item.renamingUid === ""
+                onActivated: root.openIcon(iconLoader.item.selectedUid) }
+            Shortcut { sequence: "Delete"
+                enabled: Config.desktopIconsEnabled && iconLoader.item
+                         && iconLoader.item.selectedUid !== ""
+                         && iconLoader.item.renamingUid === ""
+                onActivated: root.removeIcon(iconLoader.item.selectedUid) }
 
             // Clique no vazio: direito abre menu, esquerdo sai da edicao
             MouseArea {
@@ -377,7 +583,11 @@ Scope {
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton)
                         root.openMenu(mouse.x, mouse.y, "")
-                    else if (root.editMode) root.editMode = false
+                    else {
+                        if (root.editMode) root.editMode = false
+                        if (iconLoader.item)
+                            iconLoader.item.selectedUid = ""
+                    }
                 }
             }
 
@@ -386,8 +596,9 @@ Scope {
                 id: gridCanvas
                 anchors.fill: parent
                 visible: opacity > 0.01
-                opacity: (root.editMode || root.dragUid !== ""
-                          || Config.desktopGridShow) ? 1 : 0
+                opacity: Config.desktopEnabled
+                         && (root.editMode || root.dragUid !== ""
+                             || Config.desktopGridShow) ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
@@ -408,7 +619,7 @@ Scope {
             }
 
             Repeater {
-                model: Config.desktopWidgets
+                model: Config.desktopEnabled ? Config.desktopWidgets : []
                 delegate: Item {
                     id: holder
                     required property var modelData
@@ -602,25 +813,52 @@ Scope {
                     }
                 }
             }
+
+            // Icones sobre os widgets; desligado, o Loader nao cria
+            // nada (custo zero pra quem nao usa).
+            Loader {
+                id: iconLoader
+                anchors.fill: parent
+                z: 5
+                active: Config.desktopIconsEnabled
+                sourceComponent: Component {
+                    DesktopIconLayer {
+                        anchors.fill: parent
+                        onOpenRequested: uid => root.openIcon(uid)
+                        onContextRequested: (x, y, uid) =>
+                            root.openIconMenu(x, y, uid)
+                        onDropped: (uid, x, y) => root.dropIcon(uid, x, y)
+                        onRenameCommitted: (uid, name) =>
+                            root.renameIcon(uid, name)
+                    }
+                }
+            }
         }
     }
 
     // ================= menu de contexto =================
     PanelWindow {
         id: menuWin
-        visible: root.menuOpen || menuCard.opacity > 0.01
+        visible: root.menuOpen || root.iconPickerOpen
+                 || menuCard.opacity > 0.01
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: Config.panelBlur ? "sirius:desktop-menu"
                                                   : "desktop-menu-noblur"
-        WlrLayershell.keyboardFocus: root.menuOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.menuOpen || root.iconPickerOpen
+                                     ? WlrKeyboardFocus.Exclusive
+                                     : WlrKeyboardFocus.None
         color: "transparent"
-        Shortcut { sequence: "Escape"; enabled: root.menuOpen; onActivated: root.menuOpen = false }
+        Shortcut { sequence: "Escape"
+            enabled: root.menuOpen || root.iconPickerOpen
+            onActivated: { root.menuOpen = false
+                           root.iconPickerOpen = false } }
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: root.menuOpen = false
+            onClicked: { root.menuOpen = false
+                         root.iconPickerOpen = false }
         }
         Rectangle {
             id: menuCard
@@ -710,6 +948,14 @@ Scope {
                     }
                 }
             }
+        }
+        DesktopIconPicker {
+            open: root.iconPickerOpen
+            onPicked: entry => {
+                root.iconPickerOpen = false
+                root.addAppIcon(entry)
+            }
+            onClosed: root.iconPickerOpen = false
         }
     }
 }
