@@ -74,6 +74,43 @@ class BindsAction(unittest.TestCase):
         self.assertIn('combo: "SPACE"', settings)  # player
         self.assertIn("SiriusSearchField", settings)
 
+    def test_painel_le_binds_atuais_nao_padrao(self):
+        # Super+H mostra o bind que o usuario configurou: combo
+        # editavel ligado em Config.keybinds e status relido a
+        # cada mudanca de Config (captura, IPC ou settings.json
+        # editado por fora) e ao entrar na secao pela sidebar.
+        settings = read("modules/settings/SettingsContent.qml")
+        self.assertIn("combo: (Config.keybinds || {})[modelData.id]",
+                      settings)
+        self.assertIn("function onKeybindsChanged()", settings)
+        self.assertIn("function onKeybindOverridesChanged()", settings)
+        self.assertIn("root.refreshKeybinds()", settings)
+        self.assertIn('root.section === "atalhos"', settings)
+        # Caminho do keybinds.lua vem do status, nao fixo da
+        # maquina do autor.
+        self.assertIn("root.keybindStatus.keybindsFile", settings)
+
+    def test_status_reflete_settings_atual(self):
+        # A fonte do painel (keybinds.py status) devolve o combo
+        # gravado nas configuracoes, nao o padrao de fabrica.
+        import tempfile
+        spec = importlib.util.spec_from_file_location(
+            "keybinds", ROOT / "scripts" / "keybinds.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "settings.json"
+            cfg.write_text(json.dumps({"keybinds": {
+                "settings": "SUPER+PERIOD",
+                "binds": "SUPER+SHIFT+H"}}), encoding="utf-8")
+            mod.SETTINGS = str(cfg)
+            mod.KEYBINDS = str(Path(d) / "keybinds.lua")
+            shell = {b["id"]: b for b in mod.status()["shell"]}
+        self.assertEqual(shell["settings"]["combo"], "SUPER+PERIOD")
+        self.assertEqual(shell["settings"]["default"], "SUPER+COMMA")
+        self.assertEqual(shell["binds"]["combo"], "SUPER+SHIFT+H")
+        self.assertEqual(shell["binds"]["default"], "SUPER+H")
+
     def test_strings_novas_nos_7_dicionarios(self):
         text = read("config/I18n.qml")
         decoder = json.JSONDecoder()

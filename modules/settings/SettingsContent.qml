@@ -615,7 +615,26 @@ clock: I18n.tr("Relógio"),
         command: ["python3", Quickshell.shellDir + "/scripts/keybinds.py", "status"]
         stdout: StdioCollector { onStreamFinished: {
             try { root.keybindStatus = JSON.parse(text) } catch(e) {} } } }
-    Timer { id: keybindRefresh; interval: 900; onTriggered: keybindProc.running = true }
+    // Super+H le os binds atuais, nunca uma foto velha: o combo
+    // editavel vem de Config.keybinds (binding vivo) e o status
+    // (conflito, aplicado, lista do Hyprland) rele de keybinds.py
+    // sempre que Config muda, venha a troca da captura aqui, do
+    // IPC ou de edicao externa do settings.json. Entrar na secao
+    // pela sidebar tambem rele, sem depender de refreshInfo.
+    function refreshKeybinds() {
+        if (keybindProc.running) keybindRefresh.restart()
+        else keybindProc.running = true
+    }
+    Timer { id: keybindRefresh; interval: 900
+        onTriggered: root.refreshKeybinds() }
+    Connections { target: Config
+        function onKeybindsChanged() { keybindRefresh.restart() }
+        function onKeybindOverridesChanged() { keybindRefresh.restart() } }
+    Connections { target: root
+        function onSectionChanged() {
+            if (root.open && root.section === "atalhos") root.refreshKeybinds() }
+        function onOpenChanged() {
+            if (root.open && root.section === "atalhos") root.refreshKeybinds() } }
     function bindInfo(id) {
         const list = keybindStatus.shell || []
         for (const b of list) if (b.id === id) return b
@@ -3432,6 +3451,9 @@ clock: I18n.tr("Relógio"),
                     SiriusCard {
                         Label { text: I18n.tr("HYPRLAND — FIXOS"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         Label { text: I18n.tr("Lidos de ~/.dotfiles/hypr/keybinds.lua — somente leitura.")
+                            .replace("~/.dotfiles/hypr/keybinds.lua",
+                                root.keybindStatus.keybindsFile
+                                || "~/.config/hypr/keybinds.lua")
                             font.pixelSize: Design.textCaption; color: Design.muted
                             wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Repeater { model: root.filteredHyprBinds
