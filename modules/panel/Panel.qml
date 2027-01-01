@@ -257,7 +257,7 @@ PanelWindow {
     function clipHistoryList() { return clipFiltered().filter(i => !i.pinned) }
     function clipGlyph(kind) {
         return ({ link: "\uf0c1", email: "\uf0e0", path: "\uf07b",
-                  code: "\uf121" })[kind] || "\uf0ea"
+                  code: "\uf121", image: "\uf03e" })[kind] || "\uf0ea"
     }
     function clipKindLabel(kind) {
         return ({ link: "Link", email: I18n.tr("E-mail"),
@@ -1836,7 +1836,7 @@ PanelWindow {
                                             Label { text: I18n.tr("Senhas e tokens ficam fora do histórico")
                                                 font.pixelSize: Design.textBody; font.weight: Design.weightLabel
                                                 color: root.ink; Layout.fillWidth: true; elide: Text.ElideRight }
-                                            Label { text: I18n.tr("Até 50 cópias de 64 KiB. Fixados ficam ao limpar.")
+                                            Label { text: I18n.tr("Até 50 cópias. Imagem copiada entra no histórico, inclusive captura com senha. Fixados ficam ao limpar.")
                                                 font.pixelSize: Design.textCaption; color: root.muted
                                                 Layout.fillWidth: true; elide: Text.ElideRight } } }
                                 }
@@ -1846,6 +1846,11 @@ PanelWindow {
                                     Repeater { model: root.clipPinsList()
                                         RowLayout { required property var modelData
                                             Layout.fillWidth: true; spacing: Design.space6
+                                            Image { visible: modelData.kind === "image"
+                                                source: visible ? "file://" + encodeURI(modelData.thumb || "") : ""
+                                                Layout.preferredWidth: 72; Layout.preferredHeight: 48
+                                                fillMode: Image.PreserveAspectCrop
+                                                sourceSize.width: 144; sourceSize.height: 96 }
                                             SiriusRow { glyph: "\uf08d"; badgeActive: true
                                                 text: modelData.preview
                                                 subtitle: root.clipMeta(modelData)
@@ -1869,6 +1874,11 @@ PanelWindow {
                                                 NumberAnimation { target: clipRow; property: "opacity"
                                                     to: 1; duration: Motion.content
                                                     easing.type: Motion.easeOut } }
+                                            Image { visible: modelData.kind === "image"
+                                                source: visible ? "file://" + encodeURI(modelData.thumb || "") : ""
+                                                Layout.preferredWidth: 72; Layout.preferredHeight: 48
+                                                fillMode: Image.PreserveAspectCrop
+                                                sourceSize.width: 144; sourceSize.height: 96 }
                                             SiriusRow { glyph: root.clipGlyph(modelData.kind)
                                                 text: modelData.preview
                                                 subtitle: root.clipMeta(modelData)

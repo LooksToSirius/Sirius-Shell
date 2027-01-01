@@ -24,10 +24,11 @@ class WallpapersTest(unittest.TestCase):
             Path(tmp, "nota.txt").touch()
             items, error = wallpapers.list_items(tmp)
             self.assertEqual(error, "")
-            self.assertEqual([i["name"] for i in items],
+            own = [i for i in items if i["folder"] in ("", "gruvbox")]
+            self.assertEqual([i["name"] for i in own],
                              ["a.png", "b.jpg", "c.webp"])
-            self.assertEqual(items[2]["folder"], "gruvbox")
-            self.assertFalse(items[0]["thumbReady"])
+            self.assertEqual(own[2]["folder"], "gruvbox")
+            self.assertFalse(own[0]["thumbReady"])
 
     def test_list_missing_folder_is_honest(self):
         items, error = wallpapers.list_items("/nao/existe/mesmo")
@@ -60,3 +61,41 @@ class WallpapersTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnlineWallpapersTest(unittest.TestCase):
+    def test_parse_only_cc0_pdm_landscape(self):
+        data = {"results": [
+            {"title": "ok", "license": "cc0", "url": "https://x/a.jpg",
+             "thumbnail": "https://x/t.jpg", "width": 1920, "height": 1080},
+            {"title": "by", "license": "by", "url": "https://x/b.jpg",
+             "width": 1920, "height": 1080},
+            {"title": "tall", "license": "pdm", "url": "https://x/c.jpg",
+             "width": 800, "height": 1200},
+        ]}
+        items = wallpapers.parse_openverse(data)
+        self.assertEqual([i["name"] for i in items], ["ok"])
+        self.assertEqual(items[0]["license"], "CC0")
+
+    def test_download_validates_image_and_size(self):
+        import io
+        class Resp(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+        with tempfile.TemporaryDirectory() as tmp:
+            path, err = wallpapers.online_download(
+                "https://x/a.jpg", tmp, "Teste Um",
+                opener=lambda req, timeout=0: Resp(b"\xff\xd8body"))
+            self.assertEqual(err, "")
+            self.assertTrue(os.path.isfile(path))
+            path, err = wallpapers.online_download(
+                "https://x/a.jpg", tmp, "html",
+                opener=lambda req, timeout=0: Resp(b"<html>404"))
+            self.assertEqual(path, "")
+            self.assertNotEqual(err, "")
+
+    def test_bundled_sirius_wallpapers_listed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            items, err = wallpapers.list_items(tmp)
+            sirius = [i for i in items if i["folder"] == "Sirius"]
+            self.assertGreaterEqual(len(sirius), 10)

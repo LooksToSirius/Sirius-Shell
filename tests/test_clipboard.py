@@ -105,3 +105,38 @@ class Store(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImageHistory(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["SIRIUS_STATE_DIR"] = self.tmp.name
+
+    def tearDown(self):
+        os.environ.pop("SIRIUS_STATE_DIR", None)
+        self.tmp.cleanup()
+
+    def test_png_stored_0600_and_public_thumb(self):
+        data = {"items": [], "pins_imported": True}
+        raw = clip.PNG_MAGIC + b"fake-png-body"
+        status, item = clip.add_image(data, raw)
+        self.assertEqual(status, "stored")
+        path = os.path.join(clip.image_dir(), item["file"])
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        pub = clip.public_item(item)
+        self.assertEqual(pub["kind"], "image")
+        self.assertTrue(pub["thumb"].endswith(".png"))
+
+    def test_non_png_and_too_big_refused(self):
+        data = {"items": [], "pins_imported": True}
+        self.assertEqual(clip.add_image(data, b"not png")[0], "not-png")
+        big = clip.PNG_MAGIC + b"x" * clip.MAX_IMAGE_BYTES
+        self.assertEqual(clip.add_image(data, big)[0], "too-big")
+
+    def test_delete_and_clear_remove_files(self):
+        data = {"items": [], "pins_imported": True}
+        _, item = clip.add_image(data, clip.PNG_MAGIC + b"body")
+        clip.save(data)
+        clip.cmd_delete(item["id"])
+        self.assertFalse(os.path.exists(
+            os.path.join(clip.image_dir(), item["file"])))

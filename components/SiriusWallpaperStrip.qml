@@ -25,8 +25,10 @@ Item {
         reveal * (1 + distance * 0.07) - distance * 0.07))
 
     readonly property string imgSource: {
-        if (!near || path === "") return ""
+        if (!near) return ""
         const p = thumbReady && thumb !== "" ? thumb : path
+        if (p === "") return ""
+        if (p.startsWith("https://")) return p
         return "file://" + encodeURI(p)
     }
     // Sem Behavior de geometria: x/largura/altura ja vem da

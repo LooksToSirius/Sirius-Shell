@@ -38,7 +38,7 @@ def thumb_path(path):
     return os.path.join(CACHE, digest + ".jpg")
 
 
-def list_items(folder):
+def list_items(folder, _bundled=False):
     folder = os.path.expanduser(folder or "")
     items = []
     if not os.path.isdir(folder):
@@ -59,6 +59,19 @@ def list_items(folder):
                 "thumbReady": os.path.isfile(thumb),
             })
     items.sort(key=lambda it: (it["folder"].lower(), it["name"].lower()))
+    # Embutidos da Sirius e pacote opcional da Moon entram junto,
+    # sem pesar: sao poucos arquivos do proprio projeto.
+    if _bundled:
+        return items, ""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for sub, label in (("wallpapers", "Sirius"),
+                       ("wallpapers-moon", "Moon")):
+        bundled = os.path.join(here, "assets", sub)
+        if os.path.isdir(bundled):
+            extra, _ = list_items(bundled, _bundled=True)
+            for it in extra:
+                it["folder"] = label
+            items = extra + items
     return items, ""
 
 
@@ -104,6 +117,17 @@ def prepare(items, center, radius, maker=make_thumb):
 
 
 def main(argv):
+    if len(argv) >= 2 and argv[1] == "online":
+        items, error = online_search(" ".join(argv[2:]))
+        print(json.dumps({"items": items, "error": error},
+                         ensure_ascii=False))
+        return 0
+    if len(argv) >= 4 and argv[1] == "download":
+        path, error = online_download(argv[2], argv[3],
+                                      argv[4] if len(argv) > 4 else "")
+        print(json.dumps({"path": path, "error": error},
+                         ensure_ascii=False))
+        return 0 if path else 1
     if len(argv) < 3 or argv[1] not in ("list", "prepare"):
         print(json.dumps({"items": [], "error": "uso: list|prepare <pasta>"}))
         return 2
@@ -118,6 +142,115 @@ def main(argv):
     print(json.dumps({"items": items, "error": error}, ensure_ascii=False))
     return 0
 
+
+
+
+# ---------- online: Openverse, so CC0 e dominio publico ----------
+# Sem chave de API e sem rastreamento: a busca manda so o termo.
+# Licenca filtrada na fonte (cc0,pdm) e conferida de novo aqui;
+# resultado fora disso e descartado. Anonimo tem teto diario de
+# busca na fonte, entao resultado fica em cache por termo.
+import re
+import time
+import urllib.parse
+import urllib.request
+
+OPENVERSE = "https://api.openverse.org/v1/images/"
+ALLOWED_LICENSES = {"cc0", "pdm"}
+MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
+ONLINE_CACHE = os.path.join(
+    os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+    "sirius-shell", "wallpaper-online")
+
+
+def _fetch_json(url, opener=None, timeout=15):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "SiriusShell/1.0 (wallpaper picker)"})
+    with (opener or urllib.request.urlopen)(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def parse_openverse(data):
+    items = []
+    for r in data.get("results", []):
+        lic = (r.get("license") or "").lower()
+        url = r.get("url") or ""
+        if lic not in ALLOWED_LICENSES or not url.startswith("https://"):
+            continue
+        w, h = r.get("width") or 0, r.get("height") or 0
+        if w and h and w < h:
+            continue  # wallpaper e paisagem
+        title = (r.get("title") or "wallpaper").strip()
+        items.append({
+            "path": "", "name": title[:80], "folder": "Openverse",
+            "thumb": r.get("thumbnail") or url, "thumbReady": True,
+            "online": True, "url": url, "license": lic.upper(),
+            "creator": r.get("creator") or "",
+            "source": r.get("foreign_landing_url") or "",
+            "width": w, "height": h,
+        })
+    return items
+
+
+def online_search(query, opener=None):
+    query = (query or "landscape").strip()[:80] or "landscape"
+    os.makedirs(ONLINE_CACHE, exist_ok=True)
+    key = hashlib.sha1(query.lower().encode()).hexdigest()
+    cache = os.path.join(ONLINE_CACHE, key + ".json")
+    try:
+        if time.time() - os.path.getmtime(cache) < 86400:
+            with open(cache, encoding="utf-8") as f:
+                return json.load(f), ""
+    except (OSError, ValueError):
+        pass
+    params = urllib.parse.urlencode({
+        "q": query, "license": "cc0,pdm", "aspect_ratio": "wide",
+        "size": "large", "page_size": 20, "mature": "false"})
+    try:
+        data = _fetch_json(OPENVERSE + "?" + params, opener=opener)
+    except Exception as e:
+        return [], "rede: %s" % str(e)[:120]
+    items = parse_openverse(data)
+    try:
+        with open(cache, "w", encoding="utf-8") as f:
+            json.dump(items, f, ensure_ascii=False)
+    except OSError:
+        pass
+    return items, ""
+
+
+def online_download(url, folder, name="wallpaper", opener=None):
+    if not url.startswith("https://"):
+        return "", "url recusada"
+    folder = os.path.expanduser(folder or "")
+    os.makedirs(folder, exist_ok=True)
+    ext = os.path.splitext(urllib.parse.urlparse(url).path)[1].lower()
+    if ext not in EXTS:
+        ext = ".jpg"
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-")[:60] \
+        or "wallpaper"
+    dest = os.path.join(folder, safe + ext)
+    n = 2
+    while os.path.exists(dest):
+        dest = os.path.join(folder, "%s-%d%s" % (safe, n, ext))
+        n += 1
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "SiriusShell/1.0 (wallpaper picker)"})
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=30) as r:
+            raw = r.read(MAX_DOWNLOAD_BYTES + 1)
+    except Exception as e:
+        return "", "rede: %s" % str(e)[:120]
+    if len(raw) > MAX_DOWNLOAD_BYTES:
+        return "", "arquivo grande demais"
+    if not (raw.startswith(b"\xff\xd8") or raw.startswith(b"\x89PNG")
+            or raw[:4] == b"RIFF"):
+        return "", "nao parece imagem"
+    tmp = dest + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(raw)
+    os.replace(tmp, dest)
+    return dest, ""
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

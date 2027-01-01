@@ -40,6 +40,8 @@ PanelWindow {
                             : Motion.exit + Motion.stagger * 3
         easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
     property bool applying: false
+    property bool online: false
+    property string onlineQuery: "landscape"
     property real wheelAcc: 0
     readonly property int radius: 9
     readonly property var currentItem:
@@ -59,6 +61,15 @@ PanelWindow {
     }
     function applySelected() {
         if (!currentItem || applying) return
+        if (currentItem.online) {
+            applying = true
+            downloadProc.command = ["python3",
+                Quickshell.shellDir + "/scripts/wallpapers.py",
+                "download", currentItem.url, Config.wallpaperDir,
+                currentItem.name]
+            downloadProc.running = true
+            return
+        }
         Config.set("wallpaper", currentItem.path)
         Wallpaper.set(currentItem.path)
         // Confirmacao visual breve na tira antes de fechar;
@@ -72,10 +83,17 @@ PanelWindow {
         root.open = false; root.applying = false } }
     function reload() {
         loading = true
-        listProc.command = ["python3",
-            Quickshell.shellDir + "/scripts/wallpapers.py",
-            "list", Config.wallpaperDir]
+        listProc.command = online
+            ? ["python3", Quickshell.shellDir + "/scripts/wallpapers.py",
+               "online", onlineQuery]
+            : ["python3", Quickshell.shellDir + "/scripts/wallpapers.py",
+               "list", Config.wallpaperDir]
         listProc.running = true
+    }
+    function toggleOnline() {
+        online = !online
+        items = []
+        reload()
     }
     function prepareThumbs() {
         if (items.length === 0 || prepareProc.running) return
@@ -109,6 +127,19 @@ PanelWindow {
             root.posReady = true
             root.prepareThumbs()
         } } }
+    Process { id: downloadProc
+        stdout: StdioCollector { onStreamFinished: {
+            try {
+                const d = JSON.parse(text)
+                if (d.path) {
+                    Config.set("wallpaper", d.path)
+                    Wallpaper.set(d.path)
+                    root.error = ""
+                } else root.error = d.error || "download"
+            } catch (e) { root.error = "download" }
+            root.applying = false
+            if (!root.error) root.open = false
+        } } }
     Process { id: prepareProc
         stdout: StdioCollector { onStreamFinished: {
             try {
@@ -136,6 +167,7 @@ PanelWindow {
             if (!root.open) return
             switch (event.key) {
             case Qt.Key_Escape: root.open = false; break
+            case Qt.Key_Tab: root.toggleOnline(); break
             case Qt.Key_Left: case Qt.Key_H: root.move(-1); break
             case Qt.Key_Right: case Qt.Key_L: root.move(1); break
             case Qt.Key_Home: root.jump(0); break
@@ -227,6 +259,16 @@ PanelWindow {
                 }
                 Item { Layout.fillWidth: true }
                 Label {
+                    text: root.online
+                        ? I18n.tr("Online · CC0 e domínio público · Tab volta")
+                        : I18n.tr("Disco · Tab busca online")
+                    font.pixelSize: Design.textCaption
+                    color: Design.muted
+                    MouseArea { anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.toggleOnline() }
+                }
+                Label {
                     text: I18n.tr("Enter aplica · Esc fecha")
                     font.pixelSize: Design.textCaption
                     color: Design.faint
@@ -311,7 +353,7 @@ PanelWindow {
                     width: Math.min(parent.width, 520)
                     visible: !root.loading && root.items.length === 0
                     glyph: "\uf03e"
-                    text: I18n.tr("Nenhum wallpaper nesta pasta")
+                    text: root.online ? I18n.tr("Nada online agora, confira a rede") : I18n.tr("Nenhum wallpaper nesta pasta")
                     subtitle: Config.wallpaperDir
                 }
                 Label {
@@ -339,7 +381,11 @@ PanelWindow {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     visible: text !== ""
-                    text: root.currentItem && root.currentItem.folder
+                    text: root.currentItem && root.currentItem.online
+                        ? (root.currentItem.license
+                           + (root.currentItem.creator
+                              ? " · " + root.currentItem.creator : ""))
+                        : root.currentItem && root.currentItem.folder
                         ? root.currentItem.folder : ""
                     font.pixelSize: Design.textCaption
                     color: Design.muted

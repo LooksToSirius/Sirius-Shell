@@ -42,6 +42,9 @@ MAX_ITEMS = 50
 MAX_PINS = 20
 MAX_ITEM_BYTES = 64 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024
+MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MAX_IMAGE_TOTAL_BYTES = 16 * 1024 * 1024
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PREVIEW_CHARS = 140
 
 
@@ -168,18 +171,46 @@ def classify(text):
     return "text"
 
 
+def image_dir():
+    d = os.path.join(state_dir(), "clipboard-images")
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(d, 0o700)
+    except OSError:
+        pass
+    return d
+
+
+def item_size(i):
+    if i.get("kind") == "image":
+        return int(i.get("bytes", 0))
+    return len(i.get("text", "").encode("utf-8"))
+
+
 def prune(items):
     pinned = [i for i in items if i.get("pinned")][:MAX_PINS]
-    rest, total = [], 0
+    rest, total, img_total = [], 0, 0
     for i in items:
         if i.get("pinned"):
             continue
-        size = len(i.get("text", "").encode("utf-8"))
-        if len(rest) >= MAX_ITEMS or total + size > MAX_TOTAL_BYTES:
+        size = item_size(i)
+        if len(rest) >= MAX_ITEMS:
+            continue
+        if i.get("kind") == "image":
+            if img_total + size > MAX_IMAGE_TOTAL_BYTES:
+                continue
+            img_total += size
+        elif total + size > MAX_TOTAL_BYTES:
             continue
         rest.append(i)
         total += size
     keep = {i["id"] for i in pinned + rest}
+    for i in items:
+        if i["id"] not in keep and i.get("kind") == "image":
+            try:
+                os.unlink(os.path.join(image_dir(), i.get("file", "")))
+            except OSError:
+                pass
     return [i for i in items if i["id"] in keep]
 
 
@@ -236,7 +267,47 @@ def add_text(data, text, pinned=False, allow_masked=False):
     return "stored", item
 
 
+def add_image(data, raw):
+    """Imagem copiada: PNG validado por magic, teto por item e total.
+
+    Privacidade: imagem nao tem filtro de segredo possivel, entao o
+    card da UI avisa que captura de tela com senha entra se copiada.
+    Arquivo 0600 em diretorio 0700, igual ao estado.
+    """
+    if not raw.startswith(PNG_MAGIC):
+        return "not-png", None
+    if len(raw) > MAX_IMAGE_BYTES:
+        return "too-big", None
+    h = hashlib.sha256(raw).hexdigest()
+    for item in data["items"]:
+        if item.get("hash") == h:
+            item["ts"] = int(time.time())
+            data["items"].remove(item)
+            data["items"].insert(0, item)
+            return "duplicate", item
+    name = h[:24] + ".png"
+    path = os.path.join(image_dir(), name)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(raw)
+    os.chmod(path, 0o600)
+    item = {"id": uuid.uuid4().hex[:12], "text": "", "hash": h,
+            "ts": int(time.time()), "pinned": False, "kind": "image",
+            "masked": False, "file": name, "bytes": len(raw)}
+    data["items"].insert(0, item)
+    data["items"] = prune(data["items"])
+    return "stored", item
+
+
 def public_item(item):
+    if item.get("kind") == "image":
+        return {
+            "id": item["id"], "preview": "Imagem copiada",
+            "kind": "image", "pinned": bool(item.get("pinned")),
+            "masked": False, "ts": item.get("ts", 0),
+            "bytes": int(item.get("bytes", 0)), "lines": 0,
+            "thumb": os.path.join(image_dir(), item.get("file", "")),
+        }
     text = item.get("text", "")
     first = next((l.strip() for l in text.splitlines() if l.strip()), "")
     return {
@@ -276,7 +347,8 @@ def cmd_list():
                    key=lambda i: (not i.get("pinned"), -i.get("ts", 0)))
     emit({"items": [public_item(i) for i in items],
           "limits": {"maxItems": MAX_ITEMS, "maxPins": MAX_PINS,
-                     "maxItemBytes": MAX_ITEM_BYTES}})
+                     "maxItemBytes": MAX_ITEM_BYTES,
+                     "maxImageBytes": MAX_IMAGE_BYTES}})
 
 
 def find(data, item_id):
@@ -292,9 +364,16 @@ def cmd_copy(item_id):
         emit({"ok": False, "error": "not-found"})
         return 1
     try:
-        # stdin, nunca argv: o texto nao aparece no ps.
-        subprocess.run(["wl-copy"], input=item["text"].encode("utf-8"),
-                       check=True, timeout=10)
+        if item.get("kind") == "image":
+            with open(os.path.join(image_dir(), item["file"]), "rb") as f:
+                raw = f.read()
+            subprocess.run(["wl-copy", "--type", "image/png"], input=raw,
+                           check=True, timeout=10)
+        else:
+            # stdin, nunca argv: o texto nao aparece no ps.
+            subprocess.run(["wl-copy"],
+                           input=item["text"].encode("utf-8"),
+                           check=True, timeout=10)
     except (OSError, subprocess.SubprocessError) as e:
         emit({"ok": False, "error": str(e)[:200]})
         return 1
@@ -311,9 +390,20 @@ def cmd_copy_latest():
     return cmd_copy(latest["id"])
 
 
+def _unlink_image(item):
+    if item.get("kind") == "image":
+        try:
+            os.unlink(os.path.join(image_dir(), item.get("file", "")))
+        except OSError:
+            pass
+
+
 def cmd_delete(item_id):
     data = load()
     before = len(data["items"])
+    for i in data["items"]:
+        if i["id"] == item_id:
+            _unlink_image(i)
     data["items"] = [i for i in data["items"] if i["id"] != item_id]
     save(data)
     emit({"ok": len(data["items"]) < before})
@@ -322,6 +412,9 @@ def cmd_delete(item_id):
 
 def cmd_clear():
     data = load()
+    for i in data["items"]:
+        if not i.get("pinned"):
+            _unlink_image(i)
     data["items"] = [i for i in data["items"] if i.get("pinned")]
     save(data)
     emit({"ok": True, "kept": len(data["items"])})
@@ -364,10 +457,28 @@ def cmd_ensure_watcher():
              sys.executable, script, "store"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True)
+        subprocess.Popen(
+            ["wl-paste", "--type", "image/png", "--watch",
+             sys.executable, script, "store-image"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True)
     except OSError as e:
         emit({"ok": False, "error": str(e)[:200]})
         return 1
     emit({"ok": True, "watcher": "started"})
+    return 0
+
+
+def cmd_store_image():
+    raw = sys.stdin.buffer.read(MAX_IMAGE_BYTES + 1)
+    if len(raw) > MAX_IMAGE_BYTES:
+        emit({"status": "too-big"})
+        return 0
+    data = import_legacy_pins(load())
+    status, _ = add_image(data, raw)
+    if status in ("stored", "duplicate"):
+        save(data)
+    emit({"status": status})
     return 0
 
 
@@ -408,6 +519,8 @@ def main(argv):
     cmd, args = argv[1], argv[2:]
     if cmd == "store":
         return cmd_store()
+    if cmd == "store-image":
+        return cmd_store_image()
     if cmd == "list":
         cmd_list()
         return 0
