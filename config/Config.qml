@@ -61,10 +61,10 @@ Singleton {
     property string barStyle: "capsulas"
     property var barStyleSettings: ({})
     readonly property var barStyles: [
-        {id:"capsulas",name:I18n.tr("Cápsulas Sirius")},{id:"solida",name:I18n.tr("Faixa inteira")},
-        {id:"flutuante",name:I18n.tr("Pílula flutuante")},{id:"minimalista",name:I18n.tr("Fina e discreta")},
-        {id:"macos",name:I18n.tr("Menu fino translúcido")},{id:"gnome",name:I18n.tr("Relógio central")},
-        {id:"ilhas",name:I18n.tr("Três ilhas")},{id:"transparente",name:I18n.tr("Aberta sem fundo")}]
+        {id:"capsulas",name:I18n.tr("Cápsulas")},{id:"solida",name:I18n.tr("Inteira")},
+        {id:"flutuante",name:I18n.tr("Flutuante")},{id:"minimalista",name:I18n.tr("Fina")},
+        {id:"macos",name:I18n.tr("Vidro")},{id:"gnome",name:I18n.tr("Central")},
+        {id:"ilhas",name:I18n.tr("Ilhas")},{id:"transparente",name:I18n.tr("Sem fundo")}]
     readonly property var barStyleDefaults: ({
         "capsulas":    {thickness:46,margin:8,sideMargin:10,spacing:8,radius:17,opacity:1.0},
         "solida":      {thickness:40,margin:0,sideMargin:0,spacing:2,radius:8,opacity:0.94},
