@@ -192,17 +192,12 @@ Item {
     PanelWindow {
         id: win
         visible: Config.shelfEnabled && !root.fullscreenActive
-        // Menu movivel: ancora de fabrica e a borda direita
-        // centrada; arrastar pela alca (aberta) destaca e lembra.
-        anchors.left: true
+        anchors.right: true
         anchors.top: true
-        // Arrasto em superficie fixa tela-cheia (ver MenuMover).
-        margins.left: mover.dragging ? 0 : mover.posX
-        margins.top: mover.dragging ? 0 : mover.posY
-        implicitWidth: mover.dragging
-            ? (win.screen ? win.screen.width : 1920) : 376
-        implicitHeight: mover.dragging
-            ? (win.screen ? win.screen.height : 1080) : 560
+        margins.top: Math.max(72,
+            ((win.screen ? win.screen.height : 1080) - 560) / 2)
+        implicitWidth: 376
+        implicitHeight: 560
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: Config.panelBlurActive ? "sirius:shelf"
@@ -212,17 +207,13 @@ Item {
             ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         // So a superficie visivel captura ponteiro e arraste; o resto
         // da janela e clique atravessando pro app de baixo.
-        Item { id: dragMask; anchors.fill: parent }
-        mask: Region { item: mover.dragging ? dragMask : surface }
+        mask: Region { item: surface }
 
         SiriusSurface {
             id: surface
-            // Posicao explicita (antes ancoras): no arrasto soma a
-            // posicao livre dentro da janela tela-cheia.
-            x: (mover.dragging ? mover.posX : 0)
-                + 376 - width + Design.radiusLg
-            y: (mover.dragging ? mover.posY : 0)
-                + (560 - height) / 2
+            anchors.right: parent.right
+            anchors.rightMargin: -Design.radiusLg
+            anchors.verticalCenter: parent.verticalCenter
             width: (root.open || root.dragOver) ? 358 : 48
             height: (root.open || root.dragOver) ? 520 : 124
             radius: Design.radiusLg
@@ -241,28 +232,6 @@ Item {
                 duration: Motion.fast; easing.type: Motion.easeOut } }
             focus: root.open
             Keys.onEscapePressed: root.open = false
-            shadowBoost: mover.lift
-            rotation: mover.tilt
-            transformOrigin: Item.Top
-            Behavior on rotation { NumberAnimation {
-                duration: 90; easing.type: Motion.easeOut } }
-            MenuMover {
-                id: mover; z: 20
-                anchors.top: parent.top
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: root.open
-                menuKey: "shelf"
-                anchoredX: (win.screen ? win.screen.width : 1920) - 376
-                anchoredY: Math.max(72,
-                    ((win.screen ? win.screen.height : 1080) - 560) / 2)
-                menuW: 376; menuH: 560
-                screenW: win.screen ? win.screen.width : 1920
-                screenH: win.screen ? win.screen.height : 1080
-                monitor: win.screen ? win.screen.name : ""
-            screenX: win.screen ? win.screen.x : 0
-            screenY: win.screen ? win.screen.y : 0
-                active: root.open
-            }
 
             DropArea {
                 anchors.fill: parent

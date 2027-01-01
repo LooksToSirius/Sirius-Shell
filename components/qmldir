@@ -42,7 +42,6 @@ KeyboardScope 1.0 KeyboardScope.qml
 ProfileAvatar 1.0 ProfileAvatar.qml
 DistroLogoPicker 1.0 DistroLogoPicker.qml
 ProfileAvatarPicker 1.0 ProfileAvatarPicker.qml
-MenuMover 1.0 MenuMover.qml
 BarRowBtn 1.0 BarRowBtn.qml
 ColorRow 1.0 ColorRow.qml
 WidgetTextRow 1.0 WidgetTextRow.qml

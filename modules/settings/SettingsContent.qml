@@ -1309,15 +1309,6 @@ clock: I18n.tr("Relógio"),
                             onTapped: Config.set("panelBlur", !Config.panelBlur) }
                     }
                     SiriusCard {
-                        Label { text: I18n.tr("Posição dos menus"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                        Label { text: I18n.tr("Todo menu abre no lugar padrão e pode ser arrastado pela alça no topo. A posição é lembrada por menu e por monitor; clique duplo na alça volta ao padrão.")
-                            font.pixelSize: Design.textCaption; color: Design.muted
-                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        SiriusActionRow { title: I18n.tr("Voltar todos os menus ao padrão")
-                            sub: I18n.tr("Apaga só as posições livres, sem tocar em tema ou outras preferências.")
-                            onTapped: Config.resetMenuPositions() }
-                    }
-                    SiriusCard {
                         Label { text: I18n.tr("Janelas e apps"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         SiriusSliderRow { title: I18n.tr("Opacidade dos apps (ativo)"); min: 0.5; max: 1; step: 0.01; decimals: 2
                             value: Config.sysAppsOpacity

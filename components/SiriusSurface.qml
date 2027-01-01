@@ -13,9 +13,6 @@ import "../config"
 Rectangle {
     id: root
     property bool shadow: true
-    // Elevacao do arrasto de menu (0..1): sombra cresce e desce
-    // um pouco, como se o menu descolasse da tela. Contido.
-    property real shadowBoost: 0
     property real shadowFade: shadow && Design.shadowEnabled ? 1 : 0
     Behavior on shadowFade { NumberAnimation {
         duration: Motion.fast; easing.type: Motion.easeOut } }
@@ -26,11 +23,11 @@ Rectangle {
     layer.enabled: (shadow && Design.shadowEnabled) || shadowFade > 0.01
     layer.effect: MultiEffect {
         shadowEnabled: true
-        shadowOpacity: root.shadowFade * (0.72 + 0.28 * root.shadowBoost)
+        shadowOpacity: root.shadowFade * 0.72
         shadowColor: Design.shadowColor
         shadowBlur: 1.0
-        blurMax: Design.shadowBlur * (1 + 0.55 * root.shadowBoost)
-        shadowVerticalOffset: Design.shadowOffsetY * (1 + 0.9 * root.shadowBoost)
+        blurMax: Design.shadowBlur
+        shadowVerticalOffset: Design.shadowOffsetY
         shadowHorizontalOffset: 0
     }
 }

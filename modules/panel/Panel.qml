@@ -66,28 +66,22 @@ PanelWindow {
     Timer { interval: 2000; running: true
         onTriggered: root.prewarmed = true }
     visible: root.prewarmed || open || panel.opacity > 0.01
-    // No arrasto a mascara cobre a tela: cursor fora do menu nao
-    // perde o gesto (ver MenuMover).
-    Item { id: dragMask; anchors.fill: parent }
-    mask: Region { item: mover.dragging ? dragMask
-        : root.open || panel.opacity > 0.01 ? panel : null }
+    mask: Region { item: root.open || panel.opacity > 0.01 ? panel : null }
     anchors.top: true; anchors.left: true
     // Geometria derivada da tela: 1060 de largura e altura por aba
     // (L1), sempre clampada a tela; trocar de aba anima a altura.
     readonly property int screenW: root.screen ? root.screen.width : 1920
     readonly property int screenH: root.screen ? root.screen.height : 1080
-    // Ancora de fabrica: compacto centrado na capsula clicada,
-    // principal centrado na tela. Menu movivel (MenuMover) so
-    // desvia daqui depois de arrasto deliberado pela alca.
+    // Ancora fixa: compacto centrado na capsula clicada,
+    // principal centrado na tela.
     readonly property real anchoredX: compact && triggerX >= 0
         ? Math.max(Design.surfaceSide,
             Math.min(screenW - menuW - Design.surfaceSide,
                      triggerX - menuW / 2))
         : Math.max(Design.surfaceSide, (screenW - menuW) / 2)
     readonly property real anchoredY: Design.surfaceTop
-    // Arrasto em superficie fixa tela-cheia (ver MenuMover).
-    margins.top: mover.dragging ? 0 : mover.posY
-    margins.left: mover.dragging ? 0 : mover.posX
+    margins.top: anchoredY
+    margins.left: anchoredX
     // Inicio Retrato precisa de largura real: sidebar + trilho +
     // coluna de trabalho. Em 1060 a direita nascia espremida,
     // tiles sem rotulo e sliders sobrepostos. Outras abas seguem
@@ -97,8 +91,8 @@ PanelWindow {
         : Design.widthPanel, screenW - Design.space24 * 2)
     readonly property real menuH: Math.min(compact ? Math.min(tabHeight, 720)
         : tab === "home" ? 760 : 820, screenH - Design.surfaceTop - Design.space24)
-    implicitWidth: mover.dragging ? screenW : menuW
-    implicitHeight: mover.dragging ? screenH : menuH
+    implicitWidth: menuW
+    implicitHeight: menuH
     color: "transparent"; exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Config.panelBlurActive ? "sirius:panel" : "siriusnoblur:" + "sirius:panel".slice(7)
     WlrLayershell.layer: WlrLayer.Overlay
@@ -684,24 +678,8 @@ PanelWindow {
         surfaceName: "panel"
         open: root.open; enteredOnce: root.enteredOnce
         triggerX: root.triggerX
-        originX: mover.posX; originY: mover.posY
+        originX: root.anchoredX; originY: root.anchoredY
         targetWidth: root.menuW; targetHeight: root.menuH
-        dragLift: mover.lift; dragTilt: mover.tilt
-        dragActive: mover.dragging
-        dragOffsetX: mover.dragging ? mover.posX : 0
-        dragOffsetY: mover.dragging ? mover.posY : 0
-        MenuMover {
-            id: mover; z: 20
-            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
-            menuKey: root.compact ? "compact" : "panel"
-            anchoredX: root.anchoredX; anchoredY: root.anchoredY
-            menuW: root.menuW; menuH: root.menuH
-            screenW: root.screenW; screenH: root.screenH
-            monitor: root.screen ? root.screen.name : ""
-            screenX: root.screen ? root.screen.x : 0
-            screenY: root.screen ? root.screen.y : 0
-            active: root.open
-        }
 
         RowLayout {
             anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space20

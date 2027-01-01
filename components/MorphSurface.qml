@@ -26,16 +26,6 @@ SiriusSurface {
     property real targetHeight: parent ? parent.height : 0
     property real centerX: originX + targetWidth / 2
     property int transformOriginX: Item.Top
-    // Arrasto de menu (MenuMover): elevacao, escala minima e
-    // inclinacao leve pela velocidade. Sem deformacao.
-    property real dragLift: 0
-    property real dragTilt: 0
-    // Arrasto em superficie fixa: conteudo deslocado dentro da
-    // janela tela-cheia, janela parada (ver MenuMover).
-    property bool dragActive: false
-    property real dragOffsetX: 0
-    property real dragOffsetY: 0
-    shadowBoost: dragLift
 
     readonly property var morphRect:
         Services.SurfaceMorph.rectFor(surfaceName)
@@ -53,20 +43,16 @@ SiriusSurface {
     // pra ~30fps no estilo elastica (medido 2027-01-01). Ela
     // volta com fade ao assentar (SiriusSurface.shadowFade).
     shadow: !morphing
-    x: morphing ? morphRect.x - originX : dragOffsetX
-    y: morphing ? morphRect.y - originY : dragOffsetY
+    x: morphing ? morphRect.x - originX : 0
+    y: morphing ? morphRect.y - originY : 0
     width: morphing ? morphRect.width : targetWidth
     height: morphing ? morphRect.height : targetHeight
     radius: morphing ? morphRect.radius : Config.panelRadius
     opacity: open ? 1 : 0
     // Na morfose a geometria ja e o movimento; escala extra
     // deformaria o retangulo capturado da superficie anterior.
-    // Sem escala de arrasto: ela explodia com o Behavior
-    // reiniciando a cada evento em gesto rapido. Elevacao e so
-    // sombra (shadowBoost), inclinacao e contida no MenuMover.
     scale: morphing || open ? 1
         : (enteredOnce ? Motion.exitScale : Motion.revealScale)
-    rotation: dragTilt
     transformOrigin: transformOriginX
     transform: Translate {
         x: root.morphing || root.open ? 0
@@ -85,10 +71,6 @@ SiriusSurface {
     Behavior on opacity { NumberAnimation {
         duration: root.open ? Motion.enter : Motion.exit
         easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
-    // Inclinacao sempre suavizada: sem Behavior ela virava de
-    // lado a lado em gesto rapido e parecia escala explodindo.
-    Behavior on rotation { NumberAnimation {
-        duration: 90; easing.type: Motion.easeOut } }
     Behavior on scale { NumberAnimation {
         duration: root.open ? Motion.enter : Motion.exit
         easing.type: root.open ? Motion.easeReveal : Motion.easeExit

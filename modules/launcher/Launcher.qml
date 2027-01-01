@@ -20,26 +20,21 @@ PanelWindow {
     onOpenChanged: if (open) enteredOnce = true
     // Mapeada mesmo fechada, mascara vazia (ver Panel.qml).
     visible: true
-    Item { id: dragMask; anchors.fill: parent }
-    mask: Region { item: mover.dragging ? dragMask
-        : root.open || panel.opacity > 0.01 ? panel : null }
+    mask: Region { item: root.open || panel.opacity > 0.01 ? panel : null }
     anchors.top: true; anchors.left: true
     readonly property real anchoredX: Math.max(Design.surfaceSide,
         ((root.screen ? root.screen.width : 1920) - menuW) / 2)
     readonly property real anchoredY: Design.surfaceTop
-    // Arrasto em superficie fixa tela-cheia (ver MenuMover).
-    margins.top: mover.dragging ? 0 : mover.posY
-    margins.left: mover.dragging ? 0 : mover.posX
+    margins.top: anchoredY
+    margins.left: anchoredX
     readonly property real menuW: Math.min(Design.widthLauncher,
         (root.screen ? root.screen.width : 1920) - Design.space24)
     // Altura fixa 680x580 (L4): grade e lista ocupam a mesma janela,
     // filtrar nao faz a altura pular; conteudo rola dentro.
     readonly property real menuH: Math.min(580,
         (root.screen ? root.screen.height : 1080) - Design.surfaceTop - Design.space24)
-    implicitWidth: mover.dragging
-        ? (root.screen ? root.screen.width : 1920) : menuW
-    implicitHeight: mover.dragging
-        ? (root.screen ? root.screen.height : 1080) : menuH
+    implicitWidth: menuW
+    implicitHeight: menuH
     readonly property bool gridMode: query.text.trim() === ""
     readonly property int navCount: gridMode ? results.length : fedResults.length
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
@@ -171,25 +166,8 @@ PanelWindow {
         surfaceName: "launcher"
         open: root.open; enteredOnce: root.enteredOnce
         triggerX: root.triggerX
-        originX: mover.posX; originY: mover.posY
+        originX: root.anchoredX; originY: root.anchoredY
         targetWidth: root.menuW; targetHeight: root.menuH
-        dragLift: mover.lift; dragTilt: mover.tilt
-        dragActive: mover.dragging
-        dragOffsetX: mover.dragging ? mover.posX : 0
-        dragOffsetY: mover.dragging ? mover.posY : 0
-        MenuMover {
-            id: mover; z: 20
-            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
-            menuKey: "launcher"
-            anchoredX: root.anchoredX; anchoredY: root.anchoredY
-            menuW: root.menuW; menuH: root.menuH
-            screenW: root.screen ? root.screen.width : 1920
-            screenH: root.screen ? root.screen.height : 1080
-            monitor: root.screen ? root.screen.name : ""
-            screenX: root.screen ? root.screen.x : 0
-            screenY: root.screen ? root.screen.y : 0
-            active: root.open
-        }
         CloseButton { onTapped: root.open = false }
 
         ColumnLayout {
