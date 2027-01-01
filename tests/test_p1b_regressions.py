@@ -26,7 +26,7 @@ SERVICE = read("services/PlayerService.qml")
 class AnalyzerP1Test(unittest.TestCase):
     def test_correlacao_liga_com_player_aberto(self):
         self.assertIn("const corr = PlayerState.open", ANALYZER)
-        self.assertIn("function onOpenChanged() { root.syncMeterNeeds() }",
+        self.assertIn("function onOpenChanged() { root.syncProcs(); root.syncMeterNeeds() }",
                       ANALYZER)
         # Pipeline tambem sobe pro player mesmo sem barra.
         self.assertIn("|| PlayerState.open) && !Config.analyzerDemo",

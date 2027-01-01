@@ -138,22 +138,33 @@ Canvas {
             ys[i+1] = base - Math.max(lv[i] || 0, floor) * 0.99 * maxH
         ys[0] = ys[1]; ys[n+1] = ys[n]
         const lut = root.cmapLut
-        let curIdx = -1
+        // Mesma area preenchida, menos geometria: segmentos
+        // consecutivos da mesma cor viram um poligono so (topo
+        // quebrado + base), em vez de 97 trapezios sobrepostos
+        // com arestas internas para o rasterizador processar.
+        let curIdx = -1, runStart = 0
         for (let i = 0; i < n + 1; i++) {
             const a = lv[Math.max(0, i-1)] || 0
             const b = lv[Math.min(n-1, i)] || 0
             const idx = Math.min(127,
                 Math.round((a + b) * 63.5)) * 2
-            if (idx !== curIdx) {
-                if (curIdx >= 0) ctx.fill()
-                ctx.beginPath(); ctx.fillStyle = lut[idx]
-                curIdx = idx
+            if (idx === curIdx) continue
+            if (curIdx >= 0) {
+                ctx.beginPath(); ctx.fillStyle = lut[curIdx]
+                ctx.moveTo(xs[runStart], base)
+                for (let j = runStart; j <= i; j++)
+                    ctx.lineTo(xs[j], ys[j])
+                ctx.lineTo(xs[i], base); ctx.closePath(); ctx.fill()
             }
-            ctx.moveTo(xs[i], base); ctx.lineTo(xs[i], ys[i])
-            ctx.lineTo(xs[i+1], ys[i+1]); ctx.lineTo(xs[i+1], base)
-            ctx.closePath()
+            curIdx = idx; runStart = i
         }
-        if (curIdx >= 0) ctx.fill()
+        if (curIdx >= 0) {
+            ctx.beginPath(); ctx.fillStyle = lut[curIdx]
+            ctx.moveTo(xs[runStart], base)
+            for (let j = runStart; j <= n; j++)
+                ctx.lineTo(xs[j], ys[j])
+            ctx.lineTo(xs[n + 1], base); ctx.closePath(); ctx.fill()
+        }
         paintPeakTicks(ctx, base, maxH, bandX, 0.99)
     }
     // Peak hold nos estilos de montanha/linha (o padrao e

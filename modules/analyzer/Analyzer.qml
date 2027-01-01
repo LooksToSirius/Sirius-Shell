@@ -124,6 +124,10 @@ PanelWindow {
     property string hoverShown: ""
     onHoverLabelChanged: if (hoverLabel !== "") hoverShown = hoverLabel
     property int frameCount: 0
+    property var frameSeq: ({ v: 0 })  // mutado sem notify
+    readonly property bool miniConsumer:
+        Config.analyzerModules("left").indexOf("mini") >= 0
+        || Config.analyzerModules("right").indexOf("mini") >= 0
     property int waveCount: 0
     property var bandMax: []
     // Performance (auditoria item 2): niveis 0..1 calculados uma vez
@@ -156,9 +160,30 @@ PanelWindow {
     // Player aberto tambem quer o pipeline (espectro + medidores
     // dele), mesmo com o analisador da barra desligado: sem isso
     // a correlacao do player congelava no valor velho/0.
+    // Consumidor real do meter: modulo que le LUFS/TP/CORR/WAVE,
+    // estilo waveform/linha, fallback minimalista ou player aberto.
+    // Espectro puro sem modulo (config atual do Rafael) nao precisa
+    // de pw-record + ffmpeg + Python acordados a toa.
+    readonly property bool meterConsumer: {
+        if (PlayerState.open || root.minimalFallback) return true
+        if (style === "waveform" || style === "linha") return true
+        const mods = Config.analyzerModules("left")
+            .concat(Config.analyzerModules("right"))
+        for (const m of mods)
+            if (m !== "faixa" && m !== "mini") return true
+        return false
+    }
+    // Fullscreen esconde a superficie: pipeline dorme junto, salvo
+    // player aberto consumindo. Antes cava e meter seguiam a 60 FPS
+    // atras do video/jogo.
+    readonly property bool pipelineVisible: PlayerState.open
+        || !fullscreenActive
     readonly property bool meterWanted: (Config.analyzerEnabled
         || PlayerState.open) && !Config.analyzerDemo
-    readonly property bool cavaWanted: meterWanted
+        && meterConsumer && pipelineVisible
+    readonly property bool cavaWanted: (Config.analyzerEnabled
+        || PlayerState.open) && !Config.analyzerDemo
+        && pipelineVisible
         && (style !== "minimalista" || PlayerState.open)
     function syncProcs() {
         meterOn = meterWanted
@@ -170,6 +195,7 @@ PanelWindow {
     Timer { id: restartTimer; interval: 80; onTriggered: root.syncProcs() }
     onMeterWantedChanged: syncProcs()
     onCavaWantedChanged: syncProcs()
+    onFullscreenActiveChanged: syncProcs()
     // FPS vai por stdin pro meter (sem reiniciar): reiniciar o
     // processo zerava o LUFS integrated sem avisar.
     onFpsChanged: if (meterProc.running) meterProc.write("fps " + root.fps + "\n")
@@ -192,12 +218,15 @@ PanelWindow {
             || mods.indexOf("pico-lr") >= 0 || mods.indexOf("rms") >= 0
         meterProc.write("needs " + (wave ? 1 : 0) + " " + (corr ? 1 : 0) + "\n")
     }
-    onStyleChanged: { syncMeterNeeds(); canvas.requestPaint() }
+    onStyleChanged: { syncProcs(); syncMeterNeeds(); canvas.requestPaint() }
     Connections { target: Config
-        function onAnalyzerModulesLeftChanged() { root.syncMeterNeeds() }
-        function onAnalyzerModulesRightChanged() { root.syncMeterNeeds() } }
+        // Settings carrega depois do nascimento: sem syncProcs aqui
+        // o gate do meter ficava preso no padrao tp/lufs.
+        function onAnalyzerModulesLeftChanged() { root.syncProcs(); root.syncMeterNeeds() }
+        function onAnalyzerModulesRightChanged() { root.syncProcs(); root.syncMeterNeeds() }
+        function onAnalyzerMetersChanged() { root.syncProcs() } }
     Connections { target: PlayerState
-        function onOpenChanged() { root.syncMeterNeeds() } }
+        function onOpenChanged() { root.syncProcs(); root.syncMeterNeeds() } }
     Connections { target: Spectrum
         function onFrame(parts) { root.feedSpectrum(parts) } }
     Component.onCompleted: syncProcs()
@@ -279,7 +308,9 @@ PanelWindow {
                     l = Math.max(l, vals[i]); r = Math.max(r, vals[i+1] || 0)
                     signed.push(vals[i+2]) }
                 root.waveLine = signed
-                const h = root.waveHist.slice(-119); h.push({l: l, r: r})
+                const h = root.waveHist
+                if (h.length >= 120) h.copyWithin(0, 1)
+                h[Math.min(h.length, 119)] = {l: l, r: r}
                 root.waveHist = h
                 if (root.awake && (root.style === "waveform" || root.style === "linha")) {
                     if (!root.migrated) canvas.requestPaint(); root.frameReady() }
@@ -293,23 +324,15 @@ PanelWindow {
     function feedSpectrum(parts) {
         const n = root.bands
         if (!parts || parts.length === 0) return
-        root.frameCount++
+        // Contador so com consumidor (status IPC ou modulo mini):
+        // property notify a 60 Hz acordava bindings a toa.
+        if (root.statsWanted || root.miniConsumer) root.frameCount++
+        root.frameSeq.v++
         // Nunca descartar/truncar: se o cava entregar outra contagem
         // (troca de bandas em voo), reamostra -- max-pool descendo,
         // interpolacao subindo. Todas as bandas contribuem.
         const exact = parts.length === n
-        const srcVal = i => {
-            if (parts.length > n) {
-                const lo = Math.floor(i * parts.length / n)
-                const hi = Math.max(lo + 1, Math.ceil((i + 1) * parts.length / n))
-                let m = 0
-                for (let j = lo; j < hi; j++) m = Math.max(m, parts[j] || 0)
-                return m
-            }
-            const x = i * (parts.length - 1) / Math.max(1, n - 1)
-            const lo = Math.floor(x), hi = Math.min(parts.length - 1, lo + 1)
-            return (parts[lo] || 0) + ((parts[hi] || 0) - (parts[lo] || 0)) * (x - lo)
-        }
+        const srcLen = parts.length
         const prev = root.spectrum
         if (root.rawBuf.length !== n) root.rawBuf = new Array(n)
         const raw = root.rawBuf
@@ -334,7 +357,19 @@ PanelWindow {
         const factors = root.factors
         const amp = (honest ? 1 : root.agc) * gain
         for (let i = 0; i < n; i++) {
-            const sv = exact ? (parts[i] || 0) : srcVal(i)
+            let sv
+            if (exact) sv = parts[i] || 0
+            else if (srcLen > n) {
+                const lo = Math.floor(i * srcLen / n)
+                const hi = Math.max(lo + 1, Math.ceil((i + 1) * srcLen / n))
+                sv = 0
+                for (let j = lo; j < hi; j++) sv = Math.max(sv, parts[j] || 0)
+            } else {
+                const x = i * (srcLen - 1) / Math.max(1, n - 1)
+                const lo = Math.floor(x), hi = Math.min(srcLen - 1, lo + 1)
+                sv = (parts[lo] || 0)
+                    + ((parts[hi] || 0) - (parts[lo] || 0)) * (x - lo)
+            }
             if (sv > srcPeak) srcPeak = sv
             const v = Math.max(0, sv - 1) * factors[i] * amp
             const old = prev[i] || 0
@@ -349,10 +384,12 @@ PanelWindow {
             if (root.barPeak[i] > peakHoldMax)
                 peakHoldMax = root.barPeak[i]
         }
-        // ping-pong: nunca escreve no array que e o quadro anterior
-        if (root.bufA.length !== n) root.bufA = new Array(n)
-        if (root.bufB.length !== n) root.bufB = new Array(n)
-        const sm = prev === root.bufA ? root.bufB : root.bufA
+        // Espectro mutado in-place: raw ja foi calculado a partir
+        // do quadro anterior, entao escrever no mesmo array nao
+        // perde nada e nao dispara binding de spectrum a 60 Hz
+        // no canvas da barra, do player e do widget.
+        if (root.spectrum.length !== n) root.spectrum = new Array(n)
+        const sm = root.spectrum
         const quarter = Math.floor(n / 4)
         for (let i = 0; i < n; i++) {
             // desfoque das bandas graves e maquiagem do visual
@@ -364,7 +401,6 @@ PanelWindow {
                     + 3*raw[i] + 2*raw[Math.min(n-1, i+1)]
                     + raw[Math.min(n-1, i+2)]) / 9 : raw[i]
         }
-        root.spectrum = sm
         // Niveis uma vez por quadro + maior mudanca vs quadro
         // anterior: quadro identico (silencio assentado) nao pinta.
         if (root.levels.length !== n) root.levels = new Array(n)
@@ -386,12 +422,13 @@ PanelWindow {
         // faixa repintada tem que cobrir ele, senao sobra rastro.
         if (Config.analyzerPeakHold && !honest)
             dirtyTop = Math.max(dirtyTop, root.lvlOf(peakHoldMax))
-        root.dirtyTop = dirtyTop
+        if (Math.abs(dirtyTop - root.dirtyTop) > 0.01)
+            root.dirtyTop = dirtyTop
         // bandMax so serve ao status IPC: nao calcular todo quadro
         if (root.statsWanted)
             for (let i = 0; i < n; i++)
                 root.bandMax[i] = Math.max(root.bandMax[i] || 0, lv[i])
-        if (root.frameCount % 30 === 0) root.energy = peakBand  // sem consumidor por quadro
+        if (root.frameSeq.v % 30 === 0) root.energy = peakBand  // sem consumidor por quadro
         // Silencio de verdade: pico cru do cava no piso. Antes o
         // AGC amplificava o ruido de fundo, peakBand ficava > 1
         // para sempre, awake nunca dormia e a capsula pintava
@@ -399,14 +436,19 @@ PanelWindow {
         const quiet = srcPeak <= 3
         root.quietFrames = quiet ? root.quietFrames + 1 : 0
         if (root.style === "espectrograma" && !quiet) {
-            const h = root.specHist.slice(-89)
-            h.push(lv.slice()); root.specHist = h
+            const h = root.specHist
+            let col
+            if (h.length >= 90) { col = h[0]; h.copyWithin(0, 1) }
+            else col = new Array(n)
+            for (let i = 0; i < n; i++) col[i] = lv[i]
+            h[Math.min(h.length, 89)] = col
+            root.specHist = h
         }
         if (!quiet) {
             if (!root.awake) root.awake = true
             // restart a 60 Hz era wakeup de timer por quadro;
             // 1x/s basta para um timeout de 2,5 s.
-            if (root.frameCount % Math.max(1, root.fps) === 0)
+            if (root.frameSeq.v % Math.max(1, root.fps) === 0)
                 sleepTimer.restart()
             if (Config.analyzerAgc && !honest) {
                 const desired = Math.max(0.5, Math.min(4, 95 / Math.max(peakBand / root.agc, 1)))

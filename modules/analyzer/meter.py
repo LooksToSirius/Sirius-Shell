@@ -31,6 +31,7 @@ Robustez (auditoria 2026-12-29):
 """
 import array
 import math
+from operator import mul
 import re
 import subprocess
 import sys
@@ -99,7 +100,8 @@ class Meter:
         # (o ebur128 emite a cada 100 ms; flush a cada chunk de
         # 16 ms so acordava o ffmpeg a toa) e gate de silencio
         # digital longo, ver feed_ffmpeg.
-        self.ff_buf = bytearray()
+        self.ff_buf = []
+        self.ff_buf_len = 0
         self.last_lufs = None
         self.silent_samples = 0
         self.ff_gated = False
@@ -168,7 +170,8 @@ class Meter:
             stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         with self.lock:
             self.ff = ff
-            self.ff_buf = bytearray()
+            self.ff_buf = []
+            self.ff_buf_len = 0
             self.silent_samples = 0
             self.ff_gated = False
             self.generation += 1
@@ -319,28 +322,31 @@ class Meter:
         n = len(vals) // 2
         if n == 0:
             return
-        # Dominio inteiro (int16): sem divisao por amostra; somas
-        # exatas em int, conversao para float so no fim.
+        # Dominio inteiro (int16): somas exatas em int, conversao
+        # para float so no fim. CORR sem loop Python por amostra:
+        # fatias L/R e sum(map(mul)) rodam em C com o mesmo inteiro
+        # exato do loop antigo. WAVE mantem o loop de buckets, que
+        # so existe quando o estilo consome.
         sl = sr = slr = 0
         peakl = peakr = 0
+        if need_corr:
+            left = vals[0::2]
+            right = vals[1::2]
+            sl = sum(map(mul, left, left))
+            sr = sum(map(mul, right, right))
+            slr = sum(map(mul, left, right))
+            peakl = max(max(left), -min(left))
+            peakr = max(max(right), -min(right))
         buckets = []
-        per = max(1, n // 48)
-        sgn = bl = br = 0
-        cnt = 0
-        for i in range(0, 2 * n, 2):
-            l = vals[i]
-            r = vals[i + 1]
-            al = l if l >= 0 else -l
-            ar = r if r >= 0 else -r
-            if need_corr:
-                sl += l * l
-                sr += r * r
-                slr += l * r
-                if al > peakl:
-                    peakl = al
-                if ar > peakr:
-                    peakr = ar
-            if need_wave:
+        if need_wave:
+            per = max(1, n // 48)
+            sgn = bl = br = 0
+            cnt = 0
+            for i in range(0, 2 * n, 2):
+                l = vals[i]
+                r = vals[i + 1]
+                al = l if l >= 0 else -l
+                ar = r if r >= 0 else -r
                 if al > bl:
                     bl = al
                 if ar > br:
@@ -378,7 +384,8 @@ class Meter:
             if self.silent_samples > 48000 * 3.5:
                 if not self.ff_gated:
                     self.ff_gated = True
-                    self.ff_buf = bytearray()
+                    self.ff_buf = []
+                    self.ff_buf_len = 0
                     self.gated_emits = 0
                 self.gated_emits += 1
                 step = max(1, self.fps // 4)
@@ -391,19 +398,23 @@ class Meter:
         else:
             self.silent_samples = 0
             self.ff_gated = False
-        self.ff_buf += data
-        if len(self.ff_buf) < 48000 * 4 // 10:
+        if not isinstance(self.ff_buf, list):
+            self.ff_buf, self.ff_buf_len = [], 0
+        self.ff_buf.append(data)
+        self.ff_buf_len += len(data)
+        if self.ff_buf_len < 48000 * 4 // 10:
             return True
         ff = self.ff
         if ff is None or ff.poll() is not None:
             return False
+        chunks, self.ff_buf = self.ff_buf, []
+        self.ff_buf_len = 0
         try:
-            ff.stdin.write(bytes(self.ff_buf))
+            for chunk in chunks:
+                ff.stdin.write(chunk)
             ff.stdin.flush()
         except (BrokenPipeError, OSError):
-            self.ff_buf = bytearray()
             return False
-        self.ff_buf = bytearray()
         return True
 
     def run(self):

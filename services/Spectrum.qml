@@ -42,7 +42,8 @@ Singleton {
             String(Math.max(10, Math.min(120, Config.analyzerFps))),
             Config.analyzerHonest ? "100" : "500",
             String(Config.analyzerLowFreq), String(Config.analyzerHighFreq),
-            // honesto tambem zera a suavizacao interna do cava
+            // honesto tambem zera a suavizacao interna do cava.
+            // O sexto argumento faltava: noise_reduction nascia vazio.
             Config.analyzerHonest ? "0" : "5"]
         running: root.procOn
         // Silencio assentado nao precisa acordar os consumidores a
@@ -58,16 +59,17 @@ Singleton {
         stdout: SplitParser { onRead: data => {
             // parse manual: split/filter/map alocava 3 arrays/quadro
             const parts = cavaProc.partsBuf
-            parts.length = 0
+            let count = 0
             let cur = 0, has = false, peak = 0
             for (let i = 0; i < data.length; i++) {
                 const c = data.charCodeAt(i)
                 if (c >= 48 && c <= 57) { cur = cur * 10 + (c - 48); has = true }
-                else if (has) { parts.push(cur); if (cur > peak) peak = cur
+                else if (has) { parts[count++] = cur; if (cur > peak) peak = cur
                                 cur = 0; has = false }
             }
-            if (has) { parts.push(cur); if (cur > peak) peak = cur }
-            if (parts.length === 0) return
+            if (has) { parts[count++] = cur; if (cur > peak) peak = cur }
+            if (count === 0) return
+            parts.length = count
             if (peak <= 3) {
                 cavaProc.quietFrames++
                 if (cavaProc.quietFrames > 90 && cavaProc.quietFrames % 6 !== 0)
