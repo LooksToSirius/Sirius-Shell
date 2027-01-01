@@ -101,5 +101,35 @@ class Telemetry(unittest.TestCase):
             self.assertEqual(telemetry.read_cpu_temp(root), 62.5)
 
 
+class TelemetryUi(unittest.TestCase):
+    """Coleta a 1 Hz, desenho a 60 fps sem custo por quadro."""
+
+    def _read(self, *parts):
+        with open(os.path.join(ROOT, *parts)) as f:
+            return f.read()
+
+    def test_barras_interpolam_linear_sem_overshoot(self):
+        for src in (self._read("components", "MeterRow.qml"),
+                    self._read("modules", "panel", "Panel.qml")):
+            self.assertIn("Behavior on scale", src)
+            self.assertIn("Easing.Linear", src)
+            self.assertIn("980", src)
+        # Coleta continua 1 Hz: nenhum timer de quadro novo.
+        panel = self._read("modules", "panel", "Panel.qml")
+        self.assertIn('scripts/telemetry.py", "stream"', panel)
+
+    def test_sparkline_roda_por_transform_sem_repaint(self):
+        src = self._read("components", "Sparkline.qml")
+        self.assertIn("Translate", src)
+        self.assertIn("shiftAnim", src)
+        self.assertNotIn("Timer", src)
+        panel = self._read("modules", "panel", "Panel.qml")
+        self.assertIn("slice(-60)", panel)  # 61 pontos p/ rolagem
+
+    def test_nucleos_modelo_fixo_nao_recria_delegates(self):
+        panel = self._read("modules", "panel", "Panel.qml")
+        self.assertIn("root.tele.cores.length : 0", panel)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -406,12 +406,14 @@ PanelWindow {
             try {
                 const d = JSON.parse(data)
                 root.tele = d
+                // 61 pontos: o que sai continua desenhado fora da
+                // esquerda enquanto o grafico rola (Sparkline).
                 if (d.cpu !== null && d.cpu !== undefined) {
-                    const h = root.cpuHist.slice(-59); h.push(d.cpu)
+                    const h = root.cpuHist.slice(-60); h.push(d.cpu)
                     root.cpuHist = h
                 }
                 if (d.mem) {
-                    const h = root.ramHist.slice(-59); h.push(d.mem.pct)
+                    const h = root.ramHist.slice(-60); h.push(d.mem.pct)
                     root.ramHist = h
                 }
             } catch (e) {}
@@ -602,11 +604,14 @@ PanelWindow {
                 color: Design.surface3; visible: parent.parent.pct >= 0
                 Rectangle { height: parent.height; radius: 2.5; color: Theme.primary
                     width: parent.width; transformOrigin: Item.Left
-                    // Sem Behavior: pct chega a 1 Hz e numero/sparkline
-                    // tambem sao snap; animar aqui dessincronizava a
-                    // barra do numero e, no elastica (OutBack), passava
-                    // do valor real. Medidor honesto nao interpola.
-                    scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100)) } }
+                    // Coleta a 1 Hz, barra a 60 fps: interpolacao
+                    // LINEAR entre amostras (980 ms, sem overshoot,
+                    // nunca passa do valor medido) animando so o
+                    // scale. Numero segue snap, amostra real.
+                    scale: Math.max(0, Math.min(1, parent.parent.parent.pct / 100))
+                    Behavior on scale { NumberAnimation {
+                        duration: Motion.style === "desligada" ? 0 : 980
+                        easing.type: Easing.Linear } } } }
         }
     }
     // Grafico de historico (60s): Canvas enxuto, redesenha a 1 Hz
@@ -1231,12 +1236,18 @@ PanelWindow {
                                     GridLayout { columns: 2; columnSpacing: 22; rowSpacing: 7
                                         Layout.fillWidth: true
                                         visible: !!(root.tele && root.tele.cores && root.tele.cores.length > 0)
-                                        Repeater { model: root.tele && root.tele.cores ? root.tele.cores : []
-                                            MeterRow { required property var modelData
-                                                required property int index
+                                        // Modelo fixo por contagem: com o
+                                        // array como modelo, cada amostra
+                                        // recriava os delegates e matava a
+                                        // interpolacao das barras.
+                                        Repeater { model: root.tele && root.tele.cores ? root.tele.cores.length : 0
+                                            MeterRow { required property int index
+                                                readonly property var corePct: root.tele && root.tele.cores
+                                                    && index < root.tele.cores.length
+                                                    ? root.tele.cores[index] : null
                                                 label: "CPU" + index
-                                                pct: modelData === null ? -1 : modelData
-                                                value: root.fmtPct(modelData) } } }
+                                                pct: corePct === null || corePct === undefined ? -1 : corePct
+                                                value: root.fmtPct(corePct) } } }
                                     InfoRow { visible: !!(root.tele && root.tele.freq_mhz)
                                         label: I18n.tr("Frequência média")
                                         value: root.tele && root.tele.freq_mhz
