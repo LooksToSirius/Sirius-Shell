@@ -57,18 +57,56 @@ Item {
         interval: Math.round(1000 / (Config.wallpaperFps === 60 ? 60 : 30))
         running: root.running
         repeat: true
-        onTriggered: root.shaderTime += interval / 1000
+        onTriggered: {
+            root.processAudio()
+            root.shaderTime += interval / 1000
+        }
     }
 
     // --- audio: agregacao das 96 bandas + suavizacao ---
-    property var bands: [0, 0, 0, 0, 0, 0, 0, 0] // sub grave mg medio pres agudo nivel batida
+    // Otimizacao sem mudar o desenho: o Spectrum entrega 60 quadros/s,
+    // mas o shader so redesenha no FPS escolhido (30 ou 60). Agregar a
+    // 60 Hz e reatribuir o array de bandas invalidava a cena entre
+    // redesenhos. Agora feed() so guarda a referencia do quadro e a
+    // agregacao roda no tick do shader, com arrays reusados e
+    // uniformes publicados so quando mudam de verdade. Os coeficientes
+    // sao compensados pelo numero de quadros pulados, para a resposta
+    // visual (ataque, queda, decaimento) ficar a mesma.
+    property real band0: 0 // subgrave
+    property real band1: 0 // grave
+    property real band2: 0 // medio-grave
+    property real band3: 0 // medio
+    property real band4: 0 // presenca
+    property real band5: 0 // agudo
+    property real band6: 0 // nivel
+    property real band7: 0 // batida
+    property var _cur: [0, 0, 0, 0, 0, 0, 0, 0]
+    property var _raw: [0, 0, 0, 0, 0, 0, 0, 0]
+    property var _pendingParts: null
     property real bassAvg: 0
     property bool spectrumHeld: false
+    function publishBand(i, v) {
+        switch (i) {
+        case 0: if (Math.abs(band0 - v) > 0.001 || v === 0) band0 = v; break
+        case 1: if (Math.abs(band1 - v) > 0.001 || v === 0) band1 = v; break
+        case 2: if (Math.abs(band2 - v) > 0.001 || v === 0) band2 = v; break
+        case 3: if (Math.abs(band3 - v) > 0.001 || v === 0) band3 = v; break
+        case 4: if (Math.abs(band4 - v) > 0.001 || v === 0) band4 = v; break
+        case 5: if (Math.abs(band5 - v) > 0.001 || v === 0) band5 = v; break
+        case 6: if (Math.abs(band6 - v) > 0.001 || v === 0) band6 = v; break
+        case 7: if (Math.abs(band7 - v) > 0.001 || v === 0) band7 = v; break
+        }
+    }
+    function resetBands() {
+        _pendingParts = null
+        bassAvg = 0
+        for (let i = 0; i < 8; i++) { _cur[i] = 0; publishBand(i, 0) }
+    }
     function syncSpectrum() {
         if (reactive && !spectrumHeld) { Spectrum.acquire(); spectrumHeld = true }
         else if (!reactive && spectrumHeld) {
             Spectrum.release(); spectrumHeld = false
-            bands = [0, 0, 0, 0, 0, 0, 0, 0]
+            resetBands()
         }
     }
     onReactiveChanged: syncSpectrum()
@@ -82,47 +120,54 @@ Item {
         }
         return n ? sum / n / 100 : 0
     }
+    // Quadro do Spectrum: so guarda a referencia, sem agregar nem
+    // alocar. A agregacao acontece no tick do shader.
     function feed(parts) {
-        if (!reactive || !parts || parts.length === 0) return
-        const raw = [
-            rangeAvg(parts, 0, 8),    // subgrave
-            rangeAvg(parts, 8, 24),   // grave
-            rangeAvg(parts, 24, 44),  // medio-grave
-            rangeAvg(parts, 44, 64),  // medio
-            rangeAvg(parts, 64, 80),  // presenca
-            rangeAvg(parts, 80, 96),  // agudo
-            0, 0]
-        raw[6] = Math.max(raw[1], raw[3] * 0.9, raw[5] * 0.8)
-        // Batida: grave acima da media lenta dele.
-        bassAvg += (raw[1] - bassAvg) * 0.04
-        raw[7] = Math.max(0, Math.min(1, (raw[1] - bassAvg) * 3.2))
-        const next = bands.slice()
-        for (let i = 0; i < 8; i++) {
-            // Ataque rapido, queda lenta: pulsa sem tremer.
-            const k = raw[i] > next[i] ? 0.55 : 0.12
-            next[i] += (raw[i] - next[i]) * k
-            if (next[i] < 0.004) next[i] = 0
-        }
-        bands = next
+        if (reactive && parts && parts.length > 0)
+            _pendingParts = parts
     }
     Connections {
         target: Spectrum
         function onFrame(parts) { root.feed(parts) }
     }
-    // Silencio: o Spectrum entrega 1 em cada 6 quadros assentado;
-    // este decaimento garante a volta ao calmo mesmo sem quadro.
-    Timer {
-        interval: 100
-        running: root.reactive
-        repeat: true
-        onTriggered: {
-            const next = root.bands.slice()
-            let any = false
+    function processAudio() {
+        if (!reactive) return
+        const fps = Config.wallpaperFps === 60 ? 60 : 30
+        const steps = 60 / fps // quadros do Spectrum por tick
+        // Decaimento antigo: 0.82 a cada 100 ms, agora por tick.
+        const decay = Math.pow(0.82, (1000 / fps) / 100)
+        const parts = _pendingParts
+        if (parts) {
+            _pendingParts = null
+            _raw[0] = rangeAvg(parts, 0, 8)    // subgrave
+            _raw[1] = rangeAvg(parts, 8, 24)   // grave
+            _raw[2] = rangeAvg(parts, 24, 44)  // medio-grave
+            _raw[3] = rangeAvg(parts, 44, 64)  // medio
+            _raw[4] = rangeAvg(parts, 64, 80)  // presenca
+            _raw[5] = rangeAvg(parts, 80, 96)  // agudo
+            _raw[6] = Math.max(_raw[1], _raw[3] * 0.9, _raw[5] * 0.8)
+            // Batida: grave acima da media lenta dele.
+            bassAvg += (_raw[1] - bassAvg) * (1 - Math.pow(0.96, steps))
+            _raw[7] = Math.max(0, Math.min(1, (_raw[1] - bassAvg) * 3.2))
+            // Ataque rapido, queda lenta, compensados pelos quadros
+            // pulados: mesma constante de tempo da agregacao a 60 Hz.
+            const kAttack = 1 - Math.pow(0.45, steps)
+            const kFall = 1 - Math.pow(0.88, steps)
             for (let i = 0; i < 8; i++) {
-                next[i] *= 0.82
-                if (next[i] < 0.004) next[i] = 0; else any = true
+                let cur = _cur[i] * decay
+                const k = _raw[i] > cur ? kAttack : kFall
+                cur += (_raw[i] - cur) * k
+                _cur[i] = cur < 0.004 ? 0 : cur
+                publishBand(i, _cur[i])
             }
-            if (any) root.bands = next
+        } else {
+            // Sem quadro novo (silencio): so o decaimento, que garante
+            // a volta ao movimento calmo.
+            for (let i = 0; i < 8; i++) {
+                const cur = _cur[i] * decay
+                _cur[i] = cur < 0.004 ? 0 : cur
+                publishBand(i, _cur[i])
+            }
         }
     }
 
@@ -150,9 +195,9 @@ Item {
         property real u_logo_amount: root.entry ? root.entry.amount : 0
         property real u_logo_size: root.entry ? root.entry.size : 0.42
         property vector4d u_audio: Qt.vector4d(
-            root.bands[1], root.bands[3], root.bands[5], root.bands[6])
+            root.band1, root.band3, root.band5, root.band6)
         property vector4d u_audio2: Qt.vector4d(
-            root.bands[0], root.bands[2], root.bands[4], root.bands[7])
+            root.band0, root.band2, root.band4, root.band7)
         property real u_intensity: Config.wallpaperReactive
             ? Math.max(0, Math.min(1, Config.wallpaperIntensity / 100))
             : 0

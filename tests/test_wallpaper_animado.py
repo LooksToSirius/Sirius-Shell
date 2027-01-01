@@ -76,6 +76,20 @@ class LigacaoTest(unittest.TestCase):
         for sid in SHADERS:
             self.assertIn('"%s"' % sid, qml)
 
+    def test_agregacao_no_tick_sem_realocar_bandas(self):
+        # Otimizacao de CPU sem mudar o desenho: feed() so guarda a
+        # referencia, agregacao roda no tick do shader (30 ou 60 FPS),
+        # arrays reusados, nada de reatribuir array de bandas a 60 Hz.
+        qml = read("modules", "background", "AnimatedWallpaper.qml")
+        self.assertIn("function processAudio()", qml)
+        self.assertIn("root.processAudio()", qml)
+        self.assertIn("_pendingParts = parts", qml)
+        self.assertNotIn("bands.slice()", qml)
+        self.assertNotIn("property var bands", qml)
+        # Uniformes vem das bandas publicadas, mesma ordem de antes.
+        self.assertIn("root.band1, root.band3, root.band5, root.band6", qml)
+        self.assertIn("root.band0, root.band2, root.band4, root.band7", qml)
+
     def test_background_e_lock_ligados(self):
         bg = read("modules", "background", "Background.qml")
         self.assertIn("AnimatedWallpaper", bg)
