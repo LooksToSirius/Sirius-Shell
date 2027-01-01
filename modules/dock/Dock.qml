@@ -708,10 +708,16 @@ PanelWindow {
                                     trayMa.containsMouse ? 0.13 : 0)
                                 Behavior on color { ColorAnimation {
                                     duration: Motion.fast; easing.type: Motion.easeOut } } }
+                            // Mesmo cuidado da barra: sem cache e
+                            // sem carga assincrona o icone do tray
+                            // pinta; com o padrao, slot vazio.
                             Image { width: 17; height: 17
                                 anchors.centerIn: parent
                                 source: modelData.icon
-                                fillMode: Image.PreserveAspectFit }
+                                fillMode: Image.PreserveAspectFit
+                                cache: false; asynchronous: false
+                                sourceSize.width: 34
+                                sourceSize.height: 34 }
                             MouseArea { id: trayMa; anchors.fill: parent
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton

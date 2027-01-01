@@ -354,18 +354,11 @@ notifications.triggerX = tx
     readonly property var batteryDevice: BarStats.batteryDevice
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var player: PlayerService.player
-    // Item de tray escondido (Spotify com a capsula de midia visivel) nao
-    // pode reservar largura: o Row conta o slot invisivel e sobra um vao
-    // vazio na ponta da ilha de status.
-    function trayItemHidden(item) {
-        return root.player !== null && Config.widgetVisible("media")
-            && ((item.id || "") + (item.title || "")).toLowerCase().includes("spotify")
-    }
-    readonly property bool trayHasVisible: {
-        const items = SystemTray.items.values
-        for (const item of items) if (!root.trayItemHidden(item)) return true
-        return false
-    }
+    // Tray estavel: item registrado aparece, sempre. Esconder o
+    // Spotify quando a capsula de midia surgia fazia o icone
+    // "desaparecer" da barra com a musica tocando; duplicar com a
+    // capsula e escolha de quem liga o widget de midia.
+    readonly property bool trayHasVisible: SystemTray.items.values.length > 0
 
     // Visibilidade das ilhas SEMPRE pela condicao-fonte, nunca por
     // cap.visible: em QML, visible lido e a visibilidade EFETIVA
@@ -696,15 +689,22 @@ notifications.triggerX = tx
                     Capsule { id: trayCap; grouped: true; hPad: 10; objectName: "tray"; visible: Config.widgetVisible("tray") && root.trayHasVisible
                         Row { spacing: Design.space6
                             Repeater { model: SystemTray.items
+                                // cache/asynchronous/sourceSize nao sao
+                                // enfeite: com o padrao (cache ligado,
+                                // carga assincrona) o slot do tray era
+                                // reservado mas o icone nunca pintava
+                                // nesta maquina (item registrado no
+                                // watcher, imagem Ready, opacidade 1,
+                                // slot vazio; retangulo no lugar
+                                // pintava). Icone de 16px decodifica
+                                // na hora, sem custo perceptivel.
+                                // Sem fade a partir de opacidade 0:
+                                // reload nao pode deixar icone preso
+                                // invisivel.
                                 Image { required property var modelData
-                                    visible: !root.trayItemHidden(modelData)
-                                    width: visible ? 16 : 0; height: visible ? 16 : 0
+                                    width: 16; height: 16
                                     source: modelData.icon; fillMode: Image.PreserveAspectFit
-                                    opacity: 0; scale: Motion.exitScale
-                                    Component.onCompleted: { opacity = 1; scale = 1 }
-                                    Timer { interval: 2500; running: true; onTriggered: { const g=parent.mapToItem(null,0,0); let chain=""; let it=parent; while(it){ chain+=" ["+it+" x="+it.x+" y="+it.y+" w="+it.width+" h="+it.height+" vis="+it.visible+" op="+it.opacity+" clip="+it.clip+"]"; it=it.parent } console.log("[tray-debug] global",g.x,g.y,"srcSize",parent.sourceSize.width,parent.sourceSize.height,"status",parent.status,"chain",chain) } }
-                                    Behavior on opacity { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
-                                    Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } }
+                                    cache: false; asynchronous: false; sourceSize.width: 32; sourceSize.height: 32
                                     MouseArea { anchors.fill: parent
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                                         onClicked: mouse => mouse.button === Qt.RightButton
