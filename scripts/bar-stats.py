@@ -16,6 +16,9 @@ import os
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import battery as battery_mod  # noqa: E402
+
 
 def read_cpu():
     try:
@@ -78,6 +81,7 @@ def read_gpu(paths):
 def main():
     paths = gpu_paths()
     prev = None
+    tick = 0
     while True:
         cur = read_cpu()
         cpu = None
@@ -85,8 +89,18 @@ def main():
             cpu = round(max(0.0, min(100.0,
                         100.0 * (1 - (cur[0] - prev[0]) / (cur[1] - prev[1])))))
         prev = cur
-        print(json.dumps({"cpu": cpu, "ram": read_ram_pct(),
-                          "gpu": read_gpu(paths)}), flush=True)
+        out = {"cpu": cpu, "ram": read_ram_pct(),
+               "gpu": read_gpu(paths)}
+        # Bateria a cada 20 ticks neste processo residente: sem
+        # spawn de python novo so pra ler percentual. Sem bateria
+        # real a lista sai vazia e a barra esconde o icone.
+        if tick % 20 == 0:
+            try:
+                out["battery"] = battery_mod.collect()["devices"]
+            except Exception:
+                out["battery"] = []
+        tick += 1
+        print(json.dumps(out), flush=True)
         time.sleep(1)
 
 

@@ -1,7 +1,6 @@
 pragma Singleton
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.UPower
 import QtQuick
 import "../config"
 
@@ -29,17 +28,49 @@ Singleton {
     property var cpuHist: []
     property var ramHist: []
     property string gpuInfo: ""
-    property string batteryInfo: "--%"
+    // Baterias reais (scripts/battery.py): notebook, dispositivos
+    // USB/Bluetooth e celular via KDE Connect. Sem bateria real a
+    // lista e vazia e a barra nao mostra icone nenhum: desktop sem
+    // nada conectado nao ganha 0% fantasma do DisplayDevice.
+    property var batteryDevices: []
+    readonly property var batteryMain: {
+        for (const d of batteryDevices) if (d.main) return d
+        return null
+    }
+    // Quem aparece na barra: escolha da pessoa no menu de bateria
+    // (persistida), senao automatico = notebook em destaque, ou o
+    // dispositivo de menor carga num desktop. Escolhida sumiu da
+    // lista: volta ao automatico ate ela reaparecer, sem apagar a
+    // escolha.
+    readonly property var batteryBarDevice: {
+        const choice = Config.batteryBarChoice
+        if (choice && choice !== "auto")
+            for (const d of batteryDevices)
+                if (d.id === choice) return d
+        if (batteryMain) return batteryMain
+        if (!Config.batteryShowDevices) return null
+        let low = null
+        for (const d of batteryDevices)
+            if (!low || d.pct < low.pct) low = d
+        return low
+    }
+    readonly property bool batteryHasAny: batteryBarDevice !== null
+    readonly property string batteryInfo: batteryBarDevice
+        ? batteryBarDevice.pct + "%" : ""
+    // Compatibilidade: sons de bateria sao so do notebook.
+    readonly property var batteryDevice: batteryMain
+    function batteryGlyph(kind) {
+        return ({ laptop: "\uf240", phone: "\uf10b",
+                  tablet: "\uf10a", headphones: "\uf025",
+                  headset: "\uf025", gamepad: "\uf11b",
+                  keyboard: "\uf11c", mouse: "\uf245",
+                  watch: "\uf017", ups: "\uf0e7" })[kind]
+            || "\uf240"
+    }
     property int focusedWsId: -1
     property double lastWsAt: 0
     property var occupiedWs: ({})
 
-    readonly property var batteryDevice: {
-        const devs = UPower.devices ? UPower.devices.values : []
-        for (const d of devs) if (d && d.isPresent && d.percentage > 0)
-            return d
-        return null
-    }
     Process { id: netProc
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
         stdout: StdioCollector {
@@ -64,22 +95,16 @@ Singleton {
                     root.ramHist = h
                 }
                 root.gpuInfo = d.gpu || ""
+                if (d.battery !== undefined)
+                    root.batteryDevices = d.battery || []
             } catch (e) {}
         } }
         onExited: sysRestart.restart() }
     Timer { id: sysRestart; interval: 2000
         onTriggered: sysProc.running = true }
-    Process { id: batProc
-        command: ["sh", "-c", "upower -d | awk '/percentage:/{print $2; exit}'"]
-        stdout: StdioCollector {
-            onStreamFinished: root.batteryInfo = text.trim() || "--%" } }
     Timer { interval: 15000; repeat: true; triggeredOnStart: true
         running: Config.widgetVisible("network")
         onTriggered: netProc.running = true }
-    Timer { interval: 30000; repeat: true; triggeredOnStart: true
-        running: Config.widgetVisible("battery")
-            && root.batteryDevice === null
-        onTriggered: batProc.running = true }
     Process {
         id: wsProc
         running: true

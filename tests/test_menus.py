@@ -49,15 +49,20 @@ class Menus(unittest.TestCase):
         self.assertEqual(out["days"][0]["max"], "33")
 
     def test_upower_parse(self):
+        # DisplayDevice composto nunca entra: em desktop ele e um
+        # fantasma em 0%, nao uma bateria.
         out = menus.parse_upower(
             "Device: /org/freedesktop/UPower/devices/headset\n"
-            "  model: KD-777\n  percentage: 80%\n  state: discharging\n"
-            "  time to empty: 5.2 hours\n  energy-rate: 0.4 W\n"
+            "  model: KD-777\n  power supply: no\n  headset\n"
+            "    present: yes\n    percentage: 80%\n"
+            "    state: discharging\n"
+            "    time to empty: 5.2 hours\n    energy-rate: 0.4 W\n"
             "Device: /org/freedesktop/UPower/devices/DisplayDevice\n"
-            "  percentage: 80%\n")
-        self.assertEqual(len(out["devices"]), 2)
-        self.assertEqual(out["devices"][0]["time_to_empty"], "5.2 hours")
-        self.assertIsNone(out["devices"][1]["energy_rate"])
+            "  percentage: 0%\n")
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["pct"], 80)
+        self.assertEqual(out[0]["time_to_empty"], "5.2 hours")
+        self.assertFalse(out[0]["main"])
 
     def test_privacy_parse(self):
         out = menus.parse_pw_dump([

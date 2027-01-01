@@ -686,7 +686,13 @@ PanelWindow {
                     onTapped: root.ipc(["panel", "audio"]) }
                 SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf0ea"; tip: "Clipboard"
                     onTapped: root.ipc(["panel", "clipboard"]) }
-                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf11b"; tip: I18n.tr("Bateria")
+                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH
+                    glyph: BarStats.batteryBarDevice
+                        ? BarStats.batteryGlyph(BarStats.batteryBarDevice.kind)
+                        : "\uf240"
+                    tip: I18n.tr("Bateria")
+                    visible: Config.widgetVisible("battery")
+                        && BarStats.batteryHasAny
                     onTapped: root.ipc(["panel", "battery"]) }
                 SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: Config.dnd ? "\uf1f6" : "\uf0f3"
                     tip: I18n.tr("Notificações")

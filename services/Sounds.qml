@@ -274,18 +274,21 @@ Singleton {
         running: root.enabled
         onTriggered: root.checkBattery() }
     function checkBattery() {
-        const dev = BarStats.batteryDevice
-        if (!dev) return
-        const pct = Math.round((dev.percentage || 0) * 100)
-        const state = dev.state !== undefined ? dev.state : -1
-        // UPower: 1 carregando, 2 descarregando, 4 cheia.
+        // So a bateria do notebook alerta: dispositivo conectado e
+        // bateria ausente (desktop) nunca viram critica.
+        const dev = BarStats.batteryMain
+        if (!dev) { batteryBand = -1; batteryState = -1; return }
+        const pct = dev.pct
+        const state = dev.state === "charging" ? 1
+            : dev.state === "discharging" ? 2
+            : dev.state === "full" ? 4 : 0
         if (batteryState >= 0 && state !== batteryState) {
             if (state === 1) play("power-plug")
             else if (state === 2) play("power-unplug")
             else if (state === 4) play("battery-full")
         }
         batteryState = state
-        if (state === 2) {
+        if (state === 2 && Config.batteryLowAlerts) {
             const band = pct <= 8 ? 2 : pct <= 20 ? 1 : 0
             if (band > batteryBand && band === 1) play("battery-low")
             if (band === 2

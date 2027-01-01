@@ -3,7 +3,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
-import Quickshell.Services.UPower
 import Quickshell.Services.SystemTray
 import Quickshell.Services.Mpris
 import QtQuick
@@ -373,7 +372,9 @@ notifications.triggerX = tx
     readonly property real ramPct: BarStats.ramPct
     readonly property string gpuInfo: BarStats.gpuInfo
     readonly property string batteryInfo: BarStats.batteryInfo
-    readonly property var batteryDevice: BarStats.batteryDevice
+    readonly property var batteryDevice: BarStats.batteryBarDevice
+    readonly property bool batteryExpected:
+        Config.widgetVisible("battery") && BarStats.batteryHasAny
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var player: PlayerService.player
     // Tray estavel: item registrado aparece, sempre. Esconder o
@@ -402,7 +403,7 @@ notifications.triggerX = tx
         || Config.widgetVisible("audio")
         || Config.widgetVisible("clipboard")
     readonly property bool alertExpected:
-        Config.widgetVisible("battery")
+        root.batteryExpected
         || Config.widgetVisible("notifications")
     readonly property bool statusExpected:
         connectivityExpected || alertExpected
@@ -803,14 +804,25 @@ notifications.triggerX = tx
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Row { id: alertRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"; tooltip: I18n.tr("Bateria"); visible: Config.widgetVisible("battery")
+                    Capsule { id: batteryCap; grouped: true; hPad: 10; objectName: "battery"
+                        tooltip: I18n.tr("Bateria") + (root.batteryDevice
+                            ? " · " + (root.batteryDevice.main
+                                ? I18n.tr("Bateria do notebook")
+                                : root.batteryDevice.name)
+                              + " · " + root.batteryInfo : "")
+                        visible: root.batteryExpected
                         onClicked: mouse => root.act("battery", mouse, this)
-                        Icon { glyph: "\uf11b"; font.pixelSize: Design.textSmall }
+                        Icon { glyph: root.batteryDevice
+                                ? BarStats.batteryGlyph(root.batteryDevice.kind)
+                                : "\uf240"
+                            font.pixelSize: Design.textSmall }
+                        Icon { glyph: "\uf0e7"; visible: !!(root.batteryDevice
+                                && root.batteryDevice.charging)
+                            font.pixelSize: Design.textCaption
+                            color: Theme.primary }
                         Label { font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
-                            tabular: true
-                            text: root.batteryDevice
-                                ? Math.round(root.batteryDevice.percentage * 100) + "%"
-                                : root.batteryInfo } }
+                            tabular: true; visible: Config.batteryShowPercent
+                            text: root.batteryInfo } }
                     Capsule { id: notifCap; grouped: true; hPad: 10; objectName: "notifications"; tooltip: I18n.tr("Notificações"); visible: Config.widgetVisible("notifications")
                         onClicked: mouse => root.act("notifications", mouse, this)
                         Icon { glyph: Config.dnd ? "\uf1f6" : "\uf0f3"

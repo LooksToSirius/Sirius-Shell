@@ -969,6 +969,23 @@ clock: I18n.tr("Relógio"),
                             onTapped: Config.resetBarLayout() }
                     }
                     SiriusCard {
+                        Label { text: I18n.tr("Bateria"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: I18n.tr("Sem bateria real, nenhum ícone aparece. A bateria mostrada na barra é escolhida no menu de bateria.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        SiriusSwitchRow { title: I18n.tr("Baterias de dispositivos")
+                            sub: I18n.tr("Celular, controle, fone, mouse e teclado conectados")
+                            on: Config.batteryShowDevices
+                            onTapped: Config.set("batteryShowDevices", !Config.batteryShowDevices) }
+                        SiriusSwitchRow { title: I18n.tr("Mostrar percentual")
+                            on: Config.batteryShowPercent
+                            onTapped: Config.set("batteryShowPercent", !Config.batteryShowPercent) }
+                        SiriusSwitchRow { title: I18n.tr("Alertas de bateria fraca")
+                            sub: I18n.tr("Som quando a bateria do notebook estiver fraca ou crítica")
+                            on: Config.batteryLowAlerts
+                            onTapped: Config.set("batteryLowAlerts", !Config.batteryLowAlerts) }
+                    }
+                    SiriusCard {
                         Label { text: I18n.tr("Relógio"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         SiriusChoiceRow { title: I18n.tr("Formato do relógio"); current: Config.clockFormat
                             model: [{id:"24",name:I18n.tr("24 horas")},{id:"12",name:I18n.tr("12 horas")}]

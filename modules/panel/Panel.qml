@@ -257,7 +257,7 @@ PanelWindow {
     property bool wifiConnecting: false
     property string btState: "?"; property string btList: ""
     onBtListChanged: if (open && tab === "bluetooth" && btList !== "") btInfoProc.running = true
-    property string batData: ""
+    property string batSelected: ""
     property var clipItemsData: []   // scripts/clipboard.py list (JSON)
     // Funcoes dos menus (scripts/menus.py): estado real, sem polling
     // pesado -- cada coletor nasce ao abrir a aba e morre ao sair.
@@ -342,13 +342,6 @@ PanelWindow {
     function dayReminders() {
         return reminders.filter(r => r.date === calSelectedDate())
     }
-    function batDetail() {
-        if (!batDetails || !batDetails.devices) return null
-        const main = batMain()
-        for (const d of batDetails.devices)
-            if (main && d.device === main.dev) return d
-        return batDetails.devices.length > 0 ? batDetails.devices[0] : null
-    }
     // Telemetria ao vivo (scripts/telemetry.py stream, 1 linha JSON/s,
     // so com a aba Sistema aberta). O historico de 60s dos graficos
     // NAO mora aqui: vem continuo do BarStats (coleta leve sempre
@@ -375,7 +368,7 @@ PanelWindow {
         // btInfo ja nasce de onBtListChanged, apos o btProc acima.
         if (tab === "audio") audioDevProc.running = true
         if (tab === "network") { netDetailsProc.running = true; netSavedProc.running = true }
-        if (tab === "battery") { batProc.running = true; batDetailsProc.running = true }
+        if (tab === "battery") batDetailsProc.running = true
         if (tab === "privacy") privacyProc.running = true
         if (tab === "calendar") remindersProc.running = true
         if (tab === "clipboard") {
@@ -439,9 +432,6 @@ PanelWindow {
                 // Empurrar tambem daqui duplicaria amostra.
             } catch (e) {}
         } } }
-    Process { id: batProc
-        command: ["sh", "-c", "upower -d 2>/dev/null | awk '/^Device:/{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state; dev=$2;model=\"\";pct=\"\";state=\"\"} /model:/{sub(/.*model:[ ]*/,\"\");model=$0} /percentage:/{pct=$2} /state:/{state=$2} END{if(dev!=\"\"&&pct!=\"\")print dev\"|\"model\"|\"pct\"|\"state}'"]
-        stdout: StdioCollector { onStreamFinished: root.batData = text.trim() } }
     MenusProc { id: clipProc; kind: "clipboard"; onDone: (k, t) => root.menusDone(k, t)
         command: ["python3", Quickshell.shellDir + "/scripts/clipboard.py", "list"] }
     MenusProc { id: clipActionProc; kind: "action"; onDone: (k, t) => root.menusDone(k, t)
@@ -1951,58 +1941,116 @@ PanelWindow {
                                 }
                             }
                             // BATERIA
+                            // Principal em destaque (notebook, ou a
+                            // escolhida pra barra num desktop); os
+                            // outros dispositivos vivem na lista e
+                            // no detalhe ao clicar. Sem bateria real,
+                            // estado vazio honesto, nada de 0%.
                             ColumnLayout { visible: root.tab === "battery"; spacing: Design.space14; Layout.fillWidth: true
-                                SiriusCard { pad: 24
+                                SiriusCard { pad: 24; visible: root.batHeadline() !== null
                                     RowLayout { spacing: Design.space20; Layout.fillWidth: true
-                                        SiriusIconBadge { glyph: "\uf240"; size: 72
-                                            active: root.batPercent() >= 0 }
+                                        SiriusIconBadge { size: 72; active: true
+                                            glyph: root.batHeadline()
+                                                ? BarStats.batteryGlyph(root.batHeadline().kind)
+                                                : "\uf240" }
                                         ColumnLayout { Layout.fillWidth: true; spacing: Design.space6
-                                            Label { text: root.batPercent() >= 0 ? root.batPercent() + "%" : "—"
+                                            Label { text: root.batHeadline() ? root.batHeadline().pct + "%" : "—"
                                                 font.pixelSize: Design.textDisplayLg; font.weight: Design.weightStrong; color: root.ink }
                                             Rectangle { Layout.fillWidth: true; height: 8; radius: 4
                                                 color: Design.surface3
                                                 Rectangle { height: parent.height; radius: 4; color: Theme.primary
                                                     width: parent.width; transformOrigin: Item.Left
-                                                    scale: Math.max(0, Math.min(1, root.batPercent() / 100))
-                                                    // easeOut, nao easeSettle: no elastica
-                                                    // o OutBack passava do pct real.
+                                                    scale: root.batHeadline()
+                                                        ? Math.max(0, Math.min(1, root.batHeadline().pct / 100)) : 0
                                                     Behavior on scale { NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } } }
-                                            Label { text: root.batModel(); font.pixelSize: Design.textSmall; color: root.muted
+                                            Label { text: root.batHeadline()
+                                                    ? root.batName(root.batHeadline()) + " · "
+                                                      + root.batStateLabel(root.batHeadline().state)
+                                                    : ""
+                                                font.pixelSize: Design.textSmall; color: root.muted
                                                 elide: Text.ElideRight; Layout.fillWidth: true } }
                                     }
                                 }
-                                SiriusSectionLabel { text: I18n.tr("DETALHES") }
-                                SiriusCard {
-                                    Repeater { model: root.batRows()
-                                        InfoRow { required property var modelData
-                                            label: modelData.label; value: modelData.value } }
-                                    SiriusEmptyState { glyph: "\uf240"; minH: 220; text: I18n.tr("Nenhum dispositivo")
-                                        subtitle: I18n.tr("Controle ou bateria aparecem aqui")
-                                        visible: root.batRows().length === 0 }
+                                SiriusEmptyState { glyph: "\uf240"; minH: 220
+                                    text: I18n.tr("Nenhuma bateria encontrada")
+                                    subtitle: I18n.tr("Notebook, celular, controle, fone, mouse e teclado aparecem aqui quando conectados.")
+                                    visible: root.batDevices().length === 0 }
+                                SiriusSectionLabel { text: I18n.tr("DISPOSITIVOS")
+                                    visible: root.batDevices().length > 0 }
+                                SiriusListCard { visible: root.batDevices().length > 0
+                                    Repeater { model: root.batDevices()
+                                        SiriusRow { required property var modelData
+                                            glyph: BarStats.batteryGlyph(modelData.kind)
+                                            text: root.batName(modelData)
+                                            subtitle: root.batKindLabel(modelData.kind) + " · "
+                                                + root.batStateLabel(modelData.state)
+                                                + (Config.batteryBarChoice === modelData.id
+                                                    ? " · " + I18n.tr("Na barra") : "")
+                                            trailing: modelData.pct + "%"
+                                            active: root.batSelectedDevice()
+                                                && root.batSelectedDevice().id === modelData.id
+                                            chevron: true
+                                            onTapped: root.batSelected = modelData.id } }
                                 }
-                                SiriusCard { visible: root.batDetail() !== null
-                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().time_to_empty)
+                                SiriusSectionLabel { text: I18n.tr("DETALHES")
+                                    visible: root.batSelectedDevice() !== null }
+                                SiriusCard { visible: root.batSelectedDevice() !== null
+                                    InfoRow { label: I18n.tr("Estado")
+                                        value: root.batSelectedDevice()
+                                            ? root.batStateLabel(root.batSelectedDevice().state) : "—" }
+                                    InfoRow { visible: !!(root.batSelectedDevice() && root.batSelectedDevice().time_to_empty)
                                         label: I18n.tr("Tempo restante")
-                                        value: root.batDetail() && root.batDetail().time_to_empty ? root.batDetail().time_to_empty : "—" }
-                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().time_to_full)
+                                        value: root.batSelectedDevice() && root.batSelectedDevice().time_to_empty
+                                            ? root.batSelectedDevice().time_to_empty : "—" }
+                                    InfoRow { visible: !!(root.batSelectedDevice() && root.batSelectedDevice().time_to_full)
                                         label: I18n.tr("Tempo pra carregar")
-                                        value: root.batDetail() && root.batDetail().time_to_full ? root.batDetail().time_to_full : "—" }
-                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().energy_rate)
+                                        value: root.batSelectedDevice() && root.batSelectedDevice().time_to_full
+                                            ? root.batSelectedDevice().time_to_full : "—" }
+                                    InfoRow { visible: !!(root.batSelectedDevice() && root.batSelectedDevice().energy_rate)
                                         label: I18n.tr("Consumo agora")
-                                        value: root.batDetail() && root.batDetail().energy_rate ? root.batDetail().energy_rate : "—" }
-                                    InfoRow { visible: !!(root.batDetail() && root.batDetail().capacity)
+                                        value: root.batSelectedDevice() && root.batSelectedDevice().energy_rate
+                                            ? root.batSelectedDevice().energy_rate : "—" }
+                                    InfoRow { visible: !!(root.batSelectedDevice() && root.batSelectedDevice().capacity)
                                         label: I18n.tr("Saúde da bateria")
-                                        value: root.batDetail() && root.batDetail().capacity ? root.batDetail().capacity : "—" }
-                                    Label { visible: !root.batDetail() || (!root.batDetail().time_to_empty
-                                            && !root.batDetail().time_to_full && !root.batDetail().energy_rate
-                                            && !root.batDetail().capacity)
+                                        value: root.batSelectedDevice() && root.batSelectedDevice().capacity
+                                            ? root.batSelectedDevice().capacity : "—" }
+                                    InfoRow { visible: !!(root.batSelectedDevice() && root.batSelectedDevice().technology)
+                                        label: I18n.tr("Tecnologia")
+                                        value: root.batSelectedDevice() && root.batSelectedDevice().technology
+                                            ? root.batSelectedDevice().technology : "—" }
+                                    InfoRow { label: I18n.tr("Origem")
+                                        value: root.batSelectedDevice()
+                                            ? root.batSourceLabel(root.batSelectedDevice().source) : "—" }
+                                    Label { visible: !root.batSelectedDevice()
+                                            || (!root.batSelectedDevice().time_to_empty
+                                                && !root.batSelectedDevice().time_to_full
+                                                && !root.batSelectedDevice().energy_rate
+                                                && !root.batSelectedDevice().capacity)
                                         text: I18n.tr("Este dispositivo não expõe tempo restante nem saúde.")
                                         font.pixelSize: Design.textSmall; color: root.muted
                                         wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                 }
+                                SiriusSectionLabel { text: I18n.tr("NA BARRA")
+                                    visible: root.batDevices().length > 0 }
+                                SiriusListCard { visible: root.batDevices().length > 0
+                                    SiriusRow { glyph: "\uf0d0"
+                                        text: I18n.tr("Automática")
+                                        subtitle: I18n.tr("Notebook se houver, senão o dispositivo de menor carga")
+                                        check: Config.batteryBarChoice === "auto"
+                                        onTapped: Config.set("batteryBarChoice", "auto") }
+                                    SiriusRow { glyph: "\uf03a"
+                                        text: I18n.tr("Mostrar a selecionada na barra")
+                                        subtitle: root.batSelectedDevice()
+                                            ? root.batName(root.batSelectedDevice()) : ""
+                                        check: !!(root.batSelectedDevice()
+                                            && Config.batteryBarChoice === root.batSelectedDevice().id)
+                                        onTapped: if (root.batSelectedDevice())
+                                            Config.set("batteryBarChoice",
+                                                       root.batSelectedDevice().id) }
+                                }
                                 SiriusListCard {
                                     SiriusRow { glyph: "\uf021"; text: I18n.tr("Atualizar")
-                                        onTapped: { batProc.running = true; batDetailsProc.running = true } }
+                                        onTapped: batDetailsProc.running = true }
                                 }
                             }
                             // PRIVACIDADE
@@ -2172,41 +2220,58 @@ PanelWindow {
         const f = weatherFields()
         return f.length > idx && f[idx] ? f[idx].trim() : "—"
     }
-    // Um registro por dispositivo (dev|modelo|pct|estado). O
-    // DisplayDevice do UPower e um composto e marcava 100% enquanto a
-    // barra mostrava o controle: numero e rotulo tem que ser do mesmo
-    // aparelho, entao a manchete prefere dispositivo real ao composto.
+    // Baterias reais de scripts/battery.py via menus.py: notebook
+    // (main) primeiro, dispositivos depois. DisplayDevice composto
+    // nao entra na coleta, entao desktop sem nada nao mostra 0%.
     function batDevices() {
-        if (batData === "") return []
-        let devs = []
-        for (const line of batData.split("\n")) {
-            const f = line.split("|")
-            if (f.length < 3) continue
-            const pct = parseInt(f[2])
-            if (isNaN(pct)) continue
-            const base = f[0].split("/").pop()
-            devs.push({ dev: f[0], base: base,
-                        model: (f[1] || "").trim(),
-                        pct: pct, state: (f[3] || "").trim(),
-                        composite: base === "DisplayDevice" })
-        }
-        return devs
+        return (batDetails && batDetails.devices) ? batDetails.devices : []
     }
     function batMain() {
-        const devs = batDevices()
-        for (const d of devs) if (!d.composite) return d
-        return devs.length > 0 ? devs[0] : null
+        for (const d of batDevices()) if (d.main) return d
+        return null
     }
-    function batPercent() { const d = batMain(); return d ? d.pct : -1 }
-    function batModel() {
-        const d = batMain()
-        if (!d) return I18n.tr("Nenhum dispositivo")
-        return d.model !== "" ? d.model : d.base
+    function batHeadline() {
+        // Destaque: a escolhida pra barra, senao o notebook, senao
+        // o dispositivo de menor carga (mesma regra da barra).
+        const choice = Config.batteryBarChoice
+        if (choice && choice !== "auto")
+            for (const d of batDevices()) if (d.id === choice) return d
+        if (batMain()) return batMain()
+        let low = null
+        for (const d of batDevices())
+            if (!low || d.pct < low.pct) low = d
+        return low
     }
-    function batRows() {
-        return batDevices().map(d => ({
-            label: d.model !== "" ? d.model : d.base,
-            value: d.pct + "%" + (d.state !== "" ? " · " + d.state : "") }))
+    function batSelectedDevice() {
+        for (const d of batDevices()) if (d.id === batSelected) return d
+        return batHeadline()
+    }
+    function batName(d) {
+        return d.main ? I18n.tr("Bateria do notebook") : d.name
+    }
+    function batKindLabel(kind) {
+        return ({ laptop: I18n.tr("Notebook"), phone: I18n.tr("Celular"),
+                  tablet: "Tablet", headphones: I18n.tr("Fone de ouvido"),
+                  headset: I18n.tr("Fone de ouvido"),
+                  gamepad: I18n.tr("Controle"), mouse: "Mouse",
+                  keyboard: I18n.tr("Teclado"), watch: I18n.tr("Relógio"),
+                  ups: I18n.tr("Nobreak") })[kind]
+            || I18n.tr("Dispositivo")
+    }
+    function batStateLabel(state) {
+        return ({ charging: I18n.tr("Carregando"),
+                  discharging: I18n.tr("Descarregando"),
+                  full: I18n.tr("Cheia"),
+                  "pending-charge": I18n.tr("Aguardando carga"),
+                  "pending-discharge": I18n.tr("Aguardando descarga"),
+                  "not-charging": I18n.tr("Não carregando"),
+                  empty: I18n.tr("Vazia") })[state]
+            || I18n.tr("Estado desconhecido")
+    }
+    function batSourceLabel(source) {
+        return ({ upower: "UPower", bluetooth: "Bluetooth",
+                  kdeconnect: "KDE Connect",
+                  sysfs: I18n.tr("Sistema") })[source] || source
     }
     function calDate() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + calOffset, 1) }
     property int calDir: 1

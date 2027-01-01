@@ -15,6 +15,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import battery as battery_mod  # noqa: E402
+
 
 def run(args, timeout=15):
     return subprocess.run(args, capture_output=True, text=True,
@@ -211,44 +214,16 @@ def weather(city, lang):
 
 
 # ---------- bateria ----------
-def parse_upower(text):
-    devs = []
-    cur = None
-    for line in text.splitlines():
-        if line.startswith("Device:"):
-            if cur:
-                devs.append(cur)
-            cur = {"device": line.split(":", 1)[1].strip()}
-            continue
-        if cur is None or ":" not in line:
-            continue
-        k, v = line.split(":", 1)
-        cur[k.strip()] = v.strip()
-    if cur:
-        devs.append(cur)
-    out = []
-    for d in devs:
-        if "percentage" not in d:
-            continue
-        out.append({
-            "device": d["device"],
-            "model": d.get("model", ""),
-            "pct": d.get("percentage", ""),
-            "state": d.get("state", ""),
-            "time_to_empty": d.get("time to empty") or None,
-            "time_to_full": d.get("time to full") or None,
-            "energy_rate": d.get("energy-rate") or None,
-            "capacity": d.get("capacity") or None,
-            "technology": d.get("technology") or None,
-        })
-    return {"devices": out}
+# Coleta unificada em scripts/battery.py: UPower sem o
+# DisplayDevice fantasma, sysfs, Bluetooth e KDE Connect.
+parse_upower = battery_mod.parse_upower
 
 
 def battery_details():
     try:
-        return parse_upower(run(["upower", "-d"], timeout=8).stdout)
-    except (OSError, subprocess.TimeoutExpired):
-        return {"devices": [], "error": "upower"}
+        return battery_mod.collect()
+    except Exception:
+        return {"devices": [], "main": None, "error": "battery"}
 
 
 # ---------- privacidade ----------
