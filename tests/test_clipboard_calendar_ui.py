@@ -1,4 +1,4 @@
-"""Clipboard e calendario desenhados: ligacao e decisoes do Rafael."""
+"""Clipboard e calendario desenhados: ligacao e decisoes de design."""
 import os
 import unittest
 
@@ -22,7 +22,7 @@ class ClipboardUI(unittest.TestCase):
         self.assertIn("Senhas e tokens ficam fora do histórico", panel)
 
     def test_clipboard_bind_default_combo(self):
-        # Super+B e Super+V sao do Rafael no Hyprland; ele aprovou
+        # Super+B e Super+V podem ja estar em uso no Hyprland do usuario;
         # SUPER+SHIFT+V como padrao do clipboard em 2027-01-01.
         self.assertIn('clipboard: "SUPER+SHIFT+V"', read("config/Config.qml"))
         self.assertIn('("clipboard", "Clipboard", "SUPER+SHIFT+V")',

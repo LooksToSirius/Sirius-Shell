@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discord community
+    url: https://discord.gg/nSwua24WVe
+    about: Help, discussion and showing off your setup
+  - name: Website
+    url: https://lookstosirius.github.io/sirius-shell-site/
+    about: What Sirius is, screenshots and install overview

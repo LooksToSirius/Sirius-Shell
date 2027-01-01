@@ -12,7 +12,7 @@ import "../../services" as Services
 
 // Sirius Player — o player que surge do analisador.
 //
-// Gesto central (briefing do Rafael): clicar no espectro da barra
+// Gesto central: clicar no espectro da barra
 // expande a MESMA capsula; ela cresce pra baixo, o espectro
 // viaja pra direita da capa e letra/controles/medidores nascem ao redor sem
 // corte. Fechar encolhe de volta pra barra. O objeto nunca troca,
@@ -184,7 +184,7 @@ PanelWindow {
         clip: true
         opacity: Motion.continuous ? 1 : root.p
         // Fundo: capa desfocada dela mesma, veu do painel por cima
-        // (transparencia alta e gosto do Rafael; legibilidade vem
+        // (transparencia alta; legibilidade vem
         // da hierarquia, nao de opacificar).
         Image {
             id: bgArt

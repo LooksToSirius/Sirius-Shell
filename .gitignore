@@ -1,6 +1,6 @@
-# backups locais dos agentes
+# backups locais
 *.bak*
-# estado vivo do Rafael (preferencias, keybinds, wallpaper) — nunca versionar
+# estado vivo do usuario (preferencias, keybinds, wallpaper) — nunca versionar
 config/settings.json
 # caches
 __pycache__/

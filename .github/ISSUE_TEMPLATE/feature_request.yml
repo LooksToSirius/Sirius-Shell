@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first, then the solution you imagine.
+        Sirius is opinionated: customization is welcome, but a setting
+        that does nothing, or two settings doing the same thing, will
+        not be added.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What is missing or awkward today, in your actual use?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like Sirius to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Workarounds, how other shells handle it, why that does not fit.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Bar and widgets
+        - Central menu and settings
+        - Analyzer and player
+        - Wallpaper and theme
+        - Desktop (icons, widgets)
+        - Notifications and clipboard
+        - Lock screen
+        - Capture
+        - Terminal and fastfetch
+        - Spotify theme
+        - Keyboard and input
+        - Sounds
+        - Performance
+        - Other

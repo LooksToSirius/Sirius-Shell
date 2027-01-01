@@ -1,7 +1,7 @@
 """Mover janela entre workspaces (overview manipulavel).
 
 NAO executado nesta frente pela trava de risco de execucao;
-rodar com aprovacao explicita do Rafael.
+rodar com aprovacao explicita do usuario.
 """
 import sys
 import unittest

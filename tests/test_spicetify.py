@@ -68,6 +68,16 @@ class SpicetifyThemeTest(unittest.TestCase):
         self.assertIn('"spicetify", "refresh", "-n"', src)
         self.assertNotIn('"spicetify", "restart"', src)
 
+    def test_home_header_and_encore_vars_follow_palette(self):
+        css = (SHELL / "assets/spicetify/Sirius/user.css").read_text()
+        # cabecalho novo da home: fundo inline tingido pelo conteudo
+        self.assertIn('[data-testid="home-page"] div[style*="background-color"]', css)
+        # variaveis Encore forcadas para a paleta em todo elemento
+        for var in ("--background-base: var(--spice-main)",
+                    "--background-elevated-base: var(--spice-main-elevated)",
+                    "--background-tinted-base: var(--sirius-accent-soft)",
+                    "--essential-positive: var(--spice-button)"):
+            self.assertIn(var, css)
 
 if __name__ == "__main__":
     unittest.main()

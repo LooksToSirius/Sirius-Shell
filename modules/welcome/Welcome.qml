@@ -406,7 +406,7 @@ PanelWindow {
             // cabecalho
             RowLayout { Layout.fillWidth: true; spacing: Design.space12
                 // Icone neutro do assunto de cada passo; estrela nao
-                // e identidade da Sirius (ordem de Rafael).
+                // e identidade da Sirius.
                 Icon { glyph: ["\uf1ab", "\uf042", "\uf0c9", "\uf108",
                         "\uf120", "\uf11c", "\uf00c"][root.step]
                     font.pixelSize: Design.textTitleLg; color: Theme.primary

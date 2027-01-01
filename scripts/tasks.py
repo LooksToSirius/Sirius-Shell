@@ -74,8 +74,7 @@ def _hwmon_temp_celsius(hwmon_dir):
 def read_gpu(drm_root="/sys/class/drm", hwmon_root="/sys/class/hwmon"):
     """GPU real do sysfs, ou None se a maquina nao expoe nada.
 
-    Ocupacao (gpu_busy_percent) nem toda maquina expoe -- no PS4 do
-    Rafael, amdgpu.dpm=0 e o arquivo nao existe. VRAM/GTT
+    Ocupacao (gpu_busy_percent) nem toda maquina expoe: com amdgpu.dpm=0 o arquivo nao existe. VRAM/GTT
     (mem_info_*) e temperatura do hwmon do dispositivo sao reais
     mesmo sem ocupacao; a UI rotula cada numero pelo que ele e,
     nunca finge ocupacao a partir de VRAM.

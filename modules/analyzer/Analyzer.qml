@@ -156,7 +156,7 @@ PanelWindow {
     // a correlacao do player congelava no valor velho/0.
     // Consumidor real do meter: modulo que le LUFS/TP/CORR/WAVE,
     // estilo waveform/linha, fallback minimalista ou player aberto.
-    // Espectro puro sem modulo (config atual do Rafael) nao precisa
+    // Espectro puro sem modulo nao precisa
     // de pw-record + ffmpeg + Python acordados a toa.
     readonly property bool meterConsumer: {
         if (PlayerState.open || root.minimalFallback) return true

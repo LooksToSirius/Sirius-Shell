@@ -10,11 +10,11 @@ desconhecidas preservadas) e grava atomicamente:
     settings.json.corrupt-<timestamp> e a base volta a ser o
     settings.json.bak (ultima versao boa), nao o vazio -- senao a
     gravacao seguinte apagava as preferencias e ainda sobrescrevia
-    o backup bom (revisao Claude, 2026-12-29).
+    o backup bom.
 Saida: JSON {"ok": true} ou {"ok": true, "recovered": "<arquivo>",
 "recoveredKind": "corrupt-backup" | "corrupt-no-backup" |
 "missing-backup"} -- o aviso na UI nao pode dizer que restaurou
-backup quando nao havia .bak bom (revisao Claude v3).
+backup quando nao havia .bak bom.
 Com --reset: apaga settings.json E settings.json.bak (restaurar
 padroes de verdade; apagar so o settings trazia o backup de
 volta na gravacao seguinte). Saida {"ok": true, "reset": true}.

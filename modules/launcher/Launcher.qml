@@ -59,7 +59,7 @@ PanelWindow {
         if (!isCalc) return ""
         try { const v = Function('"use strict"; return (' + query.text + ')')(); return isFinite(v) ? "= " + v : "" } catch(e) { return "" }
     }
-    // Só aplicativos de verdade que o Rafael usa: fora plugins, demos/testes,
+    // Só aplicativos de verdade, de uso real: fora plugins, demos/testes,
     // standalone de áudio e utilitários obscuros de sistema (rodam via > comando).
     function isRealApp(a) {
         if (!a || a.noDisplay || !a.name) return false

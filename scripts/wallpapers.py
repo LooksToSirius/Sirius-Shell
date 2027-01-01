@@ -68,7 +68,7 @@ def list_items(folder, _bundled=False):
 
 
 def bundled_items():
-    """Wallpapers que vem com a Sirius (e pacote opcional da Moon).
+    """Wallpapers que vem com a Sirius (e pacote opcional extra).
 
     Animados por shader primeiro: o .jpg e o quadro estatico
     (matugen e fallback); o id do shader vai junto para o seletor
@@ -77,13 +77,13 @@ def bundled_items():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     extra_all = []
     for sub, label in (("wallpapers", "Sirius"),
-                       ("wallpapers-moon", "Moon")):
+                       ("wallpapers-extra", "Extras")):
         bundled = os.path.join(here, "assets", sub)
         if os.path.isdir(bundled):
             extra, _ = list_items(bundled, _bundled=True)
             for it in extra:
                 it["folder"] = label
-            # Prepende como a lista antiga fazia: pacote da Moon
+            # Prepende como a lista antiga fazia: pacote extra
             # antes dos da Sirius, ordem do seletor intacta.
             extra_all = extra + extra_all
     animated = []

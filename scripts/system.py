@@ -2,7 +2,7 @@
 # Sirius Shell - configuracoes de sistema. Tudo reversivel, com backup
 # de primeira vez em ~/rice-backup/sirius-settings-20261229/.
 # Le as chaves sys* de config/settings.json e regenera arquivos
-# "managed" proprios, sem reescrever as configs do Rafael.
+# "managed" proprios, sem reescrever as configs do usuario.
 import colorsys, importlib.util, json, os, re, shutil, subprocess, sys
 
 HOME = os.path.expanduser("~")
@@ -173,8 +173,7 @@ def _rgba(hexs, alpha):
 def border_values(c, pal=None):
     """(size, active_lua, inactive_lua) ou None se nao gerenciar.
 
-    Modos: tema (gradiente primary->tertiary 45deg, o angulo que o
-    Rafael ja tinha; solido se gradiente desligado), fixa (cor
+    Modos: tema (gradiente primary->tertiary 45deg, o angulo de referencia; solido se gradiente desligado), fixa (cor
     escolhida solida), sem (border_size 0), sistema (None: bloco
     some do gerenciado e vale o hyprland.lua do usuario, reversivel).
     Inativa: outline do tema com alfa 66, discreta em qualquer modo.

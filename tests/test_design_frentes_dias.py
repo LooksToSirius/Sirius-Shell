@@ -1,7 +1,7 @@
 """Frentes de design de dias: morfose, widgets, overview, foco,
 multi-monitor. Logica pura em Node, contratos estaticos em QML.
 
-Executado na integracao com aprovacao do Rafael.
+Executado na integracao.
 """
 import json
 import subprocess

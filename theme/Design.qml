@@ -3,8 +3,8 @@ import QtQuick
 import "../config"
 
 // Sistema visual da Sirius — fonte unica de tokens de design.
-// Referencia: design das configuracoes completas (o mais bonito, segundo
-// o Rafael). Superficies translucidas com blur, sem bordas coloridas,
+// Referencia: design das configuracoes completas (o mais bonito).
+// Superficies translucidas com blur, sem bordas coloridas,
 // hierarquia Lexend, densidade consistente em toda a shell.
 //
 // Regra da casa: nenhum numero visual solto fora daqui. Fonte, raio,

@@ -5,7 +5,7 @@
 # sirius-keybinds.lua ao lado dele com os combos livres. Instalacao
 # nova sem diretorio/keybinds.lua: apply cria os dois (status diz o
 # que foi criado e se o hyprland.lua le o keybinds.lua).
-# Combo em conflito NAO e aplicado por padrao. Se o Rafael confirmar
+# Combo em conflito NAO e aplicado por padrao. Se o usuario confirmar
 # "Substituir" (settings.json: keybindOverrides), o arquivo gerenciado
 # desativa a bind antiga com hl.unbind + marcador -- sirius-substituido
 # ANTES de registrar a da Sirius. keybinds.lua nunca e tocado: a antiga

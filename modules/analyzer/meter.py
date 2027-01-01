@@ -23,7 +23,7 @@ Robustez (auditoria 2026-12-29):
     reinicia no sink novo; o mesmo ffmpeg continua, entao o ebur128
     preserva Integrated/LRA com o gating R128 de verdade (somar
     segmentos pelo tempo de relogio contava o silencio que o gate
-    exclui e errava o Integrated -- revisao Claude v3, 2026-12-29).
+    exclui e errava o Integrated).
   - pw-record/ffmpeg mortos reiniciam (so a peca morta) com backoff
     e STATUS erro: nunca falha calado. Processo e desanexado
     (self.pw/self.ff = None) ANTES de matar, senao o laco principal
@@ -41,7 +41,7 @@ import time
 FLOOR = -70.0
 # ffmpeg escreve nan em M/S e -inf em FTPK no silencio digital:
 # sem aceitar os dois, a linha inteira e descartada e a leitura
-# congela no ultimo valor (revisao Claude, 2026-12-29).
+# congela no ultimo valor.
 NUM = r"(-?inf|-?nan|-?[0-9]+(?:\.[0-9]+)?)"
 EBUR = re.compile(
     rb"M:\s*" + NUM.encode() + rb".*?S:\s*" + NUM.encode()

@@ -5,7 +5,7 @@ import "../config"
 // Superficie grande unica (Panel, Launcher, historico, power,
 // Welcome, gerenciador): panelColor do usuario + blur do compositor,
 // hairline neutro interno de 1px pra borda nao sumir no fundo escuro.
-// Menu mais opaco e o gosto atual do Rafael (panelOpacity 1 nao e
+// Menu mais opaco e o padrao atual (panelOpacity 1 nao e
 // defeito); com superficie opaca quem descola o painel do fundo e a
 // sombra neutra dos tokens Design.shadow*, estatica, sem glow e sem
 // borda colorida. Layer cacheado: o blur da sombra nao redesenha por

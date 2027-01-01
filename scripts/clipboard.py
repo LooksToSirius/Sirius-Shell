@@ -13,7 +13,7 @@ copiada, sem limite e sem prazo). Aqui:
 - Copiar de volta vai por stdin do wl-copy, nunca por argv (argv
   aparece no ps pra qualquer usuario da maquina).
 - Item fixado antigo (clipboard-pins.json) e importado uma vez; se
-  parecer segredo, entra mascarado na UI e o Rafael apaga se quiser.
+  parecer segredo, entra mascarado na UI e o usuario apaga se quiser.
   Historico antigo do cliphist so entra via import-cliphist explicito,
   passando pelo mesmo filtro.
 
@@ -94,7 +94,7 @@ _SECRET_PATTERNS = [
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),                      # AWS key id
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),            # GitHub token
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
-    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),                 # chave tipo OpenAI
+    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),                 # chave de API tipo sk-
     re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),          # Slack
     re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b"),  # JWT
     re.compile(r"(?i)\b(password|passwd|senha|api[_-]?key|secret|token|"

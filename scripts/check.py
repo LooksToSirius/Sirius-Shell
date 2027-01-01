@@ -88,7 +88,7 @@ def check_i18n():
 
 
 STAR = re.compile(r"\\uf005|\\uf006|\\uf089|✦|★|sparkle", re.IGNORECASE)
-PERSONAL = re.compile(r"/home/arch|Rafael Garibaldi|rafaelgaribaldi")
+PERSONAL = re.compile(r"/home/arch|rafael|garibaldi", re.IGNORECASE)
 
 
 def check_forbidden():

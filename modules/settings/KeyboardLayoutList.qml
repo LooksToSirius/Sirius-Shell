@@ -5,7 +5,7 @@ import "../../config"
 import "../../components"
 
 // Lista pesquisavel de layouts de teclado: substitui o muro de chips
-// (critica do Claude nos prints). Busca filtra por nome e codigo.
+// Busca filtra por nome e codigo.
 ColumnLayout {
     id: layoutList
     property string title: ""; property var model: []

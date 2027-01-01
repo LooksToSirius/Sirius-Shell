@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Sirius Shell does not work as it should
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The more of this you fill in, the faster
+        the bug gets fixed. A screenshot helps a lot for visual bugs.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, starting from a clean state if possible.
+      placeholder: |
+        1. Open Settings > Panels
+        2. Choose the Glass material
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distro
+      placeholder: Arch Linux, CachyOS, Fedora 41, ...
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Hyprland / Quickshell / Qt versions
+      placeholder: "Hyprland 0.57.2, Quickshell 0.3.2, Qt 6.x"
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Run `python3 scripts/doctor.py` in the shell folder and paste the output.
+      render: shell
+  - type: textarea
+    id: log
+    attributes:
+      label: Log errors
+      description: Relevant error lines from the Quickshell log, if any. For "reload failed", the first error line is the important one.
+      render: shell
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, recordings, monitor setup, GPU, whether it worked before an update.

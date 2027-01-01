@@ -308,8 +308,8 @@ notifications.triggerX = tx
     GlobalShortcut { appid: "sirius"; name: "nextTrack"; description: I18n.tr("Sirius: próxima faixa"); onPressed: runAction("next") }
     GlobalShortcut { appid: "sirius"; name: "prevTrack"; description: I18n.tr("Sirius: faixa anterior"); onPressed: runAction("previous") }
     GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: I18n.tr("Sirius: seletor de wallpaper"); onPressed: openOnly("wallpaper") }
-    // Sem combo padrao: Super+B e Super+V sao do Rafael no Hyprland.
-    // Proposta registrada no README da frente: SUPER+SHIFT+V, ele decide
+    // Sem combo padrao: Super+B e Super+V podem ja estar em uso no Hyprland.
+    // Proposta registrada no README da frente: SUPER+SHIFT+V, o usuario decide
     // em Configuracoes > Atalhos (conflito nunca e aplicado sozinho).
     GlobalShortcut { appid: "sirius"; name: "clipboard"; description: I18n.tr("Sirius: clipboard"); onPressed: openOnly("clipboard") }
     IpcHandler { target: "sirius"

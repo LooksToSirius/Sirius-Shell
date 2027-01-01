@@ -490,3 +490,42 @@ body * {
   --home-chip-highlight-color: var(--spice-button) !important;
   --lyrics-color-background: var(--spice-main) !important;
 }
+/* home nova (dwp): o cabeçalho vem tingido pela cor do conteúdo
+   (backgroundColor inline azul/verde do álbum) e as variáveis
+   --background-* do Encore idem. Paleta Sirius manda em tudo:
+   variável forçada em todo elemento e fundo inline da home e do
+   cabeçalho de entidade repintado com o acento da paleta. */
+body * {
+  --background-base: var(--spice-main) !important;
+  --background-highlight: var(--spice-highlight) !important;
+  --background-press: var(--spice-highlight-elevated) !important;
+  --background-elevated-base: var(--spice-main-elevated) !important;
+  --background-elevated-highlight: var(--spice-highlight) !important;
+  --background-elevated-press: var(--spice-highlight-elevated) !important;
+  --background-tinted-base: var(--sirius-accent-soft) !important;
+  --background-tinted-highlight: var(--sirius-accent-soft) !important;
+  --background-tinted-press: var(--sirius-accent-soft) !important;
+  --background-noise: none !important;
+  --essential-bright-accent: var(--spice-button) !important;
+  --essential-positive: var(--spice-button) !important;
+}
+[data-testid="home-page"] div[style*="background-color"],
+.main-entityHeader-container div[style*="background-color"],
+.main-nowPlayingView-container div[style*="background-color"] {
+  background-color: color-mix(in srgb,
+    var(--spice-button) 17%, var(--spice-main)) !important;
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--spice-button) 17%, var(--spice-main)),
+    var(--spice-main) 96%) !important;
+}
+/* fundo nunca preto puro: respiro do acento sobre a paleta */
+.Root__top-container {
+  background: color-mix(in srgb,
+    var(--spice-button) 6%, var(--spice-sidebar)) !important;
+}
+.Root__main-view, .main-view-container {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--spice-button) 5%, var(--spice-main)),
+    var(--spice-main) 34%) !important;
+}
+.Root__right-sidebar { background: var(--sirius-surface-1) !important; }

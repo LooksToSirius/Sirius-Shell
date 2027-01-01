@@ -34,8 +34,8 @@ class Sensitive(unittest.TestCase):
         for text in [
             "reuniao amanha as 10h com o pessoal",
             "https://example.com/pagina?x=1",
-            "/home/rafael/projetos/sirius-shell",
-            "rafael@example.com",
+            "/home/user/projetos/sirius-shell",
+            "user@example.com",
             "git commit -m 'corrige o painel'",
             "123456",                        # numero curto comum
             "Supercalifragilistico",         # palavra longa, uma classe

@@ -544,7 +544,7 @@ def cmd_shell_install(sid):
 
 # (id, nome, comando, .desktop, pacote pacman, metodo, descricao)
 # metodo: "appimage" baixa sem sudo; "pacman" abre o Kitty com
-# sudo pacman pro Rafael digitar a senha (a Sirius nunca ve).
+# sudo pacman pro usuario digitar a senha (a Sirius nunca ve).
 EMULATORS = [
     ("kitty", "Kitty", "kitty", "kitty.desktop", "kitty", "pacman",
      "GPU, abas, ligaduras e imagens no terminal"),
@@ -643,7 +643,7 @@ def cmd_emulator_pacman(eid):
     if not emu:
         print(json.dumps({"ok": False, "error": "terminal desconhecido"}))
         return
-    # Abre o Kitty com o pacman: a senha e digitada pelo Rafael,
+    # Abre o Kitty com o pacman: a senha e digitada pelo usuario,
     # a Sirius nao ve nem guarda.
     script = ("echo %s; "
               "sudo pacman -S --needed %s; echo; "

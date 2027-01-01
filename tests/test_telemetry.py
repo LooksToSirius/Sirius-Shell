@@ -47,7 +47,7 @@ class Telemetry(unittest.TestCase):
     def _fake_gpu(self, root, busy=None, temp_milli=None):
         dev = os.path.join(root, "drm", "card0", "device")
         os.makedirs(dev)
-        # Maquina do Rafael: sem gpu_busy_percent, VRAM/GTT reais.
+        # Maquina sem gpu_busy_percent, com VRAM/GTT reais.
         files = {"mem_info_vram_used": 840 * 1024 * 1024,
                  "mem_info_vram_total": 2 * 1024 ** 3,
                  "mem_info_gtt_used": 99 * 1024 * 1024,

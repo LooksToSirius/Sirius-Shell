@@ -49,7 +49,7 @@ class WallpapersTest(unittest.TestCase):
         self.assertEqual(d["error"], "")
         for it in d["items"]:
             self.assertIn(it["folder"],
-                          ("Sirius", "Moon", "Sirius animado"))
+                          ("Sirius", "Extras", "Sirius animado"))
 
     def test_prepare_only_window(self):
         items = [{"path": "p%d" % i, "thumb": "t%d" % i,

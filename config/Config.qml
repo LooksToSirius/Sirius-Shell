@@ -11,7 +11,7 @@ import "widgetopts.js" as WidgetOpts
 Singleton {
     id: root
     // Ingles e o padrao pra instalacao nova; settings.json existente
-    // (ex.: pt-BR do Rafael) sempre vence.
+    // (ex.: pt-BR ja salvo) sempre vence.
     property string language: "en"
     // Boas-vindas/configuracao inicial: false (ou chave ausente, ex.:
     // settings antigo) abre uma vez; concluir/pular grava true.
@@ -215,7 +215,7 @@ Singleton {
     // prefere. Padrao conservador; teto alto e opt-in.
     property string surfaceTone: "cinza"
     // Vidro nos menus: translucido + blur do fundo atras.
-    // Desligado por padrao (menus opacos, leves, gosto do Rafael);
+    // Desligado por padrao (menus opacos e leves);
     // quem tem PC forte liga e controla a forca no slider de
     // opacidade (teto 0.72 com vidro, menos = mais vidro).
     property bool panelGlass: false
@@ -386,7 +386,7 @@ Singleton {
     property int sysBlurSize: 2
     property int sysBlurPasses: 2
     // Blur do Hyprland (decoration.blur): variante e modulacoes.
-    // Padroes = os do Hyprland/tela do Rafael (size 2, passes 2,
+    // Padroes = os de referencia do Hyprland (size 2, passes 2,
     // vibrancy 0.1696); o resto e opt-in nas configuracoes.
     property string sysBlurVariant: "kawase"
     property real sysBlurNoise: 0.0117
@@ -579,7 +579,7 @@ Singleton {
         set("sysAppOpacity", next)
     }
     // Desktop estilo Pentad: widgets em grade sobre o wallpaper.
-    // Usuario novo nasce SEM widget (decisao de Rafael 2026-12-29);
+    // Usuario novo nasce SEM widget (decisao de design, 2026-12-29);
     // desktopDefaultWidgets e so o layout sugerido do "restaurar",
     // adicionar continua pelo botao direito. Settings existente vence.
     property bool desktopEnabled: true
@@ -1396,7 +1396,7 @@ Singleton {
             try { r = JSON.parse(text) } catch (e) {}
             if (r.recovered) {
                 // Aviso honesto por tipo: sem .bak bom nao dizer
-                // que restaurou backup (revisao Claude v3).
+                // que restaurou backup.
                 root.saveError = r.recoveredKind === "corrupt-no-backup"
                     ? I18n.tr("A configuração estava corrompida e não havia backup bom: isolei o arquivo e comecei dos padrões.")
                     : r.recoveredKind === "missing-backup"
