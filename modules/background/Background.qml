@@ -86,6 +86,14 @@ PanelWindow {
             if (status === Image.Ready) root.startFade()
             else if (status === Image.Error) root.pending = ""
         } }
+    // Camada animada por shader acima do estatico: o .jpg do
+    // mesmo shader segue embaixo (matugen, fallback se o shader
+    // nao carregar, quadro parado com a animacao desligada).
+    AnimatedWallpaper {
+        anchors.fill: parent
+        z: 2
+        screen: root.screen
+    }
     Connections {
         target: Wallpaper
         function onCurrentChanged() { root.request(Wallpaper.current) }

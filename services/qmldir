@@ -11,3 +11,4 @@ singleton SurfaceMorph 1.0 SurfaceMorph.qml
 singleton Screens 1.0 Screens.qml
 singleton BarStats 1.0 BarStats.qml
 singleton Profile 1.0 Profile.qml
+singleton SessionState 1.0 SessionState.qml

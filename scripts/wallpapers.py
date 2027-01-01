@@ -72,6 +72,21 @@ def list_items(folder, _bundled=False):
             for it in extra:
                 it["folder"] = label
             items = extra + items
+    # Animados por shader: o .jpg e o quadro estatico (matugen e
+    # fallback); o id do shader vai junto para o seletor ligar a
+    # camada animada. Pasta "Sirius animado" no seletor.
+    shader_dir = os.path.join(here, "assets", "wallpapers-shader")
+    if os.path.isdir(shader_dir):
+        extra, _ = list_items(shader_dir, _bundled=True)
+        animated = []
+        for it in extra:
+            if it["folder"] or not it["name"].startswith("sirius-shader-"):
+                continue
+            it["folder"] = "Sirius animado"
+            it["shader"] = it["name"][len("sirius-shader-"):]
+            it["shader"] = os.path.splitext(it["shader"])[0]
+            animated.append(it)
+        items = animated + items
     return items, ""
 
 

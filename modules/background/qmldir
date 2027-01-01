@@ -1,2 +1,3 @@
 module background
 Background 1.0 Background.qml
+AnimatedWallpaper 1.0 AnimatedWallpaper.qml

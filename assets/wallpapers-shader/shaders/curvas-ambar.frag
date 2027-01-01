@@ -1,0 +1,56 @@
+#version 440
+// Wallpaper animado da Sirius (Qt Quick ShaderEffect, compilado p/ .qsb).
+// u_audio  = grave, medio, agudo, nivel geral (0..1, agregados das
+//            96 bandas do analisador; silencio = tudo zero)
+// u_audio2 = subgrave, medio-grave, presenca, batida/onset (0..1)
+// u_intensity = 0..1, forca da reacao escolhida nas configuracoes.
+layout(location = 0) in vec2 qt_TexCoord0;
+layout(location = 0) out vec4 frag;
+layout(std140, binding = 0) uniform buf {
+    mat4 qt_Matrix;
+    float qt_Opacity;
+    vec2 u_res;
+    float u_time;
+    vec3 u_logo_color;
+    float u_logo_amount;
+    float u_logo_size;
+    vec4 u_audio;
+    vec4 u_audio2;
+    float u_intensity;
+};
+layout(binding = 1) uniform sampler2D u_logo;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float v=0.0, a=0.5; mat2 r=mat2(0.8,0.6,-0.6,0.8);
+  for(int i=0;i<5;i++){ v+=a*noise(p); p=r*p*2.02; a*=0.5; } return v; }
+vec3 finish(vec3 col, vec2 uv){
+  vec2 c = uv - 0.5; c.x *= u_res.x/u_res.y;
+  float vig = smoothstep(1.25, 0.35, length(c));
+  col *= mix(0.72, 1.0, vig);
+  col += (hash(gl_FragCoord.xy)-0.5)/255.0;
+  if(u_logo_amount > 0.001){
+    vec2 lp = (uv - 0.5) * vec2(u_res.x/u_res.y, 1.0) / u_logo_size + 0.5;
+    if(all(greaterThanEqual(lp, vec2(0.0))) && all(lessThanEqual(lp, vec2(1.0)))){
+      float m = texture(u_logo, vec2(lp.x, 1.0-lp.y)).r;
+      float glow = texture(u_logo, vec2(lp.x, 1.0-lp.y)).g;
+      col += u_logo_color * glow * 0.35 * u_logo_amount;
+      col = mix(col, u_logo_color, m * u_logo_amount);
+    }
+  }
+  return col;
+}
+
+void main(){
+  vec2 uv = vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y);
+  vec2 p = (uv-0.5)*vec2(u_res.x/u_res.y,1.0)*3.0;
+  float t = u_time*0.03;
+  float h = fbm(p*0.9 + vec2(t,0.0)) + 0.35*fbm(p*2.3 - vec2(0.0,t));
+  float lines = abs(fract(h*(9.0 + u_audio.x*u_intensity*2.2) + u_audio2.w*u_intensity*0.05)-0.5);
+  float contour = smoothstep(0.46,0.5,lines);
+  float glow = pow(1.0-lines*2.0, 6.0);
+  vec3 deep=vec3(0.07,0.035,0.012), mid=vec3(0.30,0.14,0.03), hi=vec3(0.98,0.62,0.18);
+  vec3 col = mix(deep, mid, smoothstep(0.25,0.85,h));
+  col += hi * contour * (0.75 + u_audio.y*u_intensity*0.65) + hi * glow * (0.10 + u_audio.w*u_intensity*0.22);
+  frag = vec4(finish(col, uv), 1.0) * qt_Opacity;
+}

@@ -16,6 +16,14 @@ Singleton {
     // settings antigo) abre uma vez; concluir/pular grava true.
     property bool welcomeDone: false
     property string wallpaper: ""
+    // Wallpaper animado por shader: id em assets/wallpapers-shader
+    // ("" = nenhum, wallpaper comum). O .jpg do mesmo shader fica
+    // em wallpaper/current: matugen e quadro estatico de fallback.
+    property string wallpaperShader: ""
+    property bool wallpaperAnimated: true
+    property int wallpaperFps: 30
+    property bool wallpaperReactive: true
+    property int wallpaperIntensity: 60
     // Perfil do menu de inicio: vazio = ler do sistema da pessoa
     property string profileDisplayName: ""
     property string profileAvatarPath: ""
@@ -948,7 +956,7 @@ Singleton {
         }
         return false
     }
-    readonly property var knownKeys: ["language","welcomeDone","wallpaper","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
+    readonly property var knownKeys: ["language","welcomeDone","wallpaper","wallpaperShader","wallpaperAnimated","wallpaperFps","wallpaperReactive","wallpaperIntensity","wallpaperDir","wallpaperRecentDirs","scheme","mode","themeSource","themePreset",
                     "profileDisplayName","profileAvatarPath","profileAvatarMode","profileAvatarLogo","customColors","barPosition","barThickness","barMargin","barSideMargin",
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",

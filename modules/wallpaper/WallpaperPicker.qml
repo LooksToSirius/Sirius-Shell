@@ -71,6 +71,8 @@ PanelWindow {
             return
         }
         Config.set("wallpaper", currentItem.path)
+        // Animado por shader liga a camada; comum desliga.
+        Config.set("wallpaperShader", currentItem.shader || "")
         Wallpaper.set(currentItem.path)
         // Confirmacao visual breve na tira antes de fechar;
         // desligada fecha na hora (duracao 0).
@@ -133,6 +135,7 @@ PanelWindow {
                 const d = JSON.parse(text)
                 if (d.path) {
                     Config.set("wallpaper", d.path)
+                    Config.set("wallpaperShader", "")
                     Wallpaper.set(d.path)
                     root.error = ""
                 } else root.error = d.error || "download"
@@ -385,6 +388,8 @@ PanelWindow {
                         ? (root.currentItem.license
                            + (root.currentItem.creator
                               ? " · " + root.currentItem.creator : ""))
+                        : root.currentItem && root.currentItem.shader
+                        ? I18n.tr("Sirius animado · reage à música")
                         : root.currentItem && root.currentItem.folder
                         ? root.currentItem.folder : ""
                     font.pixelSize: Design.textCaption

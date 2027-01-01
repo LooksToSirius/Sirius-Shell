@@ -20,8 +20,8 @@ Scope {
     property string status: ""
     property int failedAttempts: 0
 
-    function lock() { sessionLock.locked = true }
-    function unlock() { pam.abort(); password = ""; status = ""; sessionLock.locked = false }
+    function lock() { sessionLock.locked = true; SessionState.locked = true }
+    function unlock() { pam.abort(); password = ""; status = ""; sessionLock.locked = false; SessionState.locked = false }
     function submit() { if (password.length) pam.start() }
 
 

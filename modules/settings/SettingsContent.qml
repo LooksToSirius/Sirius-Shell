@@ -601,7 +601,7 @@ clock: I18n.tr("Relógio"),
                                 enabledBtn: root.wallpapers.length > 0
                                 onTapped: { const w = root.wallpapers[
                                         Math.floor(Math.random() * root.wallpapers.length)]
-                                    Config.set("wallpaper", w); Wallpaper.set(w) } }
+                                    Config.set("wallpaper", w); Config.set("wallpaperShader", ""); Wallpaper.set(w) } }
                             SiriusButton { text: I18n.tr("Abrir pasta")
                                 onTapped: Quickshell.execDetached(
                                     ["xdg-open", Config.wallpaperDir]) } }
@@ -678,7 +678,32 @@ clock: I18n.tr("Relógio"),
                                                 return i > 0 ? rel.slice(0, i) : "" } } }
                                     MouseArea { id: wpMa; anchors.fill: parent; hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor; preventStealing: true
-                                        onClicked: { Config.set("wallpaper", parent.modelData); Wallpaper.set(parent.modelData) } } } } }
+                                        onClicked: { Config.set("wallpaper", parent.modelData); Config.set("wallpaperShader", ""); Wallpaper.set(parent.modelData) } } } } }
+                    }
+                    SiriusCard { // wallpaper animado por shader
+                        Label { text: I18n.tr("Wallpaper animado"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
+                        Label { text: Config.wallpaperShader
+                                ? I18n.tr("Shader em uso, reage à música pelas bandas do analisador. Pausa em tela cheia e na tela bloqueada.")
+                                : I18n.tr("Escolha um wallpaper Sirius animado no seletor (Super+W) para ligar o shader.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusSwitchRow { title: I18n.tr("Animação ligada")
+                            sub: I18n.tr("Desligado fica o quadro estático do mesmo shader.")
+                            on: Config.wallpaperAnimated
+                            onTapped: Config.set("wallpaperAnimated", !Config.wallpaperAnimated) }
+                        SiriusChoiceRow { title: I18n.tr("Quadros por segundo"); current: String(Config.wallpaperFps)
+                            visible: Config.wallpaperAnimated
+                            model: [{id:"30",name:"30 FPS"},{id:"60",name:"60 FPS"}]
+                            onSelected: id => Config.set("wallpaperFps", parseInt(id)) }
+                        SiriusSwitchRow { title: I18n.tr("Reagir à música")
+                            sub: I18n.tr("Usa as bandas do analisador, sem captura nova. Silêncio volta ao movimento calmo.")
+                            visible: Config.wallpaperAnimated
+                            on: Config.wallpaperReactive
+                            onTapped: Config.set("wallpaperReactive", !Config.wallpaperReactive) }
+                        SiriusSliderRow { title: I18n.tr("Intensidade da reação"); min: 0; max: 100; step: 5; unit: "%"
+                            visible: Config.wallpaperAnimated && Config.wallpaperReactive
+                            value: Config.wallpaperIntensity
+                            onChanged: v => Config.set("wallpaperIntensity", Math.round(v)) }
                     }
                     SiriusCard { visible: Config.themeSource === "preset"
                         Label { text: I18n.tr("Temas pré-programados"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
