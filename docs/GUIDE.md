@@ -1,8 +1,6 @@
-# Sirius Shell: guest guide (closed beta)
+# Sirius Shell guide
 
-Thanks for testing. This is a closed beta: the repository is
-private, the shell is still being finished, and your feedback is
-what decides what changes before any public release. Sirius
+Sirius
 presents itself by name. The launcher button is your distro logo.
 
 ## What it is
@@ -16,7 +14,7 @@ A new install starts in English.
 ## Before installing
 
 - Arch Linux and CachyOS with a working Hyprland are the main
-  target of this beta. Fedora also runs, through the COPRs named
+  target. Fedora also runs, through the COPRs named
   in the README. Debian, Ubuntu and Zorin OS have no ready
   packages for Hyprland, Quickshell and matugen in their
   repositories, so Sirius only runs there if you compile those
@@ -64,7 +62,7 @@ from your Hyprland. Sirius does not touch it unless you choose.
 
 ## Known limits (honest ones)
 
-- **Multi monitor**: outside the first beta. The shell is designed
+- **Multi monitor**: not yet proven. The shell is designed
   for one monitor. With two, expect incomplete behavior.
 - **Zen and Chromium**: the dynamic theme is generated and there
   is an install button, but neither has been seen running for real
@@ -75,7 +73,7 @@ from your Hyprland. Sirius does not touch it unless you choose.
   output and persist through the managed file, but switching
   monitors in the middle of a session has not been exercised.
 - **Full accessibility, persistent notifications and plugins**:
-  outside the first beta, declared as limits, not promises.
+  declared as limits, not promises.
 - **Audio measurement**: LUFS and true peak come from ffmpeg
   (`ebur128`) and were checked against reference signals, but the
   formal EBU Tech 3341 and 3342 test vectors have not been
@@ -115,4 +113,4 @@ the invitation), with as much of this as you can:
 
 A bug that breaks, hangs or lies to you is worth more than polish.
 If something only works on the development machine, that is
-exactly what this beta exists to find out.
+exactly what issues exist to find out.

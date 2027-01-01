@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sirius Shell closed beta installer.
+# Sirius Shell installer.
 # Idempotent and reversible: backs up whatever exists, preserves
 # an existing settings.json, installs no system packages and asks
 # for no password. It only checks dependencies and lists missing ones.

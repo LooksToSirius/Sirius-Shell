@@ -1,6 +1,6 @@
 # Dependencies: Sirius Shell
 
-Status: closed beta. The "tested" versions are the ones on the
+Status: public release. The "tested" versions are the ones on the
 machine where Sirius runs today and in the clean environment built
 on 2026-12-29. Where no minimum is known, this file says "no
 guaranteed minimum". Do not assume compatibility nobody has tested.
@@ -24,7 +24,7 @@ guaranteed minimum". Do not assume compatibility nobody has tested.
 On the development machine, Quickshell had been built against
 **Qt 6.12.0** while the system was on **Qt 6.12.1**. The log warned
 that this is "likely to cause crashes", and a segfault was observed
-while reloading the shell. Rule for the beta: **Quickshell must have
+while reloading the shell. Rule: **Quickshell must have
 been built against the same Qt version that is installed**. If the
 log shows that warning, rebuild or reinstall Quickshell before
 blaming Sirius.
