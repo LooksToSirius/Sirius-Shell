@@ -11,7 +11,7 @@ Rectangle {
     property string label: ""
     property bool enabledBtn: true
     signal tapped()
-    width: 30; height: 30; radius: Design.radiusPill
+    implicitWidth: 30; implicitHeight: 30; radius: Design.radiusPill
     color: Design.veilFaint; Layout.alignment: Qt.AlignVCenter
     opacity: enabledBtn ? 1 : Design.disabledOpacity
     activeFocusOnTab: enabledBtn

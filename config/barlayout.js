@@ -179,6 +179,7 @@ function flatMove(layout, id, steps) {
     if (!at || !steps) return next
     var flat = []
     ZONES.forEach(function (z) {
+        if (next[z].length === 0) flat.push({ zone: z, id: null })
         next[z].forEach(function (e) { flat.push({ zone: z, id: e.id }) })
     })
     var from = -1
@@ -188,6 +189,10 @@ function flatMove(layout, id, steps) {
     var moved = next[at.zone].splice(at.index, 1)[0]
     var target = flat[to]
     var list = next[target.zone]
+    if (target.id === null) {
+        list.splice(0, 0, moved)
+        return next
+    }
     var ti = -1
     list.forEach(function (e, i) { if (e.id === target.id) ti = i })
     list.splice(to > from ? ti + 1 : ti, 0, moved)

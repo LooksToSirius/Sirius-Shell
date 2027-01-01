@@ -60,15 +60,48 @@ Item {
         return zone === "left" ? I18n.tr("Esquerda")
             : zone === "center" ? I18n.tr("Centro") : I18n.tr("Direita")
     }
+    // Zona vazia conta um slot na leitura achatada: e o destino
+    // de quem arrasta o ultimo da esquerda pra baixo (System
+    // cai no centro, nao pula pra direita).
     function barFlatIndex(zone, index) {
         const l = barEditLayout
         return (zone === "left" ? 0
-            : zone === "center" ? l.left.length
-            : l.left.length + l.center.length) + index
+            : zone === "center" ? Math.max(1, l.left.length)
+            : Math.max(1, l.left.length)
+                + Math.max(1, l.center.length)) + index
     }
     function barFlatCount() {
         const l = barEditLayout
-        return l.left.length + l.center.length + l.right.length
+        return Math.max(1, l.left.length)
+            + Math.max(1, l.center.length)
+            + Math.max(1, l.right.length)
+    }
+    // Y de cada slot do arrasto, relativo a linha pega, medido
+    // na geometria real (cabecalho de zona e linha do
+    // analisador entram na conta). Sem isso a linha arrastada
+    // ficava sobre o rotulo CENTER.
+    function barSlotOffsets(zone, index) {
+        const zones = ["left", "center", "right"]
+        const ys = []
+        let ownY = 0
+        for (let z = 0; z < zones.length; z++) {
+            const col = zoneRepeater.itemAt(z)
+            if (!col) continue
+            const entries = barEditLayout[zones[z]]
+            if (entries.length === 0) {
+                ys.push(col.mapToItem(barWidgetsCard, 0, col.height).y
+                    + Design.space8)
+                continue
+            }
+            for (let i = 0; i < entries.length; i++) {
+                const item = col.widgetRep.itemAt(i)
+                const y = item
+                    ? item.mapToItem(barWidgetsCard, 0, 0).y : 0
+                ys.push(y)
+                if (zones[z] === zone && i === index) ownY = y
+            }
+        }
+        return ys.map(y => y - ownY)
     }
     function barZoneOf(id) {
         for (const zone of ["left", "center", "right"])
@@ -1101,6 +1134,7 @@ clock: I18n.tr("Relógio"),
                             onSelected: id => Config.set("barAlign", id) }
                     }
                     SiriusCard {
+                        id: barWidgetsCard
                         Label { text: I18n.tr("Widgets da barra"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
                         Label { text: I18n.tr("Monte a barra como quiser: arraste entre as zonas, duplique, remova e adicione. O analisador fica travado no centro.")
                             font.pixelSize: Design.textCaption; color: Design.muted
@@ -1123,11 +1157,13 @@ clock: I18n.tr("Relógio"),
                                 && Config.hasScreenLayout(root.barEditScreen)
                             on: false
                             onTapped: Config.clearScreenLayout(root.barEditScreen) }
-                        Repeater { model: [{zone:"left"},{zone:"center"},{zone:"right"}]
+                        Repeater { id: zoneRepeater
+                            model: [{zone:"left"},{zone:"center"},{zone:"right"}]
                             delegate: ColumnLayout {
                                 id: zoneCol
                                 required property var modelData
                                 readonly property string zone: modelData.zone
+                                property var widgetRep: widgetRepeater
                                 Layout.fillWidth: true
                                 spacing: Design.space8
                                 Label { text: root.barZoneTitle(zoneCol.zone).toUpperCase()
@@ -1139,13 +1175,15 @@ clock: I18n.tr("Relógio"),
                                     on: Config.widgetVisible("analyzer")
                                     onTapped: Config.setWidgetVisible("analyzer",
                                         !Config.widgetVisible("analyzer")) }
-                                Repeater { model: root.barEditLayout[zoneCol.zone]
+                                Repeater { id: widgetRepeater
+                                    model: root.barEditLayout[zoneCol.zone]
                                     delegate: ColumnLayout {
                                         required property var modelData
                                         required property int index
                                         Layout.fillWidth: true
                                         spacing: Design.space4
                                         BarWidgetRow {
+                                            id: widgetRow
                                             widgetId: modelData.id
                                             title: root.widgetName(modelData.id)
                                             flatIndex: root.barFlatIndex(zoneCol.zone, index)
@@ -1161,6 +1199,10 @@ clock: I18n.tr("Relógio"),
                                                 modelData.id, root.barEditScreen)
                                             onRemove: Config.removeWidget(
                                                 modelData.id, root.barEditScreen)
+                                            onDragAboutToStart:
+                                                widgetRow.slotOffsets =
+                                                    root.barSlotOffsets(
+                                                        zoneCol.zone, index)
                                             onSettings:
                                                 root.barWidgetEditId =
                                                     root.barWidgetEditId

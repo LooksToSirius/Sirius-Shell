@@ -5,7 +5,7 @@ import "../config"
 Rectangle {
     id: root
     property bool on: false
-    width: 46; height: 26
+    implicitWidth: 46; implicitHeight: 26
     radius: Design.radiusPill
     color: on ? Theme.primary : Design.trackBg
     Behavior on color { ColorAnimation { duration: Motion.fast; easing.type: Motion.easeOut } }

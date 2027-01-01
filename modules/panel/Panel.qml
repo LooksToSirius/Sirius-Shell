@@ -109,8 +109,19 @@ PanelWindow {
     readonly property real menuW: Math.min(compact ? Design.widthCompact
         : tab === "home" ? Design.widthPanelHome
         : Design.widthPanel, screenW - Design.space24 * 2)
+    // Inicio cabe inteiro, sem rolagem: altura derivada do
+    // conteudo real (perfil + toggles + fileira de atalhos),
+    // nao numero fixo. 680 cortava a fileira inferior
+    // (Settings/Media/Telemetria) na borda do Flickable;
+    // fonte maior, foto de perfil ou brilho disponivel
+    // mudam o conteudo e a altura acompanha. Teto e a tela:
+    // passando dela, o Flickable rola com scrollbar.
+    readonly property real homeH: content.implicitHeight
+        + headerCol.implicitHeight + Design.space14
+        + Design.panelPad * 2
     readonly property real menuH: Math.min(compact ? Math.min(tabHeight, 720)
-        : tab === "home" ? 680 : 820, screenH - Design.surfaceTop - Design.space24)
+        : tab === "home" ? Math.max(680, homeH) : 820,
+        screenH - Design.surfaceTop - Design.space24)
     implicitWidth: menuW
     implicitHeight: menuH
     color: "transparent"; exclusionMode: ExclusionMode.Ignore

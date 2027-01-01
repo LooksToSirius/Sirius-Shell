@@ -99,11 +99,18 @@ const down = b.moveBy(b.defaults(), 'system', 1);
 const up = b.moveBy(down, 'system', -1);
 const drag = b.flatMove(b.defaults(), 'logo', 5);
 const zone = b.moveToZone(b.defaults(), 'session', 'left');
-console.log(JSON.stringify({down, up, drag, zone}))""")
+// Zona vazia e um slot: arrastar o System pra baixo cai no
+// centro vazio, nao pula pra direita; Media pra cima idem.
+const dragSystem = b.flatMove(b.defaults(), 'system', 1);
+const dragMedia = b.flatMove(b.defaults(), 'media', -1);
+console.log(JSON.stringify({down, up, drag, zone,
+  dragSystem, dragMedia}))""")
         self.assertEqual(ids(r["down"], "center"), ["system"])
         self.assertEqual(ids(r["up"], "left"),
                          ["logo", "workspaces", "system"])
-        # logo arrastado 5 posicoes: cai depois do tray (direita)
+        self.assertEqual(ids(r["dragSystem"], "center"), ["system"])
+        self.assertEqual(ids(r["dragMedia"], "center"), ["media"])
+        # logo arrastado 5 posicoes (centro vazio conta um slot)
         self.assertIn("logo", ids(r["drag"], "right"))
         self.assertEqual(ids(r["zone"], "left")[-1], "session")
 

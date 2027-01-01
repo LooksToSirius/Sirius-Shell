@@ -18,7 +18,8 @@ Rectangle {
     property bool enabledRow: true
     signal tapped()
     Layout.fillWidth: true
-    height: glyph !== "" ? (subtitle !== "" ? 60 : 52)
+    implicitWidth: rowLayout.implicitWidth
+    implicitHeight: glyph !== "" ? (subtitle !== "" ? 60 : 52)
         : Math.max(52, rowLayout.implicitHeight)
     radius: Design.radiusMd
     opacity: enabledRow ? 1 : Design.disabledOpacity
