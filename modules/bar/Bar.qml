@@ -77,7 +77,7 @@ PanelWindow {
     // quem reserva e a dock; em fullscreen ninguem reserva.
     exclusiveZone: barHidden ? 0 : Config.barOpt("thickness")
     color: "transparent"
-    WlrLayershell.namespace: "sirius:bar"
+    WlrLayershell.namespace: Config.barBlurActive ? "sirius:bar" : "siriusnoblur:bar"
     IdleInhibitor { window: root
         enabled: Caffeine.active && root.hostPanels }
     Connections { target: Screens

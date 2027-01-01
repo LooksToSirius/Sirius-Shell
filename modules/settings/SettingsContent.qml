@@ -1155,10 +1155,34 @@ clock: I18n.tr("Relógio"),
                         SiriusChoiceRow { title: I18n.tr("Tom das superfícies"); current: Config.surfaceTone
                             model: [{id:"cinza",name:I18n.tr("Cinza tingido")},{id:"preto-profundo",name:I18n.tr("Preto profundo")}]
                             onSelected: id => Config.set("surfaceTone", id) }
-                        SiriusSwitchRow { title: I18n.tr("Vidro nos menus")
-                            sub: I18n.tr("Menus translúcidos com blur do fundo atrás. Custa mais GPU; desligado, os menus ficam opacos e leves. A opacidade abaixo controla a força do vidro.")
-                            on: Config.panelGlass
-                            onTapped: Config.set("panelGlass", !Config.panelGlass) }
+                        SiriusChoiceRow { title: I18n.tr("Material dos menus")
+                            current: Config.panelMaterialEffective
+                            model: [{id:"opaco",name:I18n.tr("Opaco")},
+                                {id:"mica",name:I18n.tr("Mica")},
+                                {id:"translucido",name:I18n.tr("Translúcido")},
+                                {id:"vidro",name:I18n.tr("Vidro fosco")},
+                                {id:"tingido",name:I18n.tr("Tingido")},
+                                {id:"acrilico",name:I18n.tr("Acrílico")},
+                                {id:"aurora",name:I18n.tr("Aurora")},
+                                {id:"gotas",name:I18n.tr("Gotas")},
+                                {id:"fluido",name:I18n.tr("Fluido")},
+                                {id:"geada",name:I18n.tr("Geada")},
+                                {id:"nevoa",name:I18n.tr("Névoa")},
+                                {id:"miragem",name:I18n.tr("Miragem")},
+                                {id:"prisma",name:I18n.tr("Prisma")},
+                                {id:"ondulacao",name:I18n.tr("Ondulação")},
+                                {id:"agua",name:I18n.tr("Água")}]
+                            onSelected: id => Config.setPanelMaterial(id) }
+                        Label { text: I18n.tr("Opaco e mica são os mais leves, sem blur. Vidro fosco e tingido borram o fundo; acrílico, aurora, gotas, fluido, geada, névoa, miragem, prisma, ondulação e água são variantes do Hyprland, valem pro compositor inteiro e custam mais GPU. A opacidade abaixo controla a força.")
+                            font.pixelSize: Design.textCaption; color: Design.muted
+                            wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        SiriusChoiceRow { title: I18n.tr("Blur atrás de")
+                            current: Config.panelBlurScope
+                            model: [{id:"ambos",name:I18n.tr("Menus e barra")},
+                                {id:"menus",name:I18n.tr("Só menus")},
+                                {id:"barra",name:I18n.tr("Só barra")},
+                                {id:"nenhum",name:I18n.tr("Nenhum")}]
+                            onSelected: id => Config.set("panelBlurScope", id) }
                         SiriusSliderRow { title: I18n.tr("Opacidade"); min: 0.3; max: 1; step: 0.01; decimals: 2
                             value: Config.panelOpacity; onChanged: v => Config.set("panelOpacity", v) }
                         SiriusSliderRow { title: I18n.tr("Raio dos cantos"); min: 0; max: 36; step: 1; unit: " px"
@@ -1179,12 +1203,46 @@ clock: I18n.tr("Relógio"),
                         SiriusSwitchRow { title: I18n.tr("Blur do compositor"); sub: I18n.tr("Blur atrás de janelas e painéis translúcidos.")
                             on: Config.sysBlurEnabled
                             onTapped: Config.sysSet("sysBlurEnabled", !Config.sysBlurEnabled, ["apply-hypr"]) }
-                        SiriusSliderRow { title: I18n.tr("Tamanho do blur"); min: 1; max: 12; step: 1; unit: " px"
+                        SiriusSliderRow { title: I18n.tr("Tamanho do blur"); min: 1; max: 20; step: 1; unit: " px"
                             value: Config.sysBlurSize
                             onChanged: v => Config.sysSet("sysBlurSize", Math.round(v), ["apply-hypr"]) }
-                        SiriusSliderRow { title: I18n.tr("Passes do blur"); min: 1; max: 5; step: 1
+                        SiriusSliderRow { title: I18n.tr("Passes do blur"); min: 1; max: 10; step: 1
                             value: Config.sysBlurPasses
                             onChanged: v => Config.sysSet("sysBlurPasses", Math.round(v), ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Ruído do blur"); min: 0; max: 0.2; step: 0.001; decimals: 3
+                            value: Config.sysBlurNoise
+                            onChanged: v => Config.sysSet("sysBlurNoise", v, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Contraste do blur"); min: 0.5; max: 1.5; step: 0.01; decimals: 2
+                            value: Config.sysBlurContrast
+                            onChanged: v => Config.sysSet("sysBlurContrast", v, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Brilho do blur"); min: 0.5; max: 1.5; step: 0.01; decimals: 2
+                            value: Config.sysBlurBrightness
+                            onChanged: v => Config.sysSet("sysBlurBrightness", v, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Saturação do blur"); min: 0; max: 1; step: 0.01; decimals: 2
+                            value: Config.sysBlurVibrancy
+                            onChanged: v => Config.sysSet("sysBlurVibrancy", v, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Saturação nas áreas escuras"); min: 0; max: 1; step: 0.01; decimals: 2
+                            value: Config.sysBlurVibrancyDarkness
+                            onChanged: v => Config.sysSet("sysBlurVibrancyDarkness", v, ["apply-hypr"]) }
+                        SiriusSliderRow { title: I18n.tr("Limiar de alfa do blur"); min: 0; max: 0.9; step: 0.01; decimals: 2
+                            value: Config.sysBlurIgnoreAlpha
+                            onChanged: v => Config.sysSet("sysBlurIgnoreAlpha", v, ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Blur enxerga através das janelas")
+                            sub: I18n.tr("Janelas flutuantes borram o fundo ignorando as janelas em mosaico. Mais leve.")
+                            on: Config.sysBlurXray
+                            onTapped: Config.sysSet("sysBlurXray", !Config.sysBlurXray, ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Blur nos popups")
+                            sub: I18n.tr("Menus de contexto e popups dos apps também borram o fundo.")
+                            on: Config.sysBlurPopups
+                            onTapped: Config.sysSet("sysBlurPopups", !Config.sysBlurPopups, ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Blur proporcional")
+                            sub: I18n.tr("A força do blur acompanha a opacidade de cada pixel.")
+                            on: Config.sysBlurProportional
+                            onTapped: Config.sysSet("sysBlurProportional", !Config.sysBlurProportional, ["apply-hypr"]) }
+                        SiriusSwitchRow { title: I18n.tr("Blur no workspace especial")
+                            sub: I18n.tr("Borra o fundo atrás do workspace especial. Caro em GPU.")
+                            on: Config.sysBlurSpecial
+                            onTapped: Config.sysSet("sysBlurSpecial", !Config.sysBlurSpecial, ["apply-hypr"]) }
                         SiriusSwitchRow { title: I18n.tr("Sombras das janelas"); on: Config.sysShadows
                             onTapped: Config.sysSet("sysShadows", !Config.sysShadows, ["apply-hypr"]) }
                     }
@@ -3121,7 +3179,8 @@ clock: I18n.tr("Relógio"),
                                 Config.set("dockEnabled", false); Config.set("dockStyle", "base")
                                 Config.set("panelOpacity", 0.72); Config.set("panelRadius", 24)
                                 Config.set("panelBlur", true); Config.set("surfaceTone", "cinza")
-                                Config.set("panelGlass", false); Config.set("fontFamily", "Geist")
+                                Config.set("panelGlass", false); Config.set("panelMaterial", "")
+                                Config.set("panelBlurScope", "ambos"); Config.set("fontFamily", "Geist")
                                 Config.set("fontScale", 1); Config.set("analyzerColorMode", "minimeters")
                                 Config.set("analyzerWidth", 380); Config.set("analyzerMeters", true)
                                 Config.set("analyzerFps", 60); Config.set("analyzerBands", 96)

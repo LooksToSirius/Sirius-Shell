@@ -340,6 +340,20 @@ def kitty_color_lines(c):
     return "".join("%s %s\n" % (k, colors[k]) for k in order)
 
 
+BLUR_VARIANTS = ("kawase", "acrylic", "aurora", "drops", "fluid_jar",
+                 "frost", "haze", "heat_shimmer", "prism", "ripple",
+                 "water")
+
+def blur_variant(c):
+    v = c.get("sysBlurVariant", "kawase")
+    return v if v in BLUR_VARIANTS else "kawase"
+
+def clamp(v, lo, hi):
+    try:
+        return max(lo, min(hi, float(v)))
+    except (TypeError, ValueError):
+        return lo
+
 def apply_hypr():
     c = cfg()
     managed = os.path.join(HYPR_DIR, "sirius-managed.lua")
@@ -351,13 +365,35 @@ def apply_hypr():
              f"    inactive_opacity = {float(c.get('sysAppsOpacityInactive', 1.0))},",
              "    blur = {",
              f"      enabled = {str(bool(c.get('sysBlurEnabled', True))).lower()},",
-             f"      size = {int(c.get('sysBlurSize', 2))},",
-             f"      passes = {int(c.get('sysBlurPasses', 2))},",
+             f"      size = {max(1, min(20, int(c.get('sysBlurSize', 2))))},",
+             f"      passes = {max(1, min(10, int(c.get('sysBlurPasses', 2))))},",
+             f'      variant = "{blur_variant(c)}",',
+             f"      noise = {clamp(c.get('sysBlurNoise', 0.0117), 0, 1)},",
+             f"      contrast = {clamp(c.get('sysBlurContrast', 0.8916), 0, 2)},",
+             f"      brightness = {clamp(c.get('sysBlurBrightness', 1.0), 0, 2)},",
+             f"      vibrancy = {clamp(c.get('sysBlurVibrancy', 0.1696), 0, 1)},",
+             f"      vibrancy_darkness = {clamp(c.get('sysBlurVibrancyDarkness', 0), 0, 1)},",
+             f"      xray = {str(bool(c.get('sysBlurXray', False))).lower()},",
+             f"      popups = {str(bool(c.get('sysBlurPopups', False))).lower()},",
+             f"      special = {str(bool(c.get('sysBlurSpecial', False))).lower()},",
+             f"      proportional = {str(bool(c.get('sysBlurProportional', False))).lower()},",
              "    },",
              f"    shadow = {{ enabled = {str(bool(c.get('sysShadows', True))).lower()} }},",
              "  },",
              f"  animations = {{ enabled = {str(bool(c.get('sysHyprAnimations', True))).lower()} }},",
-             ] + border_lines(c) + keyboard_input_lines(c) + ["})"]
+             # proportional exige o blend por shader; emite sempre
+             # pra desligar de verdade ao voltar o toggle.
+             f"  render = {{ use_shader_blur_blend = {str(bool(c.get('sysBlurProportional', False))).lower()} }},",
+             ] + border_lines(c) + keyboard_input_lines(c) + ["})",
+             # Limiar de alfa da regra de blur das superficies da
+             # shell (namespace sirius:*; siriusnoblur:* fica fora).
+             # Requerido depois da regra pessoal, vence no campo.
+             "hl.layer_rule({",
+             '  name = "sirius-blur",',
+             '  match = { namespace = "^sirius:.*$" },',
+             f"  ignore_alpha = {clamp(c.get('sysBlurIgnoreAlpha', 0.3), 0, 1)},",
+             "  blur = true,",
+             "})"]
     for cls, val in (c.get("sysAppOpacity") or {}).items():
         if float(val) < 0.999:
             lines.append('hl.window_rule({ name = "sirius-opacity-%s", '

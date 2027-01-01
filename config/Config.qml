@@ -240,9 +240,52 @@ Singleton {
     // quem tem PC forte liga e controla a forca no slider de
     // opacidade (teto 0.72 com vidro, menos = mais vidro).
     property bool panelGlass: false
-    readonly property bool panelBlurActive: panelBlur || panelGlass
-    readonly property real panelOpacityEffective: panelGlass
-        ? Math.min(panelOpacity, 0.72) : panelOpacity
+    // Material dos menus (transparencia/blur, 2027-01-01). Vazio =
+    // legado: deriva do panelGlass (vidro se ligado, translucido
+    // se nao), entao config antiga nao muda de visual. Materiais
+    // leves: opaco e mica (sem blur, mica tingida pela paleta).
+    // Vidro fosco/tingido usam o kawase do Hyprland; acrilico,
+    // aurora, gotas, fluido, geada, nevoa, miragem, prisma,
+    // ondulacao e agua sao as variantes decoration.blur.variant
+    // do Hyprland 0.57 (globais do compositor, opt-in, custam
+    // mais GPU). Padrao conservador; teto alto e escolha.
+    property string panelMaterial: ""
+    // Onde o blur atras vale: "ambos" (padrao, comportamento de
+    // sempre), "menus", "barra" ou "nenhum" (namespace fora da
+    // regra de blur do Hyprland).
+    property string panelBlurScope: "ambos"
+    readonly property string panelMaterialEffective: panelMaterial !== ""
+        ? panelMaterial : (panelGlass ? "vidro" : "translucido")
+    readonly property bool panelMaterialGlass: ["vidro", "acrilico",
+        "tingido", "aurora", "gotas", "fluido", "geada", "nevoa",
+        "miragem", "prisma", "ondulacao", "agua"]
+        .indexOf(panelMaterialEffective) >= 0
+    readonly property bool panelBlurActive: (panelBlur || panelMaterialGlass)
+        && panelMaterialEffective !== "opaco"
+        && panelMaterialEffective !== "mica"
+        && panelBlurScope !== "barra" && panelBlurScope !== "nenhum"
+    readonly property bool barBlurActive: panelBlur
+        && (panelBlurScope === "ambos" || panelBlurScope === "barra")
+    readonly property real panelOpacityEffective:
+        panelMaterialEffective === "opaco" ? 1
+        : panelMaterialEffective === "mica"
+            ? Math.max(panelOpacity, 0.94)
+        : panelMaterialGlass ? Math.min(panelOpacity, 0.72)
+        : panelOpacity
+    // Troca o material mantendo panelGlass (legado) e a variante
+    // do Hyprland em sincronia. A variante e global do
+    // compositor: vale pra janelas translucidas tambem.
+    function setPanelMaterial(id) {
+        const variants = { acrilico: "acrylic", aurora: "aurora",
+            gotas: "drops", fluido: "fluid_jar", geada: "frost",
+            nevoa: "haze", miragem: "heat_shimmer", prisma: "prism",
+            ondulacao: "ripple", agua: "water" }
+        set("panelMaterial", id)
+        set("panelGlass", ["vidro", "acrilico", "tingido", "aurora",
+            "gotas", "fluido", "geada", "nevoa", "miragem", "prisma",
+            "ondulacao", "agua"].indexOf(id) >= 0)
+        sysSet("sysBlurVariant", variants[id] || "kawase", ["apply-hypr"])
+    }
     property string fontFamily: "Lexend"
     property real fontScale: 1.0
     property bool analyzerEnabled: false
@@ -363,6 +406,20 @@ Singleton {
     property bool sysBlurEnabled: true
     property int sysBlurSize: 2
     property int sysBlurPasses: 2
+    // Blur do Hyprland (decoration.blur): variante e modulacoes.
+    // Padroes = os do Hyprland/tela do Rafael (size 2, passes 2,
+    // vibrancy 0.1696); o resto e opt-in nas configuracoes.
+    property string sysBlurVariant: "kawase"
+    property real sysBlurNoise: 0.0117
+    property real sysBlurContrast: 0.8916
+    property real sysBlurBrightness: 1.0
+    property real sysBlurVibrancy: 0.1696
+    property real sysBlurVibrancyDarkness: 0
+    property real sysBlurIgnoreAlpha: 0.3
+    property bool sysBlurXray: false
+    property bool sysBlurPopups: false
+    property bool sysBlurSpecial: false
+    property bool sysBlurProportional: false
     property bool sysShadows: true
     // Borda das janelas (scripts/system.py): "tema" segue a paleta
     // efetiva (gradiente primary->tertiary), "fixa" cor escolhida,
@@ -1057,13 +1114,13 @@ Singleton {
                     "barSpacing","capsuleRadius","capsuleOpacity","barStyle","barStyleSettings","logoPath","logoDistro",
                     "logoColorMode","logoColor","logoRandomColor",
                     "widgetVisibility","widgetOrder","barLayout","dockEnabled","pinned","dockStyle","dockStyleSettings","panelOpacity","panelRadius",
-                    "panelBlur","surfaceTone","panelGlass","fontFamily","fontScale","analyzerEnabled",
+                    "panelBlur","surfaceTone","panelGlass","panelMaterial","panelBlurScope","fontFamily","fontScale","analyzerEnabled",
                     "analyzerColorMode","analyzerColors","analyzerWidth","analyzerMeters",
                     "analyzerStyle","analyzerModulesLeft","analyzerModulesRight","analyzerDemo",
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","batteryShowDevices","batteryShowPercent","batteryLowAlerts","batteryBarChoice","soundProfile","soundVolume","soundCatNotifications","soundCatAlerts","soundCatSystem","soundCatInterface","soundFullscreenMute","weatherCity","animationStyle","contextProfiles","contextActive","contextPrevious","keybinds","keybindOverrides","searchFilesEnabled","searchWebEnabled","widgets","startMenuLogoMigrated","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysFastfetchArt","sysFastfetchColor","sysFastfetchRandom","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","musicSectionEnabled","gamesSectionEnabled","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","shelfEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","batteryShowDevices","batteryShowPercent","batteryLowAlerts","batteryBarChoice","soundProfile","soundVolume","soundCatNotifications","soundCatAlerts","soundCatSystem","soundCatInterface","soundFullscreenMute","weatherCity","animationStyle","contextProfiles","contextActive","contextPrevious","keybinds","keybindOverrides","searchFilesEnabled","searchWebEnabled","widgets","startMenuLogoMigrated","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysBlurVariant","sysBlurNoise","sysBlurContrast","sysBlurBrightness","sysBlurVibrancy","sysBlurVibrancyDarkness","sysBlurIgnoreAlpha","sysBlurXray","sysBlurPopups","sysBlurSpecial","sysBlurProportional","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysFastfetchArt","sysFastfetchColor","sysFastfetchRandom","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","musicSectionEnabled","gamesSectionEnabled","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","shelfEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {

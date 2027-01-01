@@ -119,13 +119,29 @@ Singleton {
     // degraus pra hierarquia nao sumir como sumia antes.
     readonly property bool deepBlack: !light
         && Config.surfaceTone === "preto-profundo"
-    readonly property color panelColor: light
+    // Tinta do material: mica/tingido/acrilico misturam a cor
+    // primaria da paleta na superficie (mica e o material opaco
+    // tingido pelo wallpaper, sem blur e sem custo por frame).
+    function tinted(c, amt, alpha) {
+        return Qt.rgba(c.r + (primary.r - c.r) * amt,
+                       c.g + (primary.g - c.g) * amt,
+                       c.b + (primary.b - c.b) * amt, alpha)
+    }
+    readonly property real panelTintAmount:
+        Config.panelMaterialEffective === "tingido" ? 0.16
+        : Config.panelMaterialEffective === "mica" ? 0.10
+        : Config.panelMaterialEffective === "acrilico" ? 0.08 : 0
+    readonly property color panelBaseColor: light
         ? Qt.rgba(background.r, background.g, background.b,
-                  Config.panelGlass ? Config.panelOpacityEffective
-                                    : Math.max(Config.panelOpacity, 0.84))
+                  Config.panelMaterialEffective === "translucido"
+                      ? Math.max(Config.panelOpacity, 0.84)
+                      : Config.panelOpacityEffective)
         : deepBlack
         ? Qt.rgba(3/255, 3/255, 8/255, Config.panelOpacityEffective)
         : elevate(background, 0.045, Config.panelOpacityEffective)
+    readonly property color panelColor: panelTintAmount > 0
+        ? tinted(panelBaseColor, panelTintAmount, panelBaseColor.a)
+        : panelBaseColor
     readonly property color capsuleColor: light
         ? Qt.rgba(background.r, background.g, background.b, Config.capsuleOpacity)
         : deepBlack

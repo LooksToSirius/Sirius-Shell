@@ -27,12 +27,12 @@ class SurfaceToneGlass(unittest.TestCase):
     def test_glass_caps_opacity_and_forces_blur_namespace(self):
         c = read("config/Config.qml"); p = read("modules/panel/Panel.qml")
         self.assertIn("Math.min(panelOpacity, 0.72)", c)
-        self.assertIn("panelBlur || panelGlass", c)
+        self.assertIn("(panelBlur || panelMaterialGlass)", c)
         self.assertIn("Config.panelBlurActive ?", p)
     def test_settings_rows_and_i18n(self):
         s = read("modules/settings/SettingsContent.qml"); i = read("config/I18n.qml")
         for key in ["Tom das superfícies", "Cinza tingido",
-                    "Preto profundo", "Vidro nos menus"]:
+                    "Preto profundo", "Material dos menus", "Vidro fosco"]:
             self.assertIn(f'I18n.tr("{key}")', s)
             self.assertEqual(i.count(f'"{key}":'), 7, key)
 if __name__ == "__main__": unittest.main()
