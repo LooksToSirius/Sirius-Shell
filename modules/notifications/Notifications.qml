@@ -323,36 +323,22 @@ Item {
         WlrLayershell.keyboardFocus: root.centerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         Shortcut { sequence: "Escape"; enabled: root.centerOpen; onActivated: root.centerOpen = false }
         OutsideCatcher { active: root.centerOpen; onClicked: root.centerOpen = false }
-        SiriusSurface {
+        MorphSurface {
             id: panel
-            anchors.fill: parent
-            opacity: root.centerOpen ? 1 : 0
+            surfaceName: "notifications"
+            open: root.centerOpen; enteredOnce: root.centerEnteredOnce
+            triggerX: root.triggerX
+            originX: (centerWin.screen ? centerWin.screen.width : 1920)
+                - Design.surfaceSide - centerWin.implicitWidth
+            originY: centerWin.margins.top
+            targetWidth: centerWin.implicitWidth
+            targetHeight: centerWin.implicitHeight
+            transformOriginX: Item.TopRight
             CloseButton { onTapped: root.centerOpen = false }
-            scale: root.centerOpen ? 1
-                : (root.centerEnteredOnce ? Motion.exitScale : Motion.revealScale)
-            transformOrigin: Item.TopRight
-            transform: Translate {
-                x: root.centerOpen ? 0 : Motion.triggerShift(root.triggerX,
-                    (centerWin.screen ? centerWin.screen.width : 1920) - Design.surfaceSide - Design.widthHistory / 2)
-                Behavior on x { NumberAnimation {
-                    duration: root.centerOpen ? Motion.enter : Motion.exit
-                    easing.type: root.centerOpen ? Motion.easeReveal : Motion.easeExit
-                    easing.overshoot: root.centerOpen ? Motion.overshoot : 0 } }
-                y: root.centerOpen ? 0
-                    : (root.centerEnteredOnce ? Motion.exitShift : Motion.revealShift)
-                Behavior on y { NumberAnimation {
-                    duration: root.centerOpen ? Motion.enter : Motion.exit
-                    easing.type: root.centerOpen ? Motion.easeReveal : Motion.easeExit
-                    easing.overshoot: root.centerOpen ? Motion.overshoot : 0 } } }
-            Behavior on opacity { NumberAnimation {
-                duration: root.centerOpen ? Motion.enter : Motion.exit
-                easing.type: root.centerOpen ? Motion.easeOut : Motion.easeExit } }
-            Behavior on scale { NumberAnimation {
-                duration: root.centerOpen ? Motion.enter : Motion.exit
-                easing.type: root.centerOpen ? Motion.easeReveal : Motion.easeExit
-                easing.overshoot: root.centerOpen ? Motion.overshoot : 0 } }
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space12
+                opacity: panel.reveal
+                transform: Translate { y: (1 - panel.reveal) * Motion.itemShift }
                 RowLayout { Layout.rightMargin: 42; spacing: Design.space8
                     Label { text: I18n.tr("Notificações"); font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong; color: Design.ink }
                     Rectangle { visible: root.history.length > 0

@@ -1,0 +1,73 @@
+import QtQuick
+import "../theme"
+import "../config"
+import "../services" as Services
+
+// SiriusSurface que sabe morfoseiar: quando SurfaceMorph aponta
+// para esta superficie, x/y/largura/altura/raio interpolam do
+// retangulo global da superficie anterior ate o destino, com o
+// mesmo progresso unico do Sirius Player. Fora da morfose, o
+// comportamento e o de sempre: entrada com overshoot em direcao
+// ao gatilho, saida curta sem pulo.
+//
+// Contrato: quem usa informa surfaceName, open, enteredOnce,
+// triggerX e a origem global da janela (originX/originY) mais o
+// tamanho final (targetWidth/targetHeight). Conteudo le `reveal`
+// para nascer por limiar em vez de aparecer inteiro no quadro 1.
+SiriusSurface {
+    id: root
+    property string surfaceName: ""
+    property bool open: false
+    property bool enteredOnce: false
+    property real triggerX: -1
+    property real originX: 0
+    property real originY: 0
+    property real targetWidth: parent ? parent.width : 0
+    property real targetHeight: parent ? parent.height : 0
+    property real centerX: originX + targetWidth / 2
+    property int transformOriginX: Item.Top
+
+    readonly property var morphRect:
+        Services.SurfaceMorph.rectFor(surfaceName)
+    readonly property bool morphing: morphRect !== null && open
+    // Conteudo nasce por limiar durante a morfose; abertura comum
+    // mantem reveal 1 e quem anima e a superficie inteira.
+    readonly property real reveal: morphing
+        ? Services.SurfaceMorph.reveal(0.16, 0.42) : 1
+    readonly property real revealLate: morphing
+        ? Services.SurfaceMorph.reveal(0.38, 0.34) : 1
+
+    clip: true
+    x: morphing ? morphRect.x - originX : 0
+    y: morphing ? morphRect.y - originY : 0
+    width: morphing ? morphRect.width : targetWidth
+    height: morphing ? morphRect.height : targetHeight
+    radius: morphing ? morphRect.radius : Config.panelRadius
+    opacity: open ? 1 : 0
+    // Na morfose a geometria ja e o movimento; escala extra
+    // deformaria o retangulo capturado da superficie anterior.
+    scale: morphing || open ? 1
+        : (enteredOnce ? Motion.exitScale : Motion.revealScale)
+    transformOrigin: transformOriginX
+    transform: Translate {
+        x: root.morphing || root.open ? 0
+            : Motion.triggerShift(root.triggerX, root.centerX)
+        y: root.morphing || root.open ? 0
+            : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
+        Behavior on x { NumberAnimation {
+            duration: root.open ? Motion.enter : Motion.exit
+            easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+            easing.overshoot: root.open ? Motion.overshoot : 0 } }
+        Behavior on y { NumberAnimation {
+            duration: root.open ? Motion.enter : Motion.exit
+            easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+            easing.overshoot: root.open ? Motion.overshoot : 0 } }
+    }
+    Behavior on opacity { NumberAnimation {
+        duration: root.open ? Motion.enter : Motion.exit
+        easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
+    Behavior on scale { NumberAnimation {
+        duration: root.open ? Motion.enter : Motion.exit
+        easing.type: root.open ? Motion.easeReveal : Motion.easeExit
+        easing.overshoot: root.open ? Motion.overshoot : 0 } }
+}

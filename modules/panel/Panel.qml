@@ -616,22 +616,18 @@ PanelWindow {
             onClicked: parent.tapped() }
     }
 
-    SiriusSurface {
+    MorphSurface {
         id: panel
-        anchors.fill: parent
-        opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
-        transformOrigin: Item.Top
-        transform: Translate {
-            x: root.open ? 0 : Motion.triggerShift(root.triggerX, root.margins.left + root.implicitWidth / 2)
-            y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
-            Behavior on x { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
-            Behavior on y { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } } }
-        Behavior on opacity { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
-        Behavior on scale { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
+        surfaceName: "panel"
+        open: root.open; enteredOnce: root.enteredOnce
+        triggerX: root.triggerX
+        originX: root.margins.left; originY: root.margins.top
+        targetWidth: root.implicitWidth; targetHeight: root.implicitHeight
 
         RowLayout {
             anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space20
+            opacity: panel.reveal
+            transform: Translate { y: (1 - panel.reveal) * Motion.itemShift }
             // NAVEGACAO unica no estilo das configuracoes completas:
             // busca + lista texto com icone, grupos Menu e Configuracoes
             ColumnLayout {

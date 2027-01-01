@@ -18,8 +18,10 @@ PanelWindow {
     property int selected: 0
     onOpenChanged: if (open) { enteredOnce = true; selected = 0 }
     visible: open || panel.opacity > 0.01
-    anchors.top: true
+    anchors.top: true; anchors.left: true
     margins.top: Design.surfaceTop
+    margins.left: Math.max(Design.surfaceSide,
+        ((root.screen ? root.screen.width : 1920) - implicitWidth) / 2)
     implicitWidth: Math.min(Design.widthPower,
         (root.screen ? root.screen.width : 1920) - Design.space24 * 2)
     implicitHeight: 196
@@ -103,24 +105,19 @@ PanelWindow {
             onEntered: root.selected = parent.entryIndex
             onClicked: { root.open = false; Quickshell.execDetached(parent.cmd) } }
     }
-    SiriusSurface {
-        anchors.fill: parent
+    MorphSurface {
         id: panel
-        opacity: root.open ? 1 : 0
-        scale: root.open ? 1 : (root.enteredOnce ? Motion.exitScale : Motion.revealScale)
-        transformOrigin: Item.Top
-        transform: Translate {
-            x: root.open ? 0 : Motion.triggerShift(root.triggerX,
-                (root.screen ? root.screen.width : 1920) / 2)
-            y: root.open ? 0 : (root.enteredOnce ? Motion.exitShift : Motion.revealShift)
-            Behavior on x { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
-            Behavior on y { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } } }
-        Behavior on opacity { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeOut : Motion.easeExit } }
-        Behavior on scale { NumberAnimation { duration: root.open ? Motion.enter : Motion.exit; easing.type: root.open ? Motion.easeReveal : Motion.easeExit; easing.overshoot: root.open ? Motion.overshoot : 0 } }
+        surfaceName: "powermenu"
+        open: root.open; enteredOnce: root.enteredOnce
+        triggerX: root.triggerX
+        originX: root.margins.left; originY: root.margins.top
+        targetWidth: root.implicitWidth; targetHeight: root.implicitHeight
         CloseButton { onTapped: root.open = false }
 
         ColumnLayout {
             anchors.fill: parent; anchors.margins: Design.panelPad; spacing: Design.space14
+            opacity: panel.reveal
+            transform: Translate { y: (1 - panel.reveal) * Motion.itemShift }
             Label { text: I18n.tr("Sessão"); font.pixelSize: Design.textTitleLg; font.weight: Design.weightStrong
                 color: Design.ink; Layout.rightMargin: 42 }
             // 5x112 + gaps 10 + vao de risco 25 (12+filete+12) = 615,

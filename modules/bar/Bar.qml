@@ -107,6 +107,51 @@ PanelWindow {
     // Origem espacial (D7): centro da capsula clicada, consumido
     // uma vez; teclado/IPC abrem sem gatilho (centro-topo).
     property real pendingTriggerX: -1
+    // Morfose entre superficies irmas: a barra e quem sabe o que
+    // esta aberto e a geometria global de cada superficie. Trocar
+    // painel <-> launcher <-> power <-> notificacoes interpola o
+    // retangulo em vez de fechar uma e abrir outra. Player ja tem
+    // a morfose propria a partir do analisador e nao entra aqui.
+    readonly property string currentSurface:
+        panel.open ? "panel" : launcher.open ? "launcher"
+        : powerMenu.open ? "powermenu"
+        : notifications.centerOpen ? "notifications" : ""
+    function surfaceRect(name) {
+        const sw = root.screen ? root.screen.width : 1920
+        const sh = root.screen ? root.screen.height : 1080
+        const top = Design.surfaceTop
+        const r = Config.panelRadius
+        if (name === "panel") {
+            const w = Math.min(Design.widthPanel, sw - Design.space24 * 2)
+            return { x: Math.max(Design.surfaceSide, (sw - w) / 2), y: top,
+                width: w, height: Math.min(820, sh - top - Design.space24),
+                radius: r }
+        }
+        if (name === "launcher") {
+            const w = Math.min(Design.widthLauncher, sw - Design.space24)
+            return { x: Math.max(Design.surfaceSide, (sw - w) / 2), y: top,
+                width: w, height: Math.min(580, sh - top - Design.space24),
+                radius: r }
+        }
+        if (name === "powermenu") {
+            const w = Math.min(Design.widthPower, sw - Design.space24 * 2)
+            return { x: Math.max(Design.surfaceSide, (sw - w) / 2), y: top,
+                width: w, height: 196, radius: r }
+        }
+        if (name === "notifications") {
+            return { x: sw - Design.surfaceSide - Design.widthHistory,
+                y: top, width: Design.widthHistory,
+                height: notifications.history.length === 0 ? 360
+                    : Math.max(320, Math.min(640,
+                        148 + notifications.history.length * 92)),
+                radius: r }
+        }
+        return null
+    }
+    function canonicalSurface(name, panelTabs) {
+        if (panelTabs.includes(name)) return "panel"
+        return name
+    }
     function openOnly(name) {
         const tx = pendingTriggerX; pendingTriggerX = -1
         panel.triggerX = tx; launcher.triggerX = tx
@@ -114,6 +159,17 @@ notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
         bindsPanel.triggerX = tx
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado"]
+        const dest = canonicalSurface(name, panelTabs)
+        const from = currentSurface
+        // So morfoseia quando o destino vai ABRIR vindo de outra
+        // superficie aberta. Toggle que fecha e abertura do zero
+        // seguem a coreografia comum de cada superficie.
+        if (from !== "" && from !== dest)
+            SurfaceMorph.begin(from, dest, surfaceRect(from),
+                surfaceRect(dest),
+                root.screen ? root.screen.name : "")
+        else if (from === dest)
+            SurfaceMorph.cancel()
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
         case "launcher": launcher.toggle(); break
