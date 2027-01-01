@@ -1070,7 +1070,7 @@ PanelWindow {
                                                     text: root.player ? (root.player.identity || "") : ""
                                                     font.pixelSize: Design.textCaption; font.weight: Design.weightStrong
                                                     color: Theme.primary } }
-                                            Label { text: root.player ? (root.player.trackTitle || I18n.tr("Nada Reproduzindo")) : I18n.tr("Nada Reproduzindo")
+                                            Label { text: root.player ? (root.player.trackTitle || I18n.tr("Nada reproduzindo")) : I18n.tr("Nada reproduzindo")
                                                 font.pixelSize: Design.textHeading; font.weight: Design.weightStrong; color: root.ink
                                                 elide: Text.ElideRight; Layout.fillWidth: true }
                                             Label { text: root.player ? (root.player.trackArtist || "") : I18n.tr("Iniciar reprodução em um app MPRIS")

@@ -58,7 +58,7 @@ class BindsAction(unittest.TestCase):
         self.assertIn("SiriusSearchField", panel)
         self.assertIn("scripts/keybinds.py", panel)  # status shell+hypr
         self.assertIn("Config.keybinds", panel)
-        for section in ("SIRIUS — EDITÁVEIS", "HYRLAND — FIXOS",
+        for section in ("SIRIUS — EDITÁVEIS", "HYPRLAND — FIXOS",
                         "INTERNOS DA SIRIUS — FIXOS"):
             self.assertIn(section, panel)
         self.assertIn('combo: "SPACE"', panel)  # player
@@ -73,7 +73,7 @@ class BindsAction(unittest.TestCase):
             i = text.index(marker) + len(marker) - 1
             obj, _ = decoder.raw_decode(text[i:])
             for key in ("Painel de atalhos", "SIRIUS — EDITÁVEIS",
-                        "HYRLAND — FIXOS", "INTERNOS DA SIRIUS — FIXOS",
+                        "HYPRLAND — FIXOS", "INTERNOS DA SIRIUS — FIXOS",
                         "Conflito — não aplicado", "Esc fecha"):
                 self.assertIn(key, obj, "%s sem %r" % (lang, key))
 

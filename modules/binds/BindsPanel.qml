@@ -330,7 +330,7 @@ PanelWindow {
                                         : "" } }
                         }
                         Section {
-                            title: I18n.tr("HYRLAND — FIXOS")
+                            title: I18n.tr("HYPRLAND — FIXOS")
                             visible: root.hyprShown.length > 0
                                 || (root.query === "" && root.status !== null)
                             Label {

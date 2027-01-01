@@ -437,7 +437,7 @@ PanelWindow {
                     ColumnLayout { visible: root.step === 0
                         Layout.fillWidth: true; spacing: Design.space14
                         SiriusLogo { markSize: 48; text: "Sirius Shell"; fontSize: Design.textHeadingLg }
-                        Label { text: I18n.tr("Bem-vindo à Sirius")
+                        Label { text: I18n.tr("Boas-vindas à Sirius")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
                             Layout.fillWidth: true }
                         Explain { text: I18n.tr("A Sirius é a shell do seu Hyprland: barra, dock, menu central, notificações, lock, tudo num processo só e com a paleta vindo do seu wallpaper. Este passo a passo configura o básico — cada escolha aplica na hora e pode ser mudada depois nas Configurações. Nada aqui é definitivo.") }
@@ -654,7 +654,7 @@ PanelWindow {
                         Label { text: I18n.tr("Tudo pronto")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
                             Layout.fillWidth: true }
-                        Explain { text: I18n.tr("Este é o estado atual da sua Sirius — incluindo o que você já tinha antes deste passo a passo. Tudo continua editável nas Configurações, e o boas-vindas pode ser refeito em Configurações → Sistema.") }
+                        Explain { text: I18n.tr("Este é o estado atual da sua Sirius — incluindo o que você já tinha antes deste passo a passo. Tudo continua editável nas Configurações, e a tela de boas-vindas pode ser refeita em Configurações → Sistema.") }
                         SiriusCard {
                             SummaryRow { label: I18n.tr("Idioma da interface")
                                 value: root.nameOf(I18n.languages, Config.language) }
