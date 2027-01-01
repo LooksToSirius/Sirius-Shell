@@ -268,10 +268,12 @@ PanelWindow {
                                             opacity: root.open ? 1 : 0
                                             scale: cardMa.pressed ? Motion.cardPressScale
                                                 : cardMa.containsMouse ? Motion.cardHoverScale : 1
-                                            transform: Translate { y: root.open ? 0 : Motion.itemShift
-                                                Behavior on y { SequentialAnimation {
-                                                    PauseAnimation { duration: root.open ? Math.min(index, 7) * Motion.stagger : 0 }
-                                                    NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } } }
+                                            property real entryY: root.open ? 0 : Motion.itemShift
+                                            Behavior on entryY { SequentialAnimation {
+                                                PauseAnimation { duration: root.open ? Math.min(index, 7) * Motion.stagger : 0 }
+                                                NumberAnimation { duration: Motion.content; easing.type: Motion.easeSettle } } }
+                                            transform: Translate { x: dragProxy.x
+                                                y: entryY + dragProxy.y }
                                             Behavior on opacity { SequentialAnimation {
                                                 PauseAnimation { duration: root.open ? Math.min(index, 7) * Motion.stagger : 0 }
                                                 NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
@@ -343,8 +345,6 @@ PanelWindow {
                                                 }
                                             }
                                             Item { id: dragProxy }
-                                            transform: Translate {
-                                                x: dragProxy.x; y: dragProxy.y }
                                             Drag.active: cardMa.drag.active
                                             Drag.keys: ["sirius-window"]
                                             Drag.source: parent
