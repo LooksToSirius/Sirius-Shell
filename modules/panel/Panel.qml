@@ -858,7 +858,6 @@ PanelWindow {
                     anchors.bottom: parent.bottom; target: navFlick
                     visible: navFlick.contentHeight > navFlick.height }
                 }
-                SiriusLogo { markSize: 18; text: "Sirius Shell"; fontSize: Design.textCaption; ink: root.faint }
             }
             Rectangle { visible: !root.compact
                 Layout.fillHeight: true; width: 1; color: Design.hairline }
