@@ -18,6 +18,9 @@ import "../../services"
 PanelWindow {
     id: root
     property bool open: false
+    // Multi-monitor: abre na tela ativa registrada em Screens.
+    property var screenOverride: null
+    screen: screenOverride
     property bool enteredOnce: false
     onOpenChanged: {
         if (open) { enteredOnce = true; navSearch.input.forceActiveFocus() }

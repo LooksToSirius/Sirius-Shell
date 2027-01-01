@@ -20,9 +20,33 @@ ShellRoot {
     FontLoader { source: Qt.resolvedUrl("assets/fonts/JetBrainsMonoNerdFont-Regular.ttf") }
     FontLoader { source: Qt.resolvedUrl("assets/fonts/JetBrainsMonoNerdFont-Bold.ttf") }
     FontLoader { source: Qt.resolvedUrl("assets/fonts/MaterialSymbolsOutlined-Regular.ttf") }
-    Background {}
+    // Fundo e barra por monitor. Paineis, IPC, atalhos globais e
+    // processos vivem so na barra do monitor primario (hostPanels);
+    // clique na barra secundaria roteia via Screens.requestOpen.
+    Variants {
+        model: Quickshell.screens
+        delegate: Component {
+            Background { required property var modelData
+                screenOverride: modelData }
+        }
+    }
     Desktop {}
-    Bar { id: bar }
+    Variants {
+        model: Quickshell.screens
+        delegate: Component {
+            Bar { required property var modelData
+                screenOverride: modelData
+                hostPanels: Screens.isHost(modelData.name) }
+        }
+    }
+    // Referencia estavel pra Analyzer/Player: a barra primaria e
+    // quem abre superficie; sem Variants ela era o id bar.
+    QtObject {
+        id: bar
+        function openOnly(name) {
+            Screens.requestOpen(name, Screens.primaryName)
+        }
+    }
     Analyzer { id: analyzer
         onTapped: Config.playerEnabled ? bar.openOnly("player")
             : bar.openOnly("media")

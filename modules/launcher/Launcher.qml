@@ -11,6 +11,9 @@ import "../../components"
 PanelWindow {
     id: root
     property bool open: false
+    // Multi-monitor: abre na tela ativa registrada em Screens.
+    property var screenOverride: null
+    screen: screenOverride
     signal openSection(string section)
     signal openBinds()
     property bool enteredOnce: false

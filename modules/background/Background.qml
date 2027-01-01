@@ -5,6 +5,10 @@ import "../../services"
 import "../../theme"
 PanelWindow {
     id: root
+    // Uma instancia por monitor (Variants no shell.qml); o servico
+    // Wallpaper continua unico, so a superficie se repete.
+    property var screenOverride: null
+    screen: screenOverride
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Background

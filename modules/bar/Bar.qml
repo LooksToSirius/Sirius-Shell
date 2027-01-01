@@ -26,6 +26,12 @@ import "../binds"
 // altura derivada da thickness). Acoes por gesto vem do settings.json.
 PanelWindow {
     id: root
+    // Multi-monitor: uma barra por tela (Variants no shell.qml).
+    // So a do monitor primario hospeda paineis, IPC, atalhos e
+    // processos; as outras sao superficie e roteiam o clique.
+    property var screenOverride: null
+    property bool hostPanels: true
+    screen: screenOverride
     anchors.top: Config.barPosition !== "bottom"
     anchors.bottom: Config.barPosition === "bottom"
     anchors.left: true; anchors.right: true
@@ -74,18 +80,23 @@ PanelWindow {
     exclusiveZone: barHidden ? 0 : Config.barOpt("thickness")
     color: "transparent"
     WlrLayershell.namespace: "sirius:bar"
-    IdleInhibitor { window: root; enabled: Caffeine.active }
-    Launcher { id: launcher
+    IdleInhibitor { window: root
+        enabled: Caffeine.active && root.hostPanels }
+    Connections { target: Screens
+        function onOpenRequested(name, screenName) {
+            if (root.hostPanels) root.openOnly(name)
+        } }
+    Launcher { id: launcher; screenOverride: Screens.activeScreen
         onOpenSection: section => openOnly(section)
         onOpenBinds: openOnly("binds") }
-    Notifications { id: notifications }
-    PowerMenu { id: powerMenu }
+    Notifications { id: notifications; serviceHost: root.hostPanels }
+    PowerMenu { id: powerMenu; screenOverride: Screens.activeScreen }
     Overview { id: overview }
     TaskManager { id: taskManager }
     Capture { id: capture }
     WallpaperPicker { id: wallpaperPicker }
     BindsPanel { id: bindsPanel }
-    Panel { id: panel; notifHistory: notifications.history
+    Panel { id: panel; screenOverride: Screens.activeScreen; notifHistory: notifications.history
         onClearNotifications: notifications.history = []
         onWelcomeRequested: openOnly("welcome") }
     Welcome { id: welcome
@@ -153,6 +164,14 @@ PanelWindow {
         return name
     }
     function openOnly(name) {
+        const actionMap = { "controlcenter": "home",
+            "controlcenter-media": "media", "menu-network": "network",
+            "menu-bluetooth": "bluetooth", "menu-audio": "audio",
+            "menu-battery": "battery", "menu-system": "system",
+            "menu-clipboard": "clipboard", "menu-privacy": "privacy",
+            "menu-clock": "calendar", "overview": "overview",
+            "workspace": "overview" }
+        if (actionMap[name]) name = actionMap[name]
         const tx = pendingTriggerX; pendingTriggerX = -1
         panel.triggerX = tx; launcher.triggerX = tx
 notifications.triggerX = tx
@@ -186,32 +205,32 @@ notifications.triggerX = tx
         default: panel.toggle(name); break
         }
     }
-    GlobalShortcut { appid: "sirius"; name: "launcher"; description: "Sirius: launcher"; onPressed: openOnly("launcher") }
-    GlobalShortcut { appid: "sirius"; name: "overview"; description: "Sirius: overview"; onPressed: openOnly("overview") }
-    GlobalShortcut { appid: "sirius"; name: "panel"; description: "Sirius: menu central"; onPressed: openOnly("home") }
-    GlobalShortcut { appid: "sirius"; name: "notifications"; description: "Sirius: notificações"; onPressed: openOnly("notifications") }
-    GlobalShortcut { appid: "sirius"; name: "settings"; description: "Sirius: configurações"; onPressed: openOnly("settings") }
-    GlobalShortcut { appid: "sirius"; name: "binds"; description: "Sirius: painel de atalhos"; onPressed: openOnly("binds") }
-    GlobalShortcut { appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
-    GlobalShortcut { appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
-    GlobalShortcut { appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
-    GlobalShortcut { appid: "sirius"; name: "tasks"; description: "Sirius: gerenciador de tarefas"; onPressed: openOnly("tasks") }
-    GlobalShortcut { appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
-    GlobalShortcut { appid: "sirius"; name: "captureFull"; description: "Sirius: captura tela cheia"; onPressed: { closeOthers(""); capture.full() } }
-    GlobalShortcut { appid: "sirius"; name: "captureRegion"; description: "Sirius: captura região"; onPressed: { closeOthers(""); capture.region() } }
-    GlobalShortcut { appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
-    GlobalShortcut { appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
-    GlobalShortcut { appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
-    GlobalShortcut { appid: "sirius"; name: "player"; description: "Sirius: player"; onPressed: openOnly("player") }
-    GlobalShortcut { appid: "sirius"; name: "playPause"; description: "Sirius: tocar/pausar"; onPressed: runAction("play-pause") }
-    GlobalShortcut { appid: "sirius"; name: "nextTrack"; description: "Sirius: próxima faixa"; onPressed: runAction("next") }
-    GlobalShortcut { appid: "sirius"; name: "prevTrack"; description: "Sirius: faixa anterior"; onPressed: runAction("previous") }
-    GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "launcher"; description: "Sirius: launcher"; onPressed: openOnly("launcher") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "overview"; description: "Sirius: overview"; onPressed: openOnly("overview") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "panel"; description: "Sirius: menu central"; onPressed: openOnly("home") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "notifications"; description: "Sirius: notificações"; onPressed: openOnly("notifications") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "settings"; description: "Sirius: configurações"; onPressed: openOnly("settings") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "binds"; description: "Sirius: painel de atalhos"; onPressed: openOnly("binds") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "lock"; description: "Sirius: bloquear"; onPressed: runAction("lock") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "caffeine"; description: "Sirius: cafeína"; onPressed: Caffeine.toggle() }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "dock"; description: "Sirius: dock"; onPressed: Config.set("dockEnabled", !Config.dockEnabled) }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "tasks"; description: "Sirius: gerenciador de tarefas"; onPressed: openOnly("tasks") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "analyzer"; description: "Sirius: analisador"; onPressed: Config.set("analyzerEnabled", !Config.analyzerEnabled) }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureFull"; description: "Sirius: captura tela cheia"; onPressed: { closeOthers(""); capture.full() } }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureRegion"; description: "Sirius: captura região"; onPressed: { closeOthers(""); capture.region() } }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureWindow"; description: "Sirius: captura janela"; onPressed: { closeOthers(""); capture.window() } }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureAnnotate"; description: "Sirius: captura e anota"; onPressed: { closeOthers(""); capture.annotateFull() } }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "captureRecord"; description: "Sirius: gravação de tela"; onPressed: { closeOthers(""); capture.recordToggle() } }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "player"; description: "Sirius: player"; onPressed: openOnly("player") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "playPause"; description: "Sirius: tocar/pausar"; onPressed: runAction("play-pause") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "nextTrack"; description: "Sirius: próxima faixa"; onPressed: runAction("next") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "prevTrack"; description: "Sirius: faixa anterior"; onPressed: runAction("previous") }
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
     // Sem combo padrao: Super+B e Super+V sao do Rafael no Hyprland.
     // Proposta registrada no README da frente: SUPER+SHIFT+V, ele decide
     // em Configuracoes > Atalhos (conflito nunca e aplicado sozinho).
-    GlobalShortcut { appid: "sirius"; name: "clipboard"; description: "Sirius: clipboard"; onPressed: openOnly("clipboard") }
-    IpcHandler { target: "sirius"
+    GlobalShortcut { enabled: root.hostPanels; appid: "sirius"; name: "clipboard"; description: "Sirius: clipboard"; onPressed: openOnly("clipboard") }
+    IpcHandler { enabled: root.hostPanels; target: "sirius"
         function launcher() { openOnly("launcher") }
         function controlcenter() { openOnly("home") }
         function notifications() { openOnly("notifications") }
@@ -244,7 +263,7 @@ notifications.triggerX = tx
         function barStyle(id: string) { Config.setBarStyle(id) } }
     // Painel de atalhos (Super+H): open fecha os outros paineis,
     // igual ao openOnly; close so fecha ele.
-    IpcHandler { target: "sirius-binds"
+    IpcHandler { enabled: root.hostPanels; target: "sirius-binds"
         function toggle() { openOnly("binds") }
         function open() { closeOthers("binds"); bindsPanel.open = true }
         function close() { bindsPanel.open = false } }
@@ -300,56 +319,22 @@ notifications.triggerX = tx
             ? item.mapToItem(null, item.width / 2, 0).x
                 + Config.barOpt("sideMargin")
             : -1
-        runAction(Config.actionFor(widget, g))
+        Screens.noteActivity(root.screen ? root.screen.name : "")
+        const action = Config.actionFor(widget, g)
+        if (root.hostPanels) runAction(action)
+        else Screens.requestOpen(action,
+            root.screen ? root.screen.name : "")
     }
-    property string networkName: ""
-    property string cpuInfo: "--%"
-    property string ramInfo: "--%"
-    property real cpuPct: -1   // valor real p/ mini-medidor; -1 sem dado
-    property real ramPct: -1
-    property string gpuInfo: ""
-    property real sysIdle: -1
-    property real sysTotal: -1
-    property string batteryInfo: "--%"
-    Process { id: netProc
-        command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\" && $1!=\"tun\" && $1!=\"loopback\" {print $3; exit}'"]
-        stdout: StdioCollector { onStreamFinished: root.networkName = text.trim() } }
-    Process { id: sysProc
-        // Um coletor so (scripts/bar-stats.py), 1 linha JSON/s.
-        // Antes: sh + 3 awk + cat spawnados a cada segundo.
-        // GPU: ocupacao quando exposta; sem ela (PS4), VRAM rotulada.
-        running: Config.widgetVisible("system") && !root.barHidden
-        command: ["python3", Quickshell.shellDir + "/scripts/bar-stats.py"]
-        stdout: SplitParser { onRead: line => {
-            try {
-                const d = JSON.parse(line)
-                if (d.cpu !== null && d.cpu !== undefined) {
-                    root.cpuPct = d.cpu; root.cpuInfo = d.cpu + "%"
-                }
-                if (d.ram !== null && d.ram !== undefined) {
-                    root.ramPct = d.ram; root.ramInfo = d.ram + "%"
-                }
-                root.gpuInfo = d.gpu || ""
-            } catch (e) {}
-        } } }
-    // Bateria: varre UPower.devices (controle PS4 nao e o displayDevice)
-    readonly property var batteryDevice: {
-        const devs = UPower.devices ? UPower.devices.values : []
-        for (const d of devs) if (d && d.isPresent && d.percentage > 0) return d
-        return null
-    }
-    Process { id: batProc
-        command: ["sh", "-c", "upower -d | awk '/percentage:/{print $2; exit}'"]
-        stdout: StdioCollector { onStreamFinished: root.batteryInfo = text.trim() || "--%" } }
-    // Poll so do widget visivel: nmcli/upower spawnados com a
-    // capsula escondida eram custo idle puro.
-    Timer { interval: 15000; repeat: true; triggeredOnStart: true
-        running: Config.widgetVisible("network") && !root.barHidden
-        onTriggered: netProc.running = true }
-    Timer { interval: 30000; repeat: true; triggeredOnStart: true
-        running: Config.widgetVisible("battery") && !root.barHidden
-            && root.batteryDevice === null
-        onTriggered: batProc.running = true }
+    // Coleta unica em services/BarStats: barra secundaria le os
+    // mesmos numeros sem spawnar processo proprio.
+    readonly property string networkName: BarStats.networkName
+    readonly property string cpuInfo: BarStats.cpuInfo
+    readonly property string ramInfo: BarStats.ramInfo
+    readonly property real cpuPct: BarStats.cpuPct
+    readonly property real ramPct: BarStats.ramPct
+    readonly property string gpuInfo: BarStats.gpuInfo
+    readonly property string batteryInfo: BarStats.batteryInfo
+    readonly property var batteryDevice: BarStats.batteryDevice
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var player: PlayerService.player
     // Item de tray escondido (Spotify com a capsula de midia visivel) nao
@@ -423,42 +408,9 @@ notifications.triggerX = tx
     // Quickshell nao populava focusedWorkspace/workspaces nesta
     // maquina (sem destaque nenhum na barra), entao a barra le
     // direto do compositor, como o resto da shell faz com /proc.
-    property int focusedWsId: -1
-    property double lastWsAt: 0
-    property var occupiedWs: ({})
+    readonly property int focusedWsId: BarStats.focusedWsId
+    readonly property var occupiedWs: BarStats.occupiedWs
     property var urgentWs: ({})
-    Process {
-        id: wsProc
-        running: !root.barHidden
-        command: ["python3", Quickshell.shellDir + "/scripts/ws-events.py"]
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    const d = JSON.parse(line)
-                    root.lastWsAt = Date.now()
-                    root.focusedWsId = d.active
-                    const occ = {}
-                    for (const id of d.occupied) occ[id] = true
-                    root.occupiedWs = occ
-                } catch (e) {}
-            }
-        }
-        onExited: wsRestart.restart()
-    }
-    Timer { id: wsRestart; interval: 2000; onTriggered: if (!root.barHidden) wsProc.running = true }
-    // Vigia do ws-events: heartbeat a cada 5s; se passar 12s sem
-    // linha com a barra visivel, o processo travou/morreu sem sair
-    // (socket velho) — mata e religa, ele redescobre a assinatura.
-    Timer { interval: 4000; running: !root.barHidden; repeat: true
-        onTriggered: {
-            if (root.lastWsAt > 0 && Date.now() - root.lastWsAt > 12000
-                    && wsProc.running) {
-                console.warn("[sirius:bar] ws-events sem heartbeat, religando")
-                root.lastWsAt = Date.now()
-                wsProc.running = false
-                wsRestart.restart()
-            }
-        } }
     Component.onCompleted: {
         applyWidgetOrder()
         Hyprland.refreshWorkspaces()

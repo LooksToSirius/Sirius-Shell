@@ -13,6 +13,8 @@ import "../../components"
 Item {
     id: root
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
+    // Multi-monitor: servidor de notificacoes so na barra host.
+    property bool serviceHost: true
     property bool centerOpen: false
     property bool centerEnteredOnce: false
     onCenterOpenChanged: if (centerOpen) {
@@ -140,7 +142,7 @@ Item {
         }
     }
     Loader {
-        active: Config.notificationsEnabled
+        active: Config.notificationsEnabled && root.serviceHost
         sourceComponent: NotificationServer {
             keepOnReload: false
             actionsSupported: true
@@ -310,6 +312,8 @@ Item {
     // Central
     PanelWindow {
         id: centerWin
+        property var screenOverride: null
+        screen: screenOverride
         anchors.top: true; anchors.right: true
         margins.top: Design.surfaceTop; margins.right: Design.surfaceSide
         implicitWidth: Design.widthHistory

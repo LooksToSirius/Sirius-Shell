@@ -13,6 +13,9 @@ import "../../components"
 PanelWindow {
     id: root
     property bool open: false
+    // Multi-monitor: abre na tela ativa registrada em Screens.
+    property var screenOverride: null
+    screen: screenOverride
     property real triggerX: -1 // centro do gatilho na barra (D7); -1 = teclado
     property bool enteredOnce: false
     property int selected: 0
