@@ -34,13 +34,14 @@ qt_guard() {
 fails=0
 while [ "$fails" -lt 5 ]; do
     discover_signature
-    qt_guard
+    # Guarda em segundo plano: notifica desencontro Qt sem segurar
+    # a barra. Apos execucao longa, religa quase na hora; o backoff
+    # de 2s so vale para falha rapida em sequencia.
+    qt_guard &
     start=$(date +%s)
     qs -n -c sirius-shell >>/tmp/sirius-shell.log 2>&1
-    qt_guard
     ran=$(( $(date +%s) - start ))
-    [ "$ran" -gt 60 ] && fails=0 || fails=$((fails + 1))
-    sleep 2
+    if [ "$ran" -gt 60 ]; then fails=0; sleep 0.2; else fails=$((fails + 1)); sleep 2; fi
 done
 # Desistiu: avisar em vez de sumir em silencio (auditoria P2).
 echo "[sirius:watchdog] shell falhou 5 vezes seguidas, watchdog parando. Log: /tmp/sirius-shell.log" >>/tmp/sirius-shell.log
