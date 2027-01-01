@@ -1,4 +1,5 @@
 pragma Singleton
+import Quickshell
 import QtQuick
 
 // Estado da sessao que outros modulos precisam ler sem conhecer
