@@ -35,6 +35,22 @@ class WallpapersTest(unittest.TestCase):
         self.assertEqual(items, [])
         self.assertNotEqual(error, "")
 
+    def test_bundled_only_mode(self):
+        # Boas-vindas de quem nao tem pasta de wallpapers: so os
+        # embutidos, sem erro e sem arquivo do usuario misturado.
+        import contextlib
+        import io
+        import json
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = wallpapers.main(["wallpapers.py", "list", "--bundled"])
+        self.assertEqual(rc, 0)
+        d = json.loads(buf.getvalue())
+        self.assertEqual(d["error"], "")
+        for it in d["items"]:
+            self.assertIn(it["folder"],
+                          ("Sirius", "Moon", "Sirius animado"))
+
     def test_prepare_only_window(self):
         items = [{"path": "p%d" % i, "thumb": "t%d" % i,
                   "thumbReady": False} for i in range(30)]

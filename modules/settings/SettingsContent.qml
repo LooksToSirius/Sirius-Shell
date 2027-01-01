@@ -3509,7 +3509,7 @@ clock: I18n.tr("Relógio"),
                     }
                     SiriusCard {
                         SiriusSwitchRow { title: I18n.tr("Boas-vindas")
-                            sub: I18n.tr("Refazer a configuração inicial: idioma, aparência, barra, terminal, teclado.")
+                            sub: I18n.tr("Refazer a configuração inicial: idioma, tema e wallpaper, barra e analisador, área de trabalho e sons, terminal, teclado.")
                             on: false
                             onTapped: root.welcomeRequested() }
                     }

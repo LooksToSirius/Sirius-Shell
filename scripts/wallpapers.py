@@ -3,6 +3,9 @@
 
 Uso:
   wallpapers.py list <pasta>
+  wallpapers.py list --bundled   (so os que vem com a Sirius;
+                                  boas-vindas de quem ainda nao
+                                  tem pasta de wallpapers)
   wallpapers.py prepare <pasta> <indice-central> <raio>
 
 Saida: uma linha JSON {"items": [...], "error": ""}.
@@ -59,11 +62,20 @@ def list_items(folder, _bundled=False):
                 "thumbReady": os.path.isfile(thumb),
             })
     items.sort(key=lambda it: (it["folder"].lower(), it["name"].lower()))
-    # Embutidos da Sirius e pacote opcional da Moon entram junto,
-    # sem pesar: sao poucos arquivos do proprio projeto.
     if _bundled:
         return items, ""
+    return bundled_items() + items, ""
+
+
+def bundled_items():
+    """Wallpapers que vem com a Sirius (e pacote opcional da Moon).
+
+    Animados por shader primeiro: o .jpg e o quadro estatico
+    (matugen e fallback); o id do shader vai junto para o seletor
+    ligar a camada animada. Pasta "Sirius animado" no seletor.
+    """
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    extra_all = []
     for sub, label in (("wallpapers", "Sirius"),
                        ("wallpapers-moon", "Moon")):
         bundled = os.path.join(here, "assets", sub)
@@ -71,14 +83,13 @@ def list_items(folder, _bundled=False):
             extra, _ = list_items(bundled, _bundled=True)
             for it in extra:
                 it["folder"] = label
-            items = extra + items
-    # Animados por shader: o .jpg e o quadro estatico (matugen e
-    # fallback); o id do shader vai junto para o seletor ligar a
-    # camada animada. Pasta "Sirius animado" no seletor.
+            # Prepende como a lista antiga fazia: pacote da Moon
+            # antes dos da Sirius, ordem do seletor intacta.
+            extra_all = extra + extra_all
+    animated = []
     shader_dir = os.path.join(here, "assets", "wallpapers-shader")
     if os.path.isdir(shader_dir):
         extra, _ = list_items(shader_dir, _bundled=True)
-        animated = []
         for it in extra:
             if it["folder"] or not it["name"].startswith("sirius-shader-"):
                 continue
@@ -86,8 +97,7 @@ def list_items(folder, _bundled=False):
             it["shader"] = it["name"][len("sirius-shader-"):]
             it["shader"] = os.path.splitext(it["shader"])[0]
             animated.append(it)
-        items = animated + items
-    return items, ""
+    return animated + extra_all
 
 
 def make_thumb(path, thumb, run=subprocess.run):
@@ -146,6 +156,10 @@ def main(argv):
     if len(argv) < 3 or argv[1] not in ("list", "prepare"):
         print(json.dumps({"items": [], "error": "uso: list|prepare <pasta>"}))
         return 2
+    if argv[1] == "list" and argv[2] == "--bundled":
+        print(json.dumps({"items": bundled_items(), "error": ""},
+                         ensure_ascii=False))
+        return 0
     items, error = list_items(argv[2])
     if argv[1] == "prepare" and not error:
         try:

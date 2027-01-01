@@ -27,7 +27,7 @@ class TestNoDock(unittest.TestCase):
         self.assertNotIn('{ id: "dock", cat:', settings)
         welcome = read("modules/welcome/Welcome.qml")
         self.assertNotIn("dock", welcome.lower())
-        self.assertIn("stepCount: 6", welcome)
+        self.assertIn("stepCount: 7", welcome)
 
     def test_no_shortcut_ipc_or_config_surface(self):
         bar = read("modules/bar/Bar.qml")
