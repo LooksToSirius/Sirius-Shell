@@ -30,12 +30,20 @@ Item {
     property int nextToastId: 1
     // Anti-piscada: residente atualizado (bateria do KDE Connect
     // fecha e reabre a cada poucos segundos) nao reabre toast
-    // dentro da janela de silencio; update vai so pro centro.
-    // Urgencia maior fura o silencio. Toast tambem tem tempo
-    // minimo de exibicao pra closed rapido nao piscar.
-    property var toastSilence: ({}) // chave -> {at, urgency}
+    // nem som dentro da janela de silencio; update vai so pro
+    // centro. Urgencia maior fura o silencio. Toast tambem tem
+    // tempo minimo de exibicao pra closed rapido nao piscar.
+    // Residente nao e so timeout 0: emissor que fecha a propria
+    // notificacao antes do timeout do toast e reabre a mesma
+    // (resumo/corpo iguais a menos dos numeros, ex. percentual)
+    // tem a mesma assinatura, com qualquer expireTimeout.
+    property var toastSilence: ({}) // chave -> {at, urgency, body, resident}
     readonly property int silenceMs: 10 * 60 * 1000
+    readonly property int residentMs: 60 * 1000
     readonly property int minShowMs: 2500
+    function normText(s) {
+        return (s || "").replace(/\d+/g, "#").trim()
+    }
     property var deferredDismiss: []
     Timer { id: deferTimer; interval: 500; repeat: true
         running: root.deferredDismiss.length > 0
@@ -57,17 +65,23 @@ Item {
         leavingToasts = leavingToasts.concat([item.uid])
         // Rede de seguranca: toast em saida nunca vira fantasma
         // apagado preso; remove em 600ms mesmo se a animacao travar.
+        // running ligado ao pending, sem restart: restart a cada
+        // dispensa adiava a rede pra sempre no loop de piscada.
         const uid = item.uid
-        Qt.callLater(() => {})
-        safetyTimer.pending = safetyTimer.pending.concat([uid])
-        safetyTimer.restart()
+        if (!safetyTimer.pending.includes(uid))
+            safetyTimer.pending = safetyTimer.pending.concat([uid])
     }
     Timer { id: safetyTimer; interval: 600; property var pending: []
+        running: pending.length > 0
         onTriggered: { const uids = pending; pending = []
             toasts = toasts.filter(t => !uids.includes(t.uid))
             leavingToasts = leavingToasts.filter(uid => !uids.includes(uid)) } }
     function removeToast(item) {
-        toasts = toasts.filter(t => t !== item)
+        // Por uid, nunca por identidade: o modelData do delegate
+        // e uma copia do objeto do array, entao t !== item nao
+        // removia nada, o leaving limpava, o timer de timeout
+        // dispensava de novo e o toast piscava pra sempre.
+        toasts = toasts.filter(t => t.uid !== item.uid)
         leavingToasts = leavingToasts.filter(uid => uid !== item.uid)
     }
     function toggleCenter() { centerOpen = !centerOpen }
@@ -106,29 +120,61 @@ Item {
         const cap = expire === 0 ? 30 : (expire > 0 ? Math.min(expire, 30) : 0)
         const now = Date.now()
         const urgency = (n.urgency !== undefined) ? n.urgency : 1
+        const bodyNorm = normText(n.body || "")
+        const key = (n.appName || "app") + "\n" + normText(n.summary || "")
         const item = { uid: nextToastId++, app: n.appName || "app",
             icon: n.appIcon || "",
             summary: n.summary || "", body: n.body || "",
             actions: n.actions || [], notif: n, capSeconds: cap,
-            shownAt: now,
+            shownAt: now, key: key,
             time: Qt.formatDateTime(new Date(), "HH:mm") }
-        const key = item.app + "\n" + item.summary
         const prev = toastSilence[key]
         const alreadyShowing = toasts.some(
-            t => t.app === item.app && t.summary === item.summary
-                && !leavingToasts.includes(t.uid))
+            t => t.key === key && !leavingToasts.includes(t.uid))
         // Update de residente ja exibido/dispensado ha pouco:
-        // silencioso. So fura se a urgencia subir. Notificacao
-        // comum (timeout normal) e outro app/resumo nao entram.
-        const silent = expire === 0 && prev
-            && now - prev.at < silenceMs && urgency <= prev.urgency
+        // silencioso. So fura se a urgencia subir. Vale pra
+        // timeout 0, pra residente marcado pelo fechamento
+        // precoce do emissor e pra reenvio identico (a menos
+        // dos numeros) logo depois do anterior.
+        const silent = prev && urgency <= prev.urgency && (
+            (expire === 0 && now - prev.at < silenceMs)
+            || (prev.resident && now - prev.at < residentMs)
+            || (bodyNorm !== "" && bodyNorm === prev.body
+                && now - prev.at < residentMs))
         if (n.closed) n.closed.connect(() => {
+            // Fechamento pelo emissor antes do timeout do toast
+            // marca residente: se reabrir a mesma em seguida, e
+            // update, nao notificacao nova. Margem de 500ms pra
+            // expiracao normal no limite nao virar residente.
+            const limitSec = cap > 0
+                ? (Config.notifTimeout > 0
+                    ? Math.min(Config.notifTimeout, cap) : cap)
+                : Config.notifTimeout
+            const age = Date.now() - item.shownAt
+            if (limitSec <= 0 || age < limitSec * 1000 - 500) {
+                const entry = toastSilence[key] || {
+                    at: item.shownAt, urgency: urgency, body: bodyNorm }
+                entry.resident = true
+                entry.at = Date.now()
+                toastSilence[key] = entry
+            }
             toasts.filter(t => t.notif === n)
                 .forEach(t => dismissToast(t, false)) })
         history = [item].concat(history.filter(
-            h => !(h.app === item.app && h.summary === item.summary))).slice(0, 50)
-        if (alreadyShowing || silent) return
-        toastSilence[key] = { at: now, urgency: urgency }
+            h => h.key !== key)).slice(0, 50)
+        if (alreadyShowing || silent) {
+            // Renova a janela a cada update: residente continuo
+            // nunca reabre toast nem som; so volta a avisar
+            // depois que parar de atualizar por um tempo.
+            toastSilence[key] = { at: now,
+                urgency: Math.max(urgency, prev ? prev.urgency : urgency),
+                body: bodyNorm,
+                resident: expire === 0 || (prev && prev.resident)
+                    || (prev && bodyNorm !== "" && bodyNorm === prev.body) }
+            return
+        }
+        toastSilence[key] = { at: now, urgency: urgency,
+            body: bodyNorm, resident: expire === 0 }
         const keys = Object.keys(toastSilence)
         if (keys.length > 100) for (const k of keys)
             if (now - toastSilence[k].at >= silenceMs)
@@ -178,11 +224,18 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool leaving: root.leavingToasts.includes(modelData.uid)
-                    property bool entered: false
+                    // Delegate recriado quando o array de toasts muda
+                    // nao repete a animacao de entrada: toast que ja
+                    // entrou nasce entrado, sem piscar.
+                    property bool entered: Date.now() - modelData.shownAt
+                        > Motion.enter + 3 * Motion.stagger
                     // Tempo decorrido real do toast: barra de tempo
                     // restante e dispensa leem o MESMO relogio, pausado
                     // no hover (nada de barra dessincronizada do timer).
-                    property real elapsedMs: 0
+                    // Nasce da idade real pra delegate recriado nao
+                    // zerar a barra nem adiar a dispensa.
+                    property real elapsedMs: Math.max(0,
+                        Date.now() - modelData.shownAt)
                     width: Design.widthToast; height: leaving ? 0 : toastCard.height + Design.space8
                     Behavior on height { NumberAnimation { duration: Motion.exit
                         easing.type: Motion.easeExit } }
@@ -277,17 +330,35 @@ Item {
                                                 onClicked: modelData.invoke() } } } }
                             }
                         }
-                        HoverHandler { id: toastHover }
+                        HoverHandler { id: toastHover
+                            property real hoverMs: 0
+                            property real hoverSince: 0
+                            onHoveredChanged: {
+                                if (hovered) hoverSince = Date.now()
+                                else if (hoverSince > 0) {
+                                    hoverMs += Date.now() - hoverSince
+                                    hoverSince = 0
+                                }
+                            } }
                         Timer { interval: 200; repeat: true
-                            running: (Config.notifTimeout > 0 || modelData.capSeconds > 0) && !toastHover.hovered && !toastItem.leaving
+                            running: (Config.notifTimeout > 0 || modelData.capSeconds > 0) && !toastItem.leaving
                             onTriggered: {
-                                toastItem.elapsedMs += 200
+                                // Relogio real, nao soma nominal por
+                                // disparo: sob carga o timer atrasa e
+                                // somar 200ms por vez esticava o toast
+                                // muito alem do timeout. Hover pausa.
+                                const hoverNow = toastHover.hoverSince > 0
+                                    ? Date.now() - toastHover.hoverSince : 0
+                                toastItem.elapsedMs = Math.max(0,
+                                    Date.now() - modelData.shownAt
+                                    - toastHover.hoverMs - hoverNow)
                                 const limit = modelData.capSeconds > 0
                                     ? (Config.notifTimeout > 0
                                         ? Math.min(Config.notifTimeout, modelData.capSeconds)
                                         : modelData.capSeconds)
                                     : Config.notifTimeout
-                                if (toastItem.elapsedMs
+                                if (!toastHover.hovered
+                                        && toastItem.elapsedMs
                                         >= Math.max(limit * 1000, root.minShowMs))
                                     root.dismissToast(modelData, true)
                             } }
