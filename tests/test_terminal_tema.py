@@ -81,7 +81,7 @@ class KittyPaletteTest(unittest.TestCase):
         # proprio da Sirius, e a descricao nao referencia obra.
         src = (ROOT / "theme" / "Theme.qml").read_text(encoding="utf-8")
         self.assertIn('id: "sirius-abismo"', src)
-        self.assertIn('name: "Sirius Abismo"', src)
+        self.assertIn('name: I18n.tr("Sirius Abismo")', src)
         self.assertNotIn("Rain World", src)
         self.assertNotIn("rain-world", src)
         i18n = (ROOT / "config" / "I18n.qml").read_text(encoding="utf-8")

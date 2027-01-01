@@ -92,7 +92,7 @@ Item {
                 root.showToast({ ok: false, path: "",
                     missing: (r.missing || [])[0] || "",
                     title: I18n.tr("Captura falhou"),
-                    body: r.error || I18n.tr("erro desconhecido") })
+                    body: r.error ? I18n.trError(r.error) : I18n.tr("erro desconhecido") })
             }
         } } }
     Process { id: statusProc
@@ -111,7 +111,7 @@ Item {
                 root.showToast({ ok: false, path: "",
                     missing: (r.missing || [])[0] || "",
                     title: I18n.tr("Captura falhou"),
-                    body: r.error || I18n.tr("erro desconhecido") })
+                    body: r.error ? I18n.trError(r.error) : I18n.tr("erro desconhecido") })
         } } }
     function runAction(args) {
         actionProc.command = ["python3", script].concat(args)
@@ -165,7 +165,7 @@ Item {
                     root.showToast({ ok: false, path: "",
                         missing: (r.missing || [])[0] || "",
                         title: I18n.tr("Gravação falhou"),
-                        body: r.error || I18n.tr("erro desconhecido") })
+                        body: r.error ? I18n.trError(r.error) : I18n.tr("erro desconhecido") })
             }
         } }
         onExited: root.recording = false

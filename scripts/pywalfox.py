@@ -19,7 +19,10 @@ A paleta é a mesma do Spicetify (scripts/spicetify.py: wallpaper via
 matugen, preset ou custom, claro ou escuro) — tema da shell.
 """
 import configparser, importlib.util, json, os, shutil, subprocess, sys
-import tarfile, urllib.request
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from sirius_i18n import tr
+import shlex, tarfile, urllib.request
 
 HOME = os.path.expanduser("~")
 SHELL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -341,13 +344,16 @@ def install(bid):
                               "error": str(e)[:200]}))
         return
     # Firefox/Chromium: pacman no Kitty, senha digitada pelo usuário.
-    script = ("echo 'Instalando %s (pacote %s) — digite sua senha:'; "
+    script = ("echo %s; "
               "sudo pacman -S --needed %s; echo; "
-              "echo 'Terminou. Pode fechar e voltar pras Configurações.'; "
-              "read -p 'Enter pra fechar...'"
-              % (b["name"], b["pkg"], b["pkg"]))
+              "echo %s; "
+              "read -p %s"
+              % (shlex.quote(tr("Instalando {name} (pacote {pkg}) — digite sua senha:").format(name=b["name"], pkg=b["pkg"])),
+                 b["pkg"],
+                 shlex.quote(tr("Terminou. Pode fechar e voltar pras Configurações.")),
+                 shlex.quote(tr("Enter pra fechar..."))))
     try:
-        subprocess.Popen(["kitty", "--title", "Sirius: instalar " + b["name"],
+        subprocess.Popen(["kitty", "--title", tr("Sirius: instalar ") + b["name"],
                           "bash", "-c", script],
                          env=_session_env(), start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -22,12 +22,12 @@ Singleton {
         }
     }
     readonly property var presets: [
-        { id: "sirius-noite", name: "Sirius Noite", desc: I18n.tr("Preto quente, coral e dourado"),
+        { id: "sirius-noite", name: I18n.tr("Sirius Noite"), desc: I18n.tr("Preto quente, coral e dourado"),
           background: "#100d10", surface: "#1d181d", surfaceVariant: "#3a323a",
           primary: "#ffb4a3", onPrimary: "#4a1f14", secondary: "#e7bdb4",
           tertiary: "#dbc58c", text: "#f3e9e6", textVariant: "#cbb8b2",
           outline: "#8d7d7a", error: "#ffb4ab" , light: { background: "#faf3ef", surface: "#fffaf7", surfaceVariant: "#ead9d2", primary: "#b3543f", onPrimary: "#ffffff", secondary: "#8a5a4e", tertiary: "#8a6d1f", text: "#2b1d19", textVariant: "#6f554d", outline: "#a68a82", error: "#ba1a1a" }},
-        { id: "sirius-abismo", name: "Sirius Abismo", desc: I18n.tr("Azul profundo e ciano abissal"),
+        { id: "sirius-abismo", name: I18n.tr("Sirius Abismo"), desc: I18n.tr("Azul profundo e ciano abissal"),
           background: "#071018", surface: "#0e1c28", surfaceVariant: "#24404f",
           primary: "#7ee7e0", onPrimary: "#06333a", secondary: "#9fc7e8",
           tertiary: "#f2d492", text: "#e6f4f6", textVariant: "#a9c4cc",

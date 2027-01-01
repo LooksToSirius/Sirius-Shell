@@ -27,6 +27,13 @@ ColumnLayout {
     signal cleared()
     signal replaceRequested()
     signal restoreRequested()
+    function trConflict(c) {
+        if (c === "duplicado na Sirius") return I18n.tr("duplicado na Sirius")
+        if (c.startsWith("já usado no Hyprland: "))
+            return I18n.tr("já usado no Hyprland: ") + c.slice(22)
+        if (c === "ação do Hyprland") return I18n.tr("ação do Hyprland")
+        return c
+    }
     Layout.fillWidth: true
     spacing: Design.space8
 
@@ -74,8 +81,8 @@ ColumnLayout {
                     ? I18n.tr("Substituindo a antiga: ") + kbRow.replacedAction
                         + I18n.tr(" — desativada, dá pra restaurar")
                     : kbRow.conflict
-                    ? "Conflito: " + kbRow.conflict + " — não aplicado"
-                    : kbRow.combo === "" ? "Sem atalho"
+                    ? I18n.tr("Conflito: ") + kbRow.trConflict(kbRow.conflict) + I18n.tr(" — não aplicado")
+                    : kbRow.combo === "" ? I18n.tr("Sem atalho")
                     : kbRow.applied ? I18n.tr("Ativo via GlobalShortcut") : kbRow.sub
                 font.pixelSize: Design.textCaption; wrapMode: Text.WordWrap; Layout.fillWidth: true
                 color: kbRow.conflict && !kbRow.overridden
@@ -103,7 +110,7 @@ ColumnLayout {
             Behavior on scale { NumberAnimation { duration: Motion.press; easing.type: Motion.easeSettle } }
             Label { anchors.centerIn: parent; font.pixelSize: Design.textSmall
                 font.family: "JetBrainsMono Nerd Font"
-                text: kbRow.capturing ? "Pressione as teclas…" : kbRow.combo || "—" }
+                text: kbRow.capturing ? I18n.tr("Pressione as teclas…") : kbRow.combo || "—" }
             MouseArea { id: comboMa; anchors.fill: parent; hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 preventStealing: true

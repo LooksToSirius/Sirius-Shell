@@ -163,7 +163,7 @@ clock: I18n.tr("Relógio"),
                 root.catalogMsg = I18n.tr("Pronto.")
                 if (root.pendingApplyFamily !== "")
                     root.applyFont(root.pendingApplyFamily)
-            } else root.catalogMsg = I18n.tr("Falhou: ") + (r.error || "?")
+            } else root.catalogMsg = I18n.tr("Falhou: ") + I18n.trError(r.error || "?")
             root.pendingApplyFamily = ""
             root.refreshCatalogs() } } }
     // ---- Terminal (scripts/terminal.py) ----
@@ -186,7 +186,7 @@ clock: I18n.tr("Relógio"),
                 ? (r.pacman
                     ? I18n.tr("Abri o Kitty com o pacman — digite sua senha lá e depois volte aqui.")
                     : I18n.tr("Pronto."))
-                : (r.error || "")
+                : I18n.trError(r.error || "")
             root.refreshInfo() } } }
     function browserInstall(bid) {
         if (root.browserBusy !== "") return
@@ -230,7 +230,7 @@ clock: I18n.tr("Relógio"),
                     if (parts[2] === "on") list.push(parts[1])
                     Config.set("sysFishPlugins", list)
                 }
-            } else root.termMsg = I18n.tr("Falhou: ") + (r.error || "?")
+            } else root.termMsg = I18n.tr("Falhou: ") + I18n.trError(r.error || "?")
             root.termPending = ""
             termProc.running = true } } }
     function termRun(args, busyId, pending) {
@@ -312,7 +312,7 @@ clock: I18n.tr("Relógio"),
             try { r = JSON.parse(text) } catch(e) {}
             root.ffBusy = ""
             root.ffMsg = r.ok ? I18n.tr("Pronto.")
-                : I18n.tr("Falhou: ") + (r.error || "?")
+                : I18n.tr("Falhou: ") + I18n.trError(r.error || "?")
             ffProc.running = true
             if (r.ok && root.ffPendingApply !== "") {
                 const id = root.ffPendingApply
@@ -397,7 +397,7 @@ clock: I18n.tr("Relógio"),
                 // ffActionProc nao rodou: aplica direto apos o catalogo
                 root.ffApply(r.id)
                 root.ffPendingApply = ""
-            } else root.ffMsg = I18n.tr("Falhou: ") + (r.error || "?") } } }
+            } else root.ffMsg = I18n.tr("Falhou: ") + I18n.trError(r.error || "?") } } }
     Component.onCompleted: { listProc.running = true; refreshCatalogs(); termProc.running = true; ffProc.running = true }
     // Todos os wallpapers da pasta escolhida, recursivo (subpastas
     // incluidas), sem corte — antes era `ls *.png | head -24` e a
@@ -504,8 +504,8 @@ clock: I18n.tr("Relógio"),
     property string capturingId: ""
     readonly property bool capturing: capturingId !== ""
     readonly property var keybindActions: [
-        {id:"launcher",title:"Launcher",sub:I18n.tr("Abre o launcher de apps")},
-        {id:"overview",title:"Overview",sub:I18n.tr("Janelas e workspaces")},
+        {id:"launcher",title:I18n.tr("Launcher"),sub:I18n.tr("Abre o launcher de apps")},
+        {id:"overview",title:I18n.tr("Overview"),sub:I18n.tr("Janelas e workspaces")},
         {id:"panel",title:I18n.tr("Menu central"),sub:I18n.tr("Painel único da Sirius")},
         {id:"notifications",title:I18n.tr("Notificações"),sub:I18n.tr("Central de notificações")},
         {id:"settings",title:I18n.tr("Configurações"),sub:I18n.tr("Configurações da Sirius")},
@@ -522,7 +522,7 @@ clock: I18n.tr("Relógio"),
         {id:"captureRecord",title:I18n.tr("Gravação de tela"),sub:I18n.tr("Inicia ou para a gravação")},
         {id:"wallpaper",title:I18n.tr("Seletor de wallpaper"),sub:I18n.tr("Abre o seletor de wallpaper")},
         {id:"player",title:"Sirius Player",sub:I18n.tr("Abre o player expandido")},
-        {id:"clipboard",title:"Clipboard",sub:I18n.tr("Histórico de cópias")},
+        {id:"clipboard",title:I18n.tr("Clipboard"),sub:I18n.tr("Histórico de cópias")},
         {id:"playPause",title:I18n.tr("Tocar/pausar"),sub:I18n.tr("Toca ou pausa a faixa atual")},
         {id:"nextTrack",title:I18n.tr("Próxima faixa"),sub:I18n.tr("Avança para a próxima faixa")},
         {id:"prevTrack",title:I18n.tr("Faixa anterior"),sub:I18n.tr("Volta para a faixa anterior")}]
@@ -708,7 +708,7 @@ clock: I18n.tr("Relógio"),
                 Section { sid: "tema"; title: I18n.tr("Tema")
                     SiriusCard {
                         SiriusChoiceRow { title: I18n.tr("Fonte do tema"); current: Config.themeSource
-                            model: [{id:"wallpaper",name:"Wallpaper"},{id:"preset",name:I18n.tr("Pré-programado")},{id:"custom",name:I18n.tr("Meu tema")}]
+                            model: [{id:"wallpaper",name:I18n.tr("Wallpaper")},{id:"preset",name:I18n.tr("Pré-programado")},{id:"custom",name:I18n.tr("Meu tema")}]
                             onSelected: id => Config.set("themeSource", id) }
                         SiriusChoiceRow { title: I18n.tr("Esquema matugen"); current: Config.scheme
                             visible: Config.themeSource === "wallpaper"
@@ -746,7 +746,7 @@ clock: I18n.tr("Relógio"),
                     }
                     SiriusCard { // wallpaper independe da fonte do tema
                         RowLayout { Layout.fillWidth: true
-                            Label { text: "Wallpaper"; font.pixelSize: Design.textBody; font.weight: Design.weightLabel; Layout.fillWidth: true }
+                            Label { text: I18n.tr("Wallpaper"); font.pixelSize: Design.textBody; font.weight: Design.weightLabel; Layout.fillWidth: true }
                             Label { text: root.wallpapers.length + " " + I18n.tr("wallpapers encontrados")
                                 font.pixelSize: Design.textCaption; color: Design.muted }
                             SiriusButton { text: I18n.tr("Aleatório")
@@ -1709,7 +1709,7 @@ clock: I18n.tr("Relógio"),
                             font.pixelSize: Design.textSmall; color: Design.muted }
                         Flow { Layout.fillWidth: true; spacing: Design.space8
                             Repeater { model: [{id:"tp",name:"True Peak"},{id:"lufs",name:"LUFS"},
-                                {id:"correlacao",name:I18n.tr("Correlação φ")},{id:"pico-lr",name:"Pico L/R"},
+                                {id:"correlacao",name:I18n.tr("Correlação φ")},{id:"pico-lr",name:I18n.tr("Pico L/R")},
                                 {id:"rms",name:"RMS"},{id:"lufs-m",name:I18n.tr("LUFS momentâneo")},{id:"lufs-i",name:I18n.tr("LUFS integrado")},{id:"faixa",name:I18n.tr("Faixa")},{id:"mini",name:I18n.tr("Espectro mini")}]
                                 Rectangle { required property var modelData
                                     readonly property string side: Config.analyzerModulesLeft.includes(modelData.id)
@@ -1840,7 +1840,7 @@ clock: I18n.tr("Relógio"),
                                     font.family: Config.sysTermFont
                                     font.pixelSize: Design.textBody
                                     text: "<font color=\"" + root.termColor(6, "#89b4fa")
-                                        + "\">󰉋 Músicas</font>  <font color=\""
+                                        + "\">󰉋 " + I18n.tr("Músicas") + "</font>  <font color=\""
                                         + root.termColor(4, "#a6e3a1")
                                         + "\">󰈙 main.qml</font>  <font color=\""
                                         + root.termColor(3, "#f38ba8")
@@ -1856,7 +1856,7 @@ clock: I18n.tr("Relógio"),
                                         + root.termColor(4, "#a6e3a1")
                                         + "\">❯</font> <font color=\""
                                         + root.termColor(1, "#e4e1e9")
-                                        + "\">Você não é o primeiro a passar por aqui</font>" } } }
+                                        + "\">" + I18n.tr("Você não é o primeiro a passar por aqui") + "</font>" } } }
                         Label { text: root.termThemeName() + " · "
                                 + Config.sysTermFont + " · "
                                 + root.termPresetName()
@@ -2007,7 +2007,7 @@ clock: I18n.tr("Relógio"),
                                                         : "#555560" } } } }
                                     ColumnLayout { Layout.fillWidth: true
                                         spacing: Design.space1
-                                        Label { text: modelData.name
+                                        Label { text: I18n.tr(modelData.name)
                                             font.pixelSize: Design.textBody
                                             font.weight: Design.weightLabel }
                                         Label { font.pixelSize: Design.textCaption
@@ -2234,7 +2234,7 @@ clock: I18n.tr("Relógio"),
                                     opacity: root.termBusy === "" ? 1 : 0.55
                                     Label { id: presetLabel
                                         anchors.centerIn: parent
-                                        text: modelData.name
+                                        text: I18n.tr(modelData.name)
                                         font.pixelSize: Design.textSmall }
                                     MouseArea { anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -2653,7 +2653,7 @@ clock: I18n.tr("Relógio"),
                                     ColumnLayout { Layout.fillWidth: true; spacing: Design.space2
                                         Label { text: modelData.name; font.pixelSize: Design.textBody
                                             font.weight: Design.weightLabel }
-                                        Label { text: modelData.desc
+                                        Label { text: I18n.tr(modelData.desc)
                                                 + (modelData.installed
                                                     ? " · " + I18n.tr("instalado") : "")
                                             font.pixelSize: Design.textCaption; color: Design.muted } }

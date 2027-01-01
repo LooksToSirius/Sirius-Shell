@@ -20,8 +20,12 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from sirius_i18n import tr
 import subprocess
 import sys
 import time
@@ -220,10 +224,11 @@ def install(tool):
         return 1
     # Mesmo esquema dos terminais/navegadores: Kitty abre com o pacman e
     # o usuario digita a senha; a Sirius nunca ve a senha.
-    script = ("echo 'Sirius: instalar %s'; sudo pacman -S --needed %s; "
-              "echo; echo 'Pode fechar esta janela.'; sleep 20"
-              % (tool, package))
-    subprocess.Popen(["kitty", "--title", "Sirius: instalar " + tool,
+    script = ("echo %s; sudo pacman -S --needed %s; "
+              "echo; echo %s; sleep 20"
+              % (shlex.quote(tr("Sirius: instalar ") + tool), package,
+                 shlex.quote(tr("Pode fechar esta janela."))))
+    subprocess.Popen(["kitty", "--title", tr("Sirius: instalar ") + tool,
                       "-e", "sh", "-c", script],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)

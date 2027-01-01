@@ -15,6 +15,9 @@ Ausente e ausente: nada e inventado. Governor/GPU exigem root,
 entao abrem terminal pro usuario confirmar com a propria senha.
 """
 import json, os, re, shlex, shutil, subprocess, sys
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from sirius_i18n import tr
 
 HOME = os.path.expanduser("~")
 XDG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
@@ -130,10 +133,13 @@ def cmd_install(tid, print_only=False):
                 "packages": t[4]}
     if print_only:
         return {"ok": True, "id": tid, "command": cmd}
-    script = ("echo 'Sirius: instalar %s'; echo '$ %s'; %s; echo; "
-              "echo 'Terminou. Pode fechar e voltar pras Configuracoes.'; "
-              "read -p 'Enter pra fechar...'" % (t[1], cmd, cmd))
-    term = open_terminal("Sirius: instalar " + t[1], script)
+    script = ("echo %s; echo '$ %s'; %s; echo; "
+              "echo %s; "
+              "read -p %s" % (shlex.quote(tr("Sirius: instalar ") + t[1]),
+                               cmd, cmd,
+                               shlex.quote(tr("Terminou. Pode fechar e voltar pras Configurações.")),
+                               shlex.quote(tr("Enter pra fechar..."))))
+    term = open_terminal(tr("Sirius: instalar ") + t[1], script)
     if not term:
         return {"ok": False, "id": tid, "command": cmd,
                 "error": "nenhum terminal encontrado; rode o comando"}
@@ -383,9 +389,11 @@ def run_via_terminal(title, cmd, print_only):
         return {"ok": False, "error": "indisponivel nesta maquina"}
     if print_only:
         return {"ok": True, "command": cmd}
-    script = ("echo 'Sirius: %s'; echo '$ %s'; %s; echo; "
-              "echo 'Terminou.'; read -p 'Enter pra fechar...'"
-              % (title, cmd, cmd))
+    script = ("echo %s; echo '$ %s'; %s; echo; "
+              "echo %s; read -p %s"
+              % (shlex.quote("Sirius: " + title), cmd, cmd,
+                 shlex.quote(tr("Terminou.")),
+                 shlex.quote(tr("Enter pra fechar..."))))
     term = open_terminal("Sirius: " + title, script)
     if not term:
         return {"ok": False, "command": cmd,

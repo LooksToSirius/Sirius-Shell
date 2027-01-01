@@ -122,12 +122,12 @@ PanelWindow {
         { id: "audio", glyph: "\uf028", title: I18n.tr("Áudio"), sub: I18n.tr("Saída, entrada e apps"), keys: "audio som volume saida entrada microfone apps fone dispositivos mutar" },
         { id: "system", glyph: "\uf21e", title: I18n.tr("Sistema"), sub: I18n.tr("Uso de recursos"), keys: "sistema cpu ram gpu memoria telemetria recursos processos" },
         { id: "network", glyph: "\uf1eb", title: I18n.tr("Rede"), sub: I18n.tr("Wi-Fi e conexões"), keys: "rede wifi wi-fi conexoes internet esquecer ip dns desconectar salvas" },
-        { id: "bluetooth", glyph: "\uf294", title: "Bluetooth", sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone bateria esquecer confiar" },
+        { id: "bluetooth", glyph: "\uf294", title: I18n.tr("Bluetooth"), sub: I18n.tr("Dispositivos pareados"), keys: "bluetooth dispositivos pareados fone bateria esquecer confiar" },
         { id: "weather", glyph: "\uf0c2", title: I18n.tr("Clima"),
           sub: Config.weatherCity !== "" ? Config.weatherCity : I18n.tr("Escolha uma cidade"), keys: "clima tempo previsao cidade temperatura chuva horas dias" },
         { id: "calendar", glyph: "\uf073", title: I18n.tr("Calendário"), sub: I18n.tr("Mês atual"), keys: "calendario mes data agenda lembrete compromisso" },
         { id: "notifications", glyph: "\uf0f3", title: I18n.tr("Notificações"), sub: I18n.tr("Histórico e não perturbe"), keys: "notificacoes historico nao perturbe dnd buscar agrupar" },
-        { id: "clipboard", glyph: "\uf0ea", title: "Clipboard", sub: I18n.tr("Histórico de cópias"), keys: "clipboard area transferencia copias historico fixar apagar buscar" },
+        { id: "clipboard", glyph: "\uf0ea", title: I18n.tr("Clipboard"), sub: I18n.tr("Histórico de cópias"), keys: "clipboard area transferencia copias historico fixar apagar buscar" },
         { id: "battery", glyph: "\uf240", title: I18n.tr("Bateria"), sub: I18n.tr("Dispositivos e carga"), keys: "bateria carga dispositivos controle tempo restante saude" },
         { id: "privacy", glyph: "\uf06e", title: I18n.tr("Privacidade"), sub: I18n.tr("Microfone e alertas"), keys: "privacidade microfone camera alertas tela usando" },
     ]
@@ -295,7 +295,7 @@ PanelWindow {
         else if (kind === "reminders") reminders = d.reminders || []
         else if (kind === "clipboard") clipItemsData = d.items || []
         else if (kind === "action") {
-            menusError = d.ok ? "" : (d.error || I18n.tr("Não consegui concluir a ação."))
+            menusError = d.ok ? "" : (d.error ? I18n.trError(d.error) : I18n.tr("Não consegui concluir a ação."))
             refreshTimer.restart()
         }
     }
@@ -1912,7 +1912,7 @@ PanelWindow {
                                                 fillMode: Image.PreserveAspectCrop
                                                 sourceSize.width: 144; sourceSize.height: 96 }
                                             SiriusRow { glyph: "\uf08d"; badgeActive: true
-                                                text: modelData.preview
+                                                text: modelData.preview === "Imagem copiada" ? I18n.tr("Imagem copiada") : modelData.preview
                                                 subtitle: root.clipMeta(modelData)
                                                 onTapped: { root.clipAct(["copy", modelData.id]); root.close() } }
                                             IconBtn { glyph: "\uf1f8"
@@ -1940,7 +1940,7 @@ PanelWindow {
                                                 fillMode: Image.PreserveAspectCrop
                                                 sourceSize.width: 144; sourceSize.height: 96 }
                                             SiriusRow { glyph: root.clipGlyph(modelData.kind)
-                                                text: modelData.preview
+                                                text: modelData.preview === "Imagem copiada" ? I18n.tr("Imagem copiada") : modelData.preview
                                                 subtitle: root.clipMeta(modelData)
                                                 trailingGlyph: "\uf0c5"
                                                 onTapped: { root.clipAct(["copy", modelData.id]); root.close() } }

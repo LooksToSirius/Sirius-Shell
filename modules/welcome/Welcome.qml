@@ -466,7 +466,7 @@ PanelWindow {
                                         Wallpaper.set(Wallpaper.current) } }
                             SiriusChoiceRow { title: I18n.tr("Fonte do tema")
                                 current: Config.themeSource
-                                model: [{id:"wallpaper",name:"Wallpaper"},
+                                model: [{id:"wallpaper",name:I18n.tr("Wallpaper")},
                                         {id:"preset",name:I18n.tr("Pré-programado")},
                                         {id:"custom",name:I18n.tr("Meu tema")}]
                                 onSelected: id => Config.set("themeSource", id) }
@@ -636,9 +636,9 @@ PanelWindow {
                         SiriusCard {
                             Label { text: I18n.tr("Atalhos principais")
                                 font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                            SummaryRow { label: "Launcher"
+                            SummaryRow { label: I18n.tr("Launcher")
                                 value: (Config.keybinds || {}).launcher || "" }
-                            SummaryRow { label: "Overview"
+                            SummaryRow { label: I18n.tr("Overview")
                                 value: (Config.keybinds || {}).overview || "" }
                             SummaryRow { label: I18n.tr("Menu central")
                                 value: (Config.keybinds || {}).panel || "" }
@@ -662,7 +662,7 @@ PanelWindow {
                                 value: (Config.mode === "light"
                                     ? I18n.tr("Claro") : I18n.tr("Escuro"))
                                     + " · " + (Config.themeSource === "wallpaper"
-                                        ? "Wallpaper"
+                                        ? I18n.tr("Wallpaper")
                                         : Config.themeSource === "preset"
                                             ? root.nameOf(Theme.presets, Config.themePreset)
                                             : I18n.tr("Meu tema")) }

@@ -28,8 +28,12 @@ aparece em running/sessionEnv, nao como enabled.
 """
 import json
 import os
+import shlex
 import shutil
 import subprocess
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from sirius_i18n import tr
 import sys
 
 HOME = os.path.expanduser("~")
@@ -260,9 +264,10 @@ def install(which=shutil.which, popen=subprocess.Popen, inst=None):
                 "command": command}
     # Mesmo esquema do capture.py: terminal abre com o pacman e o
     # usuario digita a senha; a Sirius nunca ve a senha.
-    script = ("echo 'Sirius: instalar metodo de entrada (fcitx5)'; "
-              "%s; echo; echo 'Pode fechar esta janela.'; sleep 20"
-              % command)
+    script = ("echo %s; "
+              "%s; echo; echo %s; sleep 20"
+              % (shlex.quote(tr("Sirius: instalar metodo de entrada (fcitx5)")),
+                 command, shlex.quote(tr("Pode fechar esta janela."))))
     # -e nao e universal: wezterm quer "start --", foot quer o comando direto.
     argv = {"wezterm": [terminal, "start", "--", "sh", "-c", script],
             "foot": [terminal, "sh", "-c", script]}.get(

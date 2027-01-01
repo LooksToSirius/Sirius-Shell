@@ -14,6 +14,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qt_guard
+from sirius_i18n import tr
+
+
+def line(label, text):
+    print("  " + label.ljust(8) + text)
 
 HOME = os.path.expanduser("~")
 SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -60,9 +65,9 @@ def check_commands(names, required):
         path = shutil.which(name, path=search)
         if path:
             ver = version_of(path)
-            print(f"  ok      {name}" + (f" — {ver}" if ver else ""))
+            line("ok", name + (f" — {ver}" if ver else ""))
         else:
-            print(f"  FALTA   {name}")
+            line(tr("FALTA"), name)
             if required:
                 missing.append(name)
     return missing
@@ -74,13 +79,13 @@ def check_fonts():
     for family, filename in EMBEDDED_FONTS.items():
         path = os.path.join(fonts_dir, filename)
         if os.path.isfile(path) and os.path.getsize(path) > 10000:
-            print(f"  ok      fonte {family} (embutida)")
+            line("ok", tr("fonte {family} (embutida)").format(family=family))
         else:
-            print(f"  FALTA   fonte {family} (assets/fonts/{filename})")
+            line(tr("FALTA"), tr("fonte {family} (assets/fonts/{filename})").format(family=family, filename=filename))
             missing.append(family)
     fc = shutil.which("fc-list")
     if not fc:
-        print("  ?       fc-list ausente; fonte CJK nao verificada")
+        line("?", tr("fc-list ausente; fonte CJK nao verificada"))
         return missing
     try:
         listing = subprocess.run([fc], capture_output=True, text=True,
@@ -89,37 +94,31 @@ def check_fonts():
         listing = ""
     for font in FONTS:
         found = font.lower() in listing.lower()
-        print(f"  {'ok     ' if found else 'FALTA  '} fonte {font}")
+        line("ok" if found else tr("FALTA"), tr("fonte {font}").format(font=font))
         if not found:
             missing.append(font)
     if missing:
-        print("          fonte embutida faltando = icones viram "
-              "caixinha; sem Noto Sans CJK o japones/mandarim vira "
-              "tofu; ver DEPENDENCIES.md, secao Fontes")
+        print("          " + tr("fonte embutida faltando = icones viram caixinha; sem Noto Sans CJK o japones/mandarim vira tofu; ver DEPENDENCIES.md, secao Fontes"))
     return missing
 
 
 def check_settings():
     if not os.path.exists(SETTINGS):
-        print("  ok      settings.json ausente (primeira execucao nasce "
-              "em ingles, com boas-vindas)")
+        line("ok", tr("settings.json ausente (primeira execucao nasce em ingles, com boas-vindas)"))
         return
     try:
         data = json.load(open(SETTINGS, encoding="utf-8"))
     except Exception as exc:
-        print(f"  ERRO    settings.json invalido: {exc}")
+        line(tr("ERRO"), tr("settings.json invalido: {exc}").format(exc=exc))
         return
-    print(f"  ok      settings.json valido ({len(data)} chaves, "
-          f"idioma={data.get('language', 'en')}, "
-          f"welcomeDone={data.get('welcomeDone', False)})")
+    line("ok", tr("settings.json valido ({count} chaves, idioma={language}, welcomeDone={welcomeDone})").format(count=len(data), language=data.get('language', 'en'), welcomeDone=data.get('welcomeDone', False)))
 
 
 def check_session_and_instance():
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        print("  ok      sessao Hyprland detectada")
+        line("ok", tr("sessao Hyprland detectada"))
     else:
-        print("  aviso   sem HYPRLAND_INSTANCE_SIGNATURE "
-              "(fora de uma sessao Hyprland?)")
+        line(tr("aviso"), tr("sem HYPRLAND_INSTANCE_SIGNATURE (fora de uma sessao Hyprland?)"))
     try:
         out = subprocess.run(["pgrep", "-fc", "qs.*sirius-shell"],
                              capture_output=True, text=True,
@@ -128,15 +127,13 @@ def check_session_and_instance():
     except Exception:
         count = -1
     if count == 1:
-        print("  ok      uma instancia da Sirius rodando")
+        line("ok", tr("uma instancia da Sirius rodando"))
     elif count == 0:
-        print("  aviso   nenhuma instancia da Sirius rodando "
-              "(suba com: qs -n -c sirius-shell)")
+        line(tr("aviso"), tr("nenhuma instancia da Sirius rodando (suba com: qs -n -c sirius-shell)"))
     elif count > 1:
-        print(f"  ERRO    {count} instancias da Sirius rodando; "
-              "mate as extras, uma so deve viver")
+        line(tr("ERRO"), tr("{count} instancias da Sirius rodando; mate as extras, uma so deve viver").format(count=count))
     else:
-        print("  ?       nao deu para contar instancias (pgrep)")
+        line("?", tr("nao deu para contar instancias (pgrep)"))
 
 
 def main():
@@ -147,43 +144,35 @@ def main():
         os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"),
         "quickshell", "sirius-shell")
     if os.path.abspath(SHELL_DIR) != os.path.abspath(installed):
-        print("  aviso   doctor rodando fora da instalacao "
-              f"({installed}); o settings.json conferido e o de "
-              f"{SHELL_DIR}")
-    print("Dependencias obrigatorias:")
+        line(tr("aviso"), tr("doctor rodando fora da instalacao ({installed}); o settings.json conferido e o de {shell_dir}").format(installed=installed, shell_dir=SHELL_DIR))
+    print(tr("Dependencias obrigatorias:"))
     missing = check_commands(REQUIRED, required=True)
-    print("Dependencias opcionais:")
+    print(tr("Dependencias opcionais:"))
     check_commands(OPTIONAL, required=False)
-    print("Fontes:")
+    print(tr("Fontes:"))
     missing_fonts = check_fonts()
-    print("Configuracao e sessao:")
+    print(tr("Configuracao e sessao:"))
     check_settings()
     check_session_and_instance()
     print("Qt/Quickshell:")
     qt_state = qt_guard.check()
     if qt_state["mismatch"]:
-        print(f"  ERRO    Quickshell compilado contra Qt "
-              f"{qt_state['builtQt']}, sistema em Qt "
-              f"{qt_state['systemQt']}: reload quebra "
-              f"(\"Singleton is not a type\")")
-        print(f"          acao: {qt_state['action']} "
-              "(ver DEPENDENCIES.md, prevencao Qt/Quickshell)")
-        missing.append("quickshell (rebuild contra o Qt atual)")
+        line(tr("ERRO"), tr('Quickshell compilado contra Qt {built}, sistema em Qt {system}: reload quebra ("Singleton is not a type")').format(built=qt_state['builtQt'], system=qt_state['systemQt']))
+        print("          " + tr("acao: {action} (ver DEPENDENCIES.md, prevencao Qt/Quickshell)").format(action=qt_state['action']))
+        missing.append(tr("quickshell (rebuild contra o Qt atual)"))
     else:
-        extra = f" — Qt do sistema {qt_state['systemQt']}" \
+        extra = tr(" — Qt do sistema {system}").format(system=qt_state['systemQt']) \
             if qt_state["systemQt"] else ""
-        print(f"  ok      sem desencontro Qt/Quickshell detectado{extra}")
+        line("ok", tr("sem desencontro Qt/Quickshell detectado") + extra)
     if fix:
         os.makedirs(STATE_DIR, exist_ok=True)
-        print(f"--fix: diretorio de estado garantido em {STATE_DIR}")
+        print(tr("--fix: diretorio de estado garantido em {state_dir}").format(state_dir=STATE_DIR))
     if missing_fonts:
-        print("Aviso: fontes faltando degradam a interface: "
-              + ", ".join(missing_fonts))
+        print(tr("Aviso: fontes faltando degradam a interface: {fonts}").format(fonts=", ".join(missing_fonts)))
     if missing:
-        print("Resultado: faltam dependencias obrigatorias: "
-              + ", ".join(missing))
+        print(tr("Resultado: faltam dependencias obrigatorias: {missing}").format(missing=", ".join(missing)))
         return 1
-    print("Resultado: obrigatorio presente.")
+    print(tr("Resultado: obrigatorio presente."))
     return 0
 
 

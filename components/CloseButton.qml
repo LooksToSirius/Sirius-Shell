@@ -1,5 +1,6 @@
 import QtQuick
 import "../theme"
+import "../config"
 // Botao X visivel pra fechar painel/menu (Esc tambem fecha; hover nao fecha mais).
 Rectangle {
     id: btn
@@ -15,7 +16,7 @@ Rectangle {
     border.width: activeFocus ? 2 : 0
     border.color: Design.focusRing
     Accessible.role: Accessible.Button
-    Accessible.name: "Fechar"
+    Accessible.name: I18n.tr("Fechar")
     Keys.onReturnPressed: tapped()
     Keys.onSpacePressed: tapped()
     HoverHandler { id: hover }

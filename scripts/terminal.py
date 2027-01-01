@@ -26,11 +26,16 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tarfile
 import urllib.request
+
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from sirius_i18n import tr
 
 HOME = os.path.expanduser("~")
 SHELL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -640,13 +645,16 @@ def cmd_emulator_pacman(eid):
         return
     # Abre o Kitty com o pacman: a senha e digitada pelo Rafael,
     # a Sirius nao ve nem guarda.
-    script = ("echo 'Instalando %s (pacote %s) — digite sua senha:'; "
+    script = ("echo %s; "
               "sudo pacman -S --needed %s; echo; "
-              "echo 'Terminou. Pode fechar e voltar pras Configuracoes.'; "
-              "read -p 'Enter pra fechar...'"
-              % (emu[1], emu[4], emu[4]))
+              "echo %s; "
+              "read -p %s"
+              % (shlex.quote(tr("Instalando {name} (pacote {pkg}) — digite sua senha:").format(name=emu[1], pkg=emu[4])),
+                 emu[4],
+                 shlex.quote(tr("Terminou. Pode fechar e voltar pras Configurações.")),
+                 shlex.quote(tr("Enter pra fechar..."))))
     try:
-        subprocess.Popen(["kitty", "--title", "Sirius: instalar " + emu[1],
+        subprocess.Popen(["kitty", "--title", tr("Sirius: instalar ") + emu[1],
                           "bash", "-c", script],
                          env=session_env(), start_new_session=True,
                          stdout=subprocess.DEVNULL,

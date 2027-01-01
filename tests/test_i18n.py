@@ -4,6 +4,7 @@ String nova entra nos 8 idiomas (pt-BR e a fonte no codigo); este
 teste transforma a contagem manual da auditoria em rede automatica.
 """
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -37,6 +38,31 @@ class I18nKeys(unittest.TestCase):
         for lang in LANGS:
             self.assertEqual(set(self.dicts[lang]), base,
                              f"{lang} diverge do en")
+
+    def test_every_tr_literal_has_dictionary_entry(self):
+        # O bug do clipboard (2027-01-01): string com I18n.tr mas sem
+        # chave em dicionario nenhum cai no fallback pt-BR em todo
+        # idioma. Literal no codigo exige entrada nos 7.
+        literals = set()
+        for path in ROOT.rglob("*"):
+            if path.suffix not in (".qml", ".js"):
+                continue
+            if "tests" in path.parts:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for m in re.finditer(r'I18n\.tr\("((?:[^"\\]|\\.)*)"\)', text):
+                try:
+                    literals.add(json.loads('"' + m.group(1) + '"'))
+                except Exception:
+                    pass
+            for m in re.finditer(r"I18n\.tr\('((?:[^'\\]|\\.)*)'\)", text):
+                literals.add(m.group(1))
+        self.assertGreater(len(literals), 100)
+        for lang in LANGS:
+            missing = sorted(l for l in literals
+                             if l not in self.dicts[lang])
+            self.assertEqual(missing, [],
+                             f"{lang} sem entrada pra literal tr")
 
     def test_no_empty_translation(self):
         for lang in LANGS:
