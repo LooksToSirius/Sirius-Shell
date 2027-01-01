@@ -20,6 +20,13 @@ class DesignPolimento(unittest.TestCase):
         # barra escondida, a mascara vira a faixa da borda.
         self.assertIn("mask: Region { item: root.autoHidden"
                       " ? edgeStrip : barContent }", bar)
+    def test_tooltip_acima_dos_irmaos(self):
+        # z interno nao basta: delegado irmao seguinte cobre o
+        # texto. Tooltip levanta a cadeia de pais e restaura.
+        s = read("components/SiriusTooltip.qml")
+        self.assertIn("function _raise()", s)
+        self.assertIn("function _lower()", s)
+        self.assertIn("_raise(); delay.restart()", s)
     def test_stagger_limitado_oito(self):
         for f in ("modules/overview/Overview.qml",
                   "modules/desktop/Desktop.qml",
