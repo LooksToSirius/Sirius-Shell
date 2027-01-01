@@ -150,9 +150,15 @@ ZSH_PLUGINS = [
      "Páginas man coloridas"),
     ("sudo-esc", "sudo (Esc Esc)", "OMZP::sudo", [],
      "Esc Esc repete o comando com sudo"),
-    ("zoxide", "zoxide", None, ['eval "$(zoxide init zsh)"'],
+    ("zoxide", "zoxide", None,
+     ["_sirius_init_cache zoxide zoxide init zsh"],
      "cd inteligente que aprende suas pastas"),
-    ("atuin", "atuin", None, ['eval "$(atuin init zsh)"'],
+    ("atuin", "atuin", None,
+     ["_sirius_init_cache atuin atuin init zsh",
+      # Autosuggest pelo historico local: a estrategia do atuin spawna
+      # `atuin search` a cada tecla (~45ms medidos na lata do autor).
+      # Ctrl+R continua sendo do atuin.
+      "ZSH_AUTOSUGGEST_STRATEGY=(history completion)"],
      "Histórico pesquisável com Ctrl+R"),
     ("eza", "eza (ls com ícones)", None,
      ["alias ls='eza --icons=auto --group-directories-first'",
@@ -193,6 +199,22 @@ ZSHRC = (os.path.expanduser(os.environ["SIRIUS_ZSHRC"])
          else os.path.join(HOME, ".dotfiles/zsh/.zshrc")
          if os.path.exists(os.path.join(HOME, ".dotfiles/zsh/.zshrc"))
          else os.path.join(HOME, ".zshrc"))
+INIT_CACHE_HELPER = [
+    "# Init cacheado: sem spawn de processo a cada abertura do terminal.",
+    "# Regenera sozinho se o binario for mais novo que o cache.",
+    "_sirius_init_cache() {",
+    "  local name=$1; shift",
+    '  local cache="$HOME/.cache/zsh-init/$name.zsh" bin',
+    '  bin=$(command -v "$1") || return 1',
+    "  if [[ ! -s $cache || $bin -nt $cache ]]; then",
+    '    mkdir -p "${cache:h}"',
+    '    "$@" > "$cache.tmp" && mv "$cache.tmp" "$cache"'
+    ' && zcompile "$cache" 2>/dev/null',
+    "  fi",
+    '  source "$cache"',
+    "}",
+]
+
 BLOCK_START = "# >>> sirius-terminal (plugins) >>>"
 BLOCK_END = "# <<< sirius-terminal (plugins) <<<"
 FISH_CONF = os.path.join(HOME, ".config/fish/conf.d")
@@ -378,6 +400,8 @@ def write_zsh_block(enabled):
     lines = [BLOCK_START,
              "# Gerenciado pela Sirius Shell (Configurações > Terminal).",
              "# Desligar um plugin na Sirius tira a linha daqui."]
+    if any(pid in enabled for pid in ("zoxide", "atuin")):
+        lines.extend(INIT_CACHE_HELPER)
     for pid, _name, repo, extra, _desc in ZSH_PLUGINS:
         if pid not in enabled:
             continue
@@ -628,8 +652,22 @@ def cmd_emulator_default(eid):
         # Kitty padrao = arquivo vazio, vale o bind original dele.
         managed = os.path.join(HYPR_DIR, "sirius-terminal.lua")
         if eid == "kitty":
-            content = ("-- Gerado pela Sirius Shell: terminal padrao "
-                       "Kitty (bind original do keybinds.lua).\n")
+            # Kitty novo custa ~865ms fixos na lata do autor (medido,
+            # mesmo com -c NONE); janela nova numa instancia viva abre
+            # em ~20ms. Servidor hidden no login (~61MB PSS) faz ate a
+            # primeira abertura ser rapida. Super+Q fala com ele.
+            content = (
+                "-- Gerado pela Sirius Shell (Configuracoes > "
+                "Terminal).\n"
+                "-- Kitty em instancia unica: servidor hidden no login, "
+                "janela nova sem pagar a subida do processo.\n"
+                "hl.unbind(\"SUPER + Q\")\n"
+                "hl.bind(\"SUPER + Q\", "
+                "hl.dsp.exec_cmd(\"kitty --single-instance\"))\n"
+                "hl.on(\"hyprland.start\", function()\n"
+                "  hl.exec_cmd(\"kitty --single-instance "
+                "--start-as=hidden\")\n"
+                "end)\n")
         else:
             content = ("-- Gerado pela Sirius Shell (Configuracoes > "
                        "Terminal).\n"
