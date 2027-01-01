@@ -53,7 +53,7 @@ Singleton {
     readonly property int toastShift: t.toastShift
     readonly property int itemShift: t.itemShift
     // Tokens dedicados (frente de animacoes): pulso de gravacao,
-    // velocidade da magnificacao, typing da Moon, flash de captura
+    // velocidade da magnificacao, flash de captura
     // (desligada mantem hold: flash e feedback ligado pelo usuario,
     // nao animacao decorativa) e origem do fade de troca de aba.
     readonly property int pulse: t.pulse

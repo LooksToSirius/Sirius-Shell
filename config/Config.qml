@@ -107,12 +107,12 @@ Singleton {
     property string logoRandomColor: "#cba6f7"
     property var widgetVisibility: ({})
     property var widgetOrder: ["media","recording","tray","privacy","network","bluetooth","audio",
-        "clipboard","battery","notifications","moon","clock","caffeine","session"]
+        "clipboard","battery","notifications","clock","caffeine","session"]
     property bool dockEnabled: false
     property var pinned: []
     // Dock unica: a Base, barra inferior fundida de largura total
     // (a barra de cima some e launcher/busca/apps/workspaces/
-    // status/tray/relogio/Moon vivem nela). dockStyle fica gravado
+    // status/tray/relogio vivem nela). dockStyle fica gravado
     // so pra migracao: qualquer estilo antigo salvo (capsula, ilha,
     // notch, grade, minima e os legados mac/orbita/windows/tarefas/
     // trilho/pilula/prateleira/nuvem/lista/rotulos/transparente/
@@ -483,7 +483,6 @@ Singleton {
         { uid: "media-1", type: "media", col: 0, row: 2, w: 3, h: 2, style: "padrao", text: "" },
         { uid: "system-1", type: "system", col: 3, row: 2, w: 2, h: 2, style: "padrao", text: "" },
         { uid: "notes-1", type: "notes", col: 11, row: 2, w: 2, h: 2, style: "padrao", text: "" },
-        { uid: "moon-1", type: "moon", col: 0, row: 4, w: 3, h: 1, style: "padrao", text: "" },
         { uid: "analyzer-1", type: "analyzer", col: 3, row: 4, w: 2, h: 1, style: "padrao", text: "" }
     ]
     property var desktopWidgets: []
@@ -817,18 +816,6 @@ Singleton {
           animations: "desligada", wallpaper: "", timerMinutes: 0 } ]
     property string contextActive: ""
     property var contextPrevious: null
-    // Backend da Moon (scripts/moon.py): auto = API se configurada,
-    // senao comando local, senao ponte por arquivo. A chave da API
-    // nunca fica aqui/settings.json: env MOON_API_KEY ou arquivo.
-    property string moonBackend: "bridge"
-    property string moonApiEndpoint: "https://api.openai.com/v1"
-    property string moonApiModel: ""
-    property string moonApiKeyFile: "~/.config/sirius-shell/moon.key"
-    // OpenCode (gratuito): so o modelo fica aqui; a chave propria vem
-    // de OPENCODE_API_KEY ou ~/.config/sirius-shell/opencode.key (0600).
-    property string moonOpencodeModel: "deepseek-v4.1-flash-free"
-    property string moonCommand: ""
-    property string moonSystemPrompt: ""
     // Atalhos globais da Sirius (scripts/keybinds.py gera o arquivo
     // do Hyprland; conflito nao e aplicado, salvo substituicao
     // confirmada em keybindOverrides: unbind reversivel da antiga).
@@ -934,7 +921,7 @@ Singleton {
                     "analyzerFps","analyzerBands","analyzerSmoothing","analyzerPeakHold","analyzerScale",
                     "analyzerGain","analyzerAgc","analyzerHonest","analyzerBackground","analyzerBgOpacity",
                     "analyzerLowFreq","analyzerHighFreq",
-                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","contextProfiles","contextActive","contextPrevious","moonBackend","moonApiEndpoint","moonApiModel","moonApiKeyFile","moonOpencodeModel","moonCommand","moonSystemPrompt","keybinds","keybindOverrides","searchFilesEnabled","searchWebEnabled","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","shelfEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
+                    "desktopEnabled","desktopGridShow","desktopStyle","desktopWidgets","dashboardPreset","dashboardLayout","dashboardPreviousLayout","dashboardPreviousDesktopEnabled","cmatrixColor","cmatrixSpeed","cmatrixDensity","cmatrixSize","pipesSpeed","pipesDensity","notificationsEnabled","notifPosition","notifTimeout","clockFormat","clockShowDate","clockShowSeconds","dnd","weatherCity","animationStyle","contextProfiles","contextActive","contextPrevious","keybinds","keybindOverrides","searchFilesEnabled","searchWebEnabled","widgets","sysAppsOpacity","sysAppsOpacityInactive","sysBlurEnabled","sysBlurSize","sysBlurPasses","sysShadows","sysBorderMode","sysBorderSize","sysBorderGradient","sysBorderColor","captureDir","captureCopy","captureAnnotate","captureFlash","captureSound","captureFormat","captureRecordAudio","sysAppOpacity","sysTermShell","sysTermFont","sysTermFontSize","sysTermOpacity","sysTermBlur","sysTermCursor","sysTermPadding","sysZshAutosuggestions","sysZshSyntax","sysZshStarship","sysZshFzf","sysTermTheme","sysTermLigatures","sysTermCursorTrail","sysTermCursorBlink","sysTermLineHeight","sysTermTabBar","sysTermDecorations","sysTermScrollback","sysTermBell","sysTermCopySelect","sysStarshipPreset","sysZshPlugins","sysFishPlugins","sysTermEmulator","sysGtkTheme","sysIconTheme","sysCursorTheme","sysFirefoxDynamic","sysZenDynamic","sysChromiumDynamic","sysSpicetifyScheme","sysSpicetifyTheme","sysSpicetifyFollow","sysSpicetifyStyle","sysSpicetifyCorners","sysSpicetifyFont","sysSpicetifyHideExtras","sysDefaultBrowser","sysDefaultTerminal","sysDefaultFiles","sysDefaultEditor","sysDefaultPlayer","sysDefaultImage","sysMonoFont","sysNvimTransparent","sysDaw","sysSampleRate","sysQuantum","sysHyprAnimations","sysTearing","sysPerfProfile","sysMonitorMode","sysMonitorScale","sysMonitorTransform","sysNightLight","sysNightTemp","sysKeyboardLayout","sysKeyboardVariant","sysKeyboardSecondary","sysKeyboardSwitch","sysKeyboardRepeatRate","sysKeyboardRepeatDelay","sysKeyboardNumlock","sysKeyboardResolveBinds","sysKeyboardCaps","sysKeyboardCompose","lockOsdEnabled","playerEnabled","shelfEnabled","playerTrackOsd","gameModeEnabled","gameDnd","gameCaffeine","gameReduceAnimations","gameAnalyzerOff","gameUseGamemode","gameUseMangohud","gameUseGamescope","gameHudPreset","gameFpsLimit","gameGamescopeWidth","gameGamescopeHeight","gameGamescopeRefresh","gameGpuProfile","gameCpuGovernor","gameLaunchOptions"]
     // Atribuicoes diretas de outros modulos (Config.dnd = !Config.dnd,
     // Panel/Bar) tambem persistem, nao so Config.set.
     function persistDirect(key, value) {
@@ -968,7 +955,7 @@ Singleton {
             clipboard: { left: "menu-clipboard", right: "clipboard" },
             battery: { left: "menu-battery" },
             notifications: { left: "notifications", right: "dnd" },
-            moon: { left: "moon" }, clock: { left: "menu-clock" },
+clock: { left: "menu-clock" },
             caffeine: { left: "caffeine" }, session: { left: "powermenu" } }
         return (d[widget] && d[widget][gesture]) || ""
     }
@@ -984,7 +971,7 @@ Singleton {
     function normalizeWidgetOrder() {
         const defaults = ["media","recording","tray","privacy","network",
             "bluetooth","audio","clipboard","battery","notifications",
-            "moon","clock","caffeine","session"]
+            "clock","caffeine","session"]
         const order = (widgetOrder || []).slice()
         let changed = false
         defaults.forEach((name, i) => {

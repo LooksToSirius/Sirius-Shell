@@ -7,7 +7,6 @@ import "../../theme"
 import "../../config"
 import "../../components"
 import "../../services"
-import "../moon"
 
 // Configuracoes trabalhadas estilo Noctalia: secoes com busca, tudo
 // persistido em settings.json via Config.set e aplicado na hora.
@@ -121,7 +120,7 @@ Item {
             privacy: I18n.tr("Privacidade"), network: I18n.tr("Rede"),
             audio: I18n.tr("Áudio"), clipboard: "Clipboard",
             battery: I18n.tr("Bateria"), notifications: I18n.tr("Notificações"),
-            moon: "Moon", clock: I18n.tr("Relógio"),
+clock: I18n.tr("Relógio"),
             caffeine: I18n.tr("Cafeína"), bluetooth: "Bluetooth", recording: I18n.tr("Gravação de tela"), session: I18n.tr("Sessão") }
         return names[id] || id }
     readonly property var keyboardLayouts: [
@@ -326,8 +325,7 @@ Item {
         { id: "aparencia", title: I18n.tr("Aparência") },
         { id: "audio", title: I18n.tr("Áudio e mídia") },
         { id: "apps", title: I18n.tr("Apps e desenvolvimento") },
-        { id: "sistema", title: I18n.tr("Sistema") },
-        { id: "moon", title: "Moon" }
+        { id: "sistema", title: I18n.tr("Sistema") }
     ]
     function sectionsIn(cat) { return sections.filter(s => s.cat === cat) }
     function categoryTitle(secId) {
@@ -357,7 +355,6 @@ Item {
         { id: "atalhos", cat: "sistema", glyph: "\uf11c", title: I18n.tr("Atalhos"), keys: "atalhos keybinds binds painel super+h teclado launcher overview menu notificacoes configuracoes lock cafeina dock analisador captura print wallpaper player midia faixa tocar pausar proxima anterior hyprland conflito" },
         { id: "otimizacoes", cat: "sistema", glyph: "\uf0e7", title: I18n.tr("Otimizações"), keys: "otimizacao performance blur animacoes tearing vfr energia zram memoria cpu" },
         { id: "sistema", cat: "sistema", glyph: "\uf013", title: I18n.tr("Sistema"), keys: "notificacoes nao perturbe cafeina servidor restaurar padroes backup importar exportar posicao tempo toast boas-vindas welcome onboarding configuracao inicial" },
-        { id: "moon", cat: "moon", glyph: "\uf186", title: "Moon", keys: "moon muse assistente chat conversa api modelo chave ponte comando ia inteligencia configurar" }
     ]
     function sectionVisible(s) {
         if (query === "") return section === s.id
@@ -481,7 +478,6 @@ Item {
             tela: I18n.tr("Resolução, escala e luz noturna do monitor."),
             captura: I18n.tr("Print, região, janela, anotação e gravação — sem slurp."),
             atalhos: I18n.tr("Atalhos da Sirius e do Hyprland."),
-            moon: I18n.tr("Moon (Muse) pela ponte, ou outra IA por API/comando."),
             perfis: I18n.tr("Um toque aplica o conjunto. Sair restaura como estava."),
             sistema: I18n.tr("Notificações, cafeína e restauração.")
         })[sid] || ""
@@ -2506,9 +2502,6 @@ Item {
                     }
                 }
 
-                Section { sid: "moon"; title: "Moon"
-                    MoonConfig { }
-                }
 
                 Section { sid: "sistema"; title: I18n.tr("Sistema")
                     SiriusCard {
@@ -2541,7 +2534,7 @@ Item {
                     }
                     SiriusCard {
                         SiriusSwitchRow { title: I18n.tr("Boas-vindas")
-                            sub: I18n.tr("Refazer a configuração inicial: idioma, aparência, barra, dock, terminal, teclado e Moon.")
+                            sub: I18n.tr("Refazer a configuração inicial: idioma, aparência, barra, dock, terminal, teclado.")
                             on: false
                             onTapped: root.welcomeRequested() }
                     }
@@ -2606,7 +2599,7 @@ Item {
                                 Config.set("analyzerHighFreq", 20000); Config.set("analyzerStyle", "espectro")
                                 Config.set("widgetVisibility", {})
                                 Config.set("widgetOrder", ["media","tray","privacy","network","audio",
-                                    "clipboard","battery","notifications","moon","clock","caffeine","session"])
+                                    "clipboard","battery","notifications","clock","caffeine","session"])
                             } }
                     }
                 }

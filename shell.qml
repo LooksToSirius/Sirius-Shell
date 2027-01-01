@@ -31,7 +31,7 @@ ShellRoot {
         analyzerSource: analyzer; lufsM: analyzer.lufsM
         lufsI: analyzer.lufsI; tp: analyzer.tp; corr: analyzer.corr
         awake: analyzer.awake }
-    Dock {}
+    Loader { active: Config.dockEnabled; sourceComponent: Component { Dock {} } }
     Shelf {}
     // Notifications ja instanciado em modules/bar/Bar.qml (toggle/historico na barra)
     Osd {}

@@ -12,7 +12,7 @@ import "../../components"
 
 // Dock da Sirius: so a Base, barra inferior fundida de largura
 // total. A barra de cima some (Config.dockFused) e launcher/busca/
-// apps/workspaces/status/tray/relogio/Moon vivem aqui, numa
+// apps/workspaces/status/tray/relogio vivem aqui, numa
 // superficie so. Opcoes em Config.dockOpt/setDockOpt (bucket
 // "base"). Clique direito abre menu do app; arrastar um fixado
 // reordena. Desligada por padrao (Config.dockEnabled).
@@ -30,7 +30,7 @@ PanelWindow {
     readonly property bool vertical: pos === "left" || pos === "right"
     // Base: barra inferior fundida de largura total. A barra de
     // cima some (Config.dockFused) e launcher/busca/apps/status/
-    // tray/relogio/Moon vivem aqui, numa superficie so.
+    // tray/relogio vivem aqui, numa superficie so.
     readonly property bool tarefasMode: style === "base"
     // Analisador integrado a Base: janela separada encostada a
     // esquerda (margem 12). A taskbar reserva a largura dele;
@@ -472,7 +472,8 @@ PanelWindow {
                 model: Config.dockOpt("showOpen") ? root.openGroups() : []
                 DockItem {
                     required property var modelData
-                    appId: modelData; pinned: true; pinIndex: index
+                    required property int index
+                    appId: modelData.appId; pinned: false; pinIndex: index
                     running: root.isRunning(modelData)
                     activated: { const t = root.toplevelFor(modelData)
                         return t ? t.activated : false }
@@ -694,9 +695,6 @@ PanelWindow {
                     glyphColor: Caffeine.active ? Theme.primary
                         : Theme.textColor
                     onTapped: Caffeine.toggle() }
-                SiriusWinBtn { itemW: root.itemW; itemH: root.itemH; glyph: "\uf186"; tip: "Moon"
-                    glyphColor: Theme.primary
-                    onTapped: root.ipc(["moon"]) }
                 Row {
                     visible: Config.dockOpt("winTray")
                     spacing: 2
@@ -1021,17 +1019,15 @@ PanelWindow {
         Behavior on mag { SmoothedAnimation {
             velocity: Motion.magVelocity } }
         readonly property string tip: kind === "trash"
-            ? I18n.tr("Lixeira") : kind === "moon" ? "Moon"
-            : kind === "clock" ? I18n.tr("Calendário")
+            ? I18n.tr("Lixeira") : kind === "clock" ? I18n.tr("Calendário")
             : "" 
         SystemClock { id: extraClock; precision: SystemClock.Minutes }
-        Text { visible: extra.kind === "moon" || extra.kind === "clock"
+        Text { visible: extra.kind === "clock"
             anchors.centerIn: parent
-            text: extra.kind === "moon" ? "☾"
-                : Qt.formatDateTime(extraClock.date, "HH:mm")
-            color: extra.kind === "moon" ? Theme.primary : Theme.textColor
+            text: Qt.formatDateTime(extraClock.date, "HH:mm")
+            color: Theme.textColor
             font.family: Config.fontFamily
-            font.pixelSize: extra.kind === "moon" ? 26 : 15
+            font.pixelSize: 15
             font.weight: Font.DemiBold }
         Rectangle {
             anchors.fill: parent; anchors.margins: 2

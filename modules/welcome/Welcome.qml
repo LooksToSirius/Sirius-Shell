@@ -204,7 +204,7 @@ PanelWindow {
     readonly property var stepTitles: [
         I18n.tr("Boas-vindas"), I18n.tr("Aparência"), I18n.tr("Barra"),
         "Dock", I18n.tr("Terminal e aplicativos"),
-        I18n.tr("Teclado e atalhos"), "Moon", I18n.tr("Resumo")]
+        I18n.tr("Teclado e atalhos"), I18n.tr("Resumo")]
 
     // ================= componentes da casa =================
     component Explain: Label {
@@ -440,7 +440,7 @@ PanelWindow {
                         Label { text: I18n.tr("Bem-vindo à Sirius")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
                             Layout.fillWidth: true }
-                        Explain { text: I18n.tr("A Sirius é a shell do seu Hyprland: barra, dock, menu central, notificações, lock e a Moon, tudo num processo só e com a paleta vindo do seu wallpaper. Este passo a passo configura o básico — cada escolha aplica na hora e pode ser mudada depois nas Configurações. Nada aqui é definitivo.") }
+                        Explain { text: I18n.tr("A Sirius é a shell do seu Hyprland: barra, dock, menu central, notificações, lock, tudo num processo só e com a paleta vindo do seu wallpaper. Este passo a passo configura o básico — cada escolha aplica na hora e pode ser mudada depois nas Configurações. Nada aqui é definitivo.") }
                         SiriusCard {
                             SiriusChoiceRow { title: I18n.tr("Idioma da interface")
                                 current: Config.language
@@ -450,7 +450,7 @@ PanelWindow {
                         SiriusCard {
                             Label { text: I18n.tr("O que você vai configurar")
                                 font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                            Explain { text: I18n.tr("Aparência e transparência, estilo da barra e do analisador, dock, terminal e navegadores, teclado e atalhos — e uma explicação curta de quem é a Moon. Se preferir, pule tudo: a Sirius já funciona com os padrões e este boas-vindas fica em Configurações → Sistema.") } } }
+                            Explain { text: I18n.tr("Aparência e transparência, estilo da barra e do analisador, dock, terminal e navegadores, teclado e atalhos.") } } }
 
                     // ===== 1 aparencia =====
                     ColumnLayout { visible: root.step === 1
@@ -489,7 +489,7 @@ PanelWindow {
                     // ===== 2 barra =====
                     ColumnLayout { visible: root.step === 2
                         Layout.fillWidth: true; spacing: Design.space14
-                        Explain { text: I18n.tr("A barra fica no topo: logo da distro abre o launcher, workspaces à esquerda, analisador no centro e bandeja, Moon e relógio à direita. Cada cápsula abre a aba certa do menu central. Os estilos abaixo são fiéis às referências — cada um guarda as próprias opções em Configurações → Barra.") }
+                        Explain { text: I18n.tr("A barra fica no topo: logo da distro abre o launcher, workspaces à esquerda, analisador no centro e bandeja e relógio à direita. Cada cápsula abre a aba certa do menu central. Os estilos abaixo são fiéis às referências — cada um guarda as próprias opções em Configurações → Barra.") }
                         SiriusCard {
                             BarPreview {}
                             SiriusChoiceRow { title: I18n.tr("Estilo da barra")
@@ -497,7 +497,7 @@ PanelWindow {
                                 model: Config.barStyles
                                 onSelected: id => Config.setBarStyle(id) }
                             Explain { visible: Config.dockFused
-                                text: I18n.tr("Com a dock Base, a barra de cima some e se funde na dock: workspaces, status, relógio e Moon vivem nela.") } }
+                                text: I18n.tr("Com a dock Base, a barra de cima some e se funde na dock: workspaces, status e relógio vivem nela.") } }
                         SiriusCard {
                             SiriusSwitchRow { title: I18n.tr("Analisador de espectro")
                                 sub: I18n.tr("Espectro no centro da barra, com LUFS e true peak reais (EBU R128). Clique nele abre a aba de mídia.")
@@ -648,30 +648,8 @@ PanelWindow {
                                 value: (Config.keybinds || {}).lock || "" }
                             Explain { text: I18n.tr("Todos editáveis em Configurações → Atalhos, com detecção de conflito: se o combo já for de outro bind do Hyprland, a Sirius pergunta antes de substituir e guarda como restaurar o antigo.") } } }
 
-                    // ===== 6 Moon =====
+                    // ===== 6 resumo =====
                     ColumnLayout { visible: root.step === 6
-                        Layout.fillWidth: true; spacing: Design.space14
-                        RowLayout { spacing: Design.space12
-                            Rectangle { width: 52; height: 52; radius: Design.radiusPill
-                                color: Design.surface2
-                                Icon { anchors.centerIn: parent
-                                    glyph: "\uf186"; font.pixelSize: Design.textHeading
-                                    color: Theme.primary } }
-                            ColumnLayout { spacing: Design.space1
-                                Label { text: "Moon"; font.pixelSize: Design.textHeading
-                                    font.weight: Design.weightStrong }
-                                Label { text: I18n.tr("A assistente dentro da shell")
-                                    font.pixelSize: Design.textSmall
-                                    color: Design.muted } } }
-                        Explain { text: I18n.tr("A Moon mora num painel da barra e conversa com você de dentro da Sirius. Quem responde é a Moon de verdade (Muse), por uma ponte assíncrona: a mensagem entra numa fila local e a resposta volta em alguns segundos — não é instantâneo como um chat comum, e a interface diz isso em vez de fingir que está digitando.") }
-                        SiriusCard {
-                            Label { text: I18n.tr("Quem responde")
-                                font.pixelSize: Design.textBody; font.weight: Design.weightLabel }
-                            Explain { text: I18n.tr("O padrão é a Moon (Muse) pela ponte. Se você configurar uma API ou um comando local (Ollama, por exemplo), quem responde passa a ser outra IA — a Sirius deixa isso explícito no painel, sem vestir outra IA de Moon. A chave de API nunca fica no settings.json.") }
-                            Explain { text: I18n.tr("Nada pra configurar agora: o painel já abre pela cápsula da Moon na barra. Backend, chave e comando ficam em Configurações → Moon, com um botão de testar que não gasta crédito.") } } }
-
-                    // ===== 7 resumo =====
-                    ColumnLayout { visible: root.step === 7
                         Layout.fillWidth: true; spacing: Design.space14
                         Label { text: I18n.tr("Tudo pronto")
                             font.pixelSize: Design.textHeadingLg; font.weight: Design.weightStrong
@@ -710,15 +688,8 @@ PanelWindow {
                                 value: root.browsersSummary() }
                             SummaryRow { label: I18n.tr("Layout principal")
                                 value: root.nameOf(root.keyboardLayouts,
-                                    root.keyboardLayoutId()) }
-                            SummaryRow { label: "Moon"
-                                value: Config.moonBackend === "api"
-                                    ? I18n.tr("Outra IA por API")
-                                    : Config.moonBackend === "opencode"
-                                        ? I18n.tr("OpenCode (gratuito)")
-                                    : Config.moonBackend === "command"
-                                        ? I18n.tr("Outra IA no teu PC")
-                                        : I18n.tr("Moon (Muse) pela ponte") } } }
+                                    root.keyboardLayoutId()) } }
+                    }
                 }
             }
             SiriusScrollBar { anchors.right: parent.right; anchors.top: parent.top

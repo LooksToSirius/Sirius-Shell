@@ -49,13 +49,12 @@ QtObject {
     readonly property int badgeSize: 38     // IconBadge padrao
     // Topo de superficie ancorada na barra: margem + espessura + respiro.
     // Com os padroes (8 + 46 + 10) da 64, o valor que Panel/Launcher/
-    // historico ja usavam; Moon (58) e toast (72) foram alinhados.
+    // historico ja usavam; toast (72) foram alinhados.
     readonly property int surfaceTop: Config.barMargin + Config.barThickness + surfaceGap
     // Larguras de superficie numa escala so
     readonly property int widthPower: 660
     readonly property int widthToast: 400
     readonly property int widthHistory: 480
-    readonly property int widthMoon: 520
     readonly property int widthLauncher: 680
     readonly property int widthPanel: 1060
     readonly property int widthWelcome: 940

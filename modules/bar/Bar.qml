@@ -13,7 +13,6 @@ import "../../config"
 import "../../components"
 import "../../services"
 import "../launcher"
-import "../moon"
 import "../notifications"
 import "../powermenu"
 import "../panel"
@@ -75,7 +74,6 @@ PanelWindow {
     Launcher { id: launcher
         onOpenSection: section => openOnly(section)
         onOpenBinds: openOnly("binds") }
-    MoonPanel { id: moonPanel }
     Notifications { id: notifications }
     PowerMenu { id: powerMenu }
     Overview { id: overview }
@@ -92,7 +90,6 @@ PanelWindow {
     // (open=false dispara a animacao de saida de cada um).
     function closeOthers(except) {
         if (except !== "launcher") launcher.open = false
-        if (except !== "moon") moonPanel.open = false
         if (except !== "notifications") notifications.centerOpen = false
         if (except !== "powermenu") powerMenu.open = false
         if (except !== "panel") panel.open = false
@@ -109,16 +106,13 @@ PanelWindow {
     function openOnly(name) {
         const tx = pendingTriggerX; pendingTriggerX = -1
         panel.triggerX = tx; launcher.triggerX = tx
-        moonPanel.triggerX = tx; notifications.triggerX = tx
+notifications.triggerX = tx
         powerMenu.triggerX = tx; overview.triggerX = tx
         bindsPanel.triggerX = tx
-        // "moon" fora da lista de proposito: e o painel da Moon,
-        // nao aba do painel central; abrir a Moon fecha o painel.
         const panelTabs = ["home","media","audio","display","system","network","bluetooth","weather","calendar","clipboard","battery","privacy","settings","settings-tab","tema","barra","dock","paineis","desktop","fonte","analisador","animacoes","transparencia","terminal","aplicativos","programacao","musica","otimizacoes","tela","captura","sistema","atalhos","idioma","teclado"]
         closeOthers(panelTabs.includes(name) ? "panel" : name)
         switch (name) {
         case "launcher": launcher.toggle(); break
-        case "moon": moonPanel.toggle(); break
         case "powermenu": powerMenu.toggle(); break
         case "overview": overview.toggle(); break
         case "settings": panel.toggle("settings"); break
@@ -155,7 +149,6 @@ PanelWindow {
     GlobalShortcut { appid: "sirius"; name: "wallpaper"; description: "Sirius: seletor de wallpaper"; onPressed: openOnly("wallpaper") }
     IpcHandler { target: "sirius"
         function launcher() { openOnly("launcher") }
-        function moon() { openOnly("moon") }
         function controlcenter() { openOnly("home") }
         function notifications() { openOnly("notifications") }
         function powermenu() { openOnly("powermenu") }
@@ -199,7 +192,6 @@ PanelWindow {
         case "notifications": openOnly("notifications"); break
         case "dnd": Config.set("dnd", !Config.dnd); break
         case "caffeine": Caffeine.toggle(); break
-        case "moon": openOnly("moon"); break
         case "powermenu": openOnly("powermenu"); break
         case "settings": openOnly("settings"); break
         case "atalhos": case "keybinds": openOnly("atalhos"); break
@@ -333,7 +325,7 @@ PanelWindow {
     readonly property bool statusExpected:
         connectivityExpected || alertExpected
     readonly property bool clockExpected:
-        Config.widgetVisible("moon") || Config.widgetVisible("clock")
+        Config.widgetVisible("clock")
         || Config.widgetVisible("caffeine") || Config.widgetVisible("session")
     function applyWidgetOrder() {
         const order = Config.widgetOrder
@@ -767,10 +759,6 @@ PanelWindow {
                 Behavior on color { ColorAnimation { duration: Motion.content; easing.type: Motion.easeOut } }
                 Row { id: clockRow; x: (parent.width - width) / 2; y: (parent.height - height) / 2
                     spacing: Config.barStyle === "capsulas" ? 2 : Config.barOpt("spacing")
-                    Capsule { id: moonCap; grouped: true; hPad: 10; objectName: "moon"; visible: Config.widgetVisible("moon")
-                        onClicked: mouse => root.act("moon", mouse, this)
-                        Text { text: "☾"; color: Theme.primary; font.family: Config.fontFamily
-                            font.pixelSize: Design.textBodyLg } }
                     Capsule { id: clockCap; grouped: true; hPad: 10; objectName: "clock"; visible: Config.widgetVisible("clock")
                         onClicked: mouse => root.act("clock", mouse, this)
                         Label { visible: Config.barStyle === "macos" || Config.clockShowDate

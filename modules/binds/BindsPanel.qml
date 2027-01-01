@@ -99,8 +99,6 @@ PanelWindow {
         { combo: "HOME / END",
           action: I18n.tr("Primeiro/último wallpaper (seletor)") },
         { combo: "RETURN", action: I18n.tr("Aplicar o wallpaper (seletor)") },
-        { combo: "RETURN", action: I18n.tr("Enviar mensagem (Moon)") },
-        { combo: "SHIFT+RETURN", action: I18n.tr("Nova linha (Moon)") },
         { combo: "RETURN", action: I18n.tr("Avançar o passo (boas-vindas)") },
         { combo: "ESC",
           action: I18n.tr("Cancelar a captura de atalho (Configurações)") },

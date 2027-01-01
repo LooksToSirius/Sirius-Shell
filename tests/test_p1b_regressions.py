@@ -3,7 +3,7 @@
 11 correlacao do player congelada, 12 peak hold morto no estilo
 padrao, 13 hover de frequencia assumindo espectro centrado,
 14 letra stale/plain nunca exibida, 15 fetch/like perdidos em
-troca rapida, 18 mensagem da Moon perdida durante envio.
+troca rapida.
 QML nao executa na VM: os testes prendem os fios no codigo.
 """
 import unittest
@@ -21,7 +21,6 @@ CANVAS = read("components/AnalyzerCanvas.qml")
 STAGE = read("modules/player/PlayerStage.qml")
 PLAYER = read("modules/player/Player.qml")
 SERVICE = read("services/PlayerService.qml")
-MOON = read("modules/moon/MoonPanel.qml")
 
 
 class AnalyzerP1Test(unittest.TestCase):
@@ -67,23 +66,6 @@ class LyricsP1Test(unittest.TestCase):
 
     def test_trackkey_separa_live_remaster(self):
         self.assertIn('root.album + "|" + tid', SERVICE)
-
-
-class MoonSendP1Test(unittest.TestCase):
-    def test_envio_durante_envio_enfileira(self):
-        self.assertIn("sendQueue = sendQueue.concat", MOON)
-        self.assertIn("function dispatchNextQueued()", MOON)
-        self.assertIn("onExited: root.dispatchNextQueued()", MOON)
-
-    def test_input_so_limpa_se_aceitou(self):
-        self.assertIn("if (root.send(text)) text = \"\"", MOON)
-        self.assertIn("&& root.send(input.text))", MOON)
-        self.assertNotIn("root.send(text)\n                                        text = \"\"",
-                         MOON)
-
-    def test_historico_nao_apaga_local_pendente(self):
-        self.assertIn("m.localPending", MOON)
-        self.assertIn("const merged = msgs.concat(locals)", MOON)
 
 
 if __name__ == "__main__":

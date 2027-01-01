@@ -229,12 +229,18 @@ PanelWindow {
                                                 PauseAnimation { duration: root.open ? Math.min(index, 11) * Motion.stagger : 0 }
                                                 NumberAnimation { duration: Motion.content; easing.type: Motion.easeOut } } }
                                             Behavior on scale { NumberAnimation { duration: Motion.hover; easing.type: Motion.easeSettle } }
-                                            ScreencopyView {
+                                            Loader {
                                                 anchors.top: parent.top; anchors.left: parent.left
                                                 anchors.right: parent.right
                                                 height: parent.cellW * 9 / 16
-                                                captureSource: parent.modelData
-                                                live: root.open
+                                                active: root.open
+                                                sourceComponent: Component {
+                                                    ScreencopyView {
+                                                        anchors.fill: parent
+                                                        captureSource: parent.parent.modelData
+                                                        live: true
+                                                    }
+                                                }
                                             }
                                             Rectangle {
                                                 anchors.left: parent.left; anchors.right: parent.right

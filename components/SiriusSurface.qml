@@ -1,7 +1,7 @@
 import QtQuick
 import "../theme"
 import "../config"
-// Superficie grande unica (Panel, Launcher, Moon, historico, power,
+// Superficie grande unica (Panel, Launcher, historico, power,
 // Welcome, gerenciador): panelColor translucido do usuario + blur do
 // compositor, hairline neutro interno de 1px pra borda nao sumir no
 // fundo escuro. NAO opacifica: transparencia alta e gosto do Rafael,
