@@ -60,14 +60,13 @@ PanelWindow {
         { glyph: "\uf023", title: I18n.tr("Bloquear"), danger: false,
           cmd: ["qs", "-c", "sirius-shell", "ipc", "call", "sirius-lock", "lock"] },
         { glyph: "\uf186", title: I18n.tr("Suspender"), danger: false,
-          cmd: ["systemctl", "suspend"] },
+          cmd: ["python3", Quickshell.shellDir + "/scripts/power.py", "suspend"] },
         { glyph: "\uf08b", title: I18n.tr("Sair"), danger: true,
-          cmd: ["python3", Quickshell.shellDir + "/scripts/hypr.py",
-                "dispatch", "hl.dsp.exit()"] },
+          cmd: ["python3", Quickshell.shellDir + "/scripts/power.py", "logout"] },
         { glyph: "\uf021", title: I18n.tr("Reiniciar"), danger: true,
-          cmd: ["systemctl", "reboot"] },
+          cmd: ["python3", Quickshell.shellDir + "/scripts/power.py", "reboot"] },
         { glyph: "\uf011", title: I18n.tr("Desligar"), danger: true,
-          cmd: ["systemctl", "poweroff"] }
+          cmd: ["python3", Quickshell.shellDir + "/scripts/power.py", "poweroff"] }
     ]
     function runSelected() {
         const e = entries[selected]
