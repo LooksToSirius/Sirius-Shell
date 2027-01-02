@@ -223,7 +223,7 @@ Scope {
                 PauseAnimation { duration: Motion.stagger * 2 }
                 NumberAnimation { duration: Motion.slow; easing.type: Motion.easeOut } } }
             Repeater {
-                model: [["\uf186", ["systemctl","suspend"]], ["\uf021", ["systemctl","reboot"]], ["\uf011", ["systemctl","poweroff"]]]
+                model: [["\uf186", ["python3", Quickshell.shellDir + "/scripts/power.py", "suspend"]], ["\uf021", ["python3", Quickshell.shellDir + "/scripts/power.py", "reboot"]], ["\uf011", ["python3", Quickshell.shellDir + "/scripts/power.py", "poweroff"]]]
                 Rectangle {
                     width: 42; height: 42; radius: Design.radiusPill
                     border.width: 1; border.color: Design.hairline
